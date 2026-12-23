@@ -1,0 +1,256 @@
+namespace demo
+
+@derive(Copy, Eq)
+pub enum Tab {
+    Monitor
+    ParticleLab
+    Bridge
+}
+
+@derive(Copy, Eq)
+pub enum Msg {
+    Tick
+    Splat
+    SplatHeavy
+    TogglePause
+    CycleTheme
+    BpmUp
+    BpmDown
+    DripUp
+    DripDown
+    ViscUp
+    ViscDown
+    SetTab { tab: demo.Tab }
+    ResetPool
+}
+
+pub struct AppState {
+    pool: myblood.BloodPool
+    theme_mode: myblood.PaletteMode = .Crimson
+    tab: demo.Tab = .Monitor
+    bpm: f32 = 78.0
+    drip_rate: f32 = 14.0
+    viscosity: f32 = 1.0
+    phase: f32 = 0.0
+    t_sec: f32 = 0.0
+    paused: bool = false
+    started: bool = false
+    canvas_w: f32 = 960.0
+    canvas_h: f32 = 250.0
+}
+
+fn AppState.new() -> demo.AppState {
+    let pool = myblood.BloodPool.new(128u64)
+    pool.seed_curtain(960.0, 250.0, 28u64)
+    pool.emit_splat(480.0, 125.0, 22u64)
+    demo.AppState { pool }
+}
+
+fn build_demo_bridge() -> myblood.Bridge {
+    let b = myblood.Bridge.new("MyBloodDemo")
+    b.register("getBpm", "", "number", "Current simulated heart rate")
+    b.register("triggerSplat", "x: number, y: number", "boolean", "Spawn arterial blood burst")
+    b.register("setTheme", "mode: 'crimson' | 'venous' | 'plasma'", "void", "Switch active blood palette")
+    b.register("getPoolStats", "", "{ active: number; splats: number }", "Read particle pool telemetry")
+    b
+}
+
+fn draw(s: demo.AppState, mut v: ui.View<demo.Msg>) {
+    let t = myblood.Theme.for_mode(s.theme_mode)
+    let root_s = v.style(myblood.root_style(t))
+    let header_s = v.style(ui.Style {
+        bg: .Some(t.surface)
+        border: .Some(t.border)
+        border_w: 1.0
+        radius: t.radius_lg
+        pad: ui.Insets { left: 18.0, top: 12.0, right: 18.0, bottom: 12.0 }
+    })
+    let title_s = v.style(ui.Style { color: .Some(t.text), font: myblood.font_display(20.0) })
+    let sub_s = v.style(ui.Style { color: .Some(t.text_muted), font: myblood.font_body(12.0) })
+    let canvas_card_s = v.style(ui.Style {
+        bg: .Some(t.bg)
+        border: .Some(t.border_hot)
+        border_w: 1.5
+        radius: t.radius_lg
+        clip_children: true
+    })
+    let panel_s = v.style(myblood.card_style(t))
+    let mono_s = v.style(ui.Style { color: .Some(t.text_muted), font: myblood.font_mono(11.0) })
+    let code_s = v.style(ui.Style { color: .Some(t.highlight), font: myblood.font_mono(11.0) })
+
+    let bpm_i: u64 = s.bpm.to_u64()
+    let active_drops: u64 = s.pool.active_count()
+    let splats: u64 = s.pool.total_splats
+    let drip_i: u64 = s.drip_rate.to_u64()
+    let visc_pct: u64 = (s.viscosity * 100.0).to_u64()
+
+    v.col("root", ui.Box { style: root_s, w: .Fill, h: .Fill, gap: 12.0, pad: ui.Insets { left: 16.0, top: 14.0, right: 16.0, bottom: 14.0 } }) { mut v =>
+        // Top Header Bar
+        v.row("header", ui.Box { style: header_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+            v.row("brand", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
+                myblood.badge(mut v, "logo_pill", "MYBLOOD", t.primary_bright, t)
+                v.col("titles", ui.Box { w: .Hug, h: .Hug, gap: 2.0 }) { mut v =>
+                    v.text("h_title", "Crimson Pulse Monitor", title_s)
+                    v.text("h_sub", "Pure Blood-Lang UI Framework · Live Particle & ECG Engine", sub_s)
+                }
+            }
+            v.row("h_actions", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                myblood.badge(mut v, "mode_badge", s.theme_mode.label(), t.primary, t)
+                myblood.button(mut v, "btn_theme", "Theme", .Secondary, t, .CycleTheme)
+                myblood.button(
+                    mut v,
+                    "btn_pause",
+                    if s.paused { "Resume" } else { "Pause" },
+                    .Ghost,
+                    t,
+                    .TogglePause,
+                )
+            }
+        }
+
+        // Animated Blood Canvas (Curtain + Falling Drops + Arterial Splatters + ECG Wave)
+        v.col("canvas_wrap", ui.Box { style: canvas_card_s, w: .Fill, h: .Fixed { pt: s.canvas_h } }) { mut v =>
+            let cw: f32 = s.canvas_w
+            let ch: f32 = s.canvas_h
+            let t_sec: f32 = s.t_sec
+            let phase: f32 = s.phase
+            let pool_snap = s.pool.clone()
+            v.canvas("blood_canvas", ui.Size { w: cw, h: ch }) { mut c, _time =>
+                // Layer 1: Glossy dripping meniscus curtain along the top edge
+                myblood.draw_blood_curtain(mut c, cw, t_sec, t, 14u64)
+                // Layer 2: Gravity-driven blood droplets & arterial bursts
+                myblood.draw_blood_drops(mut c, pool_snap, t, 96u64)
+                // Layer 3: Glowing P-Q-R-S-T cardiac ECG wave across lower center
+                myblood.draw_ecg_wave(mut c, 24.0, ch * 0.62, cw - 48.0, 48.0, phase, t)
+            }
+        }
+
+        // KPI Telemetry Strip
+        v.row("kpis", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+            myblood.stat_card(mut v, "kpi_bpm", "HEART RATE", "$bpm_i BPM", t.primary_bright, t)
+            myblood.stat_card(mut v, "kpi_drops", "ACTIVE DROPS", "$active_drops", t.text, t)
+            myblood.stat_card(mut v, "kpi_splats", "SPLAT BURSTS", "$splats", t.danger, t)
+            myblood.stat_card(mut v, "kpi_visc", "VISCOSITY", "$visc_pct%", t.ok, t)
+        }
+
+        // Tab Switcher Row
+        v.row("tabs", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+            myblood.button(mut v, "tab_mon", "Monitor", if s.tab == .Monitor { .Primary } else { .Ghost }, t, .SetTab { tab: .Monitor })
+            myblood.button(mut v, "tab_lab", "Particle Lab", if s.tab == .ParticleLab { .Primary } else { .Ghost }, t, .SetTab { tab: .ParticleLab })
+            myblood.button(mut v, "tab_brg", "Bridge RPC", if s.tab == .Bridge { .Primary } else { .Ghost }, t, .SetTab { tab: .Bridge })
+        }
+
+        // Active Panel
+        match s.tab {
+            .Monitor => {
+                v.col("panel_mon", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 12.0 }) { mut v =>
+                    v.text("mon_hdr", "ARTERIAL CONTROLS", mono_s)
+                    v.row("mon_btns", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
+                        myblood.button(mut v, "btn_splat", "SPLASH", .Primary, t, .Splat)
+                        myblood.button(mut v, "btn_burst", "TRIPLE BURST", .Danger, t, .SplatHeavy)
+                        myblood.button(mut v, "btn_bpm_dn", "BPM -10", .Secondary, t, .BpmDown)
+                        myblood.button(mut v, "btn_bpm_up", "BPM +10", .Secondary, t, .BpmUp)
+                    }
+                    v.row("mon_meter", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Center }) { mut v =>
+                        v.text("meter_lbl", "PULSE INTENSITY", mono_s)
+                        myblood.pulse_bar(mut v, "bpm_bar", (s.bpm - 40.0) / 140.0, t.primary_bright, t)
+                    }
+                }
+            }
+            .ParticleLab => {
+                v.col("panel_lab", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 12.0 }) { mut v =>
+                    v.text("lab_hdr", "BLOOD PHYSICS & VISCOSITY", mono_s)
+                    v.row("lab_btns", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
+                        myblood.button(mut v, "btn_drip_dn", "Drip -4", .Secondary, t, .DripDown)
+                        myblood.button(mut v, "btn_drip_up", "Drip +4", .Secondary, t, .DripUp)
+                        myblood.button(mut v, "btn_visc_dn", "Thinner", .Secondary, t, .ViscDown)
+                        myblood.button(mut v, "btn_visc_up", "Thicker", .Secondary, t, .ViscUp)
+                        myblood.button(mut v, "btn_reset", "Reset Pool", .Danger, t, .ResetPool)
+                    }
+                    v.row("lab_meters", ui.Box { w: .Fill, h: .Hug, gap: 16.0, align: .Center }) { mut v =>
+                        v.text("drip_lbl", "DRIP $drip_i/s", mono_s)
+                        myblood.pulse_bar(mut v, "drip_bar", s.drip_rate / 40.0, t.primary, t)
+                        v.text("visc_lbl", "VISC $visc_pct%", mono_s)
+                        myblood.pulse_bar(mut v, "visc_bar", s.viscosity / 2.2, t.ok, t)
+                    }
+                }
+            }
+            .Bridge => {
+                let ts = build_demo_bridge().generate_ts_client()
+                v.col("panel_brg", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                    v.text("brg_hdr", "AUTO-GENERATED TYPESCRIPT IPC CLIENT (MYGO-STYLE BRIDGE)", mono_s)
+                    v.text("brg_code", ts, code_s)
+                }
+            }
+        }
+    }
+}
+
+fn on(mut s: demo.AppState, move msg: demo.Msg, mut cmds: ui.Cmds<demo.Msg>) {
+    match move msg {
+        .Tick => {
+            if !s.paused {
+                let dt: f32 = 0.033
+                s.t_sec = s.t_sec + dt
+                s.phase = s.phase + (s.bpm / 60.0) * dt
+                if s.phase >= 100.0 { s.phase = s.phase - 100.0 }
+                s.pool.step(dt, s.canvas_w, s.canvas_h, 420.0, s.viscosity, s.drip_rate)
+            }
+            cmds.after(std.time.millis(33i64), .Tick)
+        }
+        .Splat => {
+            s.pool.emit_splat(s.canvas_w * 0.5, s.canvas_h * 0.48, 28u64)
+        }
+        .SplatHeavy => {
+            s.pool.emit_splat(s.canvas_w * 0.25, s.canvas_h * 0.45, 22u64)
+            s.pool.emit_splat(s.canvas_w * 0.50, s.canvas_h * 0.35, 26u64)
+            s.pool.emit_splat(s.canvas_w * 0.75, s.canvas_h * 0.52, 22u64)
+        }
+        .TogglePause => {
+            s.paused = !s.paused
+        }
+        .CycleTheme => {
+            s.theme_mode = s.theme_mode.next()
+        }
+        .BpmUp => {
+            s.bpm = myblood.clamp_f32(s.bpm + 10.0, 40.0, 180.0)
+        }
+        .BpmDown => {
+            s.bpm = myblood.clamp_f32(s.bpm - 10.0, 40.0, 180.0)
+        }
+        .DripUp => {
+            s.drip_rate = myblood.clamp_f32(s.drip_rate + 4.0, 2.0, 40.0)
+        }
+        .DripDown => {
+            s.drip_rate = myblood.clamp_f32(s.drip_rate - 4.0, 2.0, 40.0)
+        }
+        .ViscUp => {
+            s.viscosity = myblood.clamp_f32(s.viscosity + 0.2, 0.2, 2.2)
+        }
+        .ViscDown => {
+            s.viscosity = myblood.clamp_f32(s.viscosity - 0.2, 0.2, 2.2)
+        }
+        .SetTab { tab } => {
+            s.tab = tab
+        }
+        .ResetPool => {
+            s.pool = myblood.BloodPool.new(128u64)
+            s.pool.seed_curtain(s.canvas_w, s.canvas_h, 24u64)
+        }
+    }
+    if !s.started {
+        s.started = true
+        cmds.after(std.time.millis(33i64), .Tick)
+    }
+}
+
+pub fn main() -> u8 {
+    let app = myblood.AppBuilder.new("MyBlood — Crimson Pulse Monitor")
+        .size(1000.0, 620.0)
+        .min_size(780.0, 520.0)
+        .theme(.Crimson)
+        .with_tray("MyBlood Pulse Monitor")
+    provide { ui.WindowHost } {
+        app.run(AppState.new(), draw, on)
+    }
+}

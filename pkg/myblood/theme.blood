@@ -1,0 +1,126 @@
+namespace myblood
+
+/// Color palette variants supported by MyBlood.
+@derive(Copy, Eq, Show)
+pub enum PaletteMode {
+    Crimson
+    Venous
+    Plasma
+}
+
+/// Semantic color and elevation tokens for MyBlood interfaces.
+@derive(Copy)
+pub struct Theme {
+    mode: myblood.PaletteMode
+    bg: ui.Color
+    bg_deep: ui.Color
+    surface: ui.Color
+    surface_alt: ui.Color
+    border: ui.Color
+    border_hot: ui.Color
+    primary: ui.Color
+    primary_bright: ui.Color
+    primary_dark: ui.Color
+    highlight: ui.Color
+    text: ui.Color
+    text_muted: ui.Color
+    text_dim: ui.Color
+    danger: ui.Color
+    ok: ui.Color
+    radius_sm: f32 = 6.0
+    radius_md: f32 = 10.0
+    radius_lg: f32 = 14.0
+}
+
+/// Build the default Arterial Crimson dark theme.
+pub fn Theme.crimson() -> myblood.Theme {
+    myblood.Theme {
+        mode: .Crimson
+        bg: ui.Color.from_rgb(0x0B0507u32, 1.0)
+        bg_deep: ui.Color.from_rgb(0x060204u32, 1.0)
+        surface: ui.Color.from_rgb(0x16090Eu32, 1.0)
+        surface_alt: ui.Color.from_rgb(0x210D14u32, 1.0)
+        border: ui.Color.from_rgb(0x3F131Eu32, 1.0)
+        border_hot: ui.Color.from_rgb(0x9E192Du32, 1.0)
+        primary: ui.Color.from_rgb(0xC8102Eu32, 1.0)
+        primary_bright: ui.Color.from_rgb(0xFF2442u32, 1.0)
+        primary_dark: ui.Color.from_rgb(0x6E0718u32, 1.0)
+        highlight: ui.Color.from_rgb(0xFFB4BFu32, 1.0)
+        text: ui.Color.from_rgb(0xF6ECEEu32, 1.0)
+        text_muted: ui.Color.from_rgb(0xB89199u32, 1.0)
+        text_dim: ui.Color.from_rgb(0x7A575Eu32, 1.0)
+        danger: ui.Color.from_rgb(0xFF334Bu32, 1.0)
+        ok: ui.Color.from_rgb(0xE06C75u32, 1.0)
+    }
+}
+
+/// Build the deeper Venous Burgundy theme.
+pub fn Theme.venous() -> myblood.Theme {
+    myblood.Theme {
+        mode: .Venous
+        bg: ui.Color.from_rgb(0x09040Bu32, 1.0)
+        bg_deep: ui.Color.from_rgb(0x040206u32, 1.0)
+        surface: ui.Color.from_rgb(0x140819u32, 1.0)
+        surface_alt: ui.Color.from_rgb(0x1E0D24u32, 1.0)
+        border: ui.Color.from_rgb(0x3B1638u32, 1.0)
+        border_hot: ui.Color.from_rgb(0x8E1E4Cu32, 1.0)
+        primary: ui.Color.from_rgb(0xA31647u32, 1.0)
+        primary_bright: ui.Color.from_rgb(0xE82A68u32, 1.0)
+        primary_dark: ui.Color.from_rgb(0x520826u32, 1.0)
+        highlight: ui.Color.from_rgb(0xF8BBD0u32, 1.0)
+        text: ui.Color.from_rgb(0xF4EDF5u32, 1.0)
+        text_muted: ui.Color.from_rgb(0xB08FA8u32, 1.0)
+        text_dim: ui.Color.from_rgb(0x72546Cu32, 1.0)
+        danger: ui.Color.from_rgb(0xFF3D6Eu32, 1.0)
+        ok: ui.Color.from_rgb(0xD66E96u32, 1.0)
+    }
+}
+
+/// Build the warm Plasma Amber / Blood-Gold theme.
+pub fn Theme.plasma() -> myblood.Theme {
+    myblood.Theme {
+        mode: .Plasma
+        bg: ui.Color.from_rgb(0x0D0705u32, 1.0)
+        bg_deep: ui.Color.from_rgb(0x070302u32, 1.0)
+        surface: ui.Color.from_rgb(0x1A0D08u32, 1.0)
+        surface_alt: ui.Color.from_rgb(0x26130Bu32, 1.0)
+        border: ui.Color.from_rgb(0x4A2210u32, 1.0)
+        border_hot: ui.Color.from_rgb(0xB84A18u32, 1.0)
+        primary: ui.Color.from_rgb(0xD9381Eu32, 1.0)
+        primary_bright: ui.Color.from_rgb(0xFF6A2Bu32, 1.0)
+        primary_dark: ui.Color.from_rgb(0x6E1B0Cu32, 1.0)
+        highlight: ui.Color.from_rgb(0xFFD2A6u32, 1.0)
+        text: ui.Color.from_rgb(0xF9F0EBu32, 1.0)
+        text_muted: ui.Color.from_rgb(0xC29A86u32, 1.0)
+        text_dim: ui.Color.from_rgb(0x825E4Cu32, 1.0)
+        danger: ui.Color.from_rgb(0xFF4433u32, 1.0)
+        ok: ui.Color.from_rgb(0xF09B42u32, 1.0)
+    }
+}
+
+/// Resolve a theme from its `PaletteMode`.
+pub fn Theme.for_mode(mode: myblood.PaletteMode) -> myblood.Theme {
+    match mode {
+        .Crimson => myblood.Theme.crimson()
+        .Venous => myblood.Theme.venous()
+        .Plasma => myblood.Theme.plasma()
+    }
+}
+
+/// Return the next theme mode when cycling palettes.
+pub fn PaletteMode.next(m: myblood.PaletteMode) -> myblood.PaletteMode {
+    match m {
+        .Crimson => .Venous
+        .Venous => .Plasma
+        .Plasma => .Crimson
+    }
+}
+
+/// Human-readable display label for a palette mode.
+pub fn PaletteMode.label(m: myblood.PaletteMode) -> str {
+    match m {
+        .Crimson => "Arterial"
+        .Venous => "Venous"
+        .Plasma => "Plasma"
+    }
+}

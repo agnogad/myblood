@@ -1,0 +1,10 @@
+.blood/
+myblood-app
+myblood-demo
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj

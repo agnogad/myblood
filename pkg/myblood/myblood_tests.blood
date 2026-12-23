@@ -1,0 +1,81 @@
+namespace myblood
+
+test "theme modes cycle cleanly" {
+    let m: myblood.PaletteMode = .Crimson
+    assert m.label() == "Arterial"
+    let m2 = m.next()
+    assert m2 == .Venous
+    assert m2.label() == "Venous"
+    let m3 = m2.next()
+    assert m3 == .Plasma
+    assert m3.next() == .Crimson
+
+    let t = myblood.Theme.for_mode(.Crimson)
+    assert t.mode == .Crimson
+    assert t.primary.a > 0.9
+}
+
+test "ecg waveform produces R-wave peak and calm baseline" {
+    let base: f32 = myblood.ecg_sample(0.0)
+    let peak: f32 = myblood.ecg_sample(0.30)
+    let trough: f32 = myblood.ecg_sample(0.335)
+    assert base.abs() < 0.05
+    assert peak > 0.85
+    assert trough < -0.15
+}
+
+test "spring settles toward target" {
+    let s = myblood.Spring.new(0.0, 220.0, 22.0)
+    for _ in 0..120 {
+        s.step(100.0, 0.016)
+    }
+    assert (s.value - 100.0).abs() < 2.0
+}
+
+test "blood pool spawns drips, splatters, and advances physics" {
+    let pool = myblood.BloodPool.new(64u64)
+    assert pool.active_count() == 0u64
+    pool.seed_curtain(800.0, 400.0, 12u64)
+    assert pool.active_count() == 12u64
+
+    pool.emit_splat(400.0, 200.0, 16u64)
+    assert pool.total_splats == 1u64
+    assert pool.active_count() == 28u64
+
+    pool.step(0.016, 800.0, 400.0, 420.0, 1.0, 10.0)
+    assert pool.active_count() >= 28u64
+}
+
+test "bridge encodes rpc and generates typescript client" {
+    let b = myblood.Bridge.new("PulseAPI")
+    b.register("getBpm", "", "number", "Return current heart rate")
+    b.register("triggerSplat", "x: number, y: number", "boolean", "Spawn arterial burst")
+    assert b.len() == 2u64
+    assert b.has_method("getBpm")
+    assert !b.has_method("missing")
+
+    let ts = b.generate_ts_client()
+    assert ts.contains("export const PulseAPI")
+    assert ts.contains("async getBpm()")
+    assert ts.contains("async triggerSplat(x: number, y: number)")
+
+    let resp = myblood.RpcResponse { id: 7u64, ok: true, result: "72", error: "" }
+    let encoded = myblood.encode_response(resp)
+    assert encoded.contains("\"ok\":true")
+    let decoded = myblood.decode_request("{\"id\":7,\"method\":\"getBpm\",\"payload\":\"{}\"}")?
+    assert decoded.id == 7u64
+    assert decoded.method == "getBpm"
+}
+
+test "app builder configures window fluently" {
+    let app = myblood.AppBuilder.new("Crimson Demo")
+        .size(1120.0, 720.0)
+        .min_size(720.0, 480.0)
+        .theme(.Venous)
+        .with_tray("Crimson Running")
+    assert app.config.title == "Crimson Demo"
+    assert app.config.width == 1120.0
+    assert app.config.theme_mode == .Venous
+    assert app.tray.enabled
+    assert myblood.info().contains("MyBlood")
+}

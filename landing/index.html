@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MyBlood — Pure Blood-Lang UI Framework</title>
+  <meta name="description" content="A dual-mode desktop UI framework inspired by mygo.run, written in pure Blood." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="crimson">
+  <!-- Sticky Dripping Blood Header Curtain -->
+  <canvas id="curtain-canvas" aria-hidden="true"></canvas>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="#top" class="brand" aria-label="MyBlood Home">
+        <span class="drop-mark" aria-hidden="true"></span>
+        <span class="brand-name">MyBlood</span>
+        <span class="version-pill">v0.1.0</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#demo">Live Demo</a>
+        <a href="#features">Features</a>
+        <a href="#code">API</a>
+        <a href="#bridge">Bridge RPC</a>
+        <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer" class="nav-cta">Blood Lang ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <canvas id="hero-splat-canvas" aria-hidden="true"></canvas>
+      <div class="container hero-inner">
+        <div class="hero-eyebrow">
+          <span class="pulse-dot"></span>
+          <span>Native UI framework for anomalyco/blood</span>
+        </div>
+        <h1 class="hero-title">
+          Desktop UI.<br />
+          Runs on <span class="crimson-accent">pure Blood</span>.
+        </h1>
+        <p class="hero-lead">
+          Inspired by <strong>mygo.run</strong>: GPU-accelerated native <code>ui</code> views,
+          an automatic TypeScript IPC bridge, and a fluid blood physics &amp; ECG motion engine
+          in one cohesive toolkit. Zero <code>unsafe</code>, typed effects end to end.
+        </p>
+
+        <div class="hero-actions">
+          <a href="#demo" class="btn btn-primary">Launch Live Demo</a>
+          <a href="#code" class="btn btn-ghost">Explore API</a>
+        </div>
+
+        <div class="install-bar" role="region" aria-label="Install command">
+          <span class="prompt">$</span>
+          <code id="install-cmd">blood pkg add myblood &amp;&amp; blood test</code>
+          <button type="button" class="copy-btn" data-copy="install-cmd">Copy</button>
+        </div>
+
+        <p class="hero-hint">Click anywhere on the hero to trigger an arterial blood splat.</p>
+      </div>
+    </section>
+
+    <!-- Live ECG Divider -->
+    <div class="ecg-strip" aria-hidden="true">
+      <canvas id="ecg-divider"></canvas>
+    </div>
+
+    <!-- Embedded Live Demo (mirror of demo/main.blood) -->
+    <section id="demo" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Crimson Pulse Monitor <span class="tag">Live Demo</span></h2>
+          <p>
+            An interactive preview of the <strong>MyBlood</strong> app in <code>demo/main.blood</code>.
+            Click directly on the canvas to splatter blood and tune BPM, drip rate, and viscosity in real time.
+          </p>
+        </div>
+
+        <div class="demo-window">
+          <div class="demo-titlebar">
+            <div class="win-brand">
+              <span class="pill-badge">MYBLOOD</span>
+              <div>
+                <div class="win-title">Crimson Pulse Monitor</div>
+                <div class="win-sub">Pure Blood-Lang UI Framework · Live Particle &amp; ECG Engine</div>
+              </div>
+            </div>
+            <div class="win-controls">
+              <span id="demo-mode-badge" class="pill-subtle">Arterial</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-theme">Theme</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-pause">Pause</button>
+            </div>
+          </div>
+
+          <div class="demo-canvas-wrap">
+            <canvas id="demo-canvas" width="960" height="290" title="Click to splatter blood"></canvas>
+            <div class="canvas-tip">Click to splat · 60 FPS Particles + ECG</div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">HEART RATE (BPM)</div>
+              <div class="kpi-value accent-bright" id="kpi-bpm">78 BPM</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">ACTIVE DROPS</div>
+              <div class="kpi-value" id="kpi-drops">0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">SPLAT BURSTS</div>
+              <div class="kpi-value accent-danger" id="kpi-splats">0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">VISCOSITY</div>
+              <div class="kpi-value accent-ok" id="kpi-visc">100%</div>
+            </div>
+          </div>
+
+          <div class="demo-tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="monitor">Monitor</button>
+            <button type="button" class="tab-btn" data-tab="lab">Particle Lab</button>
+            <button type="button" class="tab-btn" data-tab="bridge">Bridge RPC</button>
+          </div>
+
+          <div class="demo-panel" id="panel-monitor">
+            <div class="panel-label">ARTERIAL CONTROLS</div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="btn-splat">SPLASH</button>
+              <button type="button" class="btn btn-danger" id="btn-burst">TRIPLE BURST</button>
+              <button type="button" class="btn btn-secondary" id="btn-bpm-down">BPM -10</button>
+              <button type="button" class="btn btn-secondary" id="btn-bpm-up">BPM +10</button>
+            </div>
+            <div class="meter-row">
+              <span class="meter-label">PULSE INTENSITY</span>
+              <div class="meter-track"><div class="meter-fill" id="bpm-bar"></div></div>
+            </div>
+          </div>
+
+          <div class="demo-panel hidden" id="panel-lab">
+            <div class="panel-label">BLOOD PHYSICS &amp; VISCOSITY</div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary" id="btn-drip-down">Drip -4</button>
+              <button type="button" class="btn btn-secondary" id="btn-drip-up">Drip +4</button>
+              <button type="button" class="btn btn-secondary" id="btn-visc-down">Thinner</button>
+              <button type="button" class="btn btn-secondary" id="btn-visc-up">Thicker</button>
+              <button type="button" class="btn btn-danger" id="btn-reset">Reset Pool</button>
+            </div>
+            <div class="meter-grid">
+              <div class="meter-row">
+                <span class="meter-label" id="drip-label">DRIP 14/s</span>
+                <div class="meter-track"><div class="meter-fill" id="drip-bar"></div></div>
+              </div>
+              <div class="meter-row">
+                <span class="meter-label" id="visc-label">VISCOSITY 100%</span>
+                <div class="meter-track"><div class="meter-fill meter-ok" id="visc-bar"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="demo-panel hidden" id="panel-bridge">
+            <div class="panel-label">AUTO-GENERATED TYPESCRIPT IPC CLIENT (MYGO-STYLE BRIDGE)</div>
+            <pre class="code-box"><code id="bridge-output"></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Grid -->
+    <section id="features" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Why MyBlood?</h2>
+          <p>Pairs the simplicity of <code>mygo.run</code> with Blood's memory safety and speed.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <h3>Zero Unsafe</h3>
+            <p>Safe native UI powered by Blood's ownership model — no lifetime annotations and no GC pauses.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Fluent AppBuilder</h3>
+            <p><code>AppBuilder.new(...).size(...).theme(.Crimson).with_tray(...).run(...)</code> for clean window setup.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Blood Physics &amp; ECG</h3>
+            <p><code>BloodPool</code> gravity/viscosity particles, damped <code>Spring</code> motion, and a realistic P-Q-R-S-T waveform.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Typed Bridge RPC</h3>
+            <p>Expose backend methods as JSON-RPC with <code>myblood.Bridge</code> and auto-generate a TypeScript client.</p>
+          </article>
+          <article class="feature-card">
+            <h3>3 Blood Palettes</h3>
+            <p>Switch instantly between <code>Arterial Crimson</code>, <code>Venous Burgundy</code>, and <code>Plasma Amber</code>.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Millisecond Checks</h3>
+            <p><code>blood check</code> and <code>blood test --engine vm</code> validate the entire framework core in moments.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- API Code Showcase -->
+    <section id="code" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Real Blood Code</h2>
+          <p>Actual <code>myblood</code> API snippets straight from the repository.</p>
+        </div>
+
+        <div class="code-showcase">
+          <div class="code-tabs" role="tablist">
+            <button type="button" class="code-tab active" data-code="app">demo/main.blood</button>
+            <button type="button" class="code-tab" data-code="motion">motion.blood</button>
+            <button type="button" class="code-tab" data-code="bridge">bridge.blood</button>
+          </div>
+          <div class="code-pane-wrap">
+            <button type="button" class="copy-btn copy-corner" data-copy="api-code-block">Copy</button>
+            <pre class="code-box large"><code id="api-code-block"></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bridge Summary -->
+    <section id="bridge" class="section section-alt">
+      <div class="container bridge-row">
+        <div>
+          <h2>One core, <span class="crimson-accent">dual mode</span>.</h2>
+          <p class="hero-lead">
+            Just like <code>mygo.run</code>, run natively on Blood's <code>pkg/ui</code> windowing
+            stack or generate a typed TypeScript IPC client via <code>myblood.Bridge</code>.
+          </p>
+        </div>
+        <div class="bridge-stat">
+          <div class="kpi-label">TEST STATUS</div>
+          <div class="kpi-value accent-bright">6 / 6 PASS</div>
+          <div class="kpi-sub">blood check: ok · blood test --engine vm</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <span class="drop-mark small" aria-hidden="true"></span>
+        <span>MyBlood</span>
+      </div>
+      <p>Built in pure Blood · <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">github.com/anomalyco/blood</a></p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

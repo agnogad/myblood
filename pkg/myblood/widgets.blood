@@ -1,0 +1,331 @@
+namespace myblood
+
+/// Button visual variants styled with the active MyBlood theme.
+@derive(Copy, Eq, Show)
+pub enum ButtonVariant {
+    Primary
+    Secondary
+    Danger
+    Ghost
+}
+
+pub fn font_display(size_pt: f32) -> ui.Font {
+    ui.Font { size_pt, face: ui.FACE_BOLD, explicit_face: true }
+}
+
+pub fn font_heading(size_pt: f32) -> ui.Font {
+    ui.Font { size_pt, face: ui.FACE_SEMIBOLD, explicit_face: true }
+}
+
+pub fn font_body(size_pt: f32) -> ui.Font {
+    ui.Font { size_pt, face: ui.FACE_REGULAR, explicit_face: true }
+}
+
+pub fn font_mono(size_pt: f32) -> ui.Font {
+    ui.Font { size_pt, face: ui.FACE_TABULAR_MONO, explicit_face: true }
+}
+
+/// Root background surface style.
+pub fn root_style(t: myblood.Theme) -> ui.Style {
+    ui.Style { bg: .Some(t.bg_deep), color: .Some(t.text) }
+}
+
+/// Elevated dark crimson card style.
+pub fn card_style(t: myblood.Theme) -> ui.Style {
+    ui.Style {
+        bg: .Some(t.surface)
+        border: .Some(t.border)
+        border_w: 1.0
+        radius: t.radius_lg
+        pad: ui.Insets { left: 16.0, top: 14.0, right: 16.0, bottom: 14.0 }
+    }
+}
+
+/// Highlighted card style with hot arterial border.
+pub fn card_hot_style(t: myblood.Theme) -> ui.Style {
+    ui.Style {
+        bg: .Some(t.surface_alt)
+        border: .Some(t.border_hot)
+        border_w: 1.0
+        radius: t.radius_lg
+        pad: ui.Insets { left: 16.0, top: 14.0, right: 16.0, bottom: 14.0 }
+    }
+}
+
+/// Build button style for a given variant.
+pub fn button_style(variant: myblood.ButtonVariant, t: myblood.Theme) -> ui.Style {
+    let pad = ui.Insets { left: 14.0, top: 8.0, right: 14.0, bottom: 8.0 }
+    let font = myblood.font_heading(13.0)
+    match variant {
+        .Primary => ui.Style {
+            bg: .Some(t.primary)
+            hover_bg: .Some(t.primary_bright)
+            pressed_bg: .Some(t.primary_dark)
+            border: .Some(t.primary_bright)
+            border_w: 1.0
+            color: .Some(t.text)
+            radius: t.radius_sm
+            pad
+            font
+        }
+        .Danger => ui.Style {
+            bg: .Some(ui.Color.with_alpha(t.danger, 0.22))
+            hover_bg: .Some(t.danger)
+            pressed_bg: .Some(t.primary_dark)
+            border: .Some(t.danger)
+            border_w: 1.0
+            color: .Some(t.text)
+            radius: t.radius_sm
+            pad
+            font
+        }
+        .Secondary => ui.Style {
+            bg: .Some(t.surface_alt)
+            hover_bg: .Some(t.border)
+            pressed_bg: .Some(t.primary_dark)
+            border: .Some(t.border_hot)
+            border_w: 1.0
+            color: .Some(t.text)
+            radius: t.radius_sm
+            pad
+            font
+        }
+        .Ghost => ui.Style {
+            bg: .Some(ui.Color.clear())
+            hover_bg: .Some(ui.Color.with_alpha(t.primary, 0.16))
+            pressed_bg: .Some(ui.Color.with_alpha(t.primary, 0.30))
+            border: .Some(t.border)
+            border_w: 1.0
+            color: .Some(t.text_muted)
+            hover_color: .Some(t.text)
+            radius: t.radius_sm
+            pad
+            font
+        }
+    }
+}
+
+/// Render a themed MyBlood button.
+pub fn button<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    variant: myblood.ButtonVariant,
+    t: myblood.Theme,
+    move msg: Msg,
+) {
+    let sid = v.style(myblood.button_style(variant, t))
+    v.button_styled(key, label, sid, move msg)
+}
+
+/// Render a compact pill badge.
+pub fn badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, accent: ui.Color, t: myblood.Theme) {
+    let box_style = v.style(ui.Style {
+        bg: .Some(ui.Color.with_alpha(accent, 0.16))
+        border: .Some(ui.Color.with_alpha(accent, 0.55))
+        border_w: 1.0
+        radius: 99.0
+        pad: ui.Insets { left: 10.0, top: 4.0, right: 10.0, bottom: 4.0 }
+    })
+    let txt_style = v.style(ui.Style {
+        color: .Some(accent)
+        font: myblood.font_mono(11.0)
+    })
+    v.row(key, ui.Box { style: box_style, w: .Hug, h: .Hug, align: .Center }) { mut v =>
+        v.text("${key}_t", label, txt_style)
+    }
+}
+
+/// Render a KPI / stat card with glowing accent label and tabular value.
+pub fn stat_card<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    value: str,
+    accent: ui.Color,
+    t: myblood.Theme,
+) {
+    let box_s = v.style(myblood.card_style(t))
+    let lbl_s = v.style(ui.Style {
+        color: .Some(t.text_muted)
+        font: myblood.font_mono(11.0)
+    })
+    let val_s = v.style(ui.Style {
+        color: .Some(accent)
+        font: myblood.font_display(24.0)
+    })
+    v.col(key, ui.Box { style: box_s, w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+        v.text("${key}_lbl", label, lbl_s)
+        v.text("${key}_val", value, val_s)
+    }
+}
+
+/// Render a blood-level progress bar (`ratio` in `[0.0, 1.0]`).
+pub fn pulse_bar<Msg>(mut v: ui.View<Msg>, key: str, ratio: f32, accent: ui.Color, t: myblood.Theme) {
+    let r: f32 = myblood.clamp_f32(ratio, 0.0, 1.0)
+    let track_s = v.style(ui.Style {
+        bg: .Some(t.bg_deep)
+        border: .Some(t.border)
+        border_w: 1.0
+        radius: 6.0
+        pad: ui.Insets { left: 2.0, top: 2.0, right: 2.0, bottom: 2.0 }
+    })
+    let fill_w: f32 = 220.0 * r
+    let fill_s = v.style(ui.Style {
+        bg: .Some(accent)
+        radius: 4.0
+    })
+    v.row(key, ui.Box { style: track_s, w: .Fixed { pt: 226.0 }, h: .Fixed { pt: 14.0 }, align: .Center }) { mut v =>
+        if fill_w >= 2.0 {
+            v.rect("${key}_fill", ui.Box { style: fill_s, w: .Fixed { pt: fill_w }, h: .Fixed { pt: 8.0 } })
+        }
+    }
+}
+
+/// Draw glossy animated blood drips hanging from the top edge of a canvas.
+/// Uses bounded stroke/triangle count to stay well inside `ui.canvas.Ctx` limits.
+pub fn draw_blood_curtain(mut c: ui.canvas.Ctx, w: f32, t_sec: f32, t: myblood.Theme, count: u64) {
+    let n: u64 = if count > 18u64 { 18u64 } else { count }
+    let top_col = ui.Color.with_alpha(t.primary_dark, 0.95)
+    let drip_col = t.primary
+    let spec_col = ui.Color.with_alpha(t.highlight, 0.65)
+    let step_x: f32 = if n > 0u64 { w / n.to_f32() } else { w }
+
+    // Top arterial meniscus band (two triangles covering full width)
+    let bar_h: f32 = 8.0
+    c.tri_solid(
+        ui.canvas.Pt.new(0.0, 0.0),
+        ui.canvas.Pt.new(w, 0.0),
+        ui.canvas.Pt.new(w, bar_h),
+        top_col,
+        0u32,
+    )
+    c.tri_solid(
+        ui.canvas.Pt.new(0.0, 0.0),
+        ui.canvas.Pt.new(w, bar_h),
+        ui.canvas.Pt.new(0.0, bar_h),
+        top_col,
+        0u32,
+    )
+
+    for i in 0..n {
+        let fi: f32 = i.to_f32()
+        let x: f32 = step_x * (fi + 0.5)
+        let wobble: f32 = myblood.sin_approx(t_sec * (1.2 + (i % 4u64).to_f32() * 0.35) + fi * 1.7)
+        let base_len: f32 = 18.0 + ((i * 29u64) % 44u64).to_f32()
+        let drip_len: f32 = base_len + (wobble * 0.5 + 0.5) * 28.0
+        let width_pt: f32 = 5.0 + ((i * 7u64) % 6u64).to_f32()
+
+        // Vertical glossy blood strand
+        c.line(
+            ui.canvas.Pt.new(x, bar_h - 2.0),
+            ui.canvas.Pt.new(x, bar_h + drip_len),
+            ui.canvas.StrokeStyle {
+                width: width_pt
+                ink: drip_col
+                caps: 1u32
+            },
+        )
+        // Specular wet highlight near droplet tip
+        c.line(
+            ui.canvas.Pt.new(x - width_pt * 0.18, bar_h + drip_len - 8.0),
+            ui.canvas.Pt.new(x - width_pt * 0.18, bar_h + drip_len - 2.0),
+            ui.canvas.StrokeStyle {
+                width: 1.6
+                ink: spec_col
+                caps: 1u32
+            },
+        )
+    }
+}
+
+/// Draw a glowing cardiac P-Q-R-S-T ECG heartbeat line across a canvas region.
+pub fn draw_ecg_wave(
+    mut c: ui.canvas.Ctx,
+    x0: f32,
+    y_mid: f32,
+    w: f32,
+    amp: f32,
+    phase: f32,
+    t: myblood.Theme,
+) {
+    let segs: u64 = 52u64
+    let dx: f32 = w / segs.to_f32()
+
+    // Subtle baseline grid line
+    c.line(
+        ui.canvas.Pt.new(x0, y_mid),
+        ui.canvas.Pt.new(x0 + w, y_mid),
+        ui.canvas.StrokeStyle {
+            width: 1.0
+            ink: ui.Color.with_alpha(t.border_hot, 0.35)
+        },
+    )
+
+    let prev_x: f32 = x0
+    let prev_y: f32 = y_mid - myblood.ecg_sample(phase) * amp
+    for i in 1..=segs {
+        let frac: f32 = i.to_f32() / segs.to_f32()
+        let cur_x: f32 = x0 + frac * w
+        let sample: f32 = myblood.ecg_sample(phase + frac * 1.85)
+        let cur_y: f32 = y_mid - sample * amp
+
+        // Intensity peaks near the trailing sweep edge
+        let glow: f32 = 0.25 + 0.75 * frac
+        c.line(
+            ui.canvas.Pt.new(prev_x, prev_y),
+            ui.canvas.Pt.new(cur_x, cur_y),
+            ui.canvas.StrokeStyle {
+                width: 2.2 + 1.4 * frac
+                ink: ui.Color.with_alpha(t.primary_bright, glow)
+                caps: 1u32
+            },
+        )
+        prev_x = cur_x
+        prev_y = cur_y
+    }
+
+    // Traveling glowing pulse dot at the right sweep tip
+    let tip_s: f32 = myblood.ecg_sample(phase + 1.85)
+    let tip_pt = ui.canvas.Pt.new(x0 + w, y_mid - tip_s * amp)
+    c.arc(
+        tip_pt,
+        5.0,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle {
+            width: 2.8
+            ink: t.highlight
+            caps: 1u32
+            drift: .Breathe { period_ns: 650_000_000u64, low: 0.35 }
+        },
+    )
+}
+
+/// Render falling blood droplets and arterial splashes from a `BloodPool` onto a canvas.
+/// Caps emitted strokes to keep total canvas draws well under `CTX_STROKES` (256).
+pub fn draw_blood_drops(mut c: ui.canvas.Ctx, pool: myblood.BloodPool, t: myblood.Theme, max_draw: u64) {
+    let drawn: u64 = 0u64
+    let cap: u64 = if max_draw > 110u64 { 110u64 } else { max_draw }
+    for d in pool.drops {
+        if drawn >= cap { return }
+        if d.active {
+            let life_frac: f32 = myblood.clamp_f32(d.life / (if d.max_life > 0.01 { d.max_life } else { 1.0 }), 0.0, 1.0)
+            let base_col = if d.is_splash { t.primary_bright } else { t.primary }
+            let ink = ui.Color.with_alpha(base_col, 0.25 + 0.72 * life_frac)
+            let tail_y: f32 = if d.is_splash { d.y - d.vy * 0.032 } else { d.y - d.tail }
+            let tail_x: f32 = if d.is_splash { d.x - d.vx * 0.032 } else { d.x - d.vx * 0.02 }
+
+            c.line(
+                ui.canvas.Pt.new(tail_x, tail_y),
+                ui.canvas.Pt.new(d.x, d.y),
+                ui.canvas.StrokeStyle {
+                    width: d.radius * 1.45
+                    ink
+                    caps: 1u32
+                },
+            )
+            drawn += 1u64
+        }
+    }
+}

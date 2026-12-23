@@ -1,0 +1,87 @@
+namespace myblood
+
+/// Desktop window configuration modeled after mygo.run.
+pub struct WindowConfig {
+    title: str = "MyBlood App"
+    width: f32 = 1040.0
+    height: f32 = 680.0
+    min_w: f32 = 640.0
+    min_h: f32 = 420.0
+    frameless: bool = false
+    resizable: bool = true
+    theme_mode: myblood.PaletteMode = .Crimson
+}
+
+/// Optional system tray descriptor for MyBlood desktop apps.
+pub struct TrayConfig {
+    enabled: bool = false
+    tooltip: str = "MyBlood"
+    show_badge: bool = true
+}
+
+/// Native menu entry descriptor for desktop chrome.
+pub struct MenuItem {
+    id: str
+    label: str
+    shortcut: str = ""
+}
+
+/// Fluent builder for configuring and launching a MyBlood desktop app.
+pub struct AppBuilder {
+    config: myblood.WindowConfig = myblood.WindowConfig {}
+    tray: myblood.TrayConfig = myblood.TrayConfig {}
+}
+
+pub fn AppBuilder.new(title: str) -> myblood.AppBuilder {
+    myblood.AppBuilder {
+        config: myblood.WindowConfig { title: title.clone() }
+        tray: myblood.TrayConfig {}
+    }
+}
+
+pub fn AppBuilder.size(move b: myblood.AppBuilder, width: f32, height: f32) -> myblood.AppBuilder {
+    let cfg = myblood.WindowConfig { width, height, ..b.config }
+    myblood.AppBuilder { config: cfg, ..b }
+}
+
+pub fn AppBuilder.min_size(move b: myblood.AppBuilder, min_w: f32, min_h: f32) -> myblood.AppBuilder {
+    let cfg = myblood.WindowConfig { min_w, min_h, ..b.config }
+    myblood.AppBuilder { config: cfg, ..b }
+}
+
+pub fn AppBuilder.frameless(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
+    let cfg = myblood.WindowConfig { frameless: flag, ..b.config }
+    myblood.AppBuilder { config: cfg, ..b }
+}
+
+pub fn AppBuilder.theme(move b: myblood.AppBuilder, mode: myblood.PaletteMode) -> myblood.AppBuilder {
+    let cfg = myblood.WindowConfig { theme_mode: mode, ..b.config }
+    myblood.AppBuilder { config: cfg, ..b }
+}
+
+pub fn AppBuilder.with_tray(move b: myblood.AppBuilder, tooltip: str) -> myblood.AppBuilder {
+    myblood.AppBuilder {
+        tray: myblood.TrayConfig { enabled: true, tooltip: tooltip.clone(), show_badge: true }
+        ..b
+    }
+}
+
+/// Launch a MyBlood native desktop window powered by Blood's `ui.app.run`.
+pub fn run<S, Msg: std.Clone + std.Storable>(
+    config: myblood.WindowConfig,
+    move state: S,
+    draw: |S, mut ui.View<Msg>| -> (),
+    on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
+) -> u8 needs { ui.WindowHost } {
+    ui.app.run(config.title, config.width, config.height, move state, draw, on)
+}
+
+/// Launch from a configured `AppBuilder`.
+pub fn AppBuilder.run<S, Msg: std.Clone + std.Storable>(
+    move b: myblood.AppBuilder,
+    move state: S,
+    draw: |S, mut ui.View<Msg>| -> (),
+    on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
+) -> u8 needs { ui.WindowHost } {
+    myblood.run(b.config, move state, draw, on)
+}

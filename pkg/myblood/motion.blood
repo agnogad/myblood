@@ -1,0 +1,251 @@
+namespace myblood
+
+pub const PI: f32 = 3.1415927
+pub const TAU: f32 = 6.2831853
+
+/// Clamp `v` into `[lo, hi]`.
+pub fn clamp_f32(v: f32, lo: f32, hi: f32) -> f32 {
+    if v < lo {
+        lo
+    } else if v > hi {
+        hi
+    } else {
+        v
+    }
+}
+
+/// Linear interpolation between `a` and `b` at factor `t`.
+pub fn lerp_f32(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+/// Wrap angle `x` into `[-PI, PI]`.
+priv fn wrap_pi(x: f32) -> f32 {
+    let k: f32 = (x / myblood.TAU + 0.5).floor()
+    let y: f32 = x - k * myblood.TAU
+    if y > myblood.PI {
+        y - myblood.TAU
+    } else if y < -myblood.PI {
+        y + myblood.TAU
+    } else {
+        y
+    }
+}
+
+/// Fast deterministic sine approximation (smooth and allocation-free).
+pub fn sin_approx(rad: f32) -> f32 {
+    let x: f32 = wrap_pi(rad)
+    let b: f32 = 4.0 / myblood.PI
+    let c: f32 = -4.0 / (myblood.PI * myblood.PI)
+    let y: f32 = b * x + c * x * x.abs()
+    let p: f32 = 0.225
+    p * (y * y.abs() - y) + y
+}
+
+/// Fast deterministic cosine approximation.
+pub fn cos_approx(rad: f32) -> f32 {
+    myblood.sin_approx(rad + myblood.PI * 0.5)
+}
+
+/// Cubic ease-out curve in `[0, 1]`.
+pub fn ease_out_cubic(t: f32) -> f32 {
+    let u: f32 = myblood.clamp_f32(t, 0.0, 1.0)
+    let inv: f32 = 1.0 - u
+    1.0 - inv * inv * inv
+}
+
+/// Gaussian bell helper used to shape ECG heartbeat waves.
+priv fn ecg_bump(phase: f32, center: f32, width: f32, amp: f32) -> f32 {
+    let d: f32 = (phase - center) / width
+    if d.abs() > 3.5 {
+        return 0.0
+    }
+    let e: f32 = 1.0 / (1.0 + d * d * 1.45 + d * d * d * d * 0.35)
+    amp * e
+}
+
+/// Sample a realistic P-Q-R-S-T cardiac ECG waveform at normalized `phase` in `[0, 1)`.
+/// Returns a value roughly in `[-0.38, 1.0]`.
+pub fn ecg_sample(phase: f32) -> f32 {
+    let p: f32 = phase - phase.floor()
+    let wave_p: f32 = ecg_bump(p, 0.16, 0.036, 0.16)
+    let wave_q: f32 = ecg_bump(p, 0.27, 0.014, -0.18)
+    let wave_r: f32 = ecg_bump(p, 0.30, 0.015, 1.00)
+    let wave_s: f32 = ecg_bump(p, 0.335, 0.016, -0.34)
+    let wave_t: f32 = ecg_bump(p, 0.52, 0.055, 0.26)
+    wave_p + wave_q + wave_r + wave_s + wave_t
+}
+
+/// Damped spring for smooth UI motion and pulsing meters.
+@derive(Copy)
+pub struct Spring {
+    value: f32 = 0.0
+    velocity: f32 = 0.0
+    stiffness: f32 = 180.0
+    damping: f32 = 18.0
+}
+
+pub fn Spring.new(initial: f32, stiffness: f32, damping: f32) -> myblood.Spring {
+    myblood.Spring { value: initial, velocity: 0.0, stiffness, damping }
+}
+
+pub fn Spring.step(mut s: myblood.Spring, target: f32, dt: f32) {
+    let clamped_dt: f32 = myblood.clamp_f32(dt, 0.0, 0.05)
+    let force: f32 = (target - s.value) * s.stiffness
+    let drag: f32 = s.velocity * s.damping
+    s.velocity = s.velocity + (force - drag) * clamped_dt
+    s.value = s.value + s.velocity * clamped_dt
+}
+
+/// A single falling blood droplet or radial arterial splash particle.
+@derive(Copy)
+pub struct BloodDrop {
+    x: f32 = 0.0
+    y: f32 = 0.0
+    vx: f32 = 0.0
+    vy: f32 = 0.0
+    radius: f32 = 3.0
+    tail: f32 = 12.0
+    life: f32 = 1.0
+    max_life: f32 = 1.0
+    active: bool = false
+    is_splash: bool = false
+}
+
+/// Deterministic xorshift64 PRNG so particle motion needs zero OS effects.
+@derive(Copy)
+pub struct Rng {
+    state: u64 = 0xC0FFEEB100D5EEDu64
+}
+
+pub fn Rng.next_u64(mut r: myblood.Rng) -> u64 {
+    let x: u64 = r.state
+    if x == 0u64 { x = 0x9E3779B97F4A7C15u64 }
+    let a: u64 = x ^ (x << 13u64)
+    let b: u64 = a ^ (a >> 7u64)
+    let c: u64 = b ^ (b << 17u64)
+    r.state = c
+    c
+}
+
+pub fn Rng.next_f32(mut r: myblood.Rng) -> f32 {
+    let v: u64 = r.next_u64() & 0xFFFFFFu64
+    v.to_f32() / 16777216.0
+}
+
+/// Fixed-capacity particle pool for falling blood droplets and arterial splashes.
+pub struct BloodPool {
+    drops: Vec<myblood.BloodDrop>
+    rng: myblood.Rng
+    total_splats: u64 = 0u64
+    spawn_accum: f32 = 0.0
+}
+
+pub fn BloodPool.new(capacity: u64) -> myblood.BloodPool {
+    let drops: Vec<myblood.BloodDrop> = Vec.with_capacity(capacity)
+    for _ in 0..capacity {
+        drops.push(myblood.BloodDrop {})
+    }
+    myblood.BloodPool {
+        drops
+        rng: myblood.Rng {}
+        total_splats: 0u64
+        spawn_accum: 0.0
+    }
+}
+
+/// Count currently alive droplets/splashes.
+pub fn BloodPool.active_count(p: myblood.BloodPool) -> u64 {
+    let count: u64 = 0u64
+    for d in p.drops {
+        if d.active {
+            count += 1u64
+        }
+    }
+    count
+}
+
+/// Spawn a single falling droplet along the top edge.
+pub fn BloodPool.spawn_drip(mut p: myblood.BloodPool, width: f32) {
+    for d in mut p.drops {
+        if !d.active {
+            let rx: f32 = p.rng.next_f32()
+            let rr: f32 = p.rng.next_f32()
+            let rv: f32 = p.rng.next_f32()
+            d.x = 12.0 + rx * (if width > 24.0 { width - 24.0 } else { 100.0 })
+            d.y = 8.0 + rr * 20.0
+            d.vx = (p.rng.next_f32() - 0.5) * 14.0
+            d.vy = 28.0 + rv * 75.0
+            d.radius = 2.0 + rr * 4.2
+            d.tail = 8.0 + rv * 26.0
+            d.life = 2.4 + rv * 2.6
+            d.max_life = d.life
+            d.active = true
+            d.is_splash = false
+            return
+        }
+    }
+}
+
+/// Trigger an explosive arterial blood splatter burst around `(cx, cy)`.
+pub fn BloodPool.emit_splat(mut p: myblood.BloodPool, cx: f32, cy: f32, count: u64) {
+    p.total_splats += 1u64
+    let spawned: u64 = 0u64
+    for d in mut p.drops {
+        if spawned >= count { return }
+        if !d.active {
+            let ang: f32 = p.rng.next_f32() * myblood.TAU
+            let spd: f32 = 85.0 + p.rng.next_f32() * 290.0
+            let rr: f32 = p.rng.next_f32()
+            d.x = cx
+            d.y = cy
+            d.vx = myblood.cos_approx(ang) * spd
+            d.vy = myblood.sin_approx(ang) * spd - 95.0
+            d.radius = 1.6 + rr * 4.4
+            d.tail = 6.0 + rr * 18.0
+            d.life = 0.65 + p.rng.next_f32() * 1.15
+            d.max_life = d.life
+            d.active = true
+            d.is_splash = true
+            spawned += 1u64
+        }
+    }
+}
+
+/// Seed the canvas with an initial curtain of falling droplets.
+pub fn BloodPool.seed_curtain(mut p: myblood.BloodPool, width: f32, height: f32, count: u64) {
+    for i in 0..count {
+        p.spawn_drip(width)
+        if i < p.drops.len() {
+            p.drops[i].y = p.rng.next_f32() * height
+        }
+    }
+}
+
+/// Advance all droplets and splashes by `dt` seconds.
+/// `viscosity` in `[0.2, 2.0]` slows gravity and adds damping like thick blood.
+pub fn BloodPool.step(mut p: myblood.BloodPool, dt: f32, width: f32, height: f32, gravity: f32, viscosity: f32, drip_rate: f32) {
+    let h: f32 = myblood.clamp_f32(dt, 0.0, 0.05)
+    let visc: f32 = myblood.clamp_f32(viscosity, 0.2, 2.5)
+    let eff_g: f32 = gravity / (0.65 + visc * 0.55)
+    let drag: f32 = myblood.clamp_f32(1.0 - (0.35 * visc) * h, 0.75, 0.998)
+
+    p.spawn_accum = p.spawn_accum + h * myblood.clamp_f32(drip_rate, 0.0, 60.0)
+    while p.spawn_accum >= 1.0 {
+        p.spawn_drip(width)
+        p.spawn_accum = p.spawn_accum - 1.0
+    }
+
+    for d in mut p.drops {
+        if d.active {
+            d.vy = d.vy + eff_g * h
+            d.vx = d.vx * drag
+            d.x = d.x + d.vx * h
+            d.y = d.y + d.vy * h
+            d.life = d.life - h
+            if d.y > height + 24.0 || d.x < -24.0 || d.x > width + 24.0 || d.life <= 0.0 {
+                d.active = false
+            }
+        }
+    }
+}

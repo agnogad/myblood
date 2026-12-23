@@ -1,0 +1,301 @@
+namespace demo_app
+
+pub const PI: f32 = 3.1415927
+pub const TAU: f32 = 6.2831853
+pub const WIDTH: u64 = 78u64
+pub const HEIGHT: u64 = 18u64
+
+fn clamp_f32(v: f32, lo: f32, hi: f32) -> f32 {
+    if v < lo { lo } else if v > hi { hi } else { v }
+}
+
+fn wrap_pi(x: f32) -> f32 {
+    let k: f32 = (x / demo_app.TAU + 0.5).floor()
+    let y: f32 = x - k * demo_app.TAU
+    if y > demo_app.PI { y - demo_app.TAU } else if y < -demo_app.PI { y + demo_app.TAU } else { y }
+}
+
+fn sin_approx(rad: f32) -> f32 {
+    let x: f32 = wrap_pi(rad)
+    let b: f32 = 4.0 / demo_app.PI
+    let c: f32 = -4.0 / (demo_app.PI * demo_app.PI)
+    let y: f32 = b * x + c * x * x.abs()
+    0.225 * (y * y.abs() - y) + y
+}
+
+fn cos_approx(rad: f32) -> f32 {
+    sin_approx(rad + demo_app.PI * 0.5)
+}
+
+fn ecg_bump(phase: f32, center: f32, width: f32, amp: f32) -> f32 {
+    let d: f32 = (phase - center) / width
+    if d.abs() > 3.5 { return 0.0 }
+    amp / (1.0 + d * d * 1.45 + d * d * d * d * 0.35)
+}
+
+fn ecg_sample(phase: f32) -> f32 {
+    let p: f32 = phase - phase.floor()
+    ecg_bump(p, 0.16, 0.036, 0.16)
+        + ecg_bump(p, 0.27, 0.014, -0.18)
+        + ecg_bump(p, 0.30, 0.015, 1.00)
+        + ecg_bump(p, 0.335, 0.016, -0.34)
+        + ecg_bump(p, 0.52, 0.055, 0.26)
+}
+
+@derive(Copy)
+struct Drop {
+    x: f32 = 0.0
+    y: f32 = 0.0
+    vx: f32 = 0.0
+    vy: f32 = 0.0
+    life: f32 = 0.0
+    active: bool = false
+    splash: bool = false
+}
+
+@derive(Copy)
+struct Rng {
+    state: u64 = 0xC0FFEEB100D5EEDu64
+}
+
+fn Rng.next_u64(mut r: demo_app.Rng) -> u64 {
+    let x: u64 = r.state
+    if x == 0u64 { x = 0x9E3779B97F4A7C15u64 }
+    let a: u64 = x ^ (x << 13u64)
+    let b: u64 = a ^ (a >> 7u64)
+    let c: u64 = b ^ (b << 17u64)
+    r.state = c
+    c
+}
+
+fn Rng.next_f32(mut r: demo_app.Rng) -> f32 {
+    (r.next_u64() & 0xFFFFFFu64).to_f32() / 16777216.0
+}
+
+struct Pool {
+    drops: Vec<demo_app.Drop>
+    rng: demo_app.Rng
+    splats: u64 = 0u64
+    accum: f32 = 0.0
+}
+
+fn Pool.new(cap: u64) -> demo_app.Pool {
+    let drops: Vec<demo_app.Drop> = Vec.with_capacity(cap)
+    for _ in 0..cap { drops.push(demo_app.Drop {}) }
+    demo_app.Pool { drops, rng: demo_app.Rng {}, splats: 0u64, accum: 0.0 }
+}
+
+fn Pool.active(p: demo_app.Pool) -> u64 {
+    let n: u64 = 0u64
+    for d in p.drops {
+        if d.active { n += 1u64 }
+    }
+    n
+}
+
+fn Pool.spawn_drip(mut p: demo_app.Pool, w: f32) {
+    for d in mut p.drops {
+        if !d.active {
+            d.x = 1.0 + p.rng.next_f32() * (w - 2.0)
+            d.y = 0.5 + p.rng.next_f32() * 1.5
+            d.vx = (p.rng.next_f32() - 0.5) * 1.2
+            d.vy = 5.0 + p.rng.next_f32() * 9.0
+            d.life = 1.8 + p.rng.next_f32() * 2.0
+            d.active = true
+            d.splash = false
+            return
+        }
+    }
+}
+
+fn Pool.emit_splat(mut p: demo_app.Pool, cx: f32, cy: f32, count: u64) {
+    p.splats += 1u64
+    let spawned: u64 = 0u64
+    for d in mut p.drops {
+        if spawned >= count { return }
+        if !d.active {
+            let ang: f32 = p.rng.next_f32() * demo_app.TAU
+            let spd: f32 = 12.0 + p.rng.next_f32() * 26.0
+            d.x = cx
+            d.y = cy
+            d.vx = cos_approx(ang) * spd * 1.4
+            d.vy = sin_approx(ang) * spd * 0.65 - 6.0
+            d.life = 0.55 + p.rng.next_f32() * 0.9
+            d.active = true
+            d.splash = true
+            spawned += 1u64
+        }
+    }
+}
+
+fn Pool.step(mut p: demo_app.Pool, dt: f32, w: f32, h: f32, drip_rate: f32) {
+    p.accum = p.accum + dt * drip_rate
+    while p.accum >= 1.0 {
+        p.spawn_drip(w)
+        p.accum = p.accum - 1.0
+    }
+    for d in mut p.drops {
+        if d.active {
+            d.vy = d.vy + 18.0 * dt
+            d.x = d.x + d.vx * dt
+            d.y = d.y + d.vy * dt
+            d.life = d.life - dt
+            if d.y > h || d.x < 0.0 || d.x >= w || d.life <= 0.0 {
+                d.active = false
+            }
+        }
+    }
+}
+
+fn render_frame(pool: demo_app.Pool, t_sec: f32, phase: f32, bpm: f32, frame: u64) -> str {
+    let w: u64 = demo_app.WIDTH
+    let h: u64 = demo_app.HEIGHT
+    let total: u64 = w * h
+    // Cell kinds: 0=empty, 1=curtain, 2=drop, 3=splash, 4=ecg, 5=ecg_tip, 6=grid
+    let grid: Vec<u8> = Vec.with_capacity(total)
+    for _ in 0..total { grid.push(0u8) }
+
+    // Layer 0: subtle ECG baseline
+    let mid_y: u64 = 11u64
+    for x in 0..w {
+        grid[mid_y * w + x] = 6u8
+    }
+
+    // Layer 1: dripping blood curtain along top edge
+    for x in 0..w {
+        let wave: f32 = sin_approx(t_sec * (1.6 + (x % 5u64).to_f32() * 0.28) + x.to_f32() * 0.43)
+        let base: u64 = 1u64 + ((x * 7u64 + x / 3u64) % 4u64)
+        let len: u64 = base + ((wave * 0.5 + 0.5) * 3.0).to_u64()
+        let max_y: u64 = if len < h { len } else { h }
+        for y in 0..max_y {
+            grid[y * w + x] = 1u8
+        }
+    }
+
+    // Layer 2: falling blood droplets & arterial splash bursts
+    for d in pool.drops {
+        if d.active && d.x >= 0.0 && d.y >= 0.0 {
+            let ix: u64 = d.x.to_u64()
+            let iy: u64 = d.y.to_u64()
+            if ix < w && iy < h {
+                grid[iy * w + ix] = if d.splash { 3u8 } else { 2u8 }
+            }
+            if !d.splash && iy >= 1u64 {
+                let ty: u64 = iy - 1u64
+                if ix < w && ty < h && grid[ty * w + ix] == 0u8 {
+                    grid[ty * w + ix] = 2u8
+                }
+            }
+        }
+    }
+
+    // Layer 3: glowing P-Q-R-S-T ECG heartbeat wave
+    for x in 0..w {
+        let frac: f32 = x.to_f32() / w.to_f32()
+        let s: f32 = ecg_sample(phase + frac * 1.9)
+        let fy: f32 = clamp_f32(mid_y.to_f32() - s * 6.5, 1.0, (h - 2u64).to_f32())
+        let iy: u64 = fy.to_u64()
+        grid[iy * w + x] = if x >= w - 2u64 { 5u8 } else { 4u8 }
+    }
+
+    let out: str = "\x1b[H"
+    let bpm_i: u64 = bpm.to_u64()
+    let active: u64 = pool.active()
+    let splats: u64 = pool.splats
+
+    // Top banner
+    out.push("\x1b[48;2;18;6;10m\x1b[38;2;255;36;66m  ● MYBLOOD v0.1.0 \x1b[38;2;246;236;238m  Crimson Pulse Monitor  \x1b[38;2;184;145;153m(Pure Blood Native Binary)         \x1b[0m\n")
+    out.push("\x1b[38;2;158;25;45m  ╔")
+    for _ in 0..w { out.push("═") }
+    out.push("╗\x1b[0m\n")
+
+    for y in 0..h {
+        out.push("\x1b[38;2;158;25;45m  ║\x1b[0m\x1b[48;2;11;5;7m")
+        for x in 0..w {
+            let cell: u8 = grid[y * w + x]
+            if cell == 0u8 {
+                out.push(" ")
+            } else if cell == 1u8 {
+                if (x + y) % 3u64 == 0u64 {
+                    out.push("\x1b[38;2;200;16;46m█")
+                } else {
+                    out.push("\x1b[38;2;138;10;32m▓")
+                }
+            } else if cell == 2u8 {
+                out.push("\x1b[38;2;220;24;54m│")
+            } else if cell == 3u8 {
+                out.push("\x1b[38;2;255;56;82m●")
+            } else if cell == 4u8 {
+                out.push("\x1b[38;2;255;42;71m━")
+            } else if cell == 5u8 {
+                out.push("\x1b[38;2;255;210;218m◉")
+            } else {
+                out.push("\x1b[38;2;68;20;32m·")
+            }
+        }
+        out.push("\x1b[0m\x1b[38;2;158;25;45m║\x1b[0m\n")
+    }
+
+    out.push("\x1b[38;2;158;25;45m  ╚")
+    for _ in 0..w { out.push("═") }
+    out.push("╝\x1b[0m\n")
+
+    // KPI footer bar
+    out.push("\x1b[48;2;22;9;14m  ")
+    out.push("\x1b[38;2;184;145;153mBPM \x1b[38;2;255;36;66m$bpm_i   ")
+    out.push("\x1b[38;2;184;145;153mACTIVE DROPS \x1b[38;2;246;236;238m$active   ")
+    out.push("\x1b[38;2;184;145;153mSPLAT BURSTS \x1b[38;2;255;51;75m$splats   ")
+    out.push("\x1b[38;2;184;145;153mFRAME \x1b[38;2;255;180;191m$frame   ")
+    out.push("\x1b[38;2;122;87;94mCtrl+C to quit      \x1b[0m\n")
+    out.push("\x1b[38;2;184;145;153m  Live demo · Blood Lang pure native binary · Landing: http://127.0.0.1:8080/ \x1b[0m\n")
+    out
+}
+
+pub fn main() -> u8 {
+    let pool = Pool.new(110u64)
+    for _ in 0..22 {
+        pool.spawn_drip(demo_app.WIDTH.to_f32())
+    }
+    pool.emit_splat(demo_app.WIDTH.to_f32() * 0.5, 8.0, 20u64)
+
+    let t_sec: f32 = 0.0
+    let phase: f32 = 0.0
+    let bpm: f32 = 82.0
+    let dt: f32 = 0.055
+
+    provide { std.sys.Host } {
+        try {
+            std.sys.Stdio.write_out("\x1b[2J\x1b[?25l")?
+        } catch {
+            std.sys.IoError { .. } => ()
+        }
+        for frame in 0..100000u64 {
+            t_sec = t_sec + dt
+            phase = phase + (bpm / 60.0) * dt
+            if phase >= 100.0 { phase = phase - 100.0 }
+
+            // Auto-trigger dramatic arterial bursts periodically!
+            if frame % 45u64 == 0u64 {
+                let cx: f32 = 16.0 + ((frame * 19u64) % 46u64).to_f32()
+                let cy: f32 = 5.0 + ((frame * 7u64) % 8u64).to_f32()
+                pool.emit_splat(cx, cy, 22u64)
+                bpm = 74.0 + ((frame / 45u64) % 5u64).to_f32() * 14.0
+            }
+
+            pool.step(dt, demo_app.WIDTH.to_f32(), demo_app.HEIGHT.to_f32(), 11.0)
+            let frame_str = render_frame(pool, t_sec, phase, bpm, frame)
+            try {
+                std.sys.Stdio.write_out(frame_str)?
+            } catch {
+                std.sys.IoError { .. } => break
+            }
+            std.time.sleep(std.time.millis(55i64))
+        }
+        try {
+            std.sys.Stdio.write_out("\x1b[?25h\x1b[0m")?
+        } catch {
+            std.sys.IoError { .. } => ()
+        }
+    }
+    0u8
+}
