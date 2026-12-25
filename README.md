@@ -185,6 +185,30 @@ nix-shell --run "./bin/demo-gui-app"
 
 ## Workspace Demos
 
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/studio-hero.jpg" alt="MyBlood Studio showcase" width="100%" /><br />
+      <strong>MyBlood Studio</strong> (<code>examples/studio/</code>) — Flagship <code>ds_*</code> app
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/demo-music.jpg" alt="PulseWave showcase" width="100%" /><br />
+      <strong>PulseWave</strong> (<code>examples/music/</code>) — Material 3 music player
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/demo-gallery.jpg" alt="M3 Gallery showcase" width="100%" /><br />
+      <strong>M3 Gallery</strong> (<code>examples/gallery/</code>) — Kitchen sink &amp; TS IPC preview
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/demo-pulse.jpg" alt="Crimson Pulse showcase" width="100%" /><br />
+      <strong>Crimson Pulse</strong> (<code>examples/pulse/</code>) — Live ECG &amp; particle monitor
+    </td>
+  </tr>
+</table>
+<p align="center"><em>Visual concept mockups representing the four GUI example apps in <code>examples/</code>.</em></p>
+
 | Directory | App | Highlights |
 |---|---|---|
 | [`examples/studio/`](examples/studio/) | **MyBlood Studio** *(Flagship)* | 100% `ds_*` app with live style switching (`Ctrl+T`), dark/light toggle (`Ctrl+L`), `Ctrl+K` command palette, `Ctrl+D` dialog, `Ctrl+1/2/3` navigation, dot-grid aurora charts, progress ring, slider, timeline, table, and toasts. |
