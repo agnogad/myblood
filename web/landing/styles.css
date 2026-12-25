@@ -67,8 +67,44 @@ code, pre {
 }
 
 .container {
-  width: min(1120px, calc(100% - 40px));
+  width: 100%;
+  max-width: 1120px;
+  padding-inline: 20px;
   margin: 0 auto;
+}
+
+main,
+.section,
+.hero,
+.hero-grid,
+.examples-list,
+.example-item,
+.hero-copy,
+.hero-media,
+.wide-media,
+.example-copy,
+.sandbox,
+.sandbox-controls,
+.style-tabs,
+.code-tabs,
+.preview-stage,
+.preview-card,
+.code-panel,
+.code-toolbar,
+.verify-block {
+  min-width: 0;
+  max-width: 100%;
+}
+
+h1, h2, h3, p, td, figcaption {
+  overflow-wrap: break-word;
+}
+
+p code,
+td code,
+figcaption code,
+.example-copy code {
+  overflow-wrap: anywhere;
 }
 
 /* Header */
@@ -232,6 +268,9 @@ code, pre {
 }
 
 .cmd-line code {
+  display: block;
+  width: 100%;
+  max-width: 100%;
   font-size: 13px;
   color: var(--text);
   overflow-x: auto;
@@ -725,6 +764,7 @@ figcaption code {
 /* Examples alternating editorial layout */
 .examples-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 56px;
 }
 
@@ -787,6 +827,9 @@ figcaption code {
 
 .code-panel pre,
 .verify-block pre {
+  display: block;
+  width: 100%;
+  max-width: 100%;
   margin: 0;
   padding: 20px;
   overflow-x: auto;
@@ -882,7 +925,7 @@ figcaption code {
 @media (max-width: 900px) {
   .hero-grid,
   .example-item {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .example-item-reverse img,
@@ -902,11 +945,13 @@ figcaption code {
 
 @media (max-width: 680px) {
   .container {
-    width: calc(100% - 32px);
+    width: 100%;
+    padding-inline: 16px;
   }
 
   .header-inner {
     height: 60px;
+    gap: 12px;
   }
 
   .menu-toggle {
@@ -1009,6 +1054,9 @@ figcaption code {
 
   .style-tabs,
   .code-tabs {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -1030,10 +1078,13 @@ figcaption code {
   }
 
   .preview-stage {
+    display: block;
     padding: 20px 14px;
   }
 
   .preview-card {
+    width: 100%;
+    margin: 0 auto;
     padding: 18px;
   }
 
