@@ -1,0 +1,66 @@
+namespace myblood
+
+/// Swap two elements inside `list` when both indices are in bounds. Returns `true` if swapped.
+pub fn swap_items<T: std.Clone>(mut list: Vec<T>, a: u64, b: u64) -> bool {
+    let n: u64 = list.len()
+    if a >= n || b >= n { return false }
+    if a == b { return true }
+    let tmp = list[a].clone()
+    list[a] = list[b].clone()
+    list[b] = tmp
+    true
+}
+
+/// Move an element from `from_idx` to `to_idx` preserving relative order of neighbors.
+pub fn move_item<T: std.Clone>(mut list: Vec<T>, from_idx: u64, to_idx: u64) -> bool {
+    let n: u64 = list.len()
+    if from_idx >= n || to_idx >= n { return false }
+    if from_idx == to_idx { return true }
+    let item = list[from_idx].clone()
+    if from_idx < to_idx {
+        let i: u64 = from_idx
+        while i < to_idx {
+            list[i] = list[i + 1u64].clone()
+            i += 1u64
+        }
+    } else {
+        let i: u64 = from_idx
+        while i > to_idx {
+            list[i] = list[i - 1u64].clone()
+            i -= 1u64
+        }
+    }
+    list[to_idx] = item
+    true
+}
+
+/// Reverse the elements of `list` in place.
+pub fn reverse_items<T: std.Clone>(mut list: Vec<T>) {
+    let n: u64 = list.len()
+    if n <= 1u64 { return }
+    let lo: u64 = 0u64
+    let hi: u64 = n - 1u64
+    while lo < hi {
+        let _ = myblood.swap_items(mut list, lo, hi)
+        lo += 1u64
+        hi -= 1u64
+    }
+}
+
+/// Rotate `list` left by `steps` positions (wrapping modulo `len`).
+pub fn rotate_left<T: std.Clone>(mut list: Vec<T>, steps: u64) {
+    let n: u64 = list.len()
+    if n <= 1u64 { return }
+    let k: u64 = steps % n
+    if k == 0u64 { return }
+    let tmp: Vec<T> = Vec.with_capacity(n)
+    for i in k..n {
+        tmp.push(list[i].clone())
+    }
+    for i in 0..k {
+        tmp.push(list[i].clone())
+    }
+    for i in 0..n {
+        list[i] = tmp[i].clone()
+    }
+}

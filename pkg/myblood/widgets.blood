@@ -185,6 +185,7 @@ pub fn pulse_bar<Msg>(mut v: ui.View<Msg>, key: str, ratio: f32, accent: ui.Colo
 /// Draw glossy animated blood drips hanging from the top edge of a canvas.
 /// Uses bounded stroke/triangle count to stay well inside `ui.canvas.Ctx` limits.
 pub fn draw_blood_curtain(mut c: ui.canvas.Ctx, w: f32, t_sec: f32, t: myblood.Theme, count: u64) {
+    if w <= 0.0 { return }
     let n: u64 = if count > 18u64 { 18u64 } else { count }
     let top_col = ui.Color.with_alpha(t.primary_dark, 0.95)
     let drip_col = t.primary
@@ -249,8 +250,8 @@ pub fn draw_ecg_wave(
     phase: f32,
     t: myblood.Theme,
 ) {
+    if w <= 0.0 { return }
     let segs: u64 = 52u64
-    let dx: f32 = w / segs.to_f32()
 
     // Subtle baseline grid line
     c.line(

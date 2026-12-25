@@ -1,0 +1,64 @@
+namespace myblood
+
+/// Return `true` when `b` separates words for fuzzy boundary scoring.
+pub fn is_word_sep(b: u8) -> bool {
+    myblood.is_ascii_ws(b)
+        || b == 95u8  // '_'
+        || b == 45u8  // '-'
+        || b == 46u8  // '.'
+        || b == 47u8  // '/'
+        || b == 58u8  // ':'
+}
+
+/// Case-insensitive ASCII subsequence match (`"cds"` matches `"Cycle Design Style"`).
+pub fn fuzzy_match(query: str, candidate: str) -> bool {
+    let q_bytes: Vec<u8> = std.bytes.of_str(myblood.ascii_lower(query))
+    if q_bytes.len() == 0u64 { return true }
+    let c_bytes: Vec<u8> = std.bytes.of_str(myblood.ascii_lower(candidate))
+    let qi: u64 = 0u64
+    for b in c_bytes {
+        if b == q_bytes[qi] {
+            qi += 1u64
+            if qi >= q_bytes.len() { return true }
+        }
+    }
+    false
+}
+
+/// Score a fuzzy subsequence match (`0` when unmatched).
+/// Rewards exact matches, prefixes, word boundaries, and consecutive character runs.
+pub fn fuzzy_score(query: str, candidate: str) -> u64 {
+    let q_low: str = myblood.ascii_lower(query)
+    let c_low: str = myblood.ascii_lower(candidate)
+    let q_bytes: Vec<u8> = std.bytes.of_str(q_low)
+    let c_bytes: Vec<u8> = std.bytes.of_str(c_low)
+    if q_bytes.len() == 0u64 { return 1u64 }
+    if q_bytes.len() > c_bytes.len() { return 0u64 }
+
+    let score: u64 = 0u64
+    let qi: u64 = 0u64
+    let streak: u64 = 0u64
+    for ci in 0..c_bytes.len() {
+        if qi >= q_bytes.len() { break }
+        if c_bytes[ci] == q_bytes[qi] {
+            score += 4u64
+            if streak > 0u64 {
+                score += 8u64
+            }
+            if ci == 0u64 || myblood.is_word_sep(c_bytes[ci - 1u64]) {
+                score += 12u64
+            }
+            streak += 1u64
+            qi += 1u64
+        } else {
+            streak = 0u64
+        }
+    }
+    if qi < q_bytes.len() { return 0u64 }
+    if c_low == q_low {
+        score += 100u64
+    } else if c_low.starts_with(q_low) {
+        score += 40u64
+    }
+    score
+}

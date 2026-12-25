@@ -1,0 +1,61 @@
+namespace myblood
+
+/// Serializable custom theme file so users/plugins can skin MyBlood apps via JSON.
+@derive(std.Json, Eq)
+pub struct ThemePresetJson {
+    name: str = "Custom"
+    is_dark: bool = true
+    bg_hex: u32 = 0x101218u32
+    surface_hex: u32 = 0x181C26u32
+    elevated_hex: u32 = 0x222836u32
+    border_hex: u32 = 0x323A4Eu32
+    accent_hex: u32 = 0x7CC4FFu32
+    on_accent_hex: u32 = 0x062138u32
+    text_hex: u32 = 0xF3F6FCu32
+    muted_hex: u32 = 0xA9B6CCu32
+    radius_pt: u64 = 12u64
+    border_w_x10: u64 = 10u64
+    pill_buttons: bool = true
+}
+
+pub fn encode_theme_json(tp: myblood.ThemePresetJson) -> str {
+    std.json.encode(tp)
+}
+
+pub fn decode_theme_json(raw: str) -> myblood.ThemePresetJson fails { std.json.Bad } {
+    std.json.decode(raw)?
+}
+
+/// Decode a `ThemePresetJson` safely, falling back to default custom tokens on malformed JSON.
+pub fn decode_theme_json_or_default(raw: str) -> myblood.ThemePresetJson {
+    let parsed: myblood.ThemePresetJson = try {
+        std.json.decode(raw)?
+    } catch {
+        std.json.Bad { .. } => myblood.ThemePresetJson {}
+    }
+    parsed
+}
+
+/// Convert a JSON-loaded `ThemePresetJson` into live `DesignTokens` with safe geometry bounds.
+pub fn ThemePresetJson.to_tokens(tp: myblood.ThemePresetJson) -> myblood.DesignTokens {
+    let r_u: u64 = if tp.radius_pt > 64u64 { 64u64 } else { tp.radius_pt }
+    let bw_u: u64 = if tp.border_w_x10 > 60u64 { 60u64 } else { tp.border_w_x10 }
+    let r: f32 = r_u.to_f32()
+    myblood.DesignTokens {
+        style: if bw_u >= 20u64 { .Brutalist } else if tp.pill_buttons { .Glass } else { .Fluent }
+        is_dark: tp.is_dark
+        bg: ui.Color.from_rgb(tp.bg_hex, 1.0)
+        surface: ui.Color.from_rgb(tp.surface_hex, 1.0)
+        surface_elevated: ui.Color.from_rgb(tp.elevated_hex, 1.0)
+        border: ui.Color.from_rgb(tp.border_hex, 1.0)
+        border_w: bw_u.to_f32() / 10.0
+        radius_sm: if r > 4.0 { r * 0.5 } else { r }
+        radius_md: r
+        radius_lg: r * 1.35
+        pill_buttons: tp.pill_buttons
+        accent: ui.Color.from_rgb(tp.accent_hex, 1.0)
+        on_accent: ui.Color.from_rgb(tp.on_accent_hex, 1.0)
+        text: ui.Color.from_rgb(tp.text_hex, 1.0)
+        text_muted: ui.Color.from_rgb(tp.muted_hex, 1.0)
+    }
+}

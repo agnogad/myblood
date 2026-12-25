@@ -1,0 +1,66 @@
+namespace myblood
+
+/// Serializable desktop application preferences (window bounds, theme, volume, last route).
+/// Gives MyBlood apps persistent JSON settings in one line, inspired by desktop shells like mygo.run.
+@derive(std.Json, Eq)
+pub struct AppPrefs {
+    theme_id: str = "crimson_dark"
+    win_w: u64 = 1180u64
+    win_h: u64 = 760u64
+    volume_pct: u64 = 72u64
+    last_route: str = "home"
+    sidebar_open: bool = true
+    reduced_motion: bool = false
+}
+
+/// Encode `AppPrefs` into a JSON string.
+pub fn encode_prefs(p: myblood.AppPrefs) -> str {
+    std.json.encode(p)
+}
+
+/// Clamp persisted preferences into safe desktop bounds and normalize unknown theme IDs.
+pub fn AppPrefs.sanitized(p: myblood.AppPrefs) -> myblood.AppPrefs {
+    myblood.AppPrefs {
+        theme_id: myblood.preset_to_id(myblood.preset_from_id(p.theme_id))
+        win_w: if p.win_w < 320u64 { 320u64 } else { p.win_w }
+        win_h: if p.win_h < 240u64 { 240u64 } else { p.win_h }
+        volume_pct: if p.volume_pct > 100u64 { 100u64 } else { p.volume_pct }
+        last_route: if myblood.is_blank(p.last_route) { "home" } else { p.last_route.clone() }
+        sidebar_open: p.sidebar_open
+        reduced_motion: p.reduced_motion
+    }
+}
+
+/// Decode `AppPrefs` from JSON, returning sanitized defaults when input is malformed or out of bounds.
+pub fn decode_prefs(raw: str) -> myblood.AppPrefs {
+    let parsed: myblood.AppPrefs = try {
+        std.json.decode(raw)?
+    } catch {
+        std.json.Bad { .. } => myblood.AppPrefs {}
+    }
+    parsed.sanitized()
+}
+
+/// Resolve an `M3Preset` from its persisted string ID (case-insensitive ASCII).
+pub fn preset_from_id(id: str) -> myblood.M3Preset {
+    let low = myblood.ascii_lower(myblood.trim_ascii(id))
+    if low == "venous_dark" || low == "venous" {
+        .VenousDark
+    } else if low == "plasma_dark" || low == "plasma" {
+        .PlasmaDark
+    } else if low == "rose_light" || low == "rose" {
+        .RoseLight
+    } else {
+        .CrimsonDark
+    }
+}
+
+/// Return the stable persisted string ID for an `M3Preset`.
+pub fn preset_to_id(preset: myblood.M3Preset) -> str {
+    match preset {
+        .CrimsonDark => "crimson_dark"
+        .VenousDark => "venous_dark"
+        .PlasmaDark => "plasma_dark"
+        .RoseLight => "rose_light"
+    }
+}

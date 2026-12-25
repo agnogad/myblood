@@ -1,0 +1,77 @@
+namespace myblood
+
+/// Supported rendering targets so a MyBlood app can target Native Desktop or Web/WebGPU.
+@derive(Copy, Eq, Show)
+pub enum RenderBackend {
+    NativeWgpu
+    WebGpu
+    WebCanvas
+    Headless
+}
+
+pub fn RenderBackend.label(b: myblood.RenderBackend) -> str {
+    match b {
+        .NativeWgpu => "Native wgpu (Vulkan/Metal/D3D12)"
+        .WebGpu => "WebGPU (Browser WGSL)"
+        .WebCanvas => "Web Canvas 2D (Fallback)"
+        .Headless => "Headless (VM/CI)"
+    }
+}
+
+pub fn RenderBackend.is_web(b: myblood.RenderBackend) -> bool {
+    b == .WebGpu || b == .WebCanvas
+}
+
+pub fn RenderBackend.supports_shaders(b: myblood.RenderBackend) -> bool {
+    b == .NativeWgpu || b == .WebGpu
+}
+
+/// Stable string ID for a `RenderBackend` (for CLI flags or config files).
+pub fn RenderBackend.to_id(b: myblood.RenderBackend) -> str {
+    match b {
+        .NativeWgpu => "native_wgpu"
+        .WebGpu => "webgpu"
+        .WebCanvas => "web_canvas"
+        .Headless => "headless"
+    }
+}
+
+/// Resolve a `RenderBackend` from its persisted string ID, defaulting to `.NativeWgpu`.
+pub fn RenderBackend.from_id(id: str) -> myblood.RenderBackend {
+    let low = myblood.ascii_lower(myblood.trim_ascii(id))
+    if low == "webgpu" {
+        .WebGpu
+    } else if low == "web_canvas" || low == "canvas" {
+        .WebCanvas
+    } else if low == "headless" || low == "vm" {
+        .Headless
+    } else {
+        .NativeWgpu
+    }
+}
+
+/// Cross-target surface configuration for Native and Web/WebGPU apps.
+pub struct TargetConfig {
+    backend: myblood.RenderBackend = .NativeWgpu
+    title: str = "MyBlood App"
+    width: u64 = 1120u64
+    height: u64 = 720u64
+    canvas_id: str = "myblood-canvas"
+    vsync: bool = true
+}
+
+pub fn TargetConfig.native(title: str) -> myblood.TargetConfig {
+    myblood.TargetConfig { backend: .NativeWgpu, title: title.clone() }
+}
+
+pub fn TargetConfig.webgpu(title: str, canvas_id: str) -> myblood.TargetConfig {
+    myblood.TargetConfig { backend: .WebGpu, title: title.clone(), canvas_id: canvas_id.clone() }
+}
+
+pub fn TargetConfig.canvas(title: str, canvas_id: str) -> myblood.TargetConfig {
+    myblood.TargetConfig { backend: .WebCanvas, title: title.clone(), canvas_id: canvas_id.clone() }
+}
+
+pub fn TargetConfig.headless(title: str) -> myblood.TargetConfig {
+    myblood.TargetConfig { backend: .Headless, title: title.clone(), vsync: false }
+}

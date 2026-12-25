@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# oxy-create-style project scaffolder for MyBlood apps.
+# Usage:
+#   ./scripts/new-app.sh [--ds] <pkg_name> [display_title]
+
+USE_DS=0
+if [[ "${1:-}" == "--ds" ]]; then
+  USE_DS=1
+  shift
+fi
+
+if [[ $# -lt 1 ]]; then
+  echo "usage: $0 [--ds] <pkg_name> [display_title]" >&2
+  exit 2
+fi
+
+NAME="$1"
+if [[ ! "$NAME" =~ ^[a-z][a-z0-9_]*$ ]]; then
+  echo "error: package name must match ^[a-z][a-z0-9_]*$: $NAME" >&2
+  exit 2
+fi
+TITLE="${2:-$NAME}"
+TITLE_ESC="${TITLE//\\/\\\\}"
+TITLE_ESC="${TITLE_ESC//\"/\\\"}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+APP_DIR="$ROOT/$NAME"
+
+if [[ -e "$APP_DIR" ]]; then
+  echo "error: target directory already exists: $APP_DIR" >&2
+  exit 1
+fi
+
+mkdir -p "$APP_DIR"
+
+cat > "$APP_DIR/package.blood" <<EOF
+Package {
+    name: "$NAME"
+    version: "0.1.0"
+    entry: "$NAME.main"
+    deps: [
+        Dep { name: "myblood", source: .Path { path: "../pkg/myblood" } }
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+    ]
+}
+EOF
+
+if [[ "$USE_DS" -eq 1 ]]; then
+cat > "$APP_DIR/main.blood" <<EOF
+namespace $NAME
+
+@derive(Copy, Eq)
+pub enum Msg { CycleStyle Toggle }
+
+pub struct State { ds: myblood.DesignStyle = .Glass, active: bool = true }
+
+fn draw(s: $NAME.State, mut v: ui.View<$NAME.Msg>) {
+    let dt = myblood.DesignTokens.for_style(s.ds)
+    let root_s = v.style(myblood.ds_root_style(dt))
+    let card_s = v.style(myblood.ds_card_style(dt))
+    v.col("root", ui.Box { style: root_s, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        v.col("card", ui.Box { style: card_s, w: .Fixed { pt: 380.0 }, h: .Hug, gap: 12.0 }) { mut v =>
+            myblood.ds_switch(mut v, "sw", "$TITLE_ESC", s.active, dt, .Toggle)
+            myblood.ds_button(mut v, "st", s.ds.label(), true, dt, .CycleStyle)
+        }
+    }
+}
+
+fn on(mut s: $NAME.State, move msg: $NAME.Msg, mut _cmds: ui.Cmds<$NAME.Msg>) {
+    match move msg { .CycleStyle => s.ds = s.ds.next(), .Toggle => s.active = !s.active }
+}
+
+pub fn main() -> u8 {
+    let app = myblood.AppBuilder.new("$TITLE_ESC").size(960.0, 620.0)
+    provide { ui.WindowHost } { app.run($NAME.State {}, draw, on) }
+}
+EOF
+else
+cat > "$APP_DIR/main.blood" <<EOF
+namespace $NAME
+
+@derive(Copy, Eq)
+pub enum Msg { Toggle }
+
+pub struct State { active: bool = true }
+
+fn draw(s: $NAME.State, mut v: ui.View<$NAME.Msg>) {
+    let m3 = myblood.M3Scheme.crimson_dark()
+    let root_s = v.style(myblood.m3_root_style(m3))
+    let card_s = v.style(myblood.m3_card_elevated_style(m3))
+    v.col("root", ui.Box { style: root_s, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        v.col("card", ui.Box { style: card_s, w: .Fixed { pt: 380.0 }, h: .Hug, gap: 12.0 }) { mut v =>
+            myblood.m3_switch(mut v, "sw", "$TITLE_ESC", s.active, m3, .Toggle)
+            myblood.m3_fab(mut v, "btn", "Action", m3, .Toggle)
+        }
+    }
+}
+
+fn on(mut s: $NAME.State, move msg: $NAME.Msg, mut _cmds: ui.Cmds<$NAME.Msg>) {
+    match move msg { .Toggle => s.active = !s.active }
+}
+
+pub fn main() -> u8 {
+    let app = myblood.AppBuilder.new("$TITLE_ESC").size(960.0, 620.0)
+    provide { ui.WindowHost } { app.run($NAME.State {}, draw, on) }
+}
+EOF
+fi
+
+echo "ok: scaffolded $APP_DIR"
+echo "next: add \"$NAME\" to workspace.blood and run: blood check"

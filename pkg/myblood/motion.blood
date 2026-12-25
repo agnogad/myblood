@@ -86,7 +86,9 @@ pub struct Spring {
 }
 
 pub fn Spring.new(initial: f32, stiffness: f32, damping: f32) -> myblood.Spring {
-    myblood.Spring { value: initial, velocity: 0.0, stiffness, damping }
+    let k: f32 = if stiffness < 0.0 { 0.0 } else { stiffness }
+    let d: f32 = if damping < 0.0 { 0.0 } else { damping }
+    myblood.Spring { value: initial, velocity: 0.0, stiffness: k, damping: d }
 }
 
 pub fn Spring.step(mut s: myblood.Spring, target: f32, dt: f32) {
@@ -133,6 +135,20 @@ pub fn Rng.next_f32(mut r: myblood.Rng) -> f32 {
     v.to_f32() / 16777216.0
 }
 
+/// Generate a deterministic unsigned integer in `[lo, hi]` (returns `lo` when `lo >= hi`).
+pub fn Rng.range_u64(mut r: myblood.Rng, lo: u64, hi: u64) -> u64 {
+    if lo >= hi { return lo }
+    if lo == 0u64 && hi == 18446744073709551615u64 { return r.next_u64() }
+    let span: u64 = (hi - lo) + 1u64
+    lo + (r.next_u64() % span)
+}
+
+/// Generate a deterministic float in `[lo, hi)` (returns `lo` when `lo >= hi`).
+pub fn Rng.range_f32(mut r: myblood.Rng, lo: f32, hi: f32) -> f32 {
+    if lo >= hi { return lo }
+    lo + r.next_f32() * (hi - lo)
+}
+
 /// Fixed-capacity particle pool for falling blood droplets and arterial splashes.
 pub struct BloodPool {
     drops: Vec<myblood.BloodDrop>
@@ -163,6 +179,15 @@ pub fn BloodPool.active_count(p: myblood.BloodPool) -> u64 {
         }
     }
     count
+}
+
+/// Deactivate all particles and reset counters without reallocating the pool.
+pub fn BloodPool.clear(mut p: myblood.BloodPool) {
+    for d in mut p.drops {
+        d.active = false
+    }
+    p.total_splats = 0u64
+    p.spawn_accum = 0.0
 }
 
 /// Spawn a single falling droplet along the top edge.

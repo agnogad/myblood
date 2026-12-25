@@ -1,9 +1,9 @@
 namespace myblood
 
 /// Current MyBlood framework version.
-pub const VERSION: str = "0.1.0"
+pub const VERSION: str = "2.2.0"
 
 /// Human-readable framework banner.
 pub fn info() -> str {
-    "MyBlood v${myblood.VERSION} — Pure Blood-Lang UI Framework"
+    "MyBlood v${myblood.VERSION} — Pure Blood-Lang Multi-Design-System Native & WebGPU UI Framework"
 }

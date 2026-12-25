@@ -1,0 +1,174 @@
+namespace myblood
+
+/// Result returned by form field validators.
+pub struct ValidationResult {
+    ok: bool
+    error: str = ""
+}
+
+pub fn ValidationResult.pass() -> myblood.ValidationResult {
+    myblood.ValidationResult { ok: true, error: "" }
+}
+
+pub fn ValidationResult.fail(msg: str) -> myblood.ValidationResult {
+    myblood.ValidationResult { ok: false, error: msg.clone() }
+}
+
+/// Return `true` when `b` is an ASCII whitespace byte (`space`, `\t`, `\n`, `\r`).
+pub fn is_ascii_ws(b: u8) -> bool {
+    b == 32u8 || b == 9u8 || b == 10u8 || b == 13u8
+}
+
+/// Ensure a string field contains at least one non-whitespace byte.
+pub fn validate_required(label: str, value: str) -> myblood.ValidationResult {
+    if myblood.is_blank(value) {
+        myblood.ValidationResult.fail("${label} is required")
+    } else {
+        myblood.ValidationResult.pass()
+    }
+}
+
+/// Ensure a string meets a minimum byte/char length.
+pub fn validate_min_len(label: str, value: str, min_len: u64) -> myblood.ValidationResult {
+    if value.len() < min_len {
+        myblood.ValidationResult.fail("${label} must be at least $min_len chars")
+    } else {
+        myblood.ValidationResult.pass()
+    }
+}
+
+/// Ensure a string does not exceed a maximum byte/char length.
+pub fn validate_max_len(label: str, value: str, max_len: u64) -> myblood.ValidationResult {
+    if value.len() > max_len {
+        myblood.ValidationResult.fail("${label} must be at most $max_len chars")
+    } else {
+        myblood.ValidationResult.pass()
+    }
+}
+
+/// Ensure two input values match (e.g., password confirmation fields).
+pub fn validate_matches(label: str, a: str, b: str) -> myblood.ValidationResult {
+    if a == b {
+        myblood.ValidationResult.pass()
+    } else {
+        myblood.ValidationResult.fail("${label} values do not match")
+    }
+}
+
+/// Return `true` when every validation result in `results` passed.
+pub fn all_valid(results: Vec<myblood.ValidationResult>) -> bool {
+    for r in results {
+        if !r.ok { return false }
+    }
+    true
+}
+
+/// Return the error message from the first failing validation result, if any.
+pub fn first_error(results: Vec<myblood.ValidationResult>) -> Option<str> {
+    for r in results {
+        if !r.ok { return .Some(r.error.clone()) }
+    }
+    .None
+}
+
+/// Practical email format validator (non-empty local, single `@`, valid dot-separated domain).
+pub fn validate_email(value: str) -> myblood.ValidationResult {
+    let raw: Vec<u8> = std.bytes.of_str(value)
+    let n: u64 = raw.len()
+    if n < 5u64 {
+        return myblood.ValidationResult.fail("Enter a valid email address")
+    }
+    let at_count: u64 = 0u64
+    let at_pos: u64 = 0u64
+    let has_dot_after: bool = false
+    let prev_dot: bool = false
+    for i in 0..n {
+        let b: u8 = raw[i]
+        if is_ascii_ws(b) {
+            return myblood.ValidationResult.fail("Email cannot contain spaces")
+        }
+        if b == 64u8 {
+            if i == 0u64 || prev_dot {
+                return myblood.ValidationResult.fail("Enter a valid email address")
+            }
+            at_count += 1u64
+            at_pos = i
+            prev_dot = false
+        } else if b == 46u8 {
+            if i == 0u64 || prev_dot {
+                return myblood.ValidationResult.fail("Enter a valid email address")
+            }
+            if at_count == 1u64 {
+                if i == at_pos + 1u64 || i + 1u64 == n {
+                    return myblood.ValidationResult.fail("Enter a valid email address")
+                }
+                has_dot_after = true
+            }
+            prev_dot = true
+        } else {
+            prev_dot = false
+        }
+    }
+    if at_count == 1u64 && at_pos > 0u64 && has_dot_after {
+        myblood.ValidationResult.pass()
+    } else {
+        myblood.ValidationResult.fail("Enter a valid email address")
+    }
+}
+
+/// Ensure a floating-point number stays inside `[lo, hi]`.
+pub fn validate_range_f32(label: str, value: f32, lo: f32, hi: f32) -> myblood.ValidationResult {
+    if value < lo || value > hi {
+        myblood.ValidationResult.fail("${label} is out of range")
+    } else {
+        myblood.ValidationResult.pass()
+    }
+}
+
+/// Ensure an unsigned integer stays inside `[lo, hi]`.
+pub fn validate_range_u64(label: str, value: u64, lo: u64, hi: u64) -> myblood.ValidationResult {
+    if value < lo || value > hi {
+        myblood.ValidationResult.fail("${label} must be between $lo and $hi")
+    } else {
+        myblood.ValidationResult.pass()
+    }
+}
+
+/// Ensure a password meets a minimum strength score in `[0, 4]` using `password_strength_score`.
+pub fn validate_password(label: str, value: str, min_score: u64) -> myblood.ValidationResult {
+    let target: u64 = if min_score > 4u64 { 4u64 } else { min_score }
+    let score: u64 = myblood.password_strength_score(value)
+    if score < target {
+        myblood.ValidationResult.fail("${label} is ${myblood.password_strength_label(score)} (min score $target/4)")
+    } else {
+        myblood.ValidationResult.pass()
+    }
+}
+
+/// Render an inline Material 3 validation error hint when `!res.ok`.
+pub fn m3_field_error<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    res: myblood.ValidationResult,
+    s: myblood.M3Scheme,
+) {
+    if res.ok { return }
+    let err_s = v.style(ui.Style { color: .Some(s.error), font: myblood.font_mono(11.0) })
+    v.text(key, res.error, err_s)
+}
+
+/// Render a crisp inspector / property-sheet key-value row.
+pub fn m3_labeled_value<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    value: str,
+    s: myblood.M3Scheme,
+) {
+    let lbl_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_body(12.0) })
+    let val_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_mono(12.0) })
+    v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+        v.text("${key}_l", label, lbl_s)
+        v.text("${key}_v", value, val_s)
+    }
+}

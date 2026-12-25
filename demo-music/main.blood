@@ -1,0 +1,913 @@
+namespace demo_music
+
+@derive(Copy, Eq)
+pub enum NavPage {
+    Home
+    Library
+    Playlists
+    Queue
+    Settings
+}
+
+@derive(Copy, Eq)
+pub enum GenreFilter {
+    All
+    Liked
+    Synth
+    Ambient
+    Acoustic
+}
+
+@derive(Copy, Eq)
+pub enum RepeatMode {
+    Off
+    All
+    One
+}
+
+@derive(Eq)
+pub enum Msg {
+    Tick
+    SetPage { page: demo_music.NavPage }
+    NavBack
+    NavForward
+    SetFilter { filter: demo_music.GenreFilter }
+    SetSearch { query: str }
+    ClearSearch
+    CyclePreset
+    TogglePlay
+    PrevTrack
+    NextTrack
+    PlayIndex { index: u64 }
+    ToggleLike { index: u64 }
+    MoveUp { index: u64 }
+    MoveDown { index: u64 }
+    ToggleShuffle
+    CycleRepeat
+    SeekBack
+    SeekForward
+    VolDown
+    VolUp
+    ToggleMute
+    LoadPlaylist { id: u64 }
+    AskResetQueue
+    CancelResetQueue
+    ResetQueue
+    ToggleHighQuality
+    ToggleAutoPlay
+    SetQuality { tier: u64 }
+    DismissToast
+}
+
+pub struct Track {
+    title: str
+    artist: str
+    album: str
+    genre: str
+    duration_sec: u64
+    bpm: u64
+    seed: u64
+    liked: bool = false
+}
+
+pub struct Playlist {
+    id: u64
+    name: str
+    subtitle: str
+    count_label: str
+    filter: demo_music.GenreFilter
+    seed: u64
+}
+
+pub struct MusicState {
+    tracks: Vec<demo_music.Track>
+    playlists: Vec<demo_music.Playlist>
+    router: myblood.Router<demo_music.NavPage>
+    toasts: myblood.ToastQueue
+    filter: demo_music.GenreFilter = .All
+    search: str = ""
+    preset: myblood.M3Preset = .CrimsonDark
+    current: u64 = 0u64
+    playing: bool = true
+    shuffle: bool = false
+    repeat: demo_music.RepeatMode = .All
+    elapsed_sec: f32 = 42.0
+    volume: f32 = 0.72
+    muted: bool = false
+    high_quality: bool = true
+    auto_play: bool = true
+    audio_tier: u64 = 1u64
+    confirm_reset: bool = false
+    t_sec: f32 = 0.0
+    started: bool = false
+}
+
+fn seed_tracks() -> Vec<demo_music.Track> {
+    let list: Vec<demo_music.Track> = Vec.with_capacity(10u64)
+    list.push(demo_music.Track {
+        title: "Crimson Horizon"
+        artist: "Ayla Demir"
+        album: "Arterial Signals"
+        genre: "Synth"
+        duration_sec: 228u64
+        bpm: 118u64
+        seed: 0u64
+        liked: true
+    })
+    list.push(demo_music.Track {
+        title: "Midnight Pulse"
+        artist: "Kaan Erdem"
+        album: "Nocturne Tape"
+        genre: "Synth"
+        duration_sec: 196u64
+        bpm: 124u64
+        seed: 1u64
+        liked: true
+    })
+    list.push(demo_music.Track {
+        title: "Glass Rain"
+        artist: "Ece Yilmaz"
+        album: "Still Water"
+        genre: "Ambient"
+        duration_sec: 264u64
+        bpm: 76u64
+        seed: 2u64
+        liked: false
+    })
+    list.push(demo_music.Track {
+        title: "Velvet Echo"
+        artist: "Mert Kaya"
+        album: "Warm Rooms"
+        genre: "Acoustic"
+        duration_sec: 212u64
+        bpm: 92u64
+        seed: 3u64
+        liked: true
+    })
+    list.push(demo_music.Track {
+        title: "Ruby Voltage"
+        artist: "Selin Ak"
+        album: "Analog Hearts"
+        genre: "Synth"
+        duration_sec: 185u64
+        bpm: 132u64
+        seed: 4u64
+        liked: false
+    })
+    list.push(demo_music.Track {
+        title: "Quiet Orbit"
+        artist: "Deniz Oz"
+        album: "Slow Drift"
+        genre: "Ambient"
+        duration_sec: 288u64
+        bpm: 68u64
+        seed: 5u64
+        liked: true
+    })
+    list.push(demo_music.Track {
+        title: "Cedar & Strings"
+        artist: "Lale Sari"
+        album: "Morning Light"
+        genre: "Acoustic"
+        duration_sec: 204u64
+        bpm: 88u64
+        seed: 6u64
+        liked: false
+    })
+    list.push(demo_music.Track {
+        title: "Garnet Skyline"
+        artist: "Emre Tan"
+        album: "Afterglow"
+        genre: "Synth"
+        duration_sec: 219u64
+        bpm: 112u64
+        seed: 7u64
+        liked: true
+    })
+    list.push(demo_music.Track {
+        title: "Soft Harbor"
+        artist: "Zeynep Koc"
+        album: "Coastal Notes"
+        genre: "Ambient"
+        duration_sec: 251u64
+        bpm: 72u64
+        seed: 8u64
+        liked: false
+    })
+    list
+}
+
+fn seed_playlists() -> Vec<demo_music.Playlist> {
+    let list: Vec<demo_music.Playlist> = Vec.with_capacity(4u64)
+    list.push(demo_music.Playlist {
+        id: 0u64
+        name: "Late Night Pulse"
+        subtitle: "Warm synthwave & glowing basslines"
+        count_label: "4 tracks · Synth"
+        filter: .Synth
+        seed: 0u64
+    })
+    list.push(demo_music.Playlist {
+        id: 1u64
+        name: "Deep Focus"
+        subtitle: "Floating textures for coding sessions"
+        count_label: "3 tracks · Ambient"
+        filter: .Ambient
+        seed: 2u64
+    })
+    list.push(demo_music.Playlist {
+        id: 2u64
+        name: "Acoustic Warmth"
+        subtitle: "Intimate strings and soft percussion"
+        count_label: "2 tracks · Acoustic"
+        filter: .Acoustic
+        seed: 3u64
+    })
+    list.push(demo_music.Playlist {
+        id: 3u64
+        name: "Liked Favorites"
+        subtitle: "Your most replayed saved songs"
+        count_label: "Saved Collection"
+        filter: .Liked
+        seed: 1u64
+    })
+    list
+}
+
+fn MusicState.new() -> demo_music.MusicState {
+    demo_music.MusicState {
+        tracks: seed_tracks()
+        playlists: seed_playlists()
+        router: myblood.Router.new(.Home)
+        toasts: myblood.ToastQueue.new()
+    }
+}
+
+fn show_toast(mut s: demo_music.MusicState, msg: str) {
+    s.toasts.info(msg)
+}
+
+fn total_duration_sec(tracks: Vec<demo_music.Track>) -> u64 {
+    let sum: u64 = 0u64
+    for t in tracks {
+        sum += t.duration_sec
+    }
+    sum
+}
+
+fn liked_count(tracks: Vec<demo_music.Track>) -> u64 {
+    let count: u64 = 0u64
+    for t in tracks {
+        if t.liked { count += 1u64 }
+    }
+    count
+}
+
+fn matches_track(track: demo_music.Track, filter: demo_music.GenreFilter, query: str) -> bool {
+    let filter_ok: bool = match filter {
+        .All => true
+        .Liked => track.liked
+        .Synth => track.genre == "Synth"
+        .Ambient => track.genre == "Ambient"
+        .Acoustic => track.genre == "Acoustic"
+    }
+    if !filter_ok { return false }
+    if query.len() == 0u64 { return true }
+    let q = myblood.ascii_lower(query)
+    myblood.ascii_lower(track.title).contains(q)
+        || myblood.ascii_lower(track.artist).contains(q)
+        || myblood.ascii_lower(track.album).contains(q)
+        || myblood.ascii_lower(track.genre).contains(q)
+}
+
+fn repeat_label(mode: demo_music.RepeatMode) -> str {
+    match mode {
+        .Off => "Rpt Off"
+        .All => "Rpt All"
+        .One => "Rpt 1"
+    }
+}
+
+fn filter_label(filter: demo_music.GenreFilter) -> str {
+    match filter {
+        .All => "All"
+        .Liked => "Liked"
+        .Synth => "Synth"
+        .Ambient => "Ambient"
+        .Acoustic => "Acoustic"
+    }
+}
+
+fn draw_track_row(
+    mut v: ui.View<demo_music.Msg>,
+    ix: u64,
+    total_len: u64,
+    track: demo_music.Track,
+    is_current: bool,
+    show_reorder: bool,
+    m3: myblood.M3Scheme,
+) {
+    let row_bg = if is_current { m3.primary_container } else { m3.surface_container }
+    let row_hover = if is_current { m3.primary_container } else { m3.surface_container_high }
+    let row_border = if is_current { m3.primary } else { ui.Color.clear() }
+    let row_s = v.style(ui.Style {
+        bg: .Some(row_bg)
+        hover_bg: .Some(row_hover)
+        border: .Some(row_border)
+        border_w: if is_current { 1.0 } else { 0.0 }
+        radius: m3.shape_md
+        pad: ui.Insets { left: 10.0, top: 7.0, right: 10.0, bottom: 7.0 }
+    })
+    let title_col = if is_current { m3.on_primary_container } else { m3.on_surface }
+    let sub_col = if is_current { m3.on_primary_container } else { m3.on_surface_variant }
+    let title_s = v.style(ui.Style { color: .Some(title_col), font: myblood.font_heading(13.0) })
+    let sub_s = v.style(ui.Style { color: .Some(sub_col), font: myblood.font_body(11.0) })
+    let meta_s = v.style(ui.Style { color: .Some(sub_col), font: myblood.font_mono(11.0) })
+    let dur_txt = myblood.format_duration(track.duration_sec)
+    let like_glyph = if track.liked { "♥" } else { "♡" }
+    let play_glyph = if is_current { ">" } else { "${ix + 1u64}" }
+
+    v.row("trk_$ix", ui.Box { style: row_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+        v.row("trk_l_$ix", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
+            myblood.m3_icon_button(mut v, "trk_play_$ix", play_glyph, is_current, m3, .PlayIndex { index: ix })
+            v.col("trk_meta_$ix", ui.Box { w: .Fill, h: .Hug, gap: 1.0 }) { mut v =>
+                v.text("trk_title_$ix", track.title, title_s)
+                v.text("trk_sub_$ix", "${track.artist} · ${track.album}", sub_s)
+            }
+        }
+        v.row("trk_r_$ix", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+            myblood.m3_badge(mut v, "trk_gen_$ix", track.genre, m3)
+            v.text("trk_dur_$ix", dur_txt, meta_s)
+            if show_reorder {
+                if ix > 0u64 {
+                    myblood.m3_icon_button(mut v, "trk_up_$ix", "^", false, m3, .MoveUp { index: ix })
+                }
+                if ix + 1u64 < total_len {
+                    myblood.m3_icon_button(mut v, "trk_dn_$ix", "v", false, m3, .MoveDown { index: ix })
+                }
+            }
+            myblood.m3_icon_button(mut v, "trk_like_$ix", like_glyph, track.liked, m3, .ToggleLike { index: ix })
+        }
+    }
+}
+
+fn draw(s: demo_music.MusicState, mut v: ui.View<demo_music.Msg>) {
+    // Global keyboard shortcuts (media control)
+    let no_mod = ui.Mods {}
+    v.key(.Space, no_mod, .TogglePlay)
+    v.key(.Left, no_mod, .SeekBack)
+    v.key(.Right, no_mod, .SeekForward)
+    v.key(.Char { ch: 109u32 }, no_mod, .ToggleMute)
+    v.key(.Char { ch: 110u32 }, no_mod, .NextTrack)
+    v.key(.Char { ch: 112u32 }, no_mod, .PrevTrack)
+    v.key(.Char { ch: 116u32 }, ui.Mods { ctrl: true }, .CyclePreset)
+    v.key(.Escape, no_mod, .CancelResetQueue)
+
+    let m3 = myblood.M3Scheme.for_preset(s.preset)
+    let root_s = v.style(myblood.m3_root_style(m3))
+    let rail_s = v.style(myblood.m3_rail_style(m3))
+    let topbar_s = v.style(ui.Style {
+        bg: .Some(m3.surface_container_low)
+        border: .Some(ui.Color.with_alpha(m3.outline_variant, 0.35))
+        border_w: 1.0
+        radius: m3.shape_xl
+        pad: ui.Insets { left: 14.0, top: 8.0, right: 14.0, bottom: 8.0 }
+    })
+    let hero_s = v.style(myblood.m3_card_elevated_style(m3))
+    let card_s = v.style(myblood.m3_card_style(m3))
+    let outlined_s = v.style(myblood.m3_card_outlined_style(m3))
+    let dock_s = v.style(ui.Style {
+        bg: .Some(m3.surface_container_high)
+        border: .Some(ui.Color.with_alpha(m3.outline_variant, 0.55))
+        border_w: 1.0
+        radius: m3.shape_xl
+        pad: ui.Insets { left: 16.0, top: 10.0, right: 16.0, bottom: 10.0 }
+    })
+    let art_frame_s = v.style(ui.Style {
+        bg: .Some(m3.surface_container_lowest)
+        border: .Some(ui.Color.with_alpha(m3.outline_variant, 0.45))
+        border_w: 1.0
+        radius: m3.shape_lg
+        clip_children: true
+    })
+    let eq_frame_s = art_frame_s
+
+    let h1_s = v.style(ui.Style { color: .Some(m3.on_surface), font: myblood.font_display(23.0) })
+    let h2_s = v.style(ui.Style { color: .Some(m3.on_surface), font: myblood.font_heading(14.0) })
+    let body_s = v.style(ui.Style { color: .Some(m3.on_surface_variant), font: myblood.font_body(12.0) })
+    let mono_s = v.style(ui.Style { color: .Some(m3.on_surface_variant), font: myblood.font_mono(11.0) })
+    let accent_s = v.style(ui.Style { color: .Some(m3.primary), font: myblood.font_mono(11.0) })
+
+    let n_tracks: u64 = s.tracks.len()
+    let cur_ix: u64 = if s.current < n_tracks { s.current } else { 0u64 }
+    let cur = s.tracks[cur_ix].clone()
+    let dur_f: f32 = if cur.duration_sec > 0u64 { cur.duration_sec.to_f32() } else { 1.0 }
+    let progress: f32 = myblood.clamp_f32(s.elapsed_sec / dur_f, 0.0, 1.0)
+    let elapsed_txt = myblood.format_duration(s.elapsed_sec.to_u64())
+    let total_txt = myblood.format_duration(cur.duration_sec)
+    let vol_eff: f32 = if s.muted { 0.0 } else { s.volume }
+    let vol_lbl: str = myblood.format_percent(vol_eff)
+    let hq_base: f32 = if s.high_quality { 0.48 } else { 0.30 }
+    let hq_span: f32 = if s.high_quality { 0.52 } else { 0.40 }
+    let energy: f32 = myblood.clamp_f32(hq_base + vol_eff * hq_span, 0.25, 1.0)
+    let t_sec: f32 = s.t_sec
+    let is_playing: bool = s.playing
+    let cur_page = s.router.current()
+    let lib_total_dur = myblood.format_duration_hms(total_duration_sec(s.tracks.clone()))
+    let saved_n: u64 = liked_count(s.tracks.clone())
+
+    v.col("root", ui.Box { style: root_s, w: .Fill, h: .Fill, gap: 10.0, pad: ui.Insets { left: 12.0, top: 12.0, right: 12.0, bottom: 12.0 } }) { mut v =>
+        // Main upper layout: Left Navigation Rail + Right Workspace
+        v.row("shell", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+            // Left Material 3 Navigation Rail
+            v.col("rail", ui.Box { style: rail_s, w: .Fixed { pt: 184.0 }, h: .Fill, gap: 8.0, justify: .SpaceBetween }) { mut v =>
+                v.col("rail_top", ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                    v.row("brand", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 8.0, pad: ui.Insets { left: 8.0, top: 4.0, right: 8.0, bottom: 8.0 } }) { mut v =>
+                        myblood.m3_badge(mut v, "brand_dot", "M3", m3)
+                        v.text("brand_txt", "PulseWave", h2_s)
+                    }
+                    myblood.m3_divider(mut v, "rail_div", m3)
+                    myblood.m3_nav_item(mut v, "nav_home", "Home", cur_page == .Home, m3, .SetPage { page: .Home })
+                    myblood.m3_nav_item(mut v, "nav_lib", "Library", cur_page == .Library, m3, .SetPage { page: .Library })
+                    myblood.m3_nav_item(mut v, "nav_pls", "Playlists", cur_page == .Playlists, m3, .SetPage { page: .Playlists })
+                    myblood.m3_nav_item(mut v, "nav_que", "Queue", cur_page == .Queue, m3, .SetPage { page: .Queue })
+                    myblood.m3_nav_item(mut v, "nav_set", "Settings", cur_page == .Settings, m3, .SetPage { page: .Settings })
+                    v.row("nav_hist", ui.Box { w: .Fill, h: .Hug, gap: 4.0, justify: .SpaceBetween }) { mut v =>
+                        myblood.m3_button(mut v, "nh_b", "<", if s.router.can_back() { .FilledTonal } else { .Text }, m3, .NavBack)
+                        myblood.m3_button(mut v, "nh_f", ">", if s.router.can_forward() { .FilledTonal } else { .Text }, m3, .NavForward)
+                    }
+                }
+                v.col("rail_foot", ui.Box { style: outlined_s, w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                    v.text("rf_stats", "$n_tracks tracks · $saved_n liked", mono_s)
+                    v.text("rf_dur", "Total $lib_total_dur", mono_s)
+                    myblood.m3_divider(mut v, "rf_div", m3)
+                    v.text("rf_lbl", "THEME", mono_s)
+                    v.text("rf_val", s.preset.label(), accent_s)
+                    myblood.m3_button(mut v, "rf_btn", "Switch Theme", .FilledTonal, m3, .CyclePreset)
+                }
+            }
+
+            // Right Content Column
+            v.col("content", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+                // Top App Bar: Live Search + Filter Chips + Toast indicator
+                v.row("topbar", ui.Box { style: topbar_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+                    v.row("search_grp", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+                        myblood.m3_search_bar(mut v, "search", "Search tracks, artists...", s.search.clone(), 230.0, m3) { move q =>
+                            .SetSearch { query: q }
+                        }
+                        if s.search.len() > 0u64 {
+                            myblood.m3_icon_button(mut v, "search_clr", "x", false, m3, .ClearSearch)
+                        }
+                    }
+                    v.row("chips", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+                        myblood.m3_chip(mut v, "flt_all", "All", s.filter == .All, m3, .SetFilter { filter: .All })
+                        myblood.m3_chip(mut v, "flt_liked", "Liked", s.filter == .Liked, m3, .SetFilter { filter: .Liked })
+                        myblood.m3_chip(mut v, "flt_synth", "Synth", s.filter == .Synth, m3, .SetFilter { filter: .Synth })
+                        myblood.m3_chip(mut v, "flt_amb", "Ambient", s.filter == .Ambient, m3, .SetFilter { filter: .Ambient })
+                        myblood.m3_chip(mut v, "flt_aco", "Acoustic", s.filter == .Acoustic, m3, .SetFilter { filter: .Acoustic })
+                    }
+                }
+
+                // Routed Page Content
+                match cur_page {
+                    .Home => {
+                        v.scroll("home_scroll", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+                            // Hero Now Playing Card
+                            v.row("hero", ui.Box { style: hero_s, w: .Fill, h: .Hug, align: .Center, gap: 18.0 }) { mut v =>
+                                let hero_seed: u64 = cur.seed
+                                v.col("hero_art_wrap", ui.Box { style: art_frame_s, w: .Fixed { pt: 138.0 }, h: .Fixed { pt: 138.0 } }) { mut v =>
+                                    v.canvas("hero_art", ui.Size { w: 138.0, h: 138.0 }) { mut c, _time =>
+                                        myblood.draw_m3_artwork(mut c, 138.0, hero_seed, t_sec, is_playing, m3)
+                                    }
+                                }
+                                v.col("hero_info", ui.Box { w: .Fill, h: .Hug, gap: 7.0 }) { mut v =>
+                                    v.row("hero_tags", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                                        myblood.m3_badge(mut v, "hero_np", if is_playing { "NOW PLAYING" } else { "PAUSED" }, m3)
+                                        v.text("hero_bpm", "${cur.genre} · ${cur.bpm} BPM", mono_s)
+                                    }
+                                    v.text("hero_title", cur.title, h1_s)
+                                    v.text("hero_artist", "${cur.artist} — ${cur.album}", body_s)
+                                    v.canvas("hero_wave", ui.Size { w: 280.0, h: 28.0 }) { mut c, _time =>
+                                        myblood.draw_m3_progress_wave(mut c, 280.0, 28.0, progress, hero_seed, m3)
+                                    }
+                                    v.row("hero_actions", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                                        myblood.m3_fab(mut v, "hero_play", if is_playing { "Pause" } else { "Play" }, m3, .TogglePlay)
+                                        myblood.m3_button(
+                                            mut v,
+                                            "hero_like",
+                                            if cur.liked { "♥ Liked" } else { "♡ Like" },
+                                            .FilledTonal,
+                                            m3,
+                                            .ToggleLike { index: cur_ix },
+                                        )
+                                        myblood.m3_button(mut v, "hero_next", "Next", .Outlined, m3, .NextTrack)
+                                    }
+                                }
+                                // Live Material 3 Equalizer Canvas with Peak Caps
+                                v.col("hero_eq_wrap", ui.Box { style: eq_frame_s, w: .Fixed { pt: 256.0 }, h: .Fixed { pt: 132.0 } }) { mut v =>
+                                    v.canvas("hero_eq", ui.Size { w: 256.0, h: 132.0 }) { mut c, _time =>
+                                        myblood.draw_m3_equalizer(mut c, 256.0, 132.0, t_sec, is_playing, energy, m3)
+                                    }
+                                }
+                            }
+
+                            // Featured Mixes Shelf
+                            myblood.m3_section_header(mut v, "shelf_hdr", "Featured Mixes", "Curated for ${s.preset.label()}", m3)
+                            v.row("shelf", ui.Box { w: .Fill, h: .Hug, gap: 12.0 }) { mut v =>
+                                for i in 0..3u64 {
+                                    let p = s.playlists[i].clone()
+                                    let p_seed: u64 = p.seed
+                                    v.col("mix_$i", ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                                        v.row("mix_top_$i", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
+                                            v.col("mix_art_w_$i", ui.Box { style: art_frame_s, w: .Fixed { pt: 48.0 }, h: .Fixed { pt: 48.0 } }) { mut v =>
+                                                v.canvas("mix_art_$i", ui.Size { w: 48.0, h: 48.0 }) { mut c, _time =>
+                                                    myblood.draw_m3_artwork(mut c, 48.0, p_seed, t_sec, false, m3)
+                                                }
+                                            }
+                                            v.col("mix_meta_$i", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+                                                v.text("mix_name_$i", p.name, h2_s)
+                                                v.text("mix_cnt_$i", p.count_label, mono_s)
+                                            }
+                                        }
+                                        v.text("mix_sub_$i", p.subtitle, body_s)
+                                        myblood.m3_button(mut v, "mix_btn_$i", "Open Mix", .Text, m3, .LoadPlaylist { id: p.id })
+                                    }
+                                }
+                            }
+
+                            // Up Next Preview
+                            v.col("home_next_card", ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                                myblood.m3_section_header(mut v, "hn_hdr", "Up Next", "Space: Play · Left/Right: Seek · M: Mute", m3)
+                                myblood.m3_divider(mut v, "hn_div", m3)
+                                let preview_n: u64 = if n_tracks < 3u64 { n_tracks } else { 3u64 }
+                                for step in 1..=preview_n {
+                                    let idx: u64 = (cur_ix + step) % n_tracks
+                                    draw_track_row(mut v, idx, n_tracks, s.tracks[idx].clone(), false, false, m3)
+                                }
+                            }
+                        }
+                    }
+                    .Library => {
+                        v.col("page_lib", ui.Box { style: card_s, w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
+                            let q_label = if s.search.len() > 0u64 { "Filter: ${filter_label(s.filter)} · \"${s.search}\"" } else { "Filter: ${filter_label(s.filter)}" }
+                            myblood.m3_section_header(mut v, "lib_hdr", "Track Library", q_label, m3)
+                            myblood.m3_divider(mut v, "lib_div", m3)
+                            v.scroll("lib_scroll", ui.Box { w: .Fill, h: .Fill, gap: 5.0 }) { mut v =>
+                                let shown: u64 = 0u64
+                                for i in 0..n_tracks {
+                                    let trk = s.tracks[i].clone()
+                                    if matches_track(trk.clone(), s.filter, s.search.clone()) {
+                                        draw_track_row(mut v, i, n_tracks, trk, i == cur_ix, false, m3)
+                                        shown += 1u64
+                                    }
+                                }
+                                if shown == 0u64 {
+                                    myblood.m3_empty_state(
+                                        mut v,
+                                        "lib_empty",
+                                        "No matching tracks found",
+                                        "Try clearing your search or switching genre filter.",
+                                        "Clear Search",
+                                        m3,
+                                        .ClearSearch,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    .Playlists => {
+                        v.scroll("pls_scroll", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+                            myblood.m3_section_header(mut v, "pls_hdr", "Curated Playlists", "${s.playlists.len()} collections ready", m3)
+                            let pcount: u64 = s.playlists.len()
+                            for i in 0..pcount {
+                                let p = s.playlists[i].clone()
+                                let p_seed: u64 = p.seed
+                                v.row("pl_card_$i", ui.Box { style: hero_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 14.0 }) { mut v =>
+                                    v.row("pl_l_$i", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 14.0 }) { mut v =>
+                                        v.col("pl_art_w_$i", ui.Box { style: art_frame_s, w: .Fixed { pt: 64.0 }, h: .Fixed { pt: 64.0 } }) { mut v =>
+                                            v.canvas("pl_art_$i", ui.Size { w: 64.0, h: 64.0 }) { mut c, _time =>
+                                                myblood.draw_m3_artwork(mut c, 64.0, p_seed, t_sec, false, m3)
+                                            }
+                                        }
+                                        v.col("pl_info_$i", ui.Box { w: .Hug, h: .Hug, gap: 4.0 }) { mut v =>
+                                            v.text("pl_name_$i", p.name, h2_s)
+                                            v.text("pl_sub_$i", p.subtitle, body_s)
+                                            v.text("pl_cnt_$i", p.count_label, accent_s)
+                                        }
+                                    }
+                                    myblood.m3_button(mut v, "pl_open_$i", "Play Mix", .Filled, m3, .LoadPlaylist { id: p.id })
+                                }
+                            }
+                        }
+                    }
+                    .Queue => {
+                        v.col("page_que", ui.Box { style: card_s, w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
+                            v.row("que_hdr_row", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+                                v.col("que_title_g", ui.Box { w: .Hug, h: .Hug, gap: 1.0 }) { mut v =>
+                                    v.text("que_hdr", "Playback Queue", h2_s)
+                                    v.text("que_meta", "$n_tracks tracks · $lib_total_dur total · use ^ / v to reorder", mono_s)
+                                }
+                                myblood.m3_button(mut v, "que_reset", "Reset to First", .Outlined, m3, .AskResetQueue)
+                            }
+                            if s.confirm_reset {
+                                myblood.m3_dialog(
+                                    mut v,
+                                    "que_dlg",
+                                    "Reset Playback Queue?",
+                                    "Playback will jump back to track #1 and restart from 0:00.",
+                                    "Cancel",
+                                    "Reset Queue",
+                                    m3,
+                                    .CancelResetQueue,
+                                    .ResetQueue,
+                                )
+                            }
+                            myblood.m3_divider(mut v, "que_div", m3)
+                            v.scroll("que_scroll", ui.Box { w: .Fill, h: .Fill, gap: 5.0 }) { mut v =>
+                                for i in 0..n_tracks {
+                                    draw_track_row(mut v, i, n_tracks, s.tracks[i].clone(), i == cur_ix, true, m3)
+                                }
+                            }
+                        }
+                    }
+                    .Settings => {
+                        v.scroll("set_scroll", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+                            v.col("set_prof", ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                                v.row("sp_row", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
+                                    myblood.m3_avatar(mut v, "sp_av", "PW", 42.0, m3)
+                                    v.col("sp_meta", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+                                        v.text("sp_t", "PulseWave Studio", h2_s)
+                                        v.text("sp_s", "Powered by MyBlood v${myblood.VERSION} · Material 3", body_s)
+                                    }
+                                    myblood.m3_button(mut v, "sp_th", "Cycle Theme", .FilledTonal, m3, .CyclePreset)
+                                }
+                            }
+                            v.col("set_audio", ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                                myblood.m3_section_header(mut v, "sa_hdr", "Audio & Playback", "Persisted via AppPrefs JSON", m3)
+                                myblood.m3_divider(mut v, "sa_div", m3)
+                                myblood.m3_form_row(mut v, "fr_hq", "High-Quality Engine", "Enable richer equalizer harmonics", m3) { mut v =>
+                                    myblood.m3_switch(mut v, "sw_hq", if s.high_quality { "On" } else { "Off" }, s.high_quality, m3, .ToggleHighQuality)
+                                }
+                                myblood.m3_form_row(mut v, "fr_ap", "Auto-Advance Queue", "Continue playing next track automatically", m3) { mut v =>
+                                    myblood.m3_checkbox(mut v, "ck_ap", "Enabled", s.auto_play, m3, .ToggleAutoPlay)
+                                }
+                                myblood.m3_divider(mut v, "sa_div2", m3)
+                                v.row("q_radios", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 16.0 }) { mut v =>
+                                    myblood.m3_radio(mut v, "qr_0", "Normal (128 kbps)", s.audio_tier == 0u64, m3, .SetQuality { tier: 0u64 })
+                                    myblood.m3_radio(mut v, "qr_1", "High (320 kbps)", s.audio_tier == 1u64, m3, .SetQuality { tier: 1u64 })
+                                    myblood.m3_radio(mut v, "qr_2", "Lossless (FLAC)", s.audio_tier == 2u64, m3, .SetQuality { tier: 2u64 })
+                                }
+                            }
+                            myblood.m3_callout(mut v, "set_info", "Native NixOS Build", "Running on Wayland/X11 + wgpu + HarfBuzz via scripts/build-nixos.sh.", .Info, m3)
+                        }
+                    }
+                }
+
+                // ToastQueue Snackbar Notification (auto-dismissed via Tick)
+                if !s.toasts.is_empty() {
+                    v.row("toast_bar", ui.Box { w: .Fill, h: .Hug, justify: .End }) { mut v =>
+                        myblood.m3_toast_banner(mut v, "toast", s.toasts.clone(), m3, .DismissToast)
+                    }
+                }
+            }
+        }
+
+        // Persistent Material 3 Bottom Transport Dock
+        v.row("dock", ui.Box { style: dock_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 16.0 }) { mut v =>
+            // Left: mini artwork & current track info
+            v.row("dock_left", ui.Box { w: .Fixed { pt: 256.0 }, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
+                let mini_seed: u64 = cur.seed
+                v.col("dock_art_w", ui.Box { style: art_frame_s, w: .Fixed { pt: 48.0 }, h: .Fixed { pt: 48.0 } }) { mut v =>
+                    v.canvas("dock_art", ui.Size { w: 48.0, h: 48.0 }) { mut c, _time =>
+                        myblood.draw_m3_artwork(mut c, 48.0, mini_seed, t_sec, is_playing, m3)
+                    }
+                }
+                v.col("dock_meta", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+                    v.text("dock_title", cur.title, h2_s)
+                    v.text("dock_artist", cur.artist, body_s)
+                }
+                myblood.m3_icon_button(mut v, "dock_like", if cur.liked { "♥" } else { "♡" }, cur.liked, m3, .ToggleLike { index: cur_ix })
+            }
+
+            // Center: transport controls + M3 slider progress bar
+            v.col("dock_center", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+                v.row("transport", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                    myblood.m3_icon_button(mut v, "btn_shuf", "Shuf", s.shuffle, m3, .ToggleShuffle)
+                    myblood.m3_icon_button(mut v, "btn_prev", "Prev", false, m3, .PrevTrack)
+                    myblood.m3_fab(mut v, "btn_play", if is_playing { "Pause" } else { "Play" }, m3, .TogglePlay)
+                    myblood.m3_icon_button(mut v, "btn_next", "Next", false, m3, .NextTrack)
+                    myblood.m3_icon_button(mut v, "btn_rpt", repeat_label(s.repeat), s.repeat != .Off, m3, .CycleRepeat)
+                }
+                v.row("scrub_row", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                    v.text("t_cur", elapsed_txt, mono_s)
+                    myblood.m3_icon_button(mut v, "btn_rw", "-15", false, m3, .SeekBack)
+                    myblood.m3_slider_visual(mut v, "seek_bar", progress, 240.0, m3)
+                    myblood.m3_icon_button(mut v, "btn_ff", "+15", false, m3, .SeekForward)
+                    v.text("t_tot", total_txt, mono_s)
+                }
+            }
+
+            // Right: volume bar & mute toggle
+            v.row("dock_right", ui.Box { w: .Fixed { pt: 226.0 }, h: .Hug, align: .Center, justify: .End, gap: 6.0 }) { mut v =>
+                myblood.m3_icon_button(mut v, "btn_mute", if s.muted { "Muted" } else { "Vol" }, s.muted, m3, .ToggleMute)
+                myblood.m3_icon_button(mut v, "btn_vdn", "-", false, m3, .VolDown)
+                myblood.m3_linear_progress(mut v, "vol_bar", vol_eff, 74.0, m3)
+                myblood.m3_icon_button(mut v, "btn_vup", "+", false, m3, .VolUp)
+                v.text("vol_pct", vol_lbl, mono_s)
+            }
+        }
+    }
+}
+
+fn advance_track(mut s: demo_music.MusicState, dir_forward: bool) {
+    let n: u64 = s.tracks.len()
+    if n == 0u64 { return }
+    if s.shuffle && n > 1u64 {
+        let seed: u64 = (s.current + 1u64) * 2654435761u64 + s.t_sec.to_u64() + 17u64
+        let rng = myblood.Rng { state: seed }
+        let offset: u64 = rng.range_u64(1u64, n - 1u64)
+        s.current = (s.current + offset) % n
+    } else if dir_forward {
+        s.current = (s.current + 1u64) % n
+    } else {
+        s.current = (s.current + n - 1u64) % n
+    }
+    s.elapsed_sec = 0.0
+}
+
+fn swap_tracks(mut s: demo_music.MusicState, a: u64, b: u64) {
+    if !myblood.swap_items(mut s.tracks, a, b) { return }
+    if s.current == a {
+        s.current = b
+    } else if s.current == b {
+        s.current = a
+    }
+}
+
+fn on(mut s: demo_music.MusicState, move msg: demo_music.Msg, mut cmds: ui.Cmds<demo_music.Msg>) {
+    match move msg {
+        .Tick => {
+            let dt: f32 = 0.1
+            s.toasts.tick(dt)
+            if s.playing && s.tracks.len() > 0u64 {
+                s.t_sec = s.t_sec + dt
+                s.elapsed_sec = s.elapsed_sec + dt
+                let dur: f32 = s.tracks[s.current].duration_sec.to_f32()
+                if s.elapsed_sec >= dur {
+                    match s.repeat {
+                        .One => { s.elapsed_sec = 0.0 }
+                        .All => {
+                            if s.auto_play {
+                                advance_track(mut s, true)
+                            } else {
+                                s.elapsed_sec = dur
+                                s.playing = false
+                            }
+                        }
+                        .Off => {
+                            if s.auto_play && s.current + 1u64 < s.tracks.len() {
+                                advance_track(mut s, true)
+                            } else {
+                                s.elapsed_sec = dur
+                                s.playing = false
+                            }
+                        }
+                    }
+                }
+            }
+            cmds.after(std.time.millis(100i64), .Tick)
+        }
+        .SetPage { page } => { s.router.push(page) }
+        .NavBack => { let _ = s.router.back() }
+        .NavForward => { let _ = s.router.forward() }
+        .SetFilter { filter } => { s.filter = filter }
+        .SetSearch { query } => {
+            s.search = query
+            if s.search.len() > 0u64 && s.router.current() != .Library {
+                s.router.push(.Library)
+            }
+        }
+        .ClearSearch => {
+            s.search = ""
+            s.filter = .All
+        }
+        .CyclePreset => {
+            s.preset = s.preset.next()
+            show_toast(mut s, "Theme: ${s.preset.label()}")
+        }
+        .TogglePlay => { s.playing = !s.playing }
+        .PrevTrack => { advance_track(mut s, false) }
+        .NextTrack => { advance_track(mut s, true) }
+        .PlayIndex { index } => {
+            if index < s.tracks.len() {
+                s.current = index
+                s.elapsed_sec = 0.0
+                s.playing = true
+                show_toast(mut s, "Playing ${s.tracks[index].title}")
+            }
+        }
+        .ToggleLike { index } => {
+            if index < s.tracks.len() {
+                s.tracks[index].liked = !s.tracks[index].liked
+                let msg = if s.tracks[index].liked { "Added to Liked Songs" } else { "Removed from Liked Songs" }
+                show_toast(mut s, msg)
+            }
+        }
+        .MoveUp { index } => {
+            if index > 0u64 && index < s.tracks.len() {
+                swap_tracks(mut s, index, index - 1u64)
+                show_toast(mut s, "Moved up in queue")
+            }
+        }
+        .MoveDown { index } => {
+            if index + 1u64 < s.tracks.len() {
+                swap_tracks(mut s, index, index + 1u64)
+                show_toast(mut s, "Moved down in queue")
+            }
+        }
+        .ToggleShuffle => {
+            s.shuffle = !s.shuffle
+            show_toast(mut s, if s.shuffle { "Shuffle enabled" } else { "Shuffle off" })
+        }
+        .CycleRepeat => {
+            s.repeat = match s.repeat {
+                .Off => .All
+                .All => .One
+                .One => .Off
+            }
+            show_toast(mut s, "Repeat: ${repeat_label(s.repeat)}")
+        }
+        .SeekBack => {
+            if s.tracks.len() > 0u64 {
+                s.elapsed_sec = myblood.clamp_f32(s.elapsed_sec - 15.0, 0.0, s.tracks[s.current].duration_sec.to_f32())
+            }
+        }
+        .SeekForward => {
+            if s.tracks.len() > 0u64 {
+                s.elapsed_sec = myblood.clamp_f32(s.elapsed_sec + 15.0, 0.0, s.tracks[s.current].duration_sec.to_f32())
+            }
+        }
+        .VolDown => {
+            s.muted = false
+            s.volume = myblood.clamp_f32(s.volume - 0.1, 0.0, 1.0)
+        }
+        .VolUp => {
+            s.muted = false
+            s.volume = myblood.clamp_f32(s.volume + 0.1, 0.0, 1.0)
+        }
+        .ToggleMute => {
+            s.muted = !s.muted
+            show_toast(mut s, if s.muted { "Audio muted" } else { "Audio unmuted" })
+        }
+        .LoadPlaylist { id } => {
+            if id < s.playlists.len() {
+                s.filter = s.playlists[id].filter
+                s.search = ""
+                s.router.push(.Library)
+                show_toast(mut s, "Opened ${s.playlists[id].name}")
+            }
+        }
+        .AskResetQueue => { s.confirm_reset = true }
+        .CancelResetQueue => { s.confirm_reset = false }
+        .ResetQueue => {
+            s.current = 0u64
+            s.elapsed_sec = 0.0
+            s.playing = true
+            s.confirm_reset = false
+            s.toasts.success("Queue reset to first track")
+        }
+        .ToggleHighQuality => {
+            s.high_quality = !s.high_quality
+            show_toast(mut s, if s.high_quality { "High-Quality engine on" } else { "Standard engine" })
+        }
+        .ToggleAutoPlay => {
+            s.auto_play = !s.auto_play
+            show_toast(mut s, if s.auto_play { "Autoplay enabled" } else { "Autoplay paused" })
+        }
+        .SetQuality { tier } => {
+            s.audio_tier = tier
+            show_toast(mut s, "Streaming quality updated")
+        }
+        .DismissToast => {
+            match s.toasts.latest() {
+                .Some(t) => s.toasts.dismiss(t.id)
+                .None => ()
+            }
+        }
+    }
+    if !s.started {
+        s.started = true
+        cmds.after(std.time.millis(100i64), .Tick)
+    }
+}
+
+pub fn main() -> u8 {
+    let app = myblood.AppBuilder.new("PulseWave — MyBlood Material 3 Music")
+        .size(1180.0, 760.0)
+        .min_size(900.0, 600.0)
+        .theme(.Crimson)
+        .with_tray("PulseWave Music")
+    provide { ui.WindowHost } {
+        app.run(MusicState.new(), draw, on)
+    }
+}

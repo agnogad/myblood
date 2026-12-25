@@ -1,0 +1,58 @@
+namespace myblood
+
+/// Compute WCAG contrast ratio approximation (`1.0` to `21.0`) between two `ui.Color` values.
+pub fn contrast_ratio(fg: ui.Color, bg: ui.Color) -> f32 {
+    let l1: f32 = myblood.color_luminance(fg)
+    let l2: f32 = myblood.color_luminance(bg)
+    let hi: f32 = if l1 > l2 { l1 } else { l2 }
+    let lo: f32 = if l1 > l2 { l2 } else { l1 }
+    (hi + 0.05) / (lo + 0.05)
+}
+
+/// Check whether `fg` on `bg` meets WCAG AA normal text contrast (`>= 4.5:1`).
+pub fn meets_wcag_aa(fg: ui.Color, bg: ui.Color) -> bool {
+    myblood.contrast_ratio(fg, bg) >= 4.5
+}
+
+/// Check whether `fg` on `bg` meets WCAG AA large text contrast (`>= 3.0:1`).
+pub fn meets_wcag_aa_large(fg: ui.Color, bg: ui.Color) -> bool {
+    myblood.contrast_ratio(fg, bg) >= 3.0
+}
+
+/// Check whether `fg` on `bg` meets WCAG AAA enhanced contrast (`>= 7.0:1`).
+pub fn meets_wcag_aaa(fg: ui.Color, bg: ui.Color) -> bool {
+    myblood.contrast_ratio(fg, bg) >= 7.0
+}
+
+/// Return a compact human-readable WCAG contrast grade (`"AAA"`, `"AA"`, `"AA Large"`, or `"Fail"`).
+pub fn wcag_grade(fg: ui.Color, bg: ui.Color) -> str {
+    let ratio: f32 = myblood.contrast_ratio(fg, bg)
+    if ratio >= 7.0 {
+        "AAA"
+    } else if ratio >= 4.5 {
+        "AA"
+    } else if ratio >= 3.0 {
+        "AA Large"
+    } else {
+        "Fail"
+    }
+}
+
+/// Alpha-composite a translucent foreground color over an opaque background color.
+pub fn alpha_composite(fg: ui.Color, bg: ui.Color) -> ui.Color {
+    let a: f32 = myblood.clamp_f32(fg.a, 0.0, 1.0)
+    let inv: f32 = 1.0 - a
+    ui.Color {
+        r: fg.r * a + bg.r * inv
+        g: fg.g * a + bg.g * inv
+        b: fg.b * a + bg.b * inv
+        a: 1.0
+    }
+}
+
+/// Pick whichever foreground color (`light` or `dark`) achieves the higher WCAG contrast ratio on `bg`.
+pub fn pick_accessible_fg(bg: ui.Color, light: ui.Color, dark: ui.Color) -> ui.Color {
+    let r_light: f32 = myblood.contrast_ratio(light, bg)
+    let r_dark: f32 = myblood.contrast_ratio(dark, bg)
+    if r_light >= r_dark { light } else { dark }
+}

@@ -1,0 +1,254 @@
+namespace myblood
+
+/// Visual interaction state for custom-built MyBlood components.
+@derive(Copy, Eq, Show)
+pub enum ComponentState {
+    Idle
+    Hovered
+    Pressed
+    Focused
+    Disabled
+}
+
+/// Fluent specification for creating brand-new custom components from scratch in a few lines.
+/// Pass it to `resolve_component_style` or `custom_button` to inherit active M3 theme tokens.
+@derive(Copy)
+pub struct ComponentSpec {
+    pad_x: f32 = 14.0
+    pad_y: f32 = 8.0
+    radius: f32 = 12.0
+    border_w: f32 = 1.0
+    pill: bool = false
+    elevated: bool = false
+    outlined: bool = false
+    accent: bool = false
+}
+
+pub fn ComponentSpec.new() -> myblood.ComponentSpec {
+    myblood.ComponentSpec {}
+}
+
+pub fn ComponentSpec.pad(c: myblood.ComponentSpec, x: f32, y: f32) -> myblood.ComponentSpec {
+    let px: f32 = if x < 0.0 { 0.0 } else { x }
+    let py: f32 = if y < 0.0 { 0.0 } else { y }
+    myblood.ComponentSpec { pad_x: px, pad_y: py, ..c }
+}
+
+pub fn ComponentSpec.round(c: myblood.ComponentSpec, radius: f32) -> myblood.ComponentSpec {
+    let r: f32 = if radius < 0.0 { 0.0 } else { radius }
+    myblood.ComponentSpec { radius: r, pill: false, ..c }
+}
+
+pub fn ComponentSpec.as_pill(c: myblood.ComponentSpec) -> myblood.ComponentSpec {
+    myblood.ComponentSpec { pill: true, radius: 999.0, ..c }
+}
+
+pub fn ComponentSpec.as_elevated(c: myblood.ComponentSpec) -> myblood.ComponentSpec {
+    myblood.ComponentSpec { elevated: true, ..c }
+}
+
+pub fn ComponentSpec.as_outlined(c: myblood.ComponentSpec) -> myblood.ComponentSpec {
+    myblood.ComponentSpec { outlined: true, border_w: 1.0, ..c }
+}
+
+/// Set a custom border thickness (clamped to `>= 0.0`) for outlined/elevated specs.
+pub fn ComponentSpec.with_border_w(c: myblood.ComponentSpec, width: f32) -> myblood.ComponentSpec {
+    let w: f32 = if width < 0.0 { 0.0 } else { width }
+    myblood.ComponentSpec { border_w: w, ..c }
+}
+
+/// Reset surface emphasis to a flat borderless component.
+pub fn ComponentSpec.as_flat(c: myblood.ComponentSpec) -> myblood.ComponentSpec {
+    myblood.ComponentSpec { elevated: false, outlined: false, ..c }
+}
+
+pub fn ComponentSpec.as_accent(c: myblood.ComponentSpec) -> myblood.ComponentSpec {
+    myblood.ComponentSpec { accent: true, ..c }
+}
+
+/// Compile a `ComponentSpec` into a theme-aware `ui.Style` with automatic hover/pressed tones.
+pub fn resolve_component_style(spec: myblood.ComponentSpec, s: myblood.M3Scheme) -> ui.Style {
+    let bg = if spec.accent {
+        s.primary_container
+    } else if spec.elevated {
+        s.surface_container_high
+    } else if spec.outlined {
+        ui.Color.clear()
+    } else {
+        s.surface_container
+    }
+    let hover_bg = if spec.accent {
+        s.primary
+    } else if spec.elevated {
+        s.surface_container_highest
+    } else {
+        ui.Color.with_alpha(s.on_surface, 0.08)
+    }
+    let fg = if spec.accent { s.on_primary_container } else { s.on_surface }
+    let hover_fg = if spec.accent { s.on_primary } else { s.on_surface }
+    let border_col = if spec.outlined {
+        s.outline
+    } else if spec.elevated {
+        ui.Color.with_alpha(s.outline_variant, 0.55)
+    } else {
+        ui.Color.clear()
+    }
+    ui.Style {
+        bg: .Some(bg)
+        hover_bg: .Some(hover_bg)
+        pressed_bg: .Some(ui.Color.with_alpha(s.primary, 0.24))
+        border: .Some(border_col)
+        border_w: if spec.outlined || spec.elevated { spec.border_w } else { 0.0 }
+        color: .Some(fg)
+        hover_color: .Some(hover_fg)
+        corners: if spec.pill { .Capsule } else { .Rounded }
+        radius: if spec.pill { s.shape_full } else { spec.radius }
+        pad: ui.Insets { left: spec.pad_x, top: spec.pad_y, right: spec.pad_x, bottom: spec.pad_y }
+        font: myblood.font_heading(13.0)
+    }
+}
+
+/// One-line helper to emit a custom clickable button defined by a `ComponentSpec`.
+pub fn custom_button<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    spec: myblood.ComponentSpec,
+    s: myblood.M3Scheme,
+    move msg: Msg,
+) {
+    let sid = v.style(myblood.resolve_component_style(spec, s))
+    v.button_styled(key, label, sid, move msg)
+}
+
+/// Helper to draw a custom radial dial/gauge component on any `ui.canvas.Ctx`.
+pub fn draw_custom_dial(
+    mut c: ui.canvas.Ctx,
+    size: f32,
+    value: f32,
+    s: myblood.M3Scheme,
+) {
+    let k: f32 = myblood.clamp_f32(value, 0.0, 1.0)
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.36
+    let start: f32 = myblood.PI * 0.75
+    let sweep_max: f32 = myblood.PI * 1.5
+    let w: f32 = myblood.clamp_f32(size * 0.10, 3.0, 7.0)
+
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        r,
+        start,
+        start + sweep_max,
+        ui.canvas.StrokeStyle { width: w, ink: s.surface_container_highest, caps: 1u32 },
+    )
+    if k > 0.01 {
+        c.arc(
+            ui.canvas.Pt.new(cx, cy),
+            r,
+            start,
+            start + sweep_max * k,
+            ui.canvas.StrokeStyle { width: w, ink: s.primary, caps: 1u32 },
+        )
+    }
+    let ang: f32 = start + sweep_max * k
+    let nx: f32 = cx + myblood.cos_approx(ang) * (r * 0.72)
+    let ny: f32 = cy + myblood.sin_approx(ang) * (r * 0.72)
+    c.line(
+        ui.canvas.Pt.new(cx, cy),
+        ui.canvas.Pt.new(nx, ny),
+        ui.canvas.StrokeStyle { width: 2.2, ink: s.on_surface, caps: 1u32 },
+    )
+}
+
+/// Compile a `ComponentSpec` into a `ui.Style` using any cross-style `DesignTokens`.
+pub fn resolve_ds_component_style(spec: myblood.ComponentSpec, dt: myblood.DesignTokens) -> ui.Style {
+    let bg = if spec.accent {
+        dt.accent
+    } else if spec.elevated {
+        dt.surface_elevated
+    } else if spec.outlined {
+        ui.Color.clear()
+    } else {
+        dt.surface
+    }
+    let hover_bg = if spec.accent {
+        ui.Color.with_alpha(dt.accent, 0.86)
+    } else if spec.elevated {
+        dt.surface
+    } else {
+        dt.surface_elevated
+    }
+    let fg = if spec.accent { dt.on_accent } else { dt.text }
+    let border_col = if spec.outlined || spec.elevated || dt.style == .Brutalist {
+        dt.border
+    } else {
+        ui.Color.clear()
+    }
+    let border_w: f32 = if dt.style == .Brutalist {
+        dt.border_w
+    } else if spec.outlined || spec.elevated {
+        spec.border_w
+    } else {
+        0.0
+    }
+    ui.Style {
+        bg: .Some(bg)
+        hover_bg: .Some(hover_bg)
+        pressed_bg: .Some(ui.Color.with_alpha(dt.accent, 0.28))
+        border: .Some(border_col)
+        border_w
+        color: .Some(fg)
+        hover_color: .Some(fg)
+        corners: if spec.pill && dt.style != .Brutalist { .Capsule } else { .Rounded }
+        radius: if dt.style == .Brutalist {
+            0.0
+        } else if spec.pill {
+            999.0
+        } else {
+            spec.radius
+        }
+        pad: ui.Insets { left: spec.pad_x, top: spec.pad_y, right: spec.pad_x, bottom: spec.pad_y }
+        font: myblood.font_heading(13.0)
+    }
+}
+
+/// Emit a custom clickable button defined by a `ComponentSpec` across any of the 5 design styles.
+pub fn ds_custom_button<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    spec: myblood.ComponentSpec,
+    dt: myblood.DesignTokens,
+    move msg: Msg,
+) {
+    let sid = v.style(myblood.resolve_ds_component_style(spec, dt))
+    v.button_styled(key, label, sid, move msg)
+}
+
+/// Draw a custom radial dial/gauge adapting automatically to any `DesignTokens`.
+pub fn draw_ds_custom_dial(
+    mut c: ui.canvas.Ctx,
+    size: f32,
+    value: f32,
+    dt: myblood.DesignTokens,
+) {
+    let k: f32 = myblood.clamp_f32(value, 0.0, 1.0)
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.36
+    let start: f32 = myblood.PI * 0.75
+    let sweep_max: f32 = myblood.PI * 1.5
+    let w: f32 = myblood.clamp_f32(size * 0.10, 3.0, 7.0)
+    let cap: u32 = if dt.style == .Brutalist { 0u32 } else { 1u32 }
+
+    c.arc(ui.canvas.Pt.new(cx, cy), r, start, start + sweep_max, ui.canvas.StrokeStyle { width: w, ink: dt.border, caps: cap })
+    if k > 0.01 {
+        c.arc(ui.canvas.Pt.new(cx, cy), r, start, start + sweep_max * k, ui.canvas.StrokeStyle { width: w, ink: dt.accent, caps: cap })
+    }
+    let ang: f32 = start + sweep_max * k
+    let nx: f32 = cx + myblood.cos_approx(ang) * (r * 0.72)
+    let ny: f32 = cy + myblood.sin_approx(ang) * (r * 0.72)
+    c.line(ui.canvas.Pt.new(cx, cy), ui.canvas.Pt.new(nx, ny), ui.canvas.StrokeStyle { width: 2.2, ink: dt.text, caps: cap })
+}

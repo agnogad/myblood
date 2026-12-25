@@ -1,0 +1,219 @@
+namespace myblood
+
+/// Design-system-agnostic Kanban column header with count badge.
+pub fn ds_kanban_header<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    count: u64,
+    dt: myblood.DesignTokens,
+) {
+    let hdr_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        radius: dt.radius_md
+        pad: ui.Insets { left: 12.0, top: 8.0, right: 12.0, bottom: 8.0 }
+    })
+    let t_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(13.0) })
+    v.row(key, ui.Box { style: hdr_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+        v.text("${key}_t", title, t_s)
+        myblood.ds_badge(mut v, "${key}_cnt", "$count", dt)
+    }
+}
+
+/// Design-system-agnostic Kanban task card with tag badge and quick-advance button.
+pub fn ds_kanban_card<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    tag: str,
+    action_label: str,
+    dt: myblood.DesignTokens,
+    move on_action: Msg,
+) {
+    let card_s = v.style(ui.Style {
+        bg: .Some(dt.surface)
+        hover_bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        radius: dt.radius_md
+        pad: ui.Insets { left: 12.0, top: 10.0, right: 12.0, bottom: 10.0 }
+    })
+    let t_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(13.0) })
+    v.col(key, ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+        v.text("${key}_t", title, t_s)
+        v.row("${key}_foot", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 8.0 }) { mut v =>
+            myblood.ds_badge(mut v, "${key}_tag", tag, dt)
+            myblood.ds_button(mut v, "${key}_btn", action_label, false, dt, move on_action)
+        }
+    }
+}
+
+/// Design-system-agnostic vertical timeline entry with accent node dot.
+pub fn ds_timeline_item<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    time_label: str,
+    detail: str,
+    accent: bool,
+    dt: myblood.DesignTokens,
+) {
+    let dot_s = v.style(ui.Style {
+        bg: .Some(if accent { dt.accent } else { dt.border })
+        corners: if dt.style == .Brutalist { .Rounded } else { .Circle }
+        radius: if dt.style == .Brutalist { 0.0 } else { 999.0 }
+    })
+    let t_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(13.0) })
+    let tm_s = v.style(ui.Style { color: .Some(dt.accent), font: myblood.font_mono(10.0) })
+    let d_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(12.0) })
+    v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Start, gap: 10.0 }) { mut v =>
+        v.rect("${key}_dot", ui.Box { style: dot_s, w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 10.0 } })
+        v.col("${key}_col", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+            v.row("${key}_hdr", ui.Box { w: .Fill, h: .Hug, justify: .SpaceBetween, align: .Center }) { mut v =>
+                v.text("${key}_t", title, t_s)
+                v.text("${key}_tm", time_label, tm_s)
+            }
+            v.text("${key}_d", detail, d_s)
+        }
+    }
+}
+
+/// Design-system-agnostic semantic callout banner matching `ToastTone`.
+pub fn ds_callout<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    message: str,
+    tone: myblood.ToastTone,
+    dt: myblood.DesignTokens,
+) {
+    let (accent_col, tag) = match tone {
+        .Info => (dt.accent, "INFO")
+        .Success => (ui.Color.from_rgb(0x4CAF50u32, 1.0), "OK")
+        .Warning => (ui.Color.from_rgb(0xF59E0Bu32, 1.0), "WARN")
+        .Error => (ui.Color.from_rgb(0xEF4444u32, 1.0), "ERROR")
+    }
+    let box_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(if dt.style == .Brutalist { dt.border } else { ui.Color.with_alpha(accent_col, 0.50) })
+        border_w: dt.border_w
+        radius: dt.radius_md
+        pad: ui.Insets { left: 14.0, top: 10.0, right: 14.0, bottom: 10.0 }
+    })
+    let tag_s = v.style(ui.Style { color: .Some(accent_col), font: myblood.font_mono(10.0) })
+    let title_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(13.0) })
+    let msg_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(12.0) })
+    v.row(key, ui.Box { style: box_s, w: .Fill, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
+        v.text("${key}_tag", tag, tag_s)
+        v.col("${key}_col", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+            v.text("${key}_t", title, title_s)
+            if message.len() > 0u64 {
+                v.text("${key}_m", message, msg_s)
+            }
+        }
+    }
+}
+
+/// Design-system-agnostic context/dropdown menu row with optional shortcut hint.
+pub fn ds_menu_item<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    shortcut: str,
+    dt: myblood.DesignTokens,
+    move on_select: Msg,
+) {
+    let row_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(dt.surface_elevated)
+        pressed_bg: .Some(ui.Color.with_alpha(dt.accent, 0.18))
+        radius: dt.radius_sm
+        pad: ui.Insets { left: 12.0, top: 8.0, right: 12.0, bottom: 8.0 }
+    })
+    let lbl_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_body(13.0) })
+    let key_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: row_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 16.0 }) { mut v =>
+        v.on_click(move on_select)
+        v.text("${key}_l", label, lbl_s)
+        if shortcut.len() > 0u64 {
+            v.text("${key}_k", shortcut, key_s)
+        }
+    }
+}
+
+/// Design-system-agnostic performance telemetry HUD pill (`FPS · avg ms · #frames`).
+pub fn ds_perf_overlay<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    pm: myblood.PerfMonitor,
+    dt: myblood.DesignTokens,
+) {
+    let fps: u64 = pm.fps()
+    let avg_lbl: str = myblood.format_ms(pm.avg_ms())
+    let box_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 10.0, top: 4.0, right: 10.0, bottom: 4.0 }
+    })
+    let txt_s = v.style(ui.Style { color: .Some(dt.accent), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        v.text("${key}_t", "$fps FPS · $avg_lbl · #${pm.frame_count}", txt_s)
+    }
+}
+
+/// Design-system-agnostic wizard step indicator driven by `StepFlow`.
+pub fn ds_step_indicator<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    sf: myblood.StepFlow,
+    width_pt: f32,
+    dt: myblood.DesignTokens,
+) {
+    let ratio: f32 = sf.progress()
+    let step_num: u64 = sf.current + 1u64
+    let status: str = if sf.completed {
+        "Done"
+    } else {
+        "Step $step_num / ${sf.total}"
+    }
+    let meta_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_mono(11.0) })
+    let pct_s = v.style(ui.Style { color: .Some(dt.accent), font: myblood.font_mono(11.0) })
+    let safe_w: f32 = if width_pt < 60.0 { 60.0 } else { width_pt }
+    v.col(key, ui.Box { w: .Fixed { pt: safe_w }, h: .Hug, gap: 6.0 }) { mut v =>
+        v.row("${key}_hdr", ui.Box { w: .Fill, h: .Hug, justify: .SpaceBetween, align: .Center }) { mut v =>
+            v.text("${key}_st", status, meta_s)
+            v.text("${key}_pct", myblood.format_percent(ratio), pct_s)
+        }
+        myblood.ds_progress(mut v, "${key}_bar", ratio, safe_w, dt)
+    }
+}
+
+/// Design-system-agnostic collapsible accordion item driven by `AccordionState` or a bool.
+pub fn ds_accordion_item<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    expanded: bool,
+    dt: myblood.DesignTokens,
+    move on_toggle: Msg,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    v.col(key, ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+        myblood.ds_accordion_header(mut v, "${key}_hdr", title, expanded, dt, move on_toggle)
+        if expanded {
+            let body_s = v.style(ui.Style {
+                bg: .Some(dt.surface)
+                border: .Some(dt.border)
+                border_w: dt.border_w
+                radius: dt.radius_md
+                pad: ui.Insets { left: 12.0, top: 10.0, right: 12.0, bottom: 10.0 }
+            })
+            v.col("${key}_body", ui.Box { style: body_s, w: .Fill, h: .Hug, gap: 6.0 }, body)
+        }
+    }
+}

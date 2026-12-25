@@ -26,10 +26,21 @@ pub struct MenuItem {
     shortcut: str = ""
 }
 
+/// Global or window keyboard shortcut descriptor for desktop apps.
+pub struct Shortcut {
+    combo: str
+    action_id: str
+    description: str = ""
+}
+
 /// Fluent builder for configuring and launching a MyBlood desktop app.
 pub struct AppBuilder {
     config: myblood.WindowConfig = myblood.WindowConfig {}
     tray: myblood.TrayConfig = myblood.TrayConfig {}
+    menus: Vec<myblood.MenuItem> = []
+    shortcuts: Vec<myblood.Shortcut> = []
+    single_instance: bool = false
+    remember_bounds: bool = false
 }
 
 pub fn AppBuilder.new(title: str) -> myblood.AppBuilder {
@@ -40,17 +51,28 @@ pub fn AppBuilder.new(title: str) -> myblood.AppBuilder {
 }
 
 pub fn AppBuilder.size(move b: myblood.AppBuilder, width: f32, height: f32) -> myblood.AppBuilder {
-    let cfg = myblood.WindowConfig { width, height, ..b.config }
+    let w: f32 = if width < b.config.min_w { b.config.min_w } else { width }
+    let h: f32 = if height < b.config.min_h { b.config.min_h } else { height }
+    let cfg = myblood.WindowConfig { width: w, height: h, ..b.config }
     myblood.AppBuilder { config: cfg, ..b }
 }
 
 pub fn AppBuilder.min_size(move b: myblood.AppBuilder, min_w: f32, min_h: f32) -> myblood.AppBuilder {
-    let cfg = myblood.WindowConfig { min_w, min_h, ..b.config }
+    let mw: f32 = if min_w < 160.0 { 160.0 } else { min_w }
+    let mh: f32 = if min_h < 120.0 { 120.0 } else { min_h }
+    let w: f32 = if b.config.width < mw { mw } else { b.config.width }
+    let h: f32 = if b.config.height < mh { mh } else { b.config.height }
+    let cfg = myblood.WindowConfig { width: w, height: h, min_w: mw, min_h: mh, ..b.config }
     myblood.AppBuilder { config: cfg, ..b }
 }
 
 pub fn AppBuilder.frameless(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
     let cfg = myblood.WindowConfig { frameless: flag, ..b.config }
+    myblood.AppBuilder { config: cfg, ..b }
+}
+
+pub fn AppBuilder.resizable(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
+    let cfg = myblood.WindowConfig { resizable: flag, ..b.config }
     myblood.AppBuilder { config: cfg, ..b }
 }
 
@@ -64,6 +86,100 @@ pub fn AppBuilder.with_tray(move b: myblood.AppBuilder, tooltip: str) -> myblood
         tray: myblood.TrayConfig { enabled: true, tooltip: tooltip.clone(), show_badge: true }
         ..b
     }
+}
+
+/// Register or update a native menu entry descriptor by `id`.
+pub fn AppBuilder.add_menu(move b: myblood.AppBuilder, id: str, label: str, shortcut: str) -> myblood.AppBuilder {
+    let items = b.menus
+    for it in mut items {
+        if it.id == id {
+            it.label = label.clone()
+            it.shortcut = shortcut.clone()
+            return myblood.AppBuilder { menus: items, ..b }
+        }
+    }
+    items.push(myblood.MenuItem { id: id.clone(), label: label.clone(), shortcut: shortcut.clone() })
+    myblood.AppBuilder { menus: items, ..b }
+}
+
+/// Check whether a menu entry with `id` is registered.
+pub fn AppBuilder.has_menu(b: myblood.AppBuilder, id: str) -> bool {
+    for it in b.menus {
+        if it.id == id { return true }
+    }
+    false
+}
+
+/// Remove a registered menu entry descriptor by `id`.
+pub fn AppBuilder.remove_menu(move b: myblood.AppBuilder, id: str) -> myblood.AppBuilder {
+    let items = b.menus
+    let i: u64 = 0u64
+    while i < items.len() {
+        if items[i].id == id {
+            try { let _ = items.remove(i)? } catch { std.NotFound { .. } => () }
+            return myblood.AppBuilder { menus: items, ..b }
+        }
+        i += 1u64
+    }
+    myblood.AppBuilder { menus: items, ..b }
+}
+
+/// Register or update a keyboard shortcut descriptor by normalized `combo`.
+pub fn AppBuilder.with_shortcut(move b: myblood.AppBuilder, combo: str, action_id: str, description: str) -> myblood.AppBuilder {
+    let trimmed = myblood.trim_ascii(combo)
+    let norm = myblood.ascii_lower(trimmed)
+    let list = b.shortcuts
+    if norm.len() == 0u64 {
+        return myblood.AppBuilder { shortcuts: list, ..b }
+    }
+    for sc in mut list {
+        if myblood.ascii_lower(myblood.trim_ascii(sc.combo)) == norm {
+            sc.combo = trimmed.clone()
+            sc.action_id = action_id.clone()
+            sc.description = description.clone()
+            return myblood.AppBuilder { shortcuts: list, ..b }
+        }
+    }
+    list.push(myblood.Shortcut { combo: trimmed.clone(), action_id: action_id.clone(), description: description.clone() })
+    myblood.AppBuilder { shortcuts: list, ..b }
+}
+
+/// Check whether a keyboard shortcut for `combo` is registered (case-insensitive, trims whitespace).
+pub fn AppBuilder.has_shortcut(b: myblood.AppBuilder, combo: str) -> bool {
+    let norm = myblood.ascii_lower(myblood.trim_ascii(combo))
+    if norm.len() == 0u64 { return false }
+    for sc in b.shortcuts {
+        if myblood.ascii_lower(myblood.trim_ascii(sc.combo)) == norm { return true }
+    }
+    false
+}
+
+/// Remove a registered keyboard shortcut descriptor by `combo` (case-insensitive, trims whitespace).
+pub fn AppBuilder.remove_shortcut(move b: myblood.AppBuilder, combo: str) -> myblood.AppBuilder {
+    let norm = myblood.ascii_lower(myblood.trim_ascii(combo))
+    let list = b.shortcuts
+    if norm.len() == 0u64 {
+        return myblood.AppBuilder { shortcuts: list, ..b }
+    }
+    let i: u64 = 0u64
+    while i < list.len() {
+        if myblood.ascii_lower(myblood.trim_ascii(list[i].combo)) == norm {
+            try { let _ = list.remove(i)? } catch { std.NotFound { .. } => () }
+            return myblood.AppBuilder { shortcuts: list, ..b }
+        }
+        i += 1u64
+    }
+    myblood.AppBuilder { shortcuts: list, ..b }
+}
+
+/// Enable single-instance lock metadata (mygo-style desktop guard).
+pub fn AppBuilder.single_instance(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
+    myblood.AppBuilder { single_instance: flag, ..b }
+}
+
+/// Remember window size & position metadata across restarts.
+pub fn AppBuilder.remember_bounds(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
+    myblood.AppBuilder { remember_bounds: flag, ..b }
 }
 
 /// Launch a MyBlood native desktop window powered by Blood's `ui.app.run`.

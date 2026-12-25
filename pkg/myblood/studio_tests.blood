@@ -1,0 +1,387 @@
+namespace myblood
+
+test "scheme_from_id trims whitespace and resolves aliases case-insensitively" {
+    let ocean = myblood.scheme_from_id("  OCEAN  ")
+    assert ocean.is_dark
+    assert ocean.primary.r == myblood.M3Scheme.ocean_dark().primary.r
+
+    let forest = myblood.scheme_from_id("\tforest\n")
+    assert forest.is_dark
+    assert forest.primary.g == myblood.M3Scheme.forest_dark().primary.g
+
+    let paper = myblood.scheme_from_id("  Paper_Light ")
+    assert !paper.is_dark
+    assert myblood.scheme_id_list().len() == 7u64
+}
+
+test "RenderBackend.from_id trims whitespace and resolves aliases" {
+    assert myblood.RenderBackend.from_id("  webgpu  ") == .WebGpu
+    assert myblood.RenderBackend.from_id(" CANVAS ") == .WebCanvas
+    assert myblood.RenderBackend.from_id("\tvm\n") == .Headless
+    assert myblood.RenderBackend.from_id("   ") == .NativeWgpu
+    assert myblood.RenderBackend.WebGpu.supports_shaders()
+    assert myblood.RenderBackend.WebGpu.is_web()
+    assert !myblood.RenderBackend.Headless.is_web()
+}
+
+test "preset_from_id trims whitespace and handles short aliases" {
+    assert myblood.preset_from_id("  rose  ") == .RoseLight
+    assert myblood.preset_from_id(" PLASMA ") == .PlasmaDark
+    assert myblood.preset_from_id("\tvenous_dark\n") == .VenousDark
+    assert myblood.preset_from_id("   ") == .CrimsonDark
+}
+
+test "format_duration and format_duration_hms handle zero and hour boundaries" {
+    assert myblood.format_duration(0u64) == "0:00"
+    assert myblood.format_duration(59u64) == "0:59"
+    assert myblood.format_duration(65u64) == "1:05"
+    assert myblood.format_duration_hms(0u64) == "0:00"
+    assert myblood.format_duration_hms(3600u64) == "1:00:00"
+    assert myblood.format_duration_hms(3665u64) == "1:01:05"
+}
+
+test "all 5 DesignStyles pass WCAG AA text/bg in both dark and light modes" {
+    let ids = myblood.DesignStyle.id_list()
+    assert ids.len() == 5u64
+    for id in ids {
+        let ds = myblood.DesignStyle.from_id(id)
+        let dark_dt = myblood.DesignTokens.for_style_mode(ds, true)
+        let light_dt = myblood.DesignTokens.for_style_mode(ds, false)
+        assert dark_dt.is_dark && !light_dt.is_dark
+        assert myblood.meets_wcag_aa(dark_dt.text, dark_dt.bg)
+        assert myblood.meets_wcag_aa(light_dt.text, light_dt.bg)
+        assert myblood.meets_wcag_aa(dark_dt.on_accent, dark_dt.accent)
+        assert myblood.meets_wcag_aa(light_dt.on_accent, light_dt.accent)
+    }
+}
+
+test "Bridge.has_method and is_empty track RPC registrations" {
+    let b = myblood.Bridge.new("App")
+    assert b.is_empty()
+    assert !b.has_method("ping")
+    b.register("ping", "", "string", "Health check")
+    assert b.has_method("ping") && !b.is_empty()
+    assert b.remove_method("ping")
+    assert b.is_empty()
+}
+
+test "Bridge.method_names and event_names return ordered snapshots" {
+    let b = myblood.Bridge.new("Studio")
+    b.register("open", "path: string", "void", "Open file")
+    b.register("save", "", "boolean", "Save file")
+    b.register_event("Saved", "{ path: string }", "File saved")
+    let ms = b.method_names()
+    let es = b.event_names()
+    assert ms.len() == 2u64 && ms[0u64] == "open" && ms[1u64] == "save"
+    assert es.len() == 1u64 && es[0u64] == "Saved"
+    b.clear()
+    assert ms.len() == 2u64 && b.is_empty()
+}
+
+test "Bridge.ok and err construct well-formed RpcResponse envelopes" {
+    let ok_r = myblood.Bridge.ok(7u64, "true")
+    let er_r = myblood.Bridge.err(8u64, "boom")
+    assert ok_r.id == 7u64 && ok_r.ok && ok_r.result == "true" && ok_r.error == ""
+    assert er_r.id == 8u64 && !er_r.ok && er_r.result == "" && er_r.error == "boom"
+}
+
+test "DesignTokens.brutalist_dark has distinct dark polarity from brutalist light" {
+    let dark = myblood.DesignTokens.brutalist_dark()
+    let light = myblood.DesignTokens.brutalist()
+    assert dark.is_dark && !light.is_dark
+    assert dark.border_w == 2.5 && light.border_w == 2.5
+    assert dark.radius_md == 0.0 && light.radius_md == 0.0
+    assert myblood.color_is_dark(dark.bg) && !myblood.color_is_dark(light.bg)
+}
+
+test "AppBuilder.resizable updates WindowConfig.resizable" {
+    let app = myblood.AppBuilder.new("Fixed").resizable(false)
+    assert !app.config.resizable
+    let app2 = app.resizable(true)
+    assert app2.config.resizable
+}
+
+test "AppBuilder.remove_menu removes matching entry and keeps others" {
+    let app = myblood.AppBuilder.new("Menus")
+        .add_menu("file", "File", "")
+        .add_menu("edit", "Edit", "")
+        .remove_menu("file")
+    assert !app.has_menu("file")
+    assert app.has_menu("edit")
+    assert app.menus.len() == 1u64
+}
+
+test "AppBuilder shortcut CRUD trims whitespace and matches case-insensitively" {
+    let app = myblood.AppBuilder.new("Keys")
+        .with_shortcut("   ", "noop", "")
+        .with_shortcut("  Ctrl+K  ", "palette", "Open")
+        .with_shortcut("ctrl+k", "palette.v2", "Updated")
+    assert app.shortcuts.len() == 1u64
+    assert app.has_shortcut("  CTRL+K ")
+    let cleared = app.remove_shortcut("CTRL+k")
+    assert !cleared.has_shortcut("Ctrl+K")
+    assert cleared.shortcuts.len() == 0u64
+}
+
+test "AppBuilder size and min_size enforce bounds in both orders" {
+    let a = myblood.AppBuilder.new("A").min_size(800.0, 500.0).size(400.0, 300.0)
+    assert a.config.width == 800.0 && a.config.height == 500.0
+    let b = myblood.AppBuilder.new("B").size(400.0, 300.0).min_size(900.0, 600.0)
+    assert b.config.width == 900.0 && b.config.height == 600.0
+}
+
+test "EventLog.with_max_entries clamps cap and trims oldest entries" {
+    let log = myblood.EventLog.new(8u64)
+    log.push("e1")
+    log.push("e2")
+    log.push("e3")
+    let capped = log.with_max_entries(2u64)
+    assert capped.len() == 2u64
+    let snap = capped.snapshot()
+    assert snap[0u64] == "e2" && snap[1u64] == "e3"
+    let min_cap = capped.with_max_entries(0u64)
+    assert min_cap.max_entries == 1u64 && min_cap.len() == 1u64
+}
+
+test "EventLog.push drops entries when max_entries is zero" {
+    let log = myblood.EventLog { entries: Vec.with_capacity(2u64), max_entries: 0u64 }
+    log.push("drop")
+    assert log.is_empty()
+}
+
+test "Spring.new clamps negative stiffness and damping to zero" {
+    let sp = myblood.Spring.new(1.0, -50.0, -10.0)
+    assert sp.stiffness == 0.0 && sp.damping == 0.0
+    sp.step(5.0, 0.016)
+    assert sp.value == 1.0 && sp.velocity == 0.0
+}
+
+test "EventLog.last_n returns empty when count is zero" {
+    let log = myblood.EventLog.new(4u64)
+    log.push("a")
+    log.push("b")
+    assert log.last_n(0u64).len() == 0u64
+}
+
+test "SeriesBuffer.with_max_len clamps cap to >= 2 and trims oldest" {
+    let sb = myblood.SeriesBuffer.new(8u64)
+    sb.push(1.0)
+    sb.push(2.0)
+    sb.push(3.0)
+    sb.push(4.0)
+    let capped = sb.with_max_len(2u64)
+    assert capped.len() == 2u64
+    let snap = capped.snapshot()
+    assert snap[0u64] == 3.0 && snap[1u64] == 4.0
+    let clamped = capped.with_max_len(0u64)
+    assert clamped.max_len == 2u64
+}
+
+test "SeriesBuffer.push ignores inserts when max_len is zero" {
+    let sb = myblood.SeriesBuffer { values: Vec.with_capacity(2u64), max_len: 0u64 }
+    sb.push(42.0)
+    assert sb.is_empty()
+}
+
+test "History.record drops snapshots when max_steps is zero" {
+    let h: myblood.History<u64> = myblood.History { past: Vec.with_capacity(2u64), future: Vec.with_capacity(2u64), max_steps: 0u64 }
+    h.record(1u64)
+    assert !h.can_undo() && h.undo_len() == 0u64
+}
+
+test "RecentFiles.push ignores inserts when max_items is zero" {
+    let rf = myblood.RecentFiles { paths: Vec.with_capacity(2u64), max_items: 0u64 }
+    rf.push("/tmp/a.blood")
+    assert rf.len() == 0u64
+}
+
+test "StatusTone.from_id trims whitespace and matches aliases" {
+    assert myblood.StatusTone.from_id("  SYNCING ") == .Busy
+    assert myblood.StatusTone.from_id("\taway\n") == .Idle
+    assert myblood.StatusTone.from_id(" OFFLINE ") == .Error
+    assert myblood.StatusTone.from_id("   ") == .Online
+}
+
+test "TaskStatus.from_id trims whitespace and matches aliases" {
+    assert myblood.TaskStatus.from_id("  in_progress ") == .Doing
+    assert myblood.TaskStatus.from_id("\tDONE\n") == .Done
+    assert myblood.TaskStatus.from_id("   ") == .Todo
+}
+
+test "ToastTone.from_id trims whitespace and matches aliases" {
+    assert myblood.ToastTone.from_id("  OK ") == .Success
+    assert myblood.ToastTone.from_id("\tWARN\n") == .Warning
+    assert myblood.ToastTone.from_id(" err ") == .Error
+    assert myblood.ToastTone.from_id("   ") == .Info
+}
+
+test "DesignStyle.prev inverts next and from_id trims whitespace" {
+    let ids = myblood.DesignStyle.id_list()
+    for id in ids {
+        let ds = myblood.DesignStyle.from_id("  ${id}  ")
+        assert ds.next().prev() == ds
+        assert ds.prev().next() == ds
+    }
+    assert myblood.DesignStyle.from_id("  MONO ") == .Monochrome
+    assert myblood.DesignStyle.from_id("\tliquid_glass\n") == .Glass
+}
+
+test "PaletteMode.prev inverts next and from_id trims whitespace" {
+    assert myblood.PaletteMode.Crimson.prev() == .Plasma
+    assert myblood.PaletteMode.Venous.prev() == .Crimson
+    assert myblood.PaletteMode.Plasma.prev() == .Venous
+    assert myblood.PaletteMode.Crimson.next().prev() == .Crimson
+    assert myblood.PaletteMode.from_id("  VENOUS ") == .Venous
+    assert myblood.PaletteMode.from_id("\tplasma\n") == .Plasma
+    assert myblood.PaletteMode.from_id("   ") == .Crimson
+}
+
+test "ds_search_bar source helpers handle narrow widths via Breakpoint" {
+    assert myblood.breakpoint_for_width(320.0).is_compact()
+    assert myblood.breakpoint_for_width(720.0).columns() == 2u64
+    assert myblood.breakpoint_for_width(1024.0).columns() == 3u64
+    assert myblood.breakpoint_for_width(1440.0).columns() == 4u64
+    assert myblood.Breakpoint.from_id("  MEDIUM  ") == .Some(.Medium)
+    assert myblood.Breakpoint.from_id("\tlarge\n") == .Some(.Large)
+}
+
+test "M3Preset.prev inverts next across all 4 presets" {
+    assert myblood.M3Preset.CrimsonDark.prev() == .RoseLight
+    assert myblood.M3Preset.VenousDark.prev() == .CrimsonDark
+    assert myblood.M3Preset.PlasmaDark.prev() == .VenousDark
+    assert myblood.M3Preset.RoseLight.prev() == .PlasmaDark
+    assert myblood.M3Preset.CrimsonDark.next().prev() == .CrimsonDark
+    assert myblood.M3Preset.RoseLight.prev().next() == .RoseLight
+}
+
+test "format_duration_human formats seconds, minutes, and hours cleanly" {
+    assert myblood.format_duration_human(0u64) == "0s"
+    assert myblood.format_duration_human(45u64) == "45s"
+    assert myblood.format_duration_human(120u64) == "2m"
+    assert myblood.format_duration_human(90u64) == "1m 30s"
+    assert myblood.format_duration_human(7200u64) == "2h"
+    assert myblood.format_duration_human(3900u64) == "1h 5m"
+}
+
+test "color_lighten and color_darken clamp out-of-range amounts" {
+    let mid = ui.Color { r: 0.4, g: 0.5, b: 0.6, a: 0.8 }
+    let li = myblood.color_lighten(mid, 2.0)
+    let dk = myblood.color_darken(mid, 2.0)
+    assert li.r == 1.0 && li.g == 1.0 && li.b == 1.0 && li.a == 0.8
+    assert dk.r == 0.0 && dk.g == 0.0 && dk.b == 0.0 && dk.a == 0.8
+}
+
+test "color_mix clamps t and interpolates alpha" {
+    let a = ui.Color { r: 0.0, g: 0.0, b: 0.0, a: 0.2 }
+    let b = ui.Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
+    let low = myblood.color_mix(a, b, -1.0)
+    let hi = myblood.color_mix(a, b, 5.0)
+    assert low.r == 0.0 && low.a == 0.2
+    assert hi.r == 1.0 && hi.a == 1.0
+}
+
+test "Router.push is a no-op when max_history is zero" {
+    let r: myblood.Router<str> = myblood.Router.new("home")
+    let zero = myblood.Router { history: r.history, cursor: 0u64, max_history: 0u64 }
+    zero.push("settings")
+    assert zero.len() == 1u64 && zero.current() == "home"
+}
+
+test "Router.with_max_history clamps cap >= 1 and keeps latest route" {
+    let r = myblood.Router.new("a")
+    r.push("b")
+    r.push("c")
+    r.push("d")
+    let capped = r.with_max_history(2u64)
+    assert capped.len() == 2u64 && capped.current() == "d"
+    let min_cap = capped.with_max_history(0u64)
+    assert min_cap.max_history == 1u64 && min_cap.len() == 1u64 && min_cap.current() == "d"
+}
+
+test "format_signed_delta formats positive, negative, and zero values" {
+    assert myblood.format_signed_delta(12i64) == "+12"
+    assert myblood.format_signed_delta(-3i64) == "-3"
+    assert myblood.format_signed_delta(0i64) == "0"
+}
+
+test "format_ratio_pair formats completed and total counts" {
+    assert myblood.format_ratio_pair(3u64, 5u64) == "3 / 5"
+    assert myblood.format_ratio_pair(0u64, 0u64) == "0 / 0"
+}
+
+test "ecg_sample stays bounded across a full heartbeat cycle" {
+    for i in 0..40u64 {
+        let phase: f32 = i.to_f32() / 40.0
+        let v: f32 = myblood.ecg_sample(phase)
+        assert v >= -0.6 && v <= 1.2
+    }
+    assert myblood.ecg_sample(0.30) > 0.7
+}
+
+test "sin_approx and cos_approx satisfy Pythagorean identity" {
+    for i in 0..16u64 {
+        let ang: f32 = i.to_f32() * 0.4 - 3.0
+        let s: f32 = myblood.sin_approx(ang)
+        let c: f32 = myblood.cos_approx(ang)
+        let mag2: f32 = s * s + c * c
+        assert mag2 > 0.94 && mag2 < 1.06
+    }
+}
+
+test "BloodPool clear resets active drops without changing capacity" {
+    let pool = myblood.BloodPool.new(32u64)
+    pool.seed_curtain(640.0, 200.0, 12u64)
+    pool.emit_splat(320.0, 100.0, 10u64)
+    assert pool.active_count() > 0u64
+    pool.clear()
+    assert pool.active_count() == 0u64
+    assert pool.drops.len() == 32u64
+}
+
+test "password_strength_score does not count spaces as symbols" {
+    assert myblood.password_strength_score("        ") == 1u64
+    assert myblood.password_strength_score("Ab1!xyzw") == 4u64
+    assert myblood.password_strength_score("") == 0u64
+}
+
+test "validate_password enforces clamped min_score thresholds" {
+    assert !myblood.validate_password("Password", "        ", 2u64).ok
+    assert myblood.validate_password("Password", "Ab1!xyzw", 99u64).ok
+    assert !myblood.validate_password("Password", "abc", 1u64).ok
+}
+
+test "password_strength_label maps all tiers cleanly" {
+    assert myblood.password_strength_label(0u64) == "Empty"
+    assert myblood.password_strength_label(1u64) == "Weak"
+    assert myblood.password_strength_label(2u64) == "Fair"
+    assert myblood.password_strength_label(3u64) == "Good"
+    assert myblood.password_strength_label(4u64) == "Strong"
+}
+
+test "validate_email rejects leading, trailing, and consecutive dots in local part" {
+    assert !myblood.validate_email(".user@example.com").ok
+    assert !myblood.validate_email("user.@example.com").ok
+    assert !myblood.validate_email("us..er@example.com").ok
+    assert myblood.validate_email("first.last@example.com").ok
+}
+
+test "is_blank detects empty and whitespace-only strings" {
+    assert myblood.is_blank("")
+    assert myblood.is_blank("   \t\r\n  ")
+    assert !myblood.is_blank("  x ")
+    assert !myblood.is_blank("ş")
+}
+
+test "capitalize_ascii uppercases leading ASCII letter safely" {
+    assert myblood.capitalize_ascii("") == ""
+    assert myblood.capitalize_ascii("myblood") == "Myblood"
+    assert myblood.capitalize_ascii("MyBlood") == "MyBlood"
+    assert myblood.capitalize_ascii("şeker") == "şeker"
+}
+
+test "format_padded_u64 left-pads with zeroes up to width" {
+    assert myblood.format_padded_u64(7u64, 3u64) == "007"
+    assert myblood.format_padded_u64(42u64, 2u64) == "42"
+    assert myblood.format_padded_u64(1234u64, 2u64) == "1234"
+    assert myblood.format_padded_u64(0u64, 4u64) == "0000"
+}

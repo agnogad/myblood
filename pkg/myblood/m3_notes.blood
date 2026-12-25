@@ -1,0 +1,65 @@
+namespace myblood
+
+/// Render a Material 3 editorial quote block with a primary accent bar.
+pub fn m3_quote_block<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    quote: str,
+    author: str,
+    s: myblood.M3Scheme,
+) {
+    let bar_s = v.style(ui.Style { bg: .Some(s.primary), corners: .Capsule, radius: s.shape_full })
+    let wrap_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_low)
+        radius: s.shape_md
+        pad: ui.Insets { left: 12.0, top: 10.0, right: 14.0, bottom: 10.0 }
+    })
+    let q_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_body(13.0) })
+    let a_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: wrap_s, w: .Fill, h: .Hug, align: .Start, gap: 10.0 }) { mut v =>
+        v.rect("${key}_bar", ui.Box { style: bar_s, w: .Fixed { pt: 3.0 }, h: .Fixed { pt: 34.0 } })
+        v.col("${key}_col", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+            v.text("${key}_q", quote, q_s)
+            if author.len() > 0u64 {
+                v.text("${key}_a", "— $author", a_s)
+            }
+        }
+    }
+}
+
+/// Render a monospace Material 3 code block container with language tag header.
+pub fn m3_code_block<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    lang: str,
+    code: str,
+    s: myblood.M3Scheme,
+) {
+    let wrap_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_lowest)
+        border: .Some(ui.Color.with_alpha(s.outline_variant, 0.5))
+        border_w: 1.0
+        radius: s.shape_md
+        pad: ui.Insets { left: 14.0, top: 10.0, right: 14.0, bottom: 12.0 }
+    })
+    let code_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_mono(11.0) })
+    v.col(key, ui.Box { style: wrap_s, w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+        myblood.m3_badge(mut v, "${key}_lang", lang, s)
+        v.text("${key}_src", code, code_s)
+    }
+}
+
+/// Render a keyboard shortcut legend row (`keycap` + description).
+pub fn m3_kbd_hint<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    combo: str,
+    description: str,
+    s: myblood.M3Scheme,
+) {
+    let desc_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_body(12.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        myblood.m3_keycap(mut v, "${key}_kc", combo, s)
+        v.text("${key}_d", description, desc_s)
+    }
+}

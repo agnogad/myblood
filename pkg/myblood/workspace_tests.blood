@@ -1,0 +1,598 @@
+namespace myblood
+
+test "TabBarState handles add, dedup, and active tracking" {
+    let tb = myblood.TabBarState.new()
+    assert tb.is_empty()
+    assert tb.active_id() == .None
+
+    tb.add("home", true)
+    tb.add("docs", false)
+    tb.add("settings", true)
+    assert tb.len() == 3u64
+    assert tb.active_index() == 2u64
+    assert tb.active_id() == .Some("settings")
+
+    tb.add("docs", true)
+    assert tb.len() == 3u64
+    assert tb.active_index() == 1u64
+}
+
+test "TabBarState handles select clamping and cycling" {
+    let tb = myblood.TabBarState.new()
+    assert !tb.select_index(0u64)
+    assert !tb.select_id("x")
+
+    tb.add("a", true)
+    tb.add("b", false)
+    tb.add("c", false)
+
+    assert tb.select_index(99u64)
+    assert tb.active_id() == .Some("c")
+    assert tb.next() == 0u64
+    assert tb.prev() == 2u64
+    assert tb.select_id("b")
+    assert tb.active_index() == 1u64
+    assert !tb.select_id("missing")
+}
+
+test "TabBarState adjusts active index when closing tabs" {
+    let tb = myblood.TabBarState.new()
+    tb.add("a", true)
+    tb.add("b", false)
+    tb.add("c", false)
+    tb.add("d", false)
+    let _ = tb.select_id("c")
+
+    assert tb.close_id("a")
+    assert tb.active_id() == .Some("c")
+    assert tb.active_index() == 1u64
+
+    assert tb.close_active() == .Some("c")
+    assert tb.len() == 2u64
+    assert tb.active_id() == .Some("d")
+    assert !tb.close_id("nope")
+}
+
+test "TabBarState handles closing last tab and clear" {
+    let tb = myblood.TabBarState.new()
+    tb.add("only", true)
+    assert tb.close_active() == .Some("only")
+    assert tb.is_empty()
+    assert tb.active_index() == 0u64
+    assert tb.close_active() == .None
+
+    tb.add("x", true)
+    tb.add("y", true)
+    tb.clear()
+    assert tb.is_empty()
+    assert tb.snapshot().len() == 0u64
+}
+
+test "TabBarState move_tab preserves active tab" {
+    let tb = myblood.TabBarState.new()
+    tb.add("a", true)
+    tb.add("b", true)
+    tb.add("c", false)
+    assert !tb.move_tab(0u64, 5u64)
+    assert tb.move_tab(1u64, 2u64)
+    assert tb.active_id() == .Some("b")
+    assert tb.active_index() == 2u64
+    let snap = tb.snapshot()
+    assert snap[0u64] == "a" && snap[1u64] == "c" && snap[2u64] == "b"
+}
+
+test "ModalStack handles push dedup, bring-to-top, and pop" {
+    let ms = myblood.ModalStack.new()
+    assert ms.is_empty()
+    assert ms.top() == .None
+    assert ms.pop() == .None
+
+    ms.push("confirm")
+    ms.push("palette")
+    ms.push("confirm")
+    assert ms.len() == 2u64
+    assert ms.top() == .Some("confirm")
+    assert ms.contains("palette")
+
+    assert ms.pop() == .Some("confirm")
+    assert ms.top() == .Some("palette")
+}
+
+test "ModalStack handles dismissing middle entry and clear" {
+    let ms = myblood.ModalStack.new()
+    ms.push("m1")
+    ms.push("m2")
+    ms.push("m3")
+    assert ms.dismiss("m2")
+    assert !ms.dismiss("missing")
+    let snap = ms.snapshot()
+    assert snap.len() == 2u64 && snap[0u64] == "m1" && snap[1u64] == "m3"
+    ms.clear()
+    assert ms.is_empty()
+}
+
+test "StepFlow clamps total >= 1 and tracks single-step completion" {
+    let sf = myblood.StepFlow.new(0u64)
+    assert sf.total == 1u64
+    assert sf.is_first() && sf.is_last()
+    assert sf.progress() == 0.0
+    assert sf.next()
+    assert sf.completed && sf.progress() == 1.0
+    assert !sf.next()
+}
+
+test "StepFlow supports progression, go_to clamping, complete_all, and reset" {
+    let sf = myblood.StepFlow.new(4u64)
+    assert sf.is_first() && !sf.is_last()
+    assert !sf.prev()
+
+    assert sf.next()
+    assert sf.current == 1u64
+    sf.go_to(99u64)
+    assert sf.current == 3u64 && sf.is_last()
+    assert sf.progress() == 1.0
+
+    assert sf.next()
+    assert sf.completed
+    assert sf.prev()
+    assert !sf.completed && sf.current == 3u64
+
+    sf.complete_all()
+    assert sf.completed && sf.is_last()
+    sf.reset()
+    assert !sf.completed && sf.current == 0u64 && sf.is_first()
+}
+
+test "StepFlow computes midpoint progress ratio" {
+    let sf = myblood.StepFlow.new(3u64)
+    assert sf.progress() == 0.0
+    let _ = sf.next()
+    let p: f32 = sf.progress()
+    assert p > 0.49 && p < 0.51
+    let _ = sf.next()
+    assert sf.progress() == 1.0
+}
+
+test "format_ms formats PerfMonitor avg_ms and clamps negatives" {
+    let pm = myblood.PerfMonitor.new(8u64)
+    pm.record_ms(16.0)
+    pm.record_ms(16.0)
+    assert pm.fps() >= 60u64
+    assert myblood.format_ms(pm.avg_ms()) == "16ms"
+    assert myblood.format_ms(-3.5) == "0ms"
+}
+
+test "TabBarState snapshot is detached from mutations" {
+    let tb = myblood.TabBarState.new()
+    tb.add("one", true)
+    tb.add("two", false)
+    let snap = tb.snapshot()
+    tb.clear()
+    assert snap.len() == 2u64
+    assert snap[0u64] == "one" && snap[1u64] == "two"
+}
+
+test "Breakpoint ID round-trips case-insensitively" {
+    assert myblood.Breakpoint.from_id("compact") == .Some(.Compact)
+    assert myblood.Breakpoint.from_id("MEDIUM") == .Some(.Medium)
+    assert myblood.Breakpoint.from_id("Expanded") == .Some(.Expanded)
+    assert myblood.Breakpoint.from_id("large") == .Some(.Large)
+    assert myblood.Breakpoint.from_id("huge") == .None
+    assert myblood.Breakpoint.Compact.to_id() == "compact"
+    assert myblood.Breakpoint.Large.to_id() == "large"
+}
+
+test "Rect intersect returns overlap or None when disjoint" {
+    let a = myblood.Rect.new(10.0, 10.0, 50.0, 40.0)
+    let b = myblood.Rect.new(30.0, 20.0, 40.0, 50.0)
+    match myblood.Rect.intersect(a, b) {
+        .Some(ov) => {
+            assert ov.x == 30.0 && ov.y == 20.0
+            assert ov.w == 30.0 && ov.h == 30.0
+        }
+        .None => assert false
+    }
+    let c = myblood.Rect.new(100.0, 100.0, 10.0, 10.0)
+    match myblood.Rect.intersect(a, c) {
+        .None => ()
+        .Some(_) => assert false
+    }
+    let edge = myblood.Rect.new(60.0, 10.0, 10.0, 10.0)
+    match myblood.Rect.intersect(a, edge) {
+        .None => ()
+        .Some(_) => assert false
+    }
+}
+
+test "Rect offset and is_empty behave cleanly" {
+    let r = myblood.Rect.new(5.0, 10.0, 20.0, 30.0)
+    let moved = r.offset(-5.0, 15.0)
+    assert moved.x == 0.0 && moved.y == 25.0
+    assert moved.w == 20.0 && moved.h == 30.0
+    assert !moved.is_empty()
+    assert myblood.Rect.new(0.0, 0.0, 0.0, 10.0).is_empty()
+    assert myblood.Rect.new(0.0, 0.0, 10.0, -2.0).is_empty()
+}
+
+test "format_percent matches StepFlow progress bounds" {
+    let sf = myblood.StepFlow.new(5u64)
+    assert myblood.format_percent(sf.progress()) == "0%"
+    let _ = sf.next()
+    assert myblood.format_percent(sf.progress()) == "25%"
+    sf.complete_all()
+    assert myblood.format_percent(sf.progress()) == "100%"
+}
+
+test "AccordionState single-open mode closes previous section" {
+    let ac = myblood.AccordionState.new(false)
+    assert ac.open_count() == 0u64
+    ac.open("general")
+    assert ac.is_open("general") && ac.open_count() == 1u64
+    ac.open("audio")
+    assert !ac.is_open("general") && ac.is_open("audio") && ac.open_count() == 1u64
+    ac.toggle("audio")
+    assert !ac.is_open("audio") && ac.open_count() == 0u64
+}
+
+test "AccordionState multi-open mode allows parallel sections and close_all" {
+    let ac = myblood.AccordionState.new(true)
+    ac.open("sec1")
+    ac.open("sec2")
+    ac.open("sec1")
+    assert ac.open_count() == 2u64
+    assert ac.close("sec1")
+    assert !ac.close("missing")
+    assert ac.open_count() == 1u64
+    ac.close_all()
+    assert ac.open_count() == 0u64
+}
+
+test "FilterBarState handles query, case-insensitivity, and tag normalization" {
+    let fb = myblood.FilterBarState.new()
+    assert !fb.is_active()
+    assert fb.matches("Crimson Horizon", "Synth")
+
+    fb.set_tag("  SYNTH ")
+    assert fb.is_active()
+    assert fb.active_tag == "synth"
+    assert fb.matches("Crimson Horizon", "Synth")
+    assert !fb.matches("Glass Rain", "Ambient")
+
+    fb.set_query("HORIZ")
+    assert fb.matches("Crimson Horizon", "Synth")
+    assert !fb.matches("Midnight Pulse", "Synth")
+
+    fb.clear_query()
+    assert fb.is_active()
+    fb.set_tag("")
+    assert !fb.is_active()
+}
+
+test "FilterBarState supports case-sensitive matching and reset" {
+    let fb = myblood.FilterBarState { query: "Pulse", active_tag: "all", case_sensitive: true }
+    assert fb.matches("PulseWave", "app")
+    assert !fb.matches("pulsewave", "app")
+    fb.reset()
+    assert !fb.is_active()
+    assert fb.matches("anything", "any")
+}
+
+test "SeriesBuffer sum and range handle empty and populated buffers" {
+    let empty = myblood.SeriesBuffer.new(4u64)
+    assert empty.sum() == 0.0
+    assert empty.range() == 0.0
+
+    let sb = myblood.SeriesBuffer.new(4u64)
+    sb.push(2.0)
+    sb.push(5.0)
+    sb.push(8.0)
+    assert sb.sum() == 15.0
+    assert sb.range() == 6.0
+}
+
+test "SeriesBuffer sum and range track rolling eviction" {
+    let sb = myblood.SeriesBuffer.new(2u64)
+    sb.push(1.0)
+    sb.push(10.0)
+    sb.push(4.0)
+    assert sb.sum() == 14.0
+    assert sb.range() == 6.0
+}
+
+test "TabBarState close_id before active keeps active_id stable" {
+    let tb = myblood.TabBarState.new()
+    tb.add("first", false)
+    tb.add("second", false)
+    tb.add("third", true)
+    assert tb.close_id("first")
+    assert tb.active_id() == .Some("third")
+    assert tb.active_index() == 1u64
+}
+
+test "ModalStack clear returns stack to empty state" {
+    let ms = myblood.ModalStack.new()
+    ms.push("a")
+    ms.push("b")
+    ms.clear()
+    assert ms.is_empty() && ms.len() == 0u64
+    assert ms.top() == .None
+}
+
+test "fuzzy_match handles empty, exact, case-insensitive, and subsequence queries" {
+    assert myblood.fuzzy_match("", "anything")
+    assert myblood.fuzzy_match("cds", "Cycle Design Style")
+    assert myblood.fuzzy_match("STYLE", "Cycle Design Style")
+    assert !myblood.fuzzy_match("sdc", "Cycle Design Style")
+    assert !myblood.fuzzy_match("longerquery", "short")
+}
+
+test "fuzzy_score ranks exact above prefix above boundary above non-match" {
+    let exact: u64 = myblood.fuzzy_score("theme", "Theme")
+    let prefix: u64 = myblood.fuzzy_score("theme", "Theme Mode")
+    let bound: u64 = myblood.fuzzy_score("tm", "Theme Mode")
+    let subseq: u64 = myblood.fuzzy_score("he", "Theme Mode")
+    let miss: u64 = myblood.fuzzy_score("zzz", "Theme Mode")
+    assert exact > prefix
+    assert prefix > bound
+    assert bound > 0u64
+    assert subseq > 0u64
+    assert miss == 0u64
+}
+
+test "fuzzy_score returns baseline 1 for empty query" {
+    assert myblood.fuzzy_score("", "Command") == 1u64
+    assert myblood.fuzzy_score("", "") == 1u64
+}
+
+test "is_word_sep identifies whitespace and command separators" {
+    assert myblood.is_word_sep(32u8)   // ' '
+    assert myblood.is_word_sep(46u8)   // '.'
+    assert myblood.is_word_sep(45u8)   // '-'
+    assert myblood.is_word_sep(95u8)   // '_'
+    assert myblood.is_word_sep(47u8)   // '/'
+    assert !myblood.is_word_sep(97u8)  // 'a'
+}
+
+test "CommandRegistry.search_ranked returns all items on blank query" {
+    let reg = myblood.CommandRegistry.new()
+    reg.register("a", "Open Dashboard", "Nav", "Ctrl+1")
+    reg.register("b", "Cycle Style", "Theme", "Ctrl+T")
+    let res = reg.search_ranked("   ")
+    assert res.len() == 2u64
+    assert res[0u64].id == "a"
+}
+
+test "CommandRegistry.search_ranked prioritizes exact and prefix matches" {
+    let reg = myblood.CommandRegistry.new()
+    reg.register("x", "Open Theme Settings", "Prefs", "")
+    reg.register("y", "Theme", "General", "")
+    reg.register("z", "Theme Switcher", "Appearance", "")
+    let res = reg.search_ranked("theme")
+    assert res.len() == 3u64
+    assert res[0u64].id == "y"
+    assert res[1u64].id == "z"
+    assert res[2u64].id == "x"
+}
+
+test "CommandRegistry.search_ranked matches acronyms and ids" {
+    let reg = myblood.CommandRegistry.new()
+    reg.register("style.next", "Cycle Design Style", "Theme", "Ctrl+T")
+    reg.register("page.dash", "Open Dashboard", "Nav", "Ctrl+1")
+    let acro = reg.search_ranked("cds")
+    assert acro.len() == 1u64 && acro[0u64].id == "style.next"
+    let by_id = reg.search_ranked("p.d")
+    assert by_id.len() == 1u64 && by_id[0u64].id == "page.dash"
+}
+
+test "CommandRegistry.search_ranked returns empty when nothing matches" {
+    let reg = myblood.CommandRegistry.new()
+    reg.register("a", "Open Dashboard", "Nav", "Ctrl+1")
+    let res = reg.search_ranked("qqq")
+    assert res.len() == 0u64
+}
+
+test "CommandRegistry.search_ranked matches category field" {
+    let reg = myblood.CommandRegistry.new()
+    reg.register("a", "Toggle Dark", "Appearance", "Ctrl+L")
+    reg.register("b", "Open Logs", "Debug", "")
+    let res = reg.search_ranked("app")
+    assert res.len() == 1u64 && res[0u64].id == "a"
+}
+
+test "CommandRegistry.search_ranked is stable on equal scores" {
+    let reg = myblood.CommandRegistry.new()
+    reg.register("first", "Alpha", "Nav", "")
+    reg.register("second", "Alpha", "Nav", "")
+    let res = reg.search_ranked("alpha")
+    assert res.len() == 2u64
+    assert res[0u64].id == "first" && res[1u64].id == "second"
+}
+
+test "CommandRegistry search and search_ranked trim surrounding whitespace" {
+    let reg = myblood.CommandRegistry.new()
+    reg.register("style.next", "Cycle Design Style", "Theme", "Ctrl+T")
+    let ranked = reg.search_ranked("  cds  ")
+    assert ranked.len() == 1u64 && ranked[0u64].id == "style.next"
+    let plain = reg.search("  theme  ")
+    assert plain.len() == 1u64 && plain[0u64].id == "style.next"
+}
+
+test "AppPrefs.sanitized replaces whitespace-only last_route with home" {
+    let p = myblood.AppPrefs { last_route: "   \t  " }
+    let s = p.sanitized()
+    assert s.last_route == "home"
+}
+
+test "CommandRegistry.search returns all items on whitespace-only query" {
+    let reg = myblood.CommandRegistry.new()
+    reg.register("a", "One", "Cat", "")
+    reg.register("b", "Two", "Cat", "")
+    assert reg.search("  \n ").len() == 2u64
+}
+
+test "HotkeyMap trims whitespace and ignores empty combo binds" {
+    let hm = myblood.HotkeyMap.new()
+    hm.bind("   ", "noop", "General")
+    assert hm.len() == 0u64
+    hm.bind("  Ctrl+K  ", "palette.toggle", "Nav")
+    assert hm.len() == 1u64
+    assert hm.lookup("ctrl+k") == .Some("palette.toggle")
+    assert hm.lookup("  CTRL+K ") == .Some("palette.toggle")
+    assert hm.unbind("  ctrl+k ")
+    assert hm.len() == 0u64
+}
+
+test "HotkeyMap.lookup_action returns combo hint for action_id" {
+    let hm = myblood.HotkeyMap.new()
+    hm.bind("Ctrl+T", "style.next", "Theme")
+    assert hm.lookup_action("style.next") == .Some("Ctrl+T")
+    assert hm.lookup_action("  STYLE.NEXT ") == .Some("Ctrl+T")
+    assert hm.lookup_action("missing") == .None
+    assert hm.lookup_action("") == .None
+}
+
+test "HotkeyMap.by_category trims and matches case-insensitively" {
+    let hm = myblood.HotkeyMap.new()
+    hm.bind("Ctrl+T", "style.next", "Theme")
+    hm.bind("Ctrl+L", "theme.mode", "  THEME ")
+    hm.bind("Ctrl+1", "page.dash", "Nav")
+    assert hm.by_category(" theme ").len() == 2u64
+}
+
+test "ToastQueue.with_max_items clamps cap and trims oldest entries" {
+    let q = myblood.ToastQueue.new()
+    q.info("t1")
+    q.info("t2")
+    q.info("t3")
+    let capped = q.with_max_items(2u64)
+    assert capped.len() == 2u64
+    let snap = capped.snapshot()
+    assert snap[0u64].message == "t2" && snap[1u64].message == "t3"
+    let min_cap = capped.with_max_items(0u64)
+    assert min_cap.max_items == 1u64 && min_cap.len() == 1u64
+}
+
+test "ToastQueue.push ignores inserts when max_items is zero" {
+    let q = myblood.ToastQueue { items: Vec.with_capacity(2u64), next_id: 1u64, max_items: 0u64 }
+    q.info("should drop")
+    assert q.is_empty()
+}
+
+test "initials_from_name preserves multi-byte UTF-8 codepoints" {
+    assert myblood.initials_from_name("Ömer Kaya") == "ÖK"
+    assert myblood.initials_from_name("şeker ali") == "şA"
+    assert myblood.initials_from_name("Şeker") == "Ş"
+}
+
+test "initials_from_name handles hyphens, underscores, and extra whitespace" {
+    assert myblood.initials_from_name("  mary-jane  watson ") == "MJ"
+    assert myblood.initials_from_name("my_blood") == "MB"
+    assert myblood.initials_from_name("   ") == ""
+}
+
+test "initials_from_name handles single-character ASCII names" {
+    assert myblood.initials_from_name("a") == "A"
+    assert myblood.initials_from_name("x y z") == "XY"
+}
+
+test "KnobRegistry.names preserves insertion order and updates in place" {
+    let kr = myblood.KnobRegistry.new()
+    kr.register("gain", 0.5, 0.0, 1.0, 0.1)
+    kr.register("bloom", 0.2, 0.0, 1.0, 0.05)
+    kr.register("gain", 0.8, 0.0, 1.0, 0.1)
+    let names = kr.names()
+    assert names.len() == 2u64
+    assert names[0u64] == "gain" && names[1u64] == "bloom"
+}
+
+test "ComponentSpec.pad and round clamp negative dimensions to zero" {
+    let spec = myblood.ComponentSpec.new().pad(-10.0, -4.0).round(-8.0)
+    assert spec.pad_x == 0.0 && spec.pad_y == 0.0
+    assert spec.radius == 0.0 && !spec.pill
+}
+
+test "ComponentSpec.with_border_w clamps negatives cleanly" {
+    let spec = myblood.ComponentSpec.new().as_outlined().with_border_w(-3.0)
+    assert spec.outlined && spec.border_w == 0.0
+}
+
+test "ComponentSpec.as_flat clears elevated and outlined emphasis" {
+    let spec = myblood.ComponentSpec.new().as_elevated().as_outlined().as_flat()
+    assert !spec.elevated && !spec.outlined
+}
+
+test "TaskStatus cycles cleanly and round-trips string IDs" {
+    assert myblood.TaskStatus.Todo.next() == .Doing
+    assert myblood.TaskStatus.Doing.next() == .Done
+    assert myblood.TaskStatus.Done.next() == .Todo
+    assert myblood.TaskStatus.Todo.prev() == .Done
+    assert myblood.TaskStatus.Done.is_done() && !myblood.TaskStatus.Doing.is_done()
+    assert myblood.TaskStatus.from_id("in_progress") == .Doing
+    assert myblood.TaskStatus.from_id("DONE") == .Done
+    assert myblood.TaskStatus.from_id("unknown") == .Todo
+    assert myblood.TaskStatus.Doing.to_id() == "doing"
+}
+
+test "reverse_items handles empty, singleton, even, and odd lists" {
+    let empty: Vec<u64> = Vec.with_capacity(0u64)
+    myblood.reverse_items(mut empty)
+    assert empty.len() == 0u64
+
+    let single: Vec<u64> = Vec.with_capacity(1u64)
+    single.push(7u64)
+    myblood.reverse_items(mut single)
+    assert single[0u64] == 7u64
+
+    let nums: Vec<u64> = Vec.with_capacity(4u64)
+    nums.push(1u64)
+    nums.push(2u64)
+    nums.push(3u64)
+    nums.push(4u64)
+    myblood.reverse_items(mut nums)
+    assert nums[0u64] == 4u64 && nums[1u64] == 3u64 && nums[2u64] == 2u64 && nums[3u64] == 1u64
+}
+
+test "reverse_items preserves center element on odd-length lists" {
+    let xs: Vec<str> = Vec.with_capacity(3u64)
+    xs.push("a")
+    xs.push("b")
+    xs.push("c")
+    myblood.reverse_items(mut xs)
+    assert xs[0u64] == "c" && xs[1u64] == "b" && xs[2u64] == "a"
+}
+
+test "rotate_left wraps steps modulo len and ignores empty lists" {
+    let empty: Vec<u64> = Vec.with_capacity(0u64)
+    myblood.rotate_left(mut empty, 3u64)
+    assert empty.len() == 0u64
+
+    let xs: Vec<u64> = Vec.with_capacity(4u64)
+    xs.push(10u64)
+    xs.push(20u64)
+    xs.push(30u64)
+    xs.push(40u64)
+    myblood.rotate_left(mut xs, 5u64)
+    assert xs[0u64] == 20u64 && xs[1u64] == 30u64 && xs[2u64] == 40u64 && xs[3u64] == 10u64
+}
+
+test "rotate_left by multiple of len leaves list unchanged" {
+    let xs: Vec<u64> = Vec.with_capacity(3u64)
+    xs.push(1u64)
+    xs.push(2u64)
+    xs.push(3u64)
+    myblood.rotate_left(mut xs, 6u64)
+    assert xs[0u64] == 1u64 && xs[1u64] == 2u64 && xs[2u64] == 3u64
+}
+
+test "pick_accessible_fg chooses whichever candidate maximizes WCAG contrast" {
+    let white = ui.Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
+    let black = ui.Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }
+    let dark_bg = ui.Color { r: 0.06, g: 0.06, b: 0.08, a: 1.0 }
+    let light_bg = ui.Color { r: 0.94, g: 0.95, b: 0.97, a: 1.0 }
+    let chosen_dark = myblood.pick_accessible_fg(dark_bg, white, black)
+    let chosen_light = myblood.pick_accessible_fg(light_bg, white, black)
+    assert chosen_dark.r == 1.0
+    assert chosen_light.r == 0.0
+    assert myblood.meets_wcag_aaa(chosen_dark, dark_bg)
+    assert myblood.meets_wcag_aaa(chosen_light, light_bg)
+}

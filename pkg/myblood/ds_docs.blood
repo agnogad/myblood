@@ -1,0 +1,261 @@
+namespace myblood
+
+/// Design-system-agnostic inline monospace code pill.
+pub fn ds_code_pill<Msg>(mut v: ui.View<Msg>, key: str, snippet: str, dt: myblood.DesignTokens) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: if dt.style == .Brutalist { 2.0 } else { 1.0 }
+        radius: if dt.style == .Brutalist { 0.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 8.0, top: 2.0, right: 8.0, bottom: 2.0 }
+    })
+    let txt_s = v.style(ui.Style { color: .Some(dt.accent), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center }) { mut v =>
+        v.text("${key}_t", snippet, txt_s)
+    }
+}
+
+/// Design-system-agnostic monospace code block with language badge.
+pub fn ds_code_block<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    lang: str,
+    code: str,
+    dt: myblood.DesignTokens,
+) {
+    let wrap_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        radius: dt.radius_md
+        pad: ui.Insets { left: 14.0, top: 10.0, right: 14.0, bottom: 12.0 }
+    })
+    let code_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_mono(11.0) })
+    v.col(key, ui.Box { style: wrap_s, w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+        myblood.ds_badge(mut v, "${key}_lang", lang, dt)
+        v.text("${key}_src", code, code_s)
+    }
+}
+
+/// Design-system-agnostic editorial quote block with accent bar.
+pub fn ds_quote_block<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    quote: str,
+    author: str,
+    dt: myblood.DesignTokens,
+) {
+    let bar_s = v.style(ui.Style {
+        bg: .Some(dt.accent)
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { 0.0 }
+    })
+    let wrap_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: if dt.style == .Brutalist { dt.border_w } else { 0.0 }
+        radius: dt.radius_md
+        pad: ui.Insets { left: 12.0, top: 10.0, right: 14.0, bottom: 10.0 }
+    })
+    let q_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_body(13.0) })
+    let a_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: wrap_s, w: .Fill, h: .Hug, align: .Start, gap: 10.0 }) { mut v =>
+        v.rect("${key}_bar", ui.Box { style: bar_s, w: .Fixed { pt: 3.0 }, h: .Fixed { pt: 34.0 } })
+        v.col("${key}_col", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+            v.text("${key}_q", quote, q_s)
+            if author.len() > 0u64 {
+                v.text("${key}_a", "— $author", a_s)
+            }
+        }
+    }
+}
+
+/// Design-system-agnostic keyboard shortcut legend row (`keycap` + description).
+pub fn ds_kbd_hint<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    combo: str,
+    description: str,
+    dt: myblood.DesignTokens,
+) {
+    let desc_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(12.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        myblood.ds_keycap(mut v, "${key}_kc", combo, dt)
+        v.text("${key}_d", description, desc_s)
+    }
+}
+
+/// Design-system-agnostic inline form validation error hint when `!res.ok`.
+pub fn ds_field_error<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    res: myblood.ValidationResult,
+    dt: myblood.DesignTokens,
+) {
+    if res.ok { return }
+    let err_col = if dt.is_dark { ui.Color.from_rgb(0xFFB4ABu32, 1.0) } else { ui.Color.from_rgb(0xB00020u32, 1.0) }
+    let err_s = v.style(ui.Style { color: .Some(err_col), font: myblood.font_mono(11.0) })
+    v.text(key, res.error, err_s)
+}
+
+/// Design-system-agnostic property-sheet key-value row.
+pub fn ds_labeled_value<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    value: str,
+    dt: myblood.DesignTokens,
+) {
+    let lbl_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(12.0) })
+    let val_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_mono(12.0) })
+    v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+        v.text("${key}_l", label, lbl_s)
+        v.text("${key}_v", value, val_s)
+    }
+}
+
+/// Design-system-agnostic KPI / stat tile with optional trend/subtitle delta line.
+pub fn ds_stat_tile<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    value: str,
+    delta: str,
+    dt: myblood.DesignTokens,
+) {
+    let card_s = v.style(myblood.ds_card_style(dt))
+    let lbl_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_mono(11.0) })
+    let val_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_display(24.0) })
+    let dlt_s = v.style(ui.Style { color: .Some(dt.accent), font: myblood.font_mono(11.0) })
+    v.col(key, ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+        v.text("${key}_l", label, lbl_s)
+        v.text("${key}_v", value, val_s)
+        if delta.len() > 0u64 {
+            v.text("${key}_d", delta, dlt_s)
+        }
+    }
+}
+
+/// Design-system-agnostic pagination bar with safe page clamping.
+pub fn ds_pagination<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    page: u64,
+    total_pages: u64,
+    dt: myblood.DesignTokens,
+    move on_prev: Msg,
+    move on_next: Msg,
+) {
+    let safe_total: u64 = if total_pages < 1u64 { 1u64 } else { total_pages }
+    let safe_page: u64 = if page < 1u64 { 1u64 } else if page > safe_total { safe_total } else { page }
+    let lbl_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        myblood.ds_button(mut v, "${key}_prev", "< Prev", safe_page > 1u64, dt, move on_prev)
+        v.text("${key}_info", "Page ${myblood.format_ratio_pair(safe_page, safe_total)}", lbl_s)
+        myblood.ds_button(mut v, "${key}_next", "Next >", safe_page < safe_total, dt, move on_next)
+    }
+}
+
+/// Design-system-agnostic threshold-colored resource meter (`CPU`, `RAM`, `Storage`).
+pub fn ds_meter<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    ratio: f32,
+    width_pt: f32,
+    dt: myblood.DesignTokens,
+) {
+    let k: f32 = myblood.clamp_f32(ratio, 0.0, 1.0)
+    let pct_lbl: str = myblood.format_percent(k)
+    let fill_col = if k >= 0.85 {
+        ui.Color.from_rgb(0xEF4444u32, 1.0)
+    } else if k >= 0.65 {
+        ui.Color.from_rgb(0xF59E0Bu32, 1.0)
+    } else {
+        dt.accent
+    }
+    let safe_w: f32 = if width_pt < 4.0 { 4.0 } else { width_pt }
+    let fill_w: f32 = myblood.clamp_f32(safe_w * k, 4.0, safe_w)
+    let lbl_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(12.0) })
+    let pct_s = v.style(ui.Style { color: .Some(fill_col), font: myblood.font_mono(11.0) })
+    let track_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(if dt.style == .Brutalist { dt.border } else { ui.Color.clear() })
+        border_w: if dt.style == .Brutalist { 2.0 } else { 0.0 }
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+    })
+    let fill_s = v.style(ui.Style {
+        bg: .Some(fill_col)
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+    })
+    v.col(key, ui.Box { w: .Fixed { pt: safe_w }, h: .Hug, gap: 4.0 }) { mut v =>
+        v.row("${key}_top", ui.Box { w: .Fill, h: .Hug, justify: .SpaceBetween, align: .Center }) { mut v =>
+            v.text("${key}_lbl", label, lbl_s)
+            v.text("${key}_pct", pct_lbl, pct_s)
+        }
+        v.row("${key}_trk", ui.Box { style: track_s, w: .Fixed { pt: safe_w }, h: .Fixed { pt: 8.0 }, align: .Center }) { mut v =>
+            v.rect("${key}_fl", ui.Box { style: fill_s, w: .Fixed { pt: fill_w }, h: .Fixed { pt: 8.0 } })
+        }
+    }
+}
+
+/// Design-system-agnostic 4-segment password strength indicator.
+pub fn ds_password_meter<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    password: str,
+    dt: myblood.DesignTokens,
+) {
+    let score: u64 = myblood.password_strength_score(password)
+    let active_col = match score {
+        0u64 => dt.border
+        1u64 => ui.Color.from_rgb(0xEF4444u32, 1.0)
+        2u64 => ui.Color.from_rgb(0xF59E0Bu32, 1.0)
+        3u64 => dt.accent
+        _ => ui.Color.from_rgb(0x4CAF50u32, 1.0)
+    }
+    let lbl_s = v.style(ui.Style { color: .Some(active_col), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+        for i in 1..=4u64 {
+            let seg_s = v.style(ui.Style {
+                bg: .Some(if i <= score { active_col } else { dt.surface_elevated })
+                corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+                radius: if dt.pill_buttons { 999.0 } else { 0.0 }
+            })
+            v.rect("${key}_seg_$i", ui.Box { style: seg_s, w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 6.0 } })
+        }
+        v.text("${key}_lbl", myblood.password_strength_label(score), lbl_s)
+    }
+}
+
+/// Design-system-agnostic result count & reset bar driven by `FilterBarState`.
+pub fn ds_filter_summary<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    shown: u64,
+    total: u64,
+    fb: myblood.FilterBarState,
+    dt: myblood.DesignTokens,
+    move on_reset: Msg,
+) {
+    let active: bool = fb.is_active()
+    let info: str = if active {
+        "$shown of $total shown"
+    } else {
+        "$total items"
+    }
+    let txt_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+        v.row("${key}_l", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+            v.text("${key}_cnt", info, txt_s)
+            if fb.active_tag != "all" {
+                myblood.ds_badge(mut v, "${key}_tag", fb.active_tag, dt)
+            }
+        }
+        if active {
+            myblood.ds_button(mut v, "${key}_clr", "Clear", false, dt, move on_reset)
+        }
+    }
+}

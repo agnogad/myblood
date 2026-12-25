@@ -204,7 +204,7 @@ fn render_frame(pool: demo_app.Pool, t_sec: f32, phase: f32, bpm: f32, frame: u6
     let splats: u64 = pool.splats
 
     // Top banner
-    out.push("\x1b[48;2;18;6;10m\x1b[38;2;255;36;66m  ● MYBLOOD v0.1.0 \x1b[38;2;246;236;238m  Crimson Pulse Monitor  \x1b[38;2;184;145;153m(Pure Blood Native Binary)         \x1b[0m\n")
+    out.push("\x1b[48;2;18;6;10m\x1b[38;2;255;36;66m  ● MYBLOOD v2.2.0 \x1b[38;2;246;236;238m  Crimson Pulse Monitor  \x1b[38;2;184;145;153m(Pure Blood Native Binary)         \x1b[0m\n")
     out.push("\x1b[38;2;158;25;45m  ╔")
     for _ in 0..w { out.push("═") }
     out.push("╗\x1b[0m\n")

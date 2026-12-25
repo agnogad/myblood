@@ -1,0 +1,242 @@
+namespace myblood
+
+/// Draw an expanding Material 3 click ripple ring (`progress` in `[0.0, 1.0]`).
+pub fn draw_m3_ripple(
+    mut c: ui.canvas.Ctx,
+    cx: f32,
+    cy: f32,
+    max_radius: f32,
+    progress: f32,
+    ink: ui.Color,
+) {
+    let p: f32 = myblood.clamp_f32(progress, 0.0, 1.0)
+    if p <= 0.01 || p >= 0.99 { return }
+    let r: f32 = max_radius * myblood.ease_out_cubic(p)
+    let alpha: f32 = (1.0 - p) * 0.55
+    let w: f32 = 2.0 + (1.0 - p) * 8.0
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        r,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: w, ink: ui.Color.with_alpha(ink, alpha), caps: 1u32 },
+    )
+}
+
+/// Draw an animated indeterminate Material 3 circular progress spinner.
+pub fn draw_m3_spinner(
+    mut c: ui.canvas.Ctx,
+    size: f32,
+    t_sec: f32,
+    s: myblood.M3Scheme,
+) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.36
+    let stroke_w: f32 = myblood.clamp_f32(size * 0.11, 2.5, 6.0)
+    let spin: f32 = t_sec * 4.2
+    let sweep: f32 = 1.2 + 2.4 * myblood.pulse_wave(t_sec, 0.75)
+
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        r,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: stroke_w, ink: ui.Color.with_alpha(s.surface_container_highest, 0.65), caps: 1u32 },
+    )
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        r,
+        spin,
+        spin + sweep,
+        ui.canvas.StrokeStyle { width: stroke_w, ink: s.primary, caps: 1u32 },
+    )
+}
+
+/// Draw concentric animated radar/sonar pulse rings (great for live telemetry & presence).
+pub fn draw_m3_radar_pulse(
+    mut c: ui.canvas.Ctx,
+    size: f32,
+    t_sec: f32,
+    ink: ui.Color,
+) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let max_r: f32 = size * 0.44
+    for i in 0..3u64 {
+        let phase_raw: f32 = t_sec * 0.65 + i.to_f32() * 0.333
+        let p: f32 = phase_raw - phase_raw.floor()
+        let r: f32 = 4.0 + max_r * p
+        let alpha: f32 = (1.0 - p) * 0.65
+        c.arc(
+            ui.canvas.Pt.new(cx, cy),
+            r,
+            0.0,
+            myblood.TAU,
+            ui.canvas.StrokeStyle { width: 2.0, ink: ui.Color.with_alpha(ink, alpha), caps: 1u32 },
+        )
+    }
+    // Core dot
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        4.0,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: 3.5, ink, caps: 1u32 },
+    )
+}
+
+/// Draw an animated ambient aurora ribbon backdrop using Material 3 tonal accents.
+pub fn draw_m3_aurora(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    t_sec: f32,
+    s: myblood.M3Scheme,
+) {
+    if w <= 0.0 || h <= 0.0 { return }
+    let segs: u64 = 28u64
+    let dx: f32 = w / segs.to_f32()
+    for band in 0..3u64 {
+        let fb: f32 = band.to_f32()
+        let ink = match band {
+            0u64 => ui.Color.with_alpha(s.primary, 0.28)
+            1u64 => ui.Color.with_alpha(s.tertiary, 0.22)
+            _ => ui.Color.with_alpha(s.secondary, 0.20)
+        }
+        let base_y: f32 = h * (0.34 + fb * 0.20)
+        let prev_x: f32 = 0.0
+        let prev_y: f32 = base_y + myblood.sin_approx(t_sec * (0.8 + fb * 0.25) + fb * 1.4) * (h * 0.16)
+        for i in 1..=segs {
+            let fi: f32 = i.to_f32()
+            let cur_x: f32 = fi * dx
+            let cur_y: f32 = base_y + myblood.sin_approx(t_sec * (0.8 + fb * 0.25) + fi * 0.28 + fb * 1.4) * (h * 0.16)
+            c.line(
+                ui.canvas.Pt.new(prev_x, prev_y),
+                ui.canvas.Pt.new(cur_x, cur_y),
+                ui.canvas.StrokeStyle { width: 12.0 + fb * 4.0, ink, caps: 1u32 },
+            )
+            prev_x = cur_x
+            prev_y = cur_y
+        }
+    }
+}
+
+/// Draw a smooth animated real-time sparkline chart from a slice of `[0.0, 1.0]` samples.
+pub fn draw_m3_sparkline(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    samples: Vec<f32>,
+    s: myblood.M3Scheme,
+) {
+    let n: u64 = samples.len()
+    if n < 2u64 { return }
+    let pad: f32 = 10.0
+    let uw: f32 = if w > pad * 2.0 { w - pad * 2.0 } else { w }
+    let uh: f32 = if h > pad * 2.0 { h - pad * 2.0 } else { h }
+    let step: f32 = uw / (n - 1u64).to_f32()
+
+    // Subtle mid baseline
+    c.line(
+        ui.canvas.Pt.new(pad, h * 0.5),
+        ui.canvas.Pt.new(w - pad, h * 0.5),
+        ui.canvas.StrokeStyle { width: 1.0, ink: ui.Color.with_alpha(s.outline_variant, 0.35) },
+    )
+
+    let prev_x: f32 = pad
+    let prev_y: f32 = pad + uh * (1.0 - myblood.clamp_f32(samples[0u64], 0.0, 1.0))
+    for i in 1..n {
+        let cur_x: f32 = pad + i.to_f32() * step
+        let cur_y: f32 = pad + uh * (1.0 - myblood.clamp_f32(samples[i], 0.0, 1.0))
+        let frac: f32 = i.to_f32() / (n - 1u64).to_f32()
+        c.line(
+            ui.canvas.Pt.new(prev_x, prev_y),
+            ui.canvas.Pt.new(cur_x, cur_y),
+            ui.canvas.StrokeStyle {
+                width: 2.2 + frac * 1.2
+                ink: ui.Color.with_alpha(s.primary, 0.45 + frac * 0.55)
+                caps: 1u32
+            },
+        )
+        prev_x = cur_x
+        prev_y = cur_y
+    }
+    // Glowing endpoint dot
+    c.arc(
+        ui.canvas.Pt.new(prev_x, prev_y),
+        4.2,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: 2.4, ink: s.tertiary, caps: 1u32 },
+    )
+}
+
+/// Render an interactive Material 3 slider row (`-`, pill slider, `+`, percentage readout).
+pub fn m3_interactive_slider<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    ratio: f32,
+    width_pt: f32,
+    s: myblood.M3Scheme,
+    move on_dec: Msg,
+    move on_inc: Msg,
+) {
+    let pct_lbl: str = myblood.format_percent(ratio)
+    let lbl_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_heading(12.0) })
+    let pct_s = v.style(ui.Style { color: .Some(s.primary), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+        v.text("${key}_lbl", label, lbl_s)
+        v.row("${key}_ctrl", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+            myblood.m3_icon_button(mut v, "${key}_dn", "-", false, s, move on_dec)
+            myblood.m3_slider_visual(mut v, "${key}_bar", ratio, width_pt, s)
+            myblood.m3_icon_button(mut v, "${key}_up", "+", false, s, move on_inc)
+            v.text("${key}_pct", pct_lbl, pct_s)
+        }
+    }
+}
+
+/// Render an interactive Material 3 collapsible accordion header row.
+pub fn m3_accordion_header<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    expanded: bool,
+    s: myblood.M3Scheme,
+    move on_toggle: Msg,
+) {
+    let bg = if expanded { s.surface_container_high } else { s.surface_container }
+    let row_s = v.style(ui.Style {
+        bg: .Some(bg)
+        hover_bg: .Some(s.surface_container_highest)
+        radius: s.shape_md
+        pad: ui.Insets { left: 14.0, top: 10.0, right: 14.0, bottom: 10.0 }
+    })
+    let title_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_heading(13.0) })
+    let glyph_s = v.style(ui.Style { color: .Some(s.primary), font: myblood.font_mono(12.0) })
+    v.row(key, ui.Box { style: row_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+        v.on_click(move on_toggle)
+        v.text("${key}_t", title, title_s)
+        v.text("${key}_g", if expanded { "v" } else { ">" }, glyph_s)
+    }
+}
+
+/// Render an expandable Material 3 accordion item reusing `m3_accordion_header`.
+pub fn m3_accordion_item<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    expanded: bool,
+    s: myblood.M3Scheme,
+    move on_toggle: Msg,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    v.col(key, ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+        myblood.m3_accordion_header(mut v, "${key}_hdr", title, expanded, s, move on_toggle)
+        if expanded {
+            let body_s = v.style(myblood.m3_card_style(s))
+            v.col("${key}_body", ui.Box { style: body_s, w: .Fill, h: .Hug, gap: 6.0 }, body)
+        }
+    }
+}

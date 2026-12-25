@@ -1,0 +1,196 @@
+namespace myblood
+
+/// Semantic status dot tones for presence, health, and connection indicators.
+@derive(Copy, Eq, Show)
+pub enum StatusTone {
+    Online
+    Busy
+    Idle
+    Error
+}
+
+pub fn StatusTone.label(t: myblood.StatusTone) -> str {
+    match t {
+        .Online => "Online"
+        .Busy => "Busy"
+        .Idle => "Idle"
+        .Error => "Error"
+    }
+}
+
+pub fn StatusTone.to_id(t: myblood.StatusTone) -> str {
+    match t {
+        .Online => "online"
+        .Busy => "busy"
+        .Idle => "idle"
+        .Error => "error"
+    }
+}
+
+pub fn StatusTone.from_id(id: str) -> myblood.StatusTone {
+    let low = myblood.ascii_lower(myblood.trim_ascii(id))
+    if low == "busy" || low == "syncing" {
+        .Busy
+    } else if low == "idle" || low == "away" {
+        .Idle
+    } else if low == "error" || low == "offline" {
+        .Error
+    } else {
+        .Online
+    }
+}
+
+/// Render a crisp Material 3 semantic status dot with label.
+pub fn m3_status_dot<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    tone: myblood.StatusTone,
+    s: myblood.M3Scheme,
+) {
+    let dot_col = match tone {
+        .Online => ui.Color.from_rgb(0x4CAF50u32, 1.0)
+        .Busy => s.tertiary
+        .Idle => s.outline
+        .Error => s.error
+    }
+    let dot_s = v.style(ui.Style {
+        bg: .Some(dot_col)
+        corners: .Circle
+        radius: s.shape_full
+    })
+    let lbl_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_body(12.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+        v.rect("${key}_dot", ui.Box { style: dot_s, w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 } })
+        v.text("${key}_lbl", label, lbl_s)
+    }
+}
+
+/// Render a compact Material 3 breadcrumb navigation strip (`Home / Library / Synth`).
+pub fn m3_breadcrumbs<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    segments: Vec<str>,
+    s: myblood.M3Scheme,
+) {
+    let sep_s = v.style(ui.Style { color: .Some(s.outline), font: myblood.font_mono(11.0) })
+    let dim_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_body(12.0) })
+    let cur_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_heading(12.0) })
+    let n: u64 = segments.len()
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+        for i in 0..n {
+            if i > 0u64 {
+                v.text("${key}_sep_$i", "/", sep_s)
+            }
+            let st = if i + 1u64 == n { cur_s } else { dim_s }
+            v.text("${key}_seg_$i", segments[i].clone(), st)
+        }
+    }
+}
+
+/// Render a compact Material 3 numeric stepper (`-  value  +`).
+pub fn m3_stepper<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    value_label: str,
+    s: myblood.M3Scheme,
+    move on_dec: Msg,
+    move on_inc: Msg,
+) {
+    let wrap_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_high)
+        border: .Some(ui.Color.with_alpha(s.outline_variant, 0.55))
+        border_w: 1.0
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 4.0, top: 2.0, right: 4.0, bottom: 2.0 }
+    })
+    let val_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_mono(12.0) })
+    v.row(key, ui.Box { style: wrap_s, w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        myblood.m3_icon_button(mut v, "${key}_dec", "-", false, s, move on_dec)
+        v.text("${key}_val", value_label, val_s)
+        myblood.m3_icon_button(mut v, "${key}_inc", "+", false, s, move on_inc)
+    }
+}
+
+/// Render a 3-column Material 3 data table header row.
+pub fn m3_table_header<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    col_a: str,
+    col_b: str,
+    col_c: str,
+    s: myblood.M3Scheme,
+) {
+    let hdr_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_high)
+        radius: s.shape_sm
+        pad: ui.Insets { left: 12.0, top: 7.0, right: 12.0, bottom: 7.0 }
+    })
+    let txt_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: hdr_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+        v.text("${key}_a", col_a, txt_s)
+        v.text("${key}_b", col_b, txt_s)
+        v.text("${key}_c", col_c, txt_s)
+    }
+}
+
+/// Render a 3-column Material 3 data table row with hover highlight.
+pub fn m3_table_row<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    col_a: str,
+    col_b: str,
+    col_c: str,
+    selected: bool,
+    s: myblood.M3Scheme,
+) {
+    let row_s = v.style(ui.Style {
+        bg: .Some(if selected { s.secondary_container } else { ui.Color.clear() })
+        hover_bg: .Some(s.surface_container_high)
+        radius: s.shape_sm
+        pad: ui.Insets { left: 12.0, top: 8.0, right: 12.0, bottom: 8.0 }
+    })
+    let a_s = v.style(ui.Style { color: .Some(if selected { s.on_secondary_container } else { s.on_surface }), font: myblood.font_heading(12.0) })
+    let b_s = v.style(ui.Style { color: .Some(if selected { s.on_secondary_container } else { s.on_surface_variant }), font: myblood.font_body(12.0) })
+    let c_s = v.style(ui.Style { color: .Some(s.primary), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: row_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+        v.text("${key}_a", col_a, a_s)
+        v.text("${key}_b", col_b, b_s)
+        v.text("${key}_c", col_c, c_s)
+    }
+}
+
+/// Draw a circular Material 3 progress ring (`ratio` in `[0.0, 1.0]`).
+pub fn draw_m3_progress_ring(
+    mut c: ui.canvas.Ctx,
+    size: f32,
+    ratio: f32,
+    s: myblood.M3Scheme,
+) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.36
+    let stroke_w: f32 = myblood.clamp_f32(size * 0.11, 2.5, 8.0)
+    let k: f32 = myblood.clamp_f32(ratio, 0.0, 1.0)
+
+    // Background track
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        r,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: stroke_w, ink: s.surface_container_highest, caps: 1u32 },
+    )
+    // Active indicator starting from top (-PI/2)
+    if k > 0.01 {
+        let start: f32 = -myblood.PI * 0.5
+        c.arc(
+            ui.canvas.Pt.new(cx, cy),
+            r,
+            start,
+            start + k * myblood.TAU,
+            ui.canvas.StrokeStyle { width: stroke_w, ink: s.primary, caps: 1u32 },
+        )
+    }
+}

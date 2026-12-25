@@ -1,0 +1,185 @@
+namespace myblood
+
+/// Lightweight rolling frame-time monitor inspired by `bloodstained_devtools`.
+pub struct PerfMonitor {
+    samples_ms: Vec<f32>
+    max_samples: u64 = 60u64
+    frame_count: u64 = 0u64
+    max_ms: f32 = 0.0
+}
+
+pub fn PerfMonitor.new(window_size: u64) -> myblood.PerfMonitor {
+    let cap: u64 = if window_size < 4u64 { 4u64 } else { window_size }
+    myblood.PerfMonitor {
+        samples_ms: Vec.with_capacity(cap)
+        max_samples: cap
+        frame_count: 0u64
+        max_ms: 0.0
+    }
+}
+
+pub fn PerfMonitor.record_ms(mut pm: myblood.PerfMonitor, ms: f32) {
+    let clamped: f32 = myblood.clamp_f32(ms, 0.0, 1000.0)
+    pm.frame_count += 1u64
+    if clamped > pm.max_ms { pm.max_ms = clamped }
+    if pm.samples_ms.len() >= pm.max_samples {
+        try { let _ = pm.samples_ms.remove(0u64)? } catch { std.NotFound { .. } => () }
+    }
+    pm.samples_ms.push(clamped)
+}
+
+pub fn PerfMonitor.avg_ms(pm: myblood.PerfMonitor) -> f32 {
+    let n: u64 = pm.samples_ms.len()
+    if n == 0u64 { return 0.0 }
+    let sum: f32 = 0.0
+    for s in pm.samples_ms {
+        sum = sum + s
+    }
+    sum / n.to_f32()
+}
+
+pub fn PerfMonitor.fps(pm: myblood.PerfMonitor) -> u64 {
+    let avg: f32 = pm.avg_ms()
+    if avg <= 0.1 { return 0u64 }
+    (1000.0 / avg).to_u64()
+}
+
+/// Reset collected frame samples, frame counter, and peak frame time.
+pub fn PerfMonitor.reset(mut pm: myblood.PerfMonitor) {
+    pm.samples_ms.clear()
+    pm.frame_count = 0u64
+    pm.max_ms = 0.0
+}
+
+/// Compact runtime-tunable numeric parameter (knob) for live UI debugging.
+pub struct Knob {
+    name: str
+    value: f32
+    min_val: f32
+    max_val: f32
+    step: f32
+}
+
+/// Registry of live tweakable knobs inspired by `bloodstained_devtools`.
+pub struct KnobRegistry {
+    items: Vec<myblood.Knob>
+}
+
+pub fn KnobRegistry.new() -> myblood.KnobRegistry {
+    myblood.KnobRegistry { items: Vec.with_capacity(8u64) }
+}
+
+pub fn KnobRegistry.register(
+    mut kr: myblood.KnobRegistry,
+    name: str,
+    initial: f32,
+    min_val: f32,
+    max_val: f32,
+    step: f32,
+) {
+    let lo: f32 = if min_val <= max_val { min_val } else { max_val }
+    let hi: f32 = if min_val <= max_val { max_val } else { min_val }
+    let val: f32 = myblood.clamp_f32(initial, lo, hi)
+    for k in mut kr.items {
+        if k.name == name {
+            k.value = val
+            k.min_val = lo
+            k.max_val = hi
+            k.step = step
+            return
+        }
+    }
+    kr.items.push(myblood.Knob {
+        name: name.clone()
+        value: val
+        min_val: lo
+        max_val: hi
+        step
+    })
+}
+
+pub fn KnobRegistry.get(kr: myblood.KnobRegistry, name: str, fallback: f32) -> f32 {
+    for k in kr.items {
+        if k.name == name { return k.value }
+    }
+    fallback
+}
+
+pub fn KnobRegistry.len(kr: myblood.KnobRegistry) -> u64 {
+    kr.items.len()
+}
+
+pub fn KnobRegistry.has(kr: myblood.KnobRegistry, name: str) -> bool {
+    for k in kr.items {
+        if k.name == name { return true }
+    }
+    false
+}
+
+pub fn KnobRegistry.remove(mut kr: myblood.KnobRegistry, name: str) -> bool {
+    let i: u64 = 0u64
+    while i < kr.items.len() {
+        if kr.items[i].name == name {
+            try { let _ = kr.items.remove(i)? } catch { std.NotFound { .. } => () }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+pub fn KnobRegistry.clear(mut kr: myblood.KnobRegistry) {
+    kr.items.clear()
+}
+
+/// Return a cloned list of all registered knob names in insertion order.
+pub fn KnobRegistry.names(kr: myblood.KnobRegistry) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(kr.items.len())
+    for k in kr.items {
+        out.push(k.name.clone())
+    }
+    out
+}
+
+/// Set a registered knob to a clamped absolute value. Returns `true` if found.
+pub fn KnobRegistry.set(mut kr: myblood.KnobRegistry, name: str, value: f32) -> bool {
+    for k in mut kr.items {
+        if k.name == name {
+            k.value = myblood.clamp_f32(value, k.min_val, k.max_val)
+            return true
+        }
+    }
+    false
+}
+
+pub fn KnobRegistry.nudge(mut kr: myblood.KnobRegistry, name: str, dir: f32) {
+    for k in mut kr.items {
+        if k.name == name {
+            k.value = myblood.clamp_f32(k.value + k.step * dir, k.min_val, k.max_val)
+            return
+        }
+    }
+}
+
+/// Render a compact Material 3 performance telemetry HUD pill (`FPS · avg ms · frames`).
+pub fn m3_perf_overlay<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    pm: myblood.PerfMonitor,
+    s: myblood.M3Scheme,
+) {
+    let fps: u64 = pm.fps()
+    let avg_lbl: str = myblood.format_ms(pm.avg_ms())
+    let box_s = v.style(ui.Style {
+        bg: .Some(ui.Color.with_alpha(s.surface_container_highest, 0.90))
+        border: .Some(ui.Color.with_alpha(s.outline_variant, 0.55))
+        border_w: 1.0
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 10.0, top: 4.0, right: 10.0, bottom: 4.0 }
+    })
+    let txt_s = v.style(ui.Style { color: .Some(s.primary), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        v.text("${key}_t", "$fps FPS · $avg_lbl · #${pm.frame_count}", txt_s)
+    }
+}

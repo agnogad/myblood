@@ -1,0 +1,168 @@
+namespace myblood
+
+/// Quadratic ease-in curve (`t` in `[0, 1]`).
+pub fn ease_in_quad(t: f32) -> f32 {
+    let u: f32 = myblood.clamp_f32(t, 0.0, 1.0)
+    u * u
+}
+
+/// Quadratic ease-out curve (`t` in `[0, 1]`).
+pub fn ease_out_quad(t: f32) -> f32 {
+    let u: f32 = myblood.clamp_f32(t, 0.0, 1.0)
+    1.0 - (1.0 - u) * (1.0 - u)
+}
+
+/// Quadratic ease-in-out curve (`t` in `[0, 1]`).
+pub fn ease_in_out_quad(t: f32) -> f32 {
+    let u: f32 = myblood.clamp_f32(t, 0.0, 1.0)
+    if u < 0.5 {
+        2.0 * u * u
+    } else {
+        let f: f32 = -2.0 * u + 2.0
+        1.0 - (f * f) * 0.5
+    }
+}
+
+/// Cubic ease-in curve (`t` in `[0, 1]`).
+pub fn ease_in_cubic(t: f32) -> f32 {
+    let u: f32 = myblood.clamp_f32(t, 0.0, 1.0)
+    u * u * u
+}
+
+/// Triangle wave looping smoothly `0 -> 1 -> 0` for any `t`.
+pub fn ping_pong(t: f32) -> f32 {
+    let f: f32 = t - t.floor()
+    if f < 0.5 { f * 2.0 } else { (1.0 - f) * 2.0 }
+}
+
+/// Smooth cubic ease-in-out curve (`t` in `[0, 1]`).
+pub fn ease_in_out_cubic(t: f32) -> f32 {
+    let u: f32 = myblood.clamp_f32(t, 0.0, 1.0)
+    if u < 0.5 {
+        4.0 * u * u * u
+    } else {
+        let f: f32 = -2.0 * u + 2.0
+        1.0 - (f * f * f) * 0.5
+    }
+}
+
+/// Expressive ease-out-back overshoot curve (great for pop-in cards and ripples).
+pub fn ease_out_back(t: f32) -> f32 {
+    let u: f32 = myblood.clamp_f32(t, 0.0, 1.0)
+    let c1: f32 = 1.70158
+    let c3: f32 = c1 + 1.0
+    let p: f32 = u - 1.0
+    1.0 + c3 * p * p * p + c1 * p * p
+}
+
+/// Classic bounce ease-out curve for playful tactile landings.
+pub fn ease_out_bounce(t: f32) -> f32 {
+    let x: f32 = myblood.clamp_f32(t, 0.0, 1.0)
+    let n1: f32 = 7.5625
+    let d1: f32 = 2.75
+    if x < 1.0 / d1 {
+        n1 * x * x
+    } else if x < 2.0 / d1 {
+        let u: f32 = x - 1.5 / d1
+        n1 * u * u + 0.75
+    } else if x < 2.5 / d1 {
+        let u: f32 = x - 2.25 / d1
+        n1 * u * u + 0.9375
+    } else {
+        let u: f32 = x - 2.625 / d1
+        n1 * u * u + 0.984375
+    }
+}
+
+/// Normalized oscillator in `[0.0, 1.0]` oscillating at `hz` cycles/sec.
+pub fn pulse_wave(t_sec: f32, hz: f32) -> f32 {
+    myblood.sin_approx(t_sec * hz * myblood.TAU) * 0.5 + 0.5
+}
+
+/// Compute staggered entrance progress for item `index` inside a list.
+pub fn stagger_progress(elapsed: f32, index: u64, step_delay: f32, item_duration: f32) -> f32 {
+    let start: f32 = index.to_f32() * step_delay
+    let dur: f32 = if item_duration > 0.01 { item_duration } else { 0.01 }
+    myblood.ease_out_cubic((elapsed - start) / dur)
+}
+
+/// Stateful eased tween between `from` and `to` over `duration` seconds.
+@derive(Copy)
+pub struct Tween {
+    from: f32 = 0.0
+    to: f32 = 1.0
+    elapsed: f32 = 0.0
+    duration: f32 = 0.35
+}
+
+pub fn Tween.new(from: f32, to: f32, duration: f32) -> myblood.Tween {
+    let d: f32 = if duration > 0.01 { duration } else { 0.01 }
+    myblood.Tween { from, to, elapsed: 0.0, duration: d }
+}
+
+pub fn Tween.progress(tw: myblood.Tween) -> f32 {
+    myblood.clamp_f32(tw.elapsed / tw.duration, 0.0, 1.0)
+}
+
+pub fn Tween.is_done(tw: myblood.Tween) -> bool {
+    tw.elapsed >= tw.duration
+}
+
+pub fn Tween.value(tw: myblood.Tween) -> f32 {
+    myblood.lerp_f32(tw.from, tw.to, myblood.ease_in_out_cubic(tw.progress()))
+}
+
+pub fn Tween.step(mut tw: myblood.Tween, dt: f32) {
+    let step: f32 = myblood.clamp_f32(dt, 0.0, 0.1)
+    tw.elapsed = myblood.clamp_f32(tw.elapsed + step, 0.0, tw.duration)
+}
+
+pub fn Tween.reset(mut tw: myblood.Tween) {
+    tw.elapsed = 0.0
+}
+
+/// Update tween duration safely (minimum `0.01s`) and clamp `elapsed`.
+pub fn Tween.set_duration(mut tw: myblood.Tween, duration: f32) {
+    let d: f32 = if duration > 0.01 { duration } else { 0.01 }
+    tw.duration = d
+    if tw.elapsed > d { tw.elapsed = d }
+}
+
+pub fn Tween.retarget(mut tw: myblood.Tween, new_to: f32) {
+    tw.from = tw.value()
+    tw.to = new_to
+    tw.elapsed = 0.0
+}
+
+/// Spring-backed smooth value that fluidly chases `target` every frame.
+@derive(Copy)
+pub struct SmoothValue {
+    spring: myblood.Spring
+    target: f32 = 0.0
+}
+
+pub fn SmoothValue.new(initial: f32) -> myblood.SmoothValue {
+    myblood.SmoothValue {
+        spring: myblood.Spring.new(initial, 170.0, 20.0)
+        target: initial
+    }
+}
+
+pub fn SmoothValue.set_target(mut sv: myblood.SmoothValue, target: f32) {
+    sv.target = target
+}
+
+/// Jump immediately to `value` and clear velocity (useful for reduced-motion mode).
+pub fn SmoothValue.snap(mut sv: myblood.SmoothValue, value: f32) {
+    sv.target = value
+    sv.spring.value = value
+    sv.spring.velocity = 0.0
+}
+
+pub fn SmoothValue.step(mut sv: myblood.SmoothValue, dt: f32) {
+    sv.spring.step(sv.target, dt)
+}
+
+pub fn SmoothValue.get(sv: myblood.SmoothValue) -> f32 {
+    sv.spring.value
+}

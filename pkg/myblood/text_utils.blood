@@ -1,0 +1,132 @@
+namespace myblood
+
+/// Trim leading and trailing ASCII whitespace bytes from `s` (preserves interior UTF-8).
+pub fn trim_ascii(s: str) -> str {
+    let raw: Vec<u8> = std.bytes.of_str(s)
+    let start: u64 = 0u64
+    let end: u64 = raw.len()
+    while start < end && myblood.is_ascii_ws(raw[start]) {
+        start += 1u64
+    }
+    while end > start && myblood.is_ascii_ws(raw[end - 1u64]) {
+        end -= 1u64
+    }
+    let out: Vec<u8> = Vec.with_capacity(end - start)
+    for i in start..end {
+        out.push(raw[i])
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Truncate `s` to at most `max_bytes`, appending `"..."` when shortened (UTF-8 boundary-safe).
+pub fn truncate_text(s: str, max_bytes: u64) -> str {
+    let raw: Vec<u8> = std.bytes.of_str(s)
+    if raw.len() <= max_bytes { return s.clone() }
+    if max_bytes <= 3u64 {
+        let tiny: Vec<u8> = Vec.with_capacity(max_bytes)
+        for i in 0..max_bytes {
+            tiny.push(46u8)
+        }
+        return std.text.from_utf8_lossy(tiny)
+    }
+    let cut: u64 = max_bytes - 3u64
+    // Walk back over UTF-8 continuation bytes (0b10xxxxxx) so we never split a codepoint.
+    while cut > 0u64 && (raw[cut] & 0xC0u8) == 0x80u8 {
+        cut -= 1u64
+    }
+    let out: Vec<u8> = Vec.with_capacity(cut + 3u64)
+    for i in 0..cut {
+        out.push(raw[i])
+    }
+    out.push(46u8)
+    out.push(46u8)
+    out.push(46u8)
+    std.text.from_utf8_lossy(out)
+}
+
+/// Extract up to two initials from a display name (UTF-8 codepoint-safe; uppercases ASCII `a`–`z`).
+pub fn initials_from_name(name: str) -> str {
+    let raw: Vec<u8> = std.bytes.of_str(name)
+    let out: Vec<u8> = Vec.with_capacity(8u64)
+    let initials_count: u64 = 0u64
+    let at_word_start: bool = true
+    let i: u64 = 0u64
+    while i < raw.len() {
+        let b: u8 = raw[i]
+        if myblood.is_ascii_ws(b) || b == 45u8 || b == 95u8 {
+            at_word_start = true
+            i += 1u64
+        } else if at_word_start {
+            let up: u8 = if b >= 97u8 && b <= 122u8 { b - 32u8 } else { b }
+            out.push(up)
+            i += 1u64
+            // Keep all UTF-8 continuation bytes (0b10xxxxxx) of this codepoint intact.
+            while i < raw.len() && (raw[i] & 0xC0u8) == 0x80u8 {
+                out.push(raw[i])
+                i += 1u64
+            }
+            initials_count += 1u64
+            at_word_start = false
+            if initials_count >= 2u64 { break }
+        } else {
+            i += 1u64
+        }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Convert `s` into a lowercase ASCII hyphenated slug (`"MyBlood v2.2!"` -> `"myblood-v2-2"`).
+pub fn slugify_ascii(s: str) -> str {
+    let raw: Vec<u8> = std.bytes.of_str(myblood.ascii_lower(s))
+    let out: Vec<u8> = Vec.with_capacity(raw.len())
+    let need_dash: bool = false
+    for b in raw {
+        let is_alnum: bool = (b >= 97u8 && b <= 122u8) || (b >= 48u8 && b <= 57u8)
+        if is_alnum {
+            if need_dash && out.len() > 0u64 {
+                out.push(45u8)
+            }
+            out.push(b)
+            need_dash = false
+        } else if out.len() > 0u64 {
+            need_dash = true
+        }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Count whitespace-separated words in `s`.
+pub fn word_count_ascii(s: str) -> u64 {
+    let raw: Vec<u8> = std.bytes.of_str(s)
+    let count: u64 = 0u64
+    let in_word: bool = false
+    for b in raw {
+        if myblood.is_ascii_ws(b) {
+            in_word = false
+        } else if !in_word {
+            count += 1u64
+            in_word = true
+        }
+    }
+    count
+}
+
+/// Return `true` when `s` is empty or contains only ASCII whitespace bytes (zero allocations).
+pub fn is_blank(s: str) -> bool {
+    for b in std.bytes.of_str(s) {
+        if !myblood.is_ascii_ws(b) {
+            return false
+        }
+    }
+    true
+}
+
+/// Uppercase the first ASCII letter in `s` while preserving the remaining UTF-8 bytes intact.
+pub fn capitalize_ascii(s: str) -> str {
+    let raw: Vec<u8> = std.bytes.of_str(s)
+    if raw.len() == 0u64 { return "" }
+    if raw[0u64] >= 97u8 && raw[0u64] <= 122u8 {
+        raw[0u64] = raw[0u64] - 32u8
+    }
+    std.text.from_utf8_lossy(raw)
+}

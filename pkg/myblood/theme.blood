@@ -116,11 +116,41 @@ pub fn PaletteMode.next(m: myblood.PaletteMode) -> myblood.PaletteMode {
     }
 }
 
+/// Return the previous theme mode when cycling palettes backward.
+pub fn PaletteMode.prev(m: myblood.PaletteMode) -> myblood.PaletteMode {
+    match m {
+        .Crimson => .Plasma
+        .Venous => .Crimson
+        .Plasma => .Venous
+    }
+}
+
 /// Human-readable display label for a palette mode.
 pub fn PaletteMode.label(m: myblood.PaletteMode) -> str {
     match m {
         .Crimson => "Arterial"
         .Venous => "Venous"
         .Plasma => "Plasma"
+    }
+}
+
+/// Stable persisted string ID for a `PaletteMode`.
+pub fn PaletteMode.to_id(m: myblood.PaletteMode) -> str {
+    match m {
+        .Crimson => "crimson"
+        .Venous => "venous"
+        .Plasma => "plasma"
+    }
+}
+
+/// Resolve a `PaletteMode` from its persisted string ID (case-insensitive ASCII).
+pub fn PaletteMode.from_id(id: str) -> myblood.PaletteMode {
+    let low = myblood.ascii_lower(myblood.trim_ascii(id))
+    if low == "venous" {
+        .Venous
+    } else if low == "plasma" {
+        .Plasma
+    } else {
+        .Crimson
     }
 }

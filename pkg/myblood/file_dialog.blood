@@ -1,0 +1,204 @@
+namespace myblood
+
+/// Check whether `path` ends with `ext` (case-sensitive suffix match, e.g. `".blood"` or `".json"`).
+pub fn has_extension(path: str, ext: str) -> bool {
+    let pn: u64 = path.len()
+    let en: u64 = ext.len()
+    if en == 0u64 || en > pn { return false }
+    let pb: Vec<u8> = std.bytes.of_str(path)
+    let eb: Vec<u8> = std.bytes.of_str(ext)
+    let start: u64 = pn - en
+    for i in 0..en {
+        if pb[start + i] != eb[i] { return false }
+    }
+    true
+}
+
+/// Bounded most-recently-used (MRU) file list for desktop File -> Open Recent menus.
+pub struct RecentFiles {
+    paths: Vec<str>
+    max_items: u64 = 10u64
+}
+
+pub fn RecentFiles.new(max_items: u64) -> myblood.RecentFiles {
+    let cap: u64 = if max_items < 1u64 { 1u64 } else { max_items }
+    myblood.RecentFiles { paths: Vec.with_capacity(cap), max_items: cap }
+}
+
+pub fn RecentFiles.len(rf: myblood.RecentFiles) -> u64 {
+    rf.paths.len()
+}
+
+pub fn RecentFiles.contains(rf: myblood.RecentFiles, path: str) -> bool {
+    for p in rf.paths {
+        if p == path { return true }
+    }
+    false
+}
+
+/// Record a file path at the front (index 0), deduplicating and respecting `max_items`.
+pub fn RecentFiles.push(mut rf: myblood.RecentFiles, path: str) {
+    if rf.max_items == 0u64 { return }
+    let i: u64 = 0u64
+    while i < rf.paths.len() {
+        if rf.paths[i] == path {
+            try { let _ = rf.paths.remove(i)? } catch { std.NotFound { .. } => () }
+        } else {
+            i += 1u64
+        }
+    }
+    let next: Vec<str> = Vec.with_capacity(rf.max_items)
+    next.push(path.clone())
+    for p in rf.paths {
+        if next.len() < rf.max_items {
+            next.push(p.clone())
+        }
+    }
+    rf.paths = next
+}
+
+/// Check whether `path` ends with `ext` (case-insensitive ASCII suffix match, e.g. `".wav"` matches `"CLIP.WAV"`).
+pub fn has_extension_ci(path: str, ext: str) -> bool {
+    myblood.has_extension(myblood.ascii_lower(path), myblood.ascii_lower(ext))
+}
+
+priv fn slice_bytes(raw: Vec<u8>, start: u64, end_excl: u64) -> str {
+    if start >= end_excl || start >= raw.len() {
+        return ""
+    }
+    let stop: u64 = if end_excl < raw.len() { end_excl } else { raw.len() }
+    let out: Vec<u8> = Vec.with_capacity(stop - start)
+    for i in start..stop {
+        out.push(raw[i])
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Extract the final path segment (handles both `/` and `\` separators).
+pub fn path_basename(path: str) -> str {
+    let raw: Vec<u8> = std.bytes.of_str(path)
+    let end: u64 = raw.len()
+    while end > 0u64 && (raw[end - 1u64] == 47u8 || raw[end - 1u64] == 92u8) {
+        end -= 1u64
+    }
+    if end == 0u64 { return "" }
+    let i: u64 = end
+    while i > 0u64 {
+        let ch: u8 = raw[i - 1u64]
+        if ch == 47u8 || ch == 92u8 {
+            return slice_bytes(raw, i, end)
+        }
+        i -= 1u64
+    }
+    slice_bytes(raw, 0u64, end)
+}
+
+/// Extract the parent directory portion of `path` (handles `/` and `\`).
+pub fn path_dirname(path: str) -> str {
+    let raw: Vec<u8> = std.bytes.of_str(path)
+    let end: u64 = raw.len()
+    while end > 0u64 && (raw[end - 1u64] == 47u8 || raw[end - 1u64] == 92u8) {
+        end -= 1u64
+    }
+    let i: u64 = end
+    while i > 0u64 {
+        let ch: u8 = raw[i - 1u64]
+        if ch == 47u8 || ch == 92u8 {
+            if i == 1u64 {
+                return slice_bytes(raw, 0u64, 1u64)
+            }
+            return slice_bytes(raw, 0u64, i - 1u64)
+        }
+        i -= 1u64
+    }
+    ""
+}
+
+priv fn last_ext_dot(raw: Vec<u8>) -> u64 {
+    let n: u64 = raw.len()
+    if n <= 1u64 { return 0u64 }
+    let i: u64 = n
+    while i > 1u64 {
+        if raw[i - 1u64] == 46u8 {
+            return i - 1u64
+        }
+        i -= 1u64
+    }
+    0u64
+}
+
+/// Return the filename without its final extension (preserves dotfiles like `.gitignore`).
+pub fn path_stem(path: str) -> str {
+    let base = myblood.path_basename(path)
+    let raw: Vec<u8> = std.bytes.of_str(base)
+    let dot: u64 = last_ext_dot(raw.clone())
+    if dot == 0u64 { base } else { slice_bytes(raw, 0u64, dot) }
+}
+
+/// Return the final file extension including the leading dot (e.g. `".wav"`), or `""`.
+pub fn path_extension(path: str) -> str {
+    let base = myblood.path_basename(path)
+    let raw: Vec<u8> = std.bytes.of_str(base)
+    let dot: u64 = last_ext_dot(raw.clone())
+    if dot == 0u64 { "" } else { slice_bytes(raw, dot, raw.len()) }
+}
+
+/// Join a directory and filename cleanly with `/` without doubling separators.
+pub fn path_join(dir: str, name: str) -> str {
+    let db: Vec<u8> = std.bytes.of_str(dir)
+    let nb: Vec<u8> = std.bytes.of_str(name)
+    if db.len() == 0u64 { return name.clone() }
+    if nb.len() == 0u64 { return dir.clone() }
+    let d_end: u64 = db.len()
+    while d_end > 1u64 && (db[d_end - 1u64] == 47u8 || db[d_end - 1u64] == 92u8) {
+        d_end -= 1u64
+    }
+    let n_start: u64 = 0u64
+    while n_start < nb.len() && (nb[n_start] == 47u8 || nb[n_start] == 92u8) {
+        n_start += 1u64
+    }
+    let left = slice_bytes(db, 0u64, d_end)
+    let right = slice_bytes(nb, n_start, nb.len())
+    if d_end == 1u64 && (db[0u64] == 47u8 || db[0u64] == 92u8) {
+        "/${right}"
+    } else if right.len() == 0u64 {
+        left
+    } else {
+        "${left}/${right}"
+    }
+}
+
+/// Remove a specific path from the MRU list. Returns `true` when found and removed.
+pub fn RecentFiles.remove(mut rf: myblood.RecentFiles, path: str) -> bool {
+    let i: u64 = 0u64
+    while i < rf.paths.len() {
+        if rf.paths[i] == path {
+            try { let _ = rf.paths.remove(i)? } catch { std.NotFound { .. } => () }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Clear all tracked recent file paths.
+pub fn RecentFiles.clear(mut rf: myblood.RecentFiles) {
+    rf.paths.clear()
+}
+
+/// Return a cloned snapshot of recent file paths (most recent first).
+pub fn RecentFiles.snapshot(rf: myblood.RecentFiles) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(rf.paths.len())
+    for p in rf.paths {
+        out.push(p.clone())
+    }
+    out
+}
+
+pub fn RecentFiles.latest(rf: myblood.RecentFiles) -> Option<str> {
+    if rf.paths.len() == 0u64 {
+        .None
+    } else {
+        .Some(rf.paths[0u64].clone())
+    }
+}

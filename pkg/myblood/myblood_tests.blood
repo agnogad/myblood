@@ -79,3 +79,501 @@ test "app builder configures window fluently" {
     assert app.tray.enabled
     assert myblood.info().contains("MyBlood")
 }
+
+test "material 3 presets cycle and bridge from palette mode" {
+    let p: myblood.M3Preset = .CrimsonDark
+    assert p.label() == "Crimson Dark"
+    let p2 = p.next()
+    assert p2 == .VenousDark
+    assert p2.next() == .PlasmaDark
+    assert p2.next().next() == .RoseLight
+    assert p2.next().next().next() == .CrimsonDark
+
+    let dark = myblood.M3Scheme.for_preset(.CrimsonDark)
+    assert dark.is_dark
+    assert dark.shape_full == 999.0
+
+    let light = myblood.M3Scheme.for_preset(.RoseLight)
+    assert !light.is_dark
+    assert light.surface.r > 0.9
+
+    let bridged = myblood.M3Scheme.for_mode(.Plasma)
+    assert bridged.preset == .PlasmaDark
+}
+
+test "material 3 button styles and duration formatting work" {
+    let s = myblood.M3Scheme.crimson_dark()
+    let filled = myblood.m3_button_style(.Filled, s)
+    let outlined = myblood.m3_button_style(.Outlined, s)
+    assert filled.corners == .Capsule
+    assert outlined.border_w == 1.0
+
+    assert myblood.format_duration(0u64) == "0:00"
+    assert myblood.format_duration(9u64) == "0:09"
+    assert myblood.format_duration(84u64) == "1:24"
+    assert myblood.format_duration(228u64) == "3:48"
+}
+
+test "material 3 inverse surface roles contrast cleanly" {
+    let dark = myblood.M3Scheme.crimson_dark()
+    let light = myblood.M3Scheme.rose_light()
+    assert dark.inverse_surface.r > 0.8
+    assert dark.inverse_on_surface.r < 0.3
+    assert light.inverse_surface.r < 0.3
+    assert light.inverse_on_surface.r > 0.8
+}
+
+test "color utilities compute mix, luminance, and contrast ink" {
+    let black = ui.Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }
+    let white = ui.Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
+    let mid = myblood.color_mix(black, white, 0.5)
+    assert (mid.r - 0.5).abs() < 0.01
+    assert myblood.color_lighten(black, 0.25).r > 0.2
+    assert myblood.color_darken(white, 0.25).r < 0.8
+    assert myblood.color_on(black, white, black).r > 0.9
+    assert myblood.color_on(white, white, black).r < 0.1
+}
+
+test "router supports push, back, forward, replace, and branch reset" {
+    let r = myblood.Router.new("home")
+    assert r.current() == "home"
+    assert !r.can_back()
+    assert !r.can_forward()
+
+    r.push("library")
+    r.push("queue")
+    assert r.current() == "queue"
+    assert r.len() == 3u64
+    assert r.can_back()
+
+    assert r.back()
+    assert r.current() == "library"
+    assert r.can_forward()
+
+    r.push("playlists")
+    assert !r.can_forward()
+    assert r.len() == 3u64
+    assert r.current() == "playlists"
+
+    r.replace("settings")
+    assert r.current() == "settings"
+}
+
+test "toast queue pushes, expires, and dismisses cleanly" {
+    let q = myblood.ToastQueue.new()
+    assert q.is_empty()
+    q.info("Hello")
+    q.success("Saved")
+    assert q.len() == 2u64
+    let latest_msg = match q.latest() { .Some(t) => t.message, .None => "" }
+    assert latest_msg == "Saved"
+
+    for _ in 0..5u64 {
+        q.tick(0.5)
+    }
+    assert q.len() == 2u64
+    q.tick(0.6)
+    assert q.is_empty()
+
+    q.error("Oops")
+    let id = match q.latest() { .Some(t) => t.id, .None => 0u64 }
+    assert id > 0u64
+    q.dismiss(id)
+    assert q.is_empty()
+}
+
+test "history supports undo and redo snapshots" {
+    let h = myblood.History.new<u64>(8u64)
+    assert !h.can_undo()
+    assert !h.can_redo()
+
+    h.record(1u64)
+    h.record(2u64)
+    assert h.can_undo()
+
+    let u1 = match h.undo(3u64) { .Some(x) => x, .None => 999u64 }
+    assert u1 == 2u64
+    assert h.can_redo()
+
+    let r1 = match h.redo(2u64) { .Some(x) => x, .None => 999u64 }
+    assert r1 == 3u64
+
+    h.record(10u64)
+    assert !h.can_redo()
+}
+
+test "bridge registers events and app builder stores menus and shortcuts" {
+    let b = myblood.Bridge.new("MediaAPI")
+    b.register("play", "", "void", "Start playback")
+    b.register_event("TrackChanged", "{ title: string }", "Emitted when track changes")
+    assert b.event_count() == 1u64
+    let ts = b.generate_ts_client()
+    assert ts.contains("subscribe<T>")
+    assert ts.contains("onTrackChanged(")
+    assert myblood.Bridge.ok(1u64, "true").ok
+    assert !myblood.Bridge.err(2u64, "boom").ok
+
+    let app = myblood.AppBuilder.new("Studio")
+        .add_menu("file.open", "Open File", "Ctrl+O")
+        .with_shortcut("Space", "toggle_play", "Play/Pause")
+        .single_instance(true)
+        .remember_bounds(true)
+    assert app.menus.len() == 1u64
+    assert app.shortcuts.len() == 1u64
+    assert app.single_instance
+    assert app.remember_bounds
+}
+
+test "app prefs round-trip JSON and fall back cleanly on bad input" {
+    let p = myblood.AppPrefs {
+        theme_id: myblood.preset_to_id(.VenousDark)
+        win_w: 1280u64
+        win_h: 800u64
+        volume_pct: 85u64
+        last_route: "library"
+        sidebar_open: false
+        reduced_motion: true
+    }
+    let encoded = myblood.encode_prefs(p)
+    let decoded = myblood.decode_prefs(encoded)
+    assert decoded.win_w == 1280u64
+    assert decoded.volume_pct == 85u64
+    assert decoded.last_route == "library"
+    assert !decoded.sidebar_open
+    assert myblood.preset_from_id(decoded.theme_id) == .VenousDark
+
+    let fallback = myblood.decode_prefs("{not-json")
+    assert fallback.win_w == 1180u64
+    assert myblood.preset_from_id(fallback.theme_id) == .CrimsonDark
+    assert myblood.VERSION == "2.2.0"
+}
+
+test "command registry filters case-insensitively and event log bounds size" {
+    let reg = myblood.CommandRegistry.new()
+    reg.register("theme.next", "Cycle Theme", "Appearance", "Ctrl+T")
+    reg.register("queue.reset", "Reset Queue", "Playback", "Ctrl+R")
+    assert reg.len() == 2u64
+    assert reg.search("").len() == 2u64
+    assert reg.search("THEME").len() == 1u64
+    assert reg.search("playback").len() == 1u64
+    assert reg.search("missing").len() == 0u64
+
+    let log = myblood.EventLog.new(2u64)
+    log.push("one")
+    log.push("two")
+    log.push("three")
+    assert log.len() == 2u64
+    let last = match log.latest() { .Some(s) => s, .None => "" }
+    assert last == "three"
+}
+
+test "app manifest validates bounds and round-trips JSON" {
+    let good = myblood.AppManifest {
+        app_id: "dev.myblood.pulsewave"
+        name: "PulseWave"
+        version: "0.3.0"
+        author: "MyBlood"
+        default_w: 1180u64
+        default_h: 760u64
+        min_w: 860u64
+        min_h: 560u64
+        single_instance: true
+        url_scheme: "pulsewave"
+    }
+    assert myblood.validate_manifest(good).ok
+    let raw = myblood.encode_manifest(good)
+    let back = myblood.decode_manifest(raw)?
+    assert back.app_id == "dev.myblood.pulsewave"
+    assert back.url_scheme == "pulsewave"
+
+    let bad = myblood.AppManifest { app_id: "", name: "X" }
+    assert !myblood.validate_manifest(bad).ok
+    let bad_size = myblood.AppManifest { app_id: "a.b", name: "X", default_w: 400u64, min_w: 640u64 }
+    assert !myblood.validate_manifest(bad_size).ok
+}
+
+test "easing curves, tween, and smooth value animate accurately" {
+    assert myblood.ease_in_cubic(0.0) == 0.0
+    assert myblood.ease_in_cubic(1.0) == 1.0
+    assert (myblood.ease_in_out_cubic(0.5) - 0.5).abs() < 0.01
+    assert myblood.ease_out_back(0.6) > 0.9
+    assert myblood.ease_out_bounce(1.0) > 0.99
+    assert myblood.stagger_progress(0.0, 2u64, 0.1, 0.3) == 0.0
+    assert myblood.stagger_progress(1.0, 2u64, 0.1, 0.3) == 1.0
+
+    let tw = myblood.Tween.new(0.0, 100.0, 0.4)
+    assert !tw.is_done()
+    for _ in 0..8u64 {
+        tw.step(0.06)
+    }
+    assert tw.is_done()
+    assert (tw.value() - 100.0).abs() < 0.5
+    tw.retarget(20.0)
+    assert !tw.is_done()
+
+    let sv = myblood.SmoothValue.new(0.0)
+    sv.set_target(1.0)
+    for _ in 0..80u64 {
+        sv.step(0.016)
+    }
+    assert (sv.get() - 1.0).abs() < 0.05
+}
+
+test "password strength scoring classifies weak to strong accurately" {
+    assert myblood.password_strength_score("") == 0u64
+    assert myblood.password_strength_label(0u64) == "Empty"
+    assert myblood.password_strength_score("abc") == 0u64
+    assert myblood.password_strength_score("abcdefgh") == 1u64
+    assert myblood.password_strength_label(1u64) == "Weak"
+    assert myblood.password_strength_score("Abcdefgh") == 2u64
+    assert myblood.password_strength_score("Abcdefg1") == 3u64
+    assert myblood.password_strength_score("Abcdefg1!") == 4u64
+    assert myblood.password_strength_label(4u64) == "Strong"
+}
+
+test "component spec builds styles and webgpu target emits html and wgsl" {
+    let s = myblood.M3Scheme.crimson_dark()
+    let spec = myblood.ComponentSpec.new().as_pill().as_accent().pad(20.0, 10.0)
+    let st = myblood.resolve_component_style(spec, s)
+    assert st.corners == .Capsule
+    assert st.radius == s.shape_full
+
+    let nat = myblood.TargetConfig.native("Studio")
+    assert !nat.backend.is_web()
+    assert nat.backend.supports_shaders()
+
+    let web = myblood.TargetConfig.webgpu("Web Studio", "app-canvas")
+    assert web.backend.is_web()
+    assert web.backend.supports_shaders()
+    let html = myblood.generate_web_html(web)
+    assert html.contains("app-canvas")
+    assert html.contains("Web Studio")
+
+    let wgsl = myblood.generate_wgsl_aurora_shader()
+    assert wgsl.contains("fn vs_main")
+    assert wgsl.contains("fn fs_main")
+}
+
+test "i18n catalog, headless state machines, devtools, and scaffold work" {
+    let cat = myblood.MessageCatalog.new("tr")
+    cat.set("hello", "Merhaba")
+    assert cat.tr("hello", "Hello") == "Merhaba"
+    assert cat.tr("missing", "Fallback") == "Fallback"
+    assert myblood.plural_cardinal(1u64, "track", "tracks") == "1 track"
+    assert myblood.plural_cardinal(3u64, "track", "tracks") == "3 tracks"
+    assert myblood.format_compact(1250u64) == "1.2K"
+    assert myblood.format_compact(2_000_000u64) == "2M"
+
+    let rov = myblood.Roving.new(3u64, true)
+    assert rov.next() == 1u64
+    assert rov.next() == 2u64
+    assert rov.next() == 0u64
+    assert rov.prev() == 2u64
+
+    let db = myblood.Debouncer.new(0.2)
+    db.trigger()
+    assert !db.tick(0.1)
+    assert db.tick(0.15)
+
+    let zp = myblood.ZoomPanState.new()
+    zp.zoom_in(2.0)
+    assert (zp.zoom - 2.0).abs() < 0.01
+    zp.reset()
+    assert (zp.zoom - 1.0).abs() < 0.01
+
+    let ts = myblood.TreeState.new()
+    assert !ts.is_open("src")
+    ts.toggle("src")
+    assert ts.is_open("src")
+    ts.toggle("src")
+    assert !ts.is_open("src")
+
+    let pm = myblood.PerfMonitor.new(8u64)
+    pm.record_ms(16.0)
+    pm.record_ms(16.0)
+    assert pm.fps() >= 60u64
+
+    let kr = myblood.KnobRegistry.new()
+    kr.register("gain", 0.5, 0.0, 1.0, 0.25)
+    kr.nudge("gain", 1.0)
+    assert (kr.get("gain", 0.0) - 0.75).abs() < 0.01
+
+    let pkg = myblood.generate_starter_package_blood("hello", "../pkg/myblood")
+    assert pkg.contains("name: \"hello\"")
+    let main_src = myblood.generate_starter_main_blood("hello", "Hello")
+    assert main_src.contains("namespace hello")
+}
+
+test "form validators enforce required, min length, email, and ranges" {
+    assert !myblood.validate_required("Name", "").ok
+    assert myblood.validate_required("Name", "Ada").ok
+    assert !myblood.validate_min_len("Pass", "abc", 6u64).ok
+    assert myblood.validate_min_len("Pass", "abcdef", 6u64).ok
+    assert myblood.validate_email("ada@myblood.dev").ok
+    assert !myblood.validate_email("bad-email").ok
+    assert !myblood.validate_email("a b@c.com").ok
+    assert myblood.validate_range_f32("Vol", 0.5, 0.0, 1.0).ok
+    assert !myblood.validate_range_f32("Vol", 1.5, 0.0, 1.0).ok
+    assert myblood.validate_range_u64("Port", 8080u64, 1u64, 65535u64).ok
+    assert !myblood.validate_range_u64("Port", 0u64, 1u64, 65535u64).ok
+}
+
+test "extra ocean, forest, and paper M3 schemes have valid contrast" {
+    let ocean = myblood.M3Scheme.ocean_dark()
+    let forest = myblood.M3Scheme.forest_dark()
+    let paper = myblood.M3Scheme.paper_light()
+    assert ocean.is_dark
+    assert forest.is_dark
+    assert !paper.is_dark
+    assert paper.surface.r > 0.9
+    assert ocean.surface.r < 0.2
+    assert forest.surface.r < 0.2
+}
+
+test "kanban task status cycles cleanly through workflow" {
+    let st: myblood.TaskStatus = .Todo
+    assert st.label() == "To Do"
+    let st2 = st.next()
+    assert st2 == .Doing
+    assert st2.label() == "In Progress"
+    let st3 = st2.next()
+    assert st3 == .Done
+    assert st3.next() == .Todo
+}
+
+test "all material 3 schemes pass WCAG AA contrast for primary text" {
+    let c = myblood.M3Scheme.crimson_dark()
+    let v = myblood.M3Scheme.venous_dark()
+    let p = myblood.M3Scheme.plasma_dark()
+    let r = myblood.M3Scheme.rose_light()
+    let o = myblood.M3Scheme.ocean_dark()
+    let f = myblood.M3Scheme.forest_dark()
+    let w = myblood.M3Scheme.paper_light()
+    assert myblood.meets_wcag_aa(c.on_surface, c.surface)
+    assert myblood.meets_wcag_aa(v.on_surface, v.surface)
+    assert myblood.meets_wcag_aa(p.on_surface, p.surface)
+    assert myblood.meets_wcag_aa(r.on_surface, r.surface)
+    assert myblood.meets_wcag_aa(o.on_surface, o.surface)
+    assert myblood.meets_wcag_aa(f.on_surface, f.surface)
+    assert myblood.meets_wcag_aa(w.on_surface, w.surface)
+    assert myblood.meets_wcag_aa_large(c.primary, c.surface)
+}
+
+test "multi design system tokens cycle and satisfy distinct style rules" {
+    let ds: myblood.DesignStyle = .Material3
+    assert ds.label() == "Material 3"
+    assert ds.next() == .Glass
+    assert ds.next().next() == .Fluent
+    assert ds.next().next().next() == .Monochrome
+    assert ds.next().next().next().next() == .Brutalist
+    assert ds.next().next().next().next().next() == .Material3
+
+    let glass = myblood.DesignTokens.for_style(.Glass)
+    let fluent = myblood.DesignTokens.for_style(.Fluent)
+    let mono_d = myblood.DesignTokens.mono_dark()
+    let mono_l = myblood.DesignTokens.mono_light()
+    let brutal = myblood.DesignTokens.brutalist()
+
+    assert glass.pill_buttons
+    assert !fluent.pill_buttons
+    assert brutal.radius_lg == 0.0
+    assert brutal.border_w == 2.5
+    assert myblood.meets_wcag_aa(mono_d.text, mono_d.bg)
+    assert myblood.meets_wcag_aa(mono_l.text, mono_l.bg)
+    assert myblood.meets_wcag_aa(brutal.text, brutal.bg)
+}
+
+test "unified ds_kit input style adapts across all 5 design styles" {
+    let gl = myblood.ds_input_style(myblood.DesignTokens.glass_dark())
+    let fl = myblood.ds_input_style(myblood.DesignTokens.fluent_dark())
+    let br = myblood.ds_input_style(myblood.DesignTokens.brutalist())
+    assert gl.radius == 10.0
+    assert fl.radius == 4.0
+    assert br.radius == 0.0
+    assert br.border_w == 2.5
+}
+
+test "ds_overlays chip style adapts shape and border across styles" {
+    let gl = myblood.ds_chip_style(true, myblood.DesignTokens.glass_dark())
+    let br = myblood.ds_chip_style(false, myblood.DesignTokens.brutalist())
+    let mn = myblood.ds_chip_style(true, myblood.DesignTokens.mono_dark())
+    assert gl.corners == .Capsule
+    assert br.corners == .Rounded
+    assert br.border_w == 2.0
+    assert mn.radius == 5.0
+}
+
+test "v2 app_shell sidebar and toolbar styles adapt across design languages" {
+    let br_dt = myblood.DesignTokens.brutalist()
+    let gl_dt = myblood.DesignTokens.glass_dark()
+    let sb = myblood.ds_sidebar_style(br_dt)
+    let tb = myblood.ds_toolbar_style(gl_dt)
+    assert sb.border_w == 2.5
+    assert sb.radius == 0.0
+    assert tb.radius == 22.0
+}
+
+test "recent files deduplicates and checks extensions" {
+    assert myblood.has_extension("main.blood", ".blood")
+    assert !myblood.has_extension("main.blood", ".json")
+    assert !myblood.has_extension("a", ".blood")
+
+    let rf = myblood.RecentFiles.new(3u64)
+    rf.push("a.blood")
+    rf.push("b.blood")
+    rf.push("c.blood")
+    rf.push("a.blood")
+    assert rf.len() == 3u64
+    let top = match rf.latest() { .Some(p) => p, .None => "" }
+    assert top == "a.blood"
+    rf.push("d.blood")
+    assert rf.len() == 3u64
+    assert rf.contains("d.blood")
+}
+
+test "theme preset json round-trips and converts to design tokens" {
+    let tp = myblood.ThemePresetJson {
+        name: "Nordic"
+        is_dark: true
+        bg_hex: 0x0F172Au32
+        accent_hex: 0x38BDF8u32
+        radius_pt: 8u64
+        border_w_x10: 25u64
+        pill_buttons: false
+    }
+    let raw = myblood.encode_theme_json(tp)
+    let back = myblood.decode_theme_json(raw)?
+    assert back.name == "Nordic"
+    let dt = back.to_tokens()
+    assert dt.style == .Brutalist
+    assert (dt.border_w - 2.5).abs() < 0.05
+    assert !dt.pill_buttons
+}
+
+test "series buffer tracks min, max, avg, and normalizes values" {
+    let sb = myblood.SeriesBuffer.new(3u64)
+    sb.push(10.0)
+    sb.push(20.0)
+    sb.push(30.0)
+    sb.push(40.0)
+    assert sb.len() == 3u64
+    assert (sb.min_val() - 20.0).abs() < 0.01
+    assert (sb.max_val() - 40.0).abs() < 0.01
+    assert (sb.avg() - 30.0).abs() < 0.01
+    let norm = sb.normalized()
+    assert norm[0u64] == 0.0
+    assert (norm[1u64] - 0.5).abs() < 0.01
+    assert norm[2u64] == 1.0
+}
+
+test "clipboard state copies, pastes, counts, and clears cleanly" {
+    let cb = myblood.ClipboardState.new()
+    assert !cb.has_text()
+    assert cb.copy_count == 0u64
+    cb.set_text("hello myblood")
+    assert cb.has_text()
+    assert cb.paste() == "hello myblood"
+    assert cb.copy_count == 1u64
+    cb.clear()
+    assert !cb.has_text()
+}

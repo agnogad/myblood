@@ -1,0 +1,206 @@
+namespace myblood
+
+/// Build a style-agnostic chip `ui.Style` across all 5 design languages.
+pub fn ds_chip_style(selected: bool, dt: myblood.DesignTokens) -> ui.Style {
+    ui.Style {
+        bg: .Some(if selected { dt.accent } else { ui.Color.clear() })
+        hover_bg: .Some(if selected { dt.accent } else { dt.surface_elevated })
+        border: .Some(if selected && dt.style != .Brutalist { dt.accent } else { dt.border })
+        border_w: if dt.style == .Brutalist { 2.0 } else { 1.0 }
+        color: .Some(if selected { dt.on_accent } else { dt.text_muted })
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 13.0, top: 6.0, right: 13.0, bottom: 6.0 }
+        font: if selected { myblood.font_heading(12.0) } else { myblood.font_body(12.0) }
+    }
+}
+
+/// Design-system-agnostic filter / selection chip.
+pub fn ds_chip<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    selected: bool,
+    dt: myblood.DesignTokens,
+    move msg: Msg,
+) {
+    let sid = v.style(myblood.ds_chip_style(selected, dt))
+    v.button_styled(key, label, sid, move msg)
+}
+
+/// Design-system-agnostic 3-way tab bar (`Tab A | Tab B | Tab C`).
+pub fn ds_tabs_3<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label_a: str,
+    label_b: str,
+    label_c: str,
+    selected: u64,
+    dt: myblood.DesignTokens,
+    move on_a: Msg,
+    move on_b: Msg,
+    move on_c: Msg,
+) {
+    let wrap_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 3.0, top: 3.0, right: 3.0, bottom: 3.0 }
+    })
+    v.row(key, ui.Box { style: wrap_s, w: .Hug, h: .Hug, align: .Center, gap: 3.0 }) { mut v =>
+        myblood.ds_chip(mut v, "${key}_a", label_a, selected == 0u64, dt, move on_a)
+        myblood.ds_chip(mut v, "${key}_b", label_b, selected == 1u64, dt, move on_b)
+        myblood.ds_chip(mut v, "${key}_c", label_c, selected == 2u64, dt, move on_c)
+    }
+}
+
+/// Design-system-agnostic confirmation dialog card.
+pub fn ds_dialog<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    body_text: str,
+    cancel_label: str,
+    confirm_label: str,
+    dt: myblood.DesignTokens,
+    move on_cancel: Msg,
+    move on_confirm: Msg,
+) {
+    let card_s = v.style(myblood.ds_card_style(dt))
+    let t_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_display(18.0) })
+    let b_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(13.0) })
+    v.col(key, ui.Box { style: card_s, w: .Fixed { pt: 380.0 }, h: .Hug, gap: 14.0 }) { mut v =>
+        v.text("${key}_t", title, t_s)
+        v.text("${key}_b", body_text, b_s)
+        v.row("${key}_act", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .End, gap: 8.0 }) { mut v =>
+            myblood.ds_button(mut v, "${key}_can", cancel_label, false, dt, move on_cancel)
+            myblood.ds_button(mut v, "${key}_ok", confirm_label, true, dt, move on_confirm)
+        }
+    }
+}
+
+/// Design-system-agnostic centered empty-state card.
+pub fn ds_empty_state<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    subtitle: str,
+    action_label: str,
+    dt: myblood.DesignTokens,
+    move on_action: Msg,
+) {
+    let card_s = v.style(myblood.ds_card_style(dt))
+    let t_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(15.0) })
+    let s_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(12.0) })
+    v.col(key, ui.Box { style: card_s, w: .Fill, h: .Hug, align: .Center, gap: 8.0, pad: ui.Insets { left: 24.0, top: 24.0, right: 24.0, bottom: 24.0 } }) { mut v =>
+        v.text("${key}_t", title, t_s)
+        v.text("${key}_s", subtitle, s_s)
+        myblood.ds_button(mut v, "${key}_btn", action_label, true, dt, move on_action)
+    }
+}
+
+/// Design-system-agnostic toast notification bar.
+pub fn ds_toast<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    message: str,
+    dt: myblood.DesignTokens,
+    move on_dismiss: Msg,
+) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        radius: dt.radius_md
+        pad: ui.Insets { left: 14.0, top: 8.0, right: 10.0, bottom: 8.0 }
+    })
+    let msg_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_body(12.0) })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
+        v.text("${key}_m", message, msg_s)
+        myblood.ds_button(mut v, "${key}_ok", "OK", false, dt, move on_dismiss)
+    }
+}
+
+/// Design-system-agnostic high-contrast snackbar notification bar (inverted surface).
+pub fn ds_snackbar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    message: str,
+    dt: myblood.DesignTokens,
+    move on_dismiss: Msg,
+) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(dt.text)
+        border: .Some(if dt.style == .Brutalist { dt.border } else { ui.Color.clear() })
+        border_w: if dt.style == .Brutalist { dt.border_w } else { 0.0 }
+        radius: dt.radius_md
+        pad: ui.Insets { left: 16.0, top: 8.0, right: 10.0, bottom: 8.0 }
+    })
+    let msg_s = v.style(ui.Style { color: .Some(dt.bg), font: myblood.font_body(12.0) })
+    let btn_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(ui.Color.with_alpha(dt.bg, 0.14))
+        color: .Some(dt.bg)
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 10.0, top: 4.0, right: 10.0, bottom: 4.0 }
+        font: myblood.font_heading(11.0)
+    })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
+        v.text("${key}_msg", message, msg_s)
+        v.button_styled("${key}_ok", "OK", btn_s, move on_dismiss)
+    }
+}
+
+/// Render the latest toast from a `ToastQueue` as a `ds_toast` if present.
+pub fn ds_toast_banner<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    queue: myblood.ToastQueue,
+    dt: myblood.DesignTokens,
+    move on_dismiss: Msg,
+) {
+    match queue.latest() {
+        .Some(toast) => {
+            myblood.ds_toast(mut v, key, "${toast.tone.label()}: ${toast.message}", dt, move on_dismiss)
+        }
+        .None => ()
+    }
+}
+
+/// Design-system-agnostic search input bar backed by native `ui.View.field`.
+pub fn ds_search_bar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    value: str,
+    width_pt: f32,
+    dt: myblood.DesignTokens,
+    send: |move str| -> Msg,
+) {
+    let wrap_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 12.0, top: 2.0, right: 8.0, bottom: 2.0 }
+    })
+    let field_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        color: .Some(dt.text)
+        font: myblood.font_body(12.0)
+    })
+    let spec = ui.FieldSpec {
+        w: .Fill
+        h: .Fixed { pt: 28.0 }
+        font: .Some(myblood.font_body(12.0))
+        style: field_s
+    }
+    let safe_w: f32 = if width_pt < 80.0 { 80.0 } else { width_pt }
+    v.row(key, ui.Box { style: wrap_s, w: .Fixed { pt: safe_w }, h: .Fixed { pt: 34.0 }, align: .Center }) { mut v =>
+        v.field("${key}_in", label, value, spec, send)
+    }
+}

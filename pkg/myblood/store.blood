@@ -1,0 +1,242 @@
+namespace myblood
+
+/// Severity level for toast / snackbar notifications and callout banners.
+@derive(Copy, Eq, Show)
+pub enum ToastTone {
+    Info
+    Success
+    Warning
+    Error
+}
+
+pub fn ToastTone.label(t: myblood.ToastTone) -> str {
+    match t {
+        .Info => "Info"
+        .Success => "Success"
+        .Warning => "Warning"
+        .Error => "Error"
+    }
+}
+
+pub fn ToastTone.to_id(t: myblood.ToastTone) -> str {
+    match t {
+        .Info => "info"
+        .Success => "success"
+        .Warning => "warning"
+        .Error => "error"
+    }
+}
+
+pub fn ToastTone.from_id(id: str) -> myblood.ToastTone {
+    let low = myblood.ascii_lower(myblood.trim_ascii(id))
+    if low == "success" || low == "ok" {
+        .Success
+    } else if low == "warning" || low == "warn" {
+        .Warning
+    } else if low == "error" || low == "err" {
+        .Error
+    } else {
+        .Info
+    }
+}
+
+/// Single toast entry managed by `ToastQueue`.
+pub struct Toast {
+    id: u64
+    message: str
+    tone: myblood.ToastTone = .Info
+    remaining_sec: f32 = 3.0
+}
+
+/// Fixed-responsibility notification queue so MyBlood apps get auto-expiring toasts effortlessly.
+pub struct ToastQueue {
+    items: Vec<myblood.Toast>
+    next_id: u64 = 1u64
+    max_items: u64 = 4u64
+}
+
+pub fn ToastQueue.new() -> myblood.ToastQueue {
+    myblood.ToastQueue { items: Vec.with_capacity(4u64), next_id: 1u64, max_items: 4u64 }
+}
+
+pub fn ToastQueue.len(q: myblood.ToastQueue) -> u64 {
+    q.items.len()
+}
+
+pub fn ToastQueue.is_empty(q: myblood.ToastQueue) -> bool {
+    q.items.len() == 0u64
+}
+
+/// Configure the maximum retained active toast count (minimum 1).
+pub fn ToastQueue.with_max_items(move q: myblood.ToastQueue, max_items: u64) -> myblood.ToastQueue {
+    let cap: u64 = if max_items < 1u64 { 1u64 } else { max_items }
+    let items = q.items
+    while items.len() > cap {
+        try { let _ = items.remove(0u64)? } catch { std.NotFound { .. } => break }
+    }
+    myblood.ToastQueue { items, next_id: q.next_id, max_items: cap }
+}
+
+/// Enqueue a toast notification with a duration in seconds.
+pub fn ToastQueue.push(mut q: myblood.ToastQueue, message: str, tone: myblood.ToastTone, duration_sec: f32) {
+    if q.max_items == 0u64 { return }
+    let dur: f32 = myblood.clamp_f32(duration_sec, 0.5, 30.0)
+    let id: u64 = q.next_id
+    q.next_id += 1u64
+    while q.items.len() >= q.max_items {
+        try { let _ = q.items.remove(0u64)? } catch { std.NotFound { .. } => break }
+    }
+    q.items.push(myblood.Toast { id, message: message.clone(), tone, remaining_sec: dur })
+}
+
+/// Shortcut to enqueue a 3-second info toast.
+pub fn ToastQueue.info(mut q: myblood.ToastQueue, message: str) {
+    q.push(message, .Info, 3.0)
+}
+
+/// Shortcut to enqueue a 3-second success toast.
+pub fn ToastQueue.success(mut q: myblood.ToastQueue, message: str) {
+    q.push(message, .Success, 3.0)
+}
+
+/// Shortcut to enqueue a 3-second warning toast.
+pub fn ToastQueue.warning(mut q: myblood.ToastQueue, message: str) {
+    q.push(message, .Warning, 3.0)
+}
+
+/// Shortcut to enqueue a 4-second error toast.
+pub fn ToastQueue.error(mut q: myblood.ToastQueue, message: str) {
+    q.push(message, .Error, 4.0)
+}
+
+/// Dismiss all active toast notifications.
+pub fn ToastQueue.clear(mut q: myblood.ToastQueue) {
+    q.items.clear()
+}
+
+/// Dismiss all active toast notifications matching `tone`, returning how many were removed.
+pub fn ToastQueue.remove_tone(mut q: myblood.ToastQueue, tone: myblood.ToastTone) -> u64 {
+    let removed: u64 = 0u64
+    let i: u64 = 0u64
+    while i < q.items.len() {
+        if q.items[i].tone == tone {
+            try { let _ = q.items.remove(i)? } catch { std.NotFound { .. } => () }
+            removed += 1u64
+        } else {
+            i += 1u64
+        }
+    }
+    removed
+}
+
+/// Remove a specific toast by `id`.
+pub fn ToastQueue.dismiss(mut q: myblood.ToastQueue, id: u64) {
+    let i: u64 = 0u64
+    while i < q.items.len() {
+        if q.items[i].id == id {
+            try { let _ = q.items.remove(i)? } catch { std.NotFound { .. } => () }
+            return
+        }
+        i += 1u64
+    }
+}
+
+/// Advance all toast timers by `dt` seconds and drop expired entries.
+pub fn ToastQueue.tick(mut q: myblood.ToastQueue, dt: f32) {
+    let step: f32 = myblood.clamp_f32(dt, 0.0, 1.0)
+    let i: u64 = 0u64
+    while i < q.items.len() {
+        q.items[i].remaining_sec = q.items[i].remaining_sec - step
+        if q.items[i].remaining_sec <= 0.0 {
+            try { let _ = q.items.remove(i)? } catch { std.NotFound { .. } => () }
+        } else {
+            i += 1u64
+        }
+    }
+}
+
+/// Return the newest active toast, if any.
+pub fn ToastQueue.latest(q: myblood.ToastQueue) -> Option<myblood.Toast> {
+    if q.items.len() == 0u64 {
+        .None
+    } else {
+        .Some(q.items[q.items.len() - 1u64].clone())
+    }
+}
+
+/// Return a cloned snapshot of all active toasts in chronological order.
+pub fn ToastQueue.snapshot(q: myblood.ToastQueue) -> Vec<myblood.Toast> {
+    let out: Vec<myblood.Toast> = Vec.with_capacity(q.items.len())
+    for t in q.items {
+        out.push(t.clone())
+    }
+    out
+}
+
+/// Bounded undo/redo history stack for any `Clone` state snapshot.
+pub struct History<T> {
+    past: Vec<T>
+    future: Vec<T>
+    max_steps: u64 = 32u64
+}
+
+pub fn History.new<T>(max_steps: u64) -> myblood.History<T> {
+    let cap: u64 = if max_steps < 1u64 { 1u64 } else { max_steps }
+    myblood.History { past: Vec.with_capacity(8u64), future: Vec.with_capacity(8u64), max_steps: cap }
+}
+
+pub fn History.can_undo<T>(h: myblood.History<T>) -> bool {
+    h.past.len() > 0u64
+}
+
+pub fn History.can_redo<T>(h: myblood.History<T>) -> bool {
+    h.future.len() > 0u64
+}
+
+pub fn History.undo_len<T>(h: myblood.History<T>) -> u64 {
+    h.past.len()
+}
+
+pub fn History.redo_len<T>(h: myblood.History<T>) -> u64 {
+    h.future.len()
+}
+
+/// Clear both undo and redo stacks.
+pub fn History.clear<T>(mut h: myblood.History<T>) {
+    h.past.clear()
+    h.future.clear()
+}
+
+/// Record a state snapshot before mutating; clears the redo stack.
+pub fn History.record<T>(mut h: myblood.History<T>, move snapshot: T) {
+    h.future.clear()
+    if h.max_steps == 0u64 { return }
+    while h.past.len() >= h.max_steps {
+        try { let _ = h.past.remove(0u64)? } catch { std.NotFound { .. } => break }
+    }
+    h.past.push(move snapshot)
+}
+
+/// Undo by pushing `current` onto redo and returning the previous snapshot.
+pub fn History.undo<T>(mut h: myblood.History<T>, move current: T) -> Option<T> {
+    if h.past.len() == 0u64 { return .None }
+    try {
+        let prev = h.past.pop()?
+        h.future.push(move current)
+        .Some(move prev)
+    } catch {
+        std.NotFound { .. } => .None
+    }
+}
+
+/// Redo by pushing `current` onto undo and returning the next snapshot.
+pub fn History.redo<T>(mut h: myblood.History<T>, move current: T) -> Option<T> {
+    if h.future.len() == 0u64 { return .None }
+    try {
+        let next = h.future.pop()?
+        h.past.push(move current)
+        .Some(move next)
+    } catch {
+        std.NotFound { .. } => .None
+    }
+}

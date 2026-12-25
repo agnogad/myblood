@@ -25,27 +25,135 @@ pub struct RpcResponse {
     error: str = ""
 }
 
-/// Registry of exposed Blood services and TypeScript client generator
+/// Metadata for a typed server-to-UI event emitted over the MyBlood IPC bridge.
+pub struct RpcEvent {
+    name: str
+    payload_ts: str = "unknown"
+    summary: str = ""
+}
+
+/// Registry of exposed Blood services, typed events, and TypeScript client generator
 /// (inspired by mygo.run's automatic TS binding generator).
 pub struct Bridge {
     namespace_name: str
     methods: Vec<myblood.RpcMethod>
+    events: Vec<myblood.RpcEvent>
 }
 
 pub fn Bridge.new(namespace_name: str) -> myblood.Bridge {
     myblood.Bridge {
         namespace_name: namespace_name.clone()
         methods: []
+        events: []
     }
 }
 
 pub fn Bridge.register(mut b: myblood.Bridge, name: str, params_ts: str, returns_ts: str, summary: str) {
+    for m in mut b.methods {
+        if m.name == name {
+            m.params_ts = params_ts.clone()
+            m.returns_ts = returns_ts.clone()
+            m.summary = summary.clone()
+            return
+        }
+    }
     b.methods.push(myblood.RpcMethod {
         name: name.clone()
         params_ts: params_ts.clone()
         returns_ts: returns_ts.clone()
         summary: summary.clone()
     })
+}
+
+/// Register a backend-to-frontend typed event channel.
+pub fn Bridge.register_event(mut b: myblood.Bridge, name: str, payload_ts: str, summary: str) {
+    for e in mut b.events {
+        if e.name == name {
+            e.payload_ts = payload_ts.clone()
+            e.summary = summary.clone()
+            return
+        }
+    }
+    b.events.push(myblood.RpcEvent {
+        name: name.clone()
+        payload_ts: payload_ts.clone()
+        summary: summary.clone()
+    })
+}
+
+pub fn Bridge.has_event(b: myblood.Bridge, name: str) -> bool {
+    for e in b.events {
+        if e.name == name {
+            return true
+        }
+    }
+    false
+}
+
+pub fn Bridge.is_empty(b: myblood.Bridge) -> bool {
+    b.methods.len() == 0u64 && b.events.len() == 0u64
+}
+
+pub fn Bridge.method_names(b: myblood.Bridge) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(b.methods.len())
+    for m in b.methods {
+        out.push(m.name.clone())
+    }
+    out
+}
+
+pub fn Bridge.event_names(b: myblood.Bridge) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(b.events.len())
+    for e in b.events {
+        out.push(e.name.clone())
+    }
+    out
+}
+
+/// Remove a registered RPC method by name. Returns `true` when found and removed.
+pub fn Bridge.remove_method(mut b: myblood.Bridge, name: str) -> bool {
+    let i: u64 = 0u64
+    while i < b.methods.len() {
+        if b.methods[i].name == name {
+            try { let _ = b.methods.remove(i)? } catch { std.NotFound { .. } => () }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Remove a registered IPC event by name. Returns `true` when found and removed.
+pub fn Bridge.remove_event(mut b: myblood.Bridge, name: str) -> bool {
+    let i: u64 = 0u64
+    while i < b.events.len() {
+        if b.events[i].name == name {
+            try { let _ = b.events.remove(i)? } catch { std.NotFound { .. } => () }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Clear all registered RPC methods and IPC events.
+pub fn Bridge.clear(mut b: myblood.Bridge) {
+    b.methods.clear()
+    b.events.clear()
+}
+
+pub fn Bridge.event_count(b: myblood.Bridge) -> u64 {
+    b.events.len()
+}
+
+/// Helper to build a successful `RpcResponse`.
+pub fn Bridge.ok(id: u64, result: str) -> myblood.RpcResponse {
+    myblood.RpcResponse { id, ok: true, result: result.clone(), error: "" }
+}
+
+/// Helper to build a failed `RpcResponse`.
+pub fn Bridge.err(id: u64, message: str) -> myblood.RpcResponse {
+    myblood.RpcResponse { id, ok: false, result: "", error: message.clone() }
 }
 
 pub fn Bridge.len(b: myblood.Bridge) -> u64 {
@@ -71,6 +179,58 @@ pub fn decode_request(raw: str) -> myblood.RpcRequest fails { std.json.Bad } {
     std.json.decode(raw)?
 }
 
+/// Extract parameter names from a TypeScript parameter list so generated RPC wrappers forward them.
+priv fn extract_ts_param_names(params_ts: str) -> str {
+    let raw: Vec<u8> = std.bytes.of_str(params_ts)
+    let n: u64 = raw.len()
+    let out: Vec<u8> = Vec.with_capacity(n)
+    let depth: u64 = 0u64
+    let in_name: bool = true
+    let need_sep: bool = false
+    let name_buf: Vec<u8> = Vec.with_capacity(16u64)
+
+    for i in 0..n {
+        let ch: u8 = raw[i]
+        if ch == 40u8 || ch == 60u8 || ch == 91u8 || ch == 123u8 {
+            depth += 1u64
+        } else if (ch == 41u8 || ch == 62u8 || ch == 93u8 || ch == 125u8) && depth > 0u64 {
+            depth -= 1u64
+        }
+
+        if depth == 0u64 && ch == 44u8 {
+            if name_buf.len() > 0u64 {
+                if need_sep {
+                    out.push(44u8)
+                    out.push(32u8)
+                }
+                for nb in name_buf {
+                    out.push(nb)
+                }
+                name_buf.clear()
+                need_sep = true
+            }
+            in_name = true
+        } else if depth == 0u64 && in_name {
+            if ch == 58u8 || ch == 63u8 || ch == 61u8 {
+                in_name = false
+            } else if !myblood.is_ascii_ws(ch) {
+                name_buf.push(ch)
+            }
+        }
+    }
+
+    if name_buf.len() > 0u64 {
+        if need_sep {
+            out.push(44u8)
+            out.push(32u8)
+        }
+        for nb in name_buf {
+            out.push(nb)
+        }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
 /// Generate a typed TypeScript IPC client for all registered bridge methods.
 pub fn Bridge.generate_ts_client(b: myblood.Bridge) -> str {
     let out: str = "// Auto-generated by MyBlood Bridge (do not edit)\n"
@@ -84,13 +244,29 @@ pub fn Bridge.generate_ts_client(b: myblood.Bridge) -> str {
     out.push("  if (!data.ok) throw new Error(data.error || 'MyBlood RPC failed')\n")
     out.push("  return JSON.parse(data.result) as T\n")
     out.push("}\n\n")
+    out.push("export function subscribe<T>(event: string, handler: (payload: T) => void): () => void {\n")
+    out.push("  const es = new EventSource('/__myblood/events?name=' + encodeURIComponent(event))\n")
+    out.push("  const listener = (ev: MessageEvent) => handler(JSON.parse(ev.data) as T)\n")
+    out.push("  es.addEventListener(event, listener)\n")
+    out.push("  return () => { es.removeEventListener(event, listener); es.close() }\n")
+    out.push("}\n\n")
     out.push("export const ${b.namespace_name} = {\n")
     for m in b.methods {
         if m.summary.len() > 0u64 {
             out.push("  /** ${m.summary} */\n")
         }
+        let arg_names = extract_ts_param_names(m.params_ts)
+        let payload_expr = if arg_names.len() > 0u64 { "{ ${arg_names} }" } else { "{}" }
         out.push("  async ${m.name}(${m.params_ts}): Promise<${m.returns_ts}> {\n")
-        out.push("    return invoke<${m.returns_ts}>('${m.name}', {})\n")
+        out.push("    return invoke<${m.returns_ts}>('${m.name}', ${payload_expr})\n")
+        out.push("  },\n")
+    }
+    for e in b.events {
+        if e.summary.len() > 0u64 {
+            out.push("  /** Event: ${e.summary} */\n")
+        }
+        out.push("  on${e.name}(handler: (payload: ${e.payload_ts}) => void): () => void {\n")
+        out.push("    return subscribe<${e.payload_ts}>('${e.name}', handler)\n")
         out.push("  },\n")
     }
     out.push("}\n")

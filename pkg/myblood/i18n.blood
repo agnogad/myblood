@@ -1,0 +1,111 @@
+namespace myblood
+
+/// Simple key-value translation entry for `MessageCatalog`.
+pub struct LocaleEntry {
+    key: str
+    value: str
+}
+
+/// Lightweight i18n message catalog inspired by `bloodstained_i18n`.
+pub struct MessageCatalog {
+    locale: str
+    entries: Vec<myblood.LocaleEntry>
+}
+
+pub fn MessageCatalog.new(locale: str) -> myblood.MessageCatalog {
+    myblood.MessageCatalog { locale: locale.clone(), entries: Vec.with_capacity(16u64) }
+}
+
+pub fn MessageCatalog.set(mut c: myblood.MessageCatalog, key: str, value: str) {
+    for e in mut c.entries {
+        if e.key == key {
+            e.value = value.clone()
+            return
+        }
+    }
+    c.entries.push(myblood.LocaleEntry { key: key.clone(), value: value.clone() })
+}
+
+/// Look up a translated message by key, falling back to `default_text` when absent.
+pub fn MessageCatalog.tr(c: myblood.MessageCatalog, key: str, default_text: str) -> str {
+    for e in c.entries {
+        if e.key == key {
+            return e.value.clone()
+        }
+    }
+    default_text.clone()
+}
+
+pub fn MessageCatalog.has(c: myblood.MessageCatalog, key: str) -> bool {
+    for e in c.entries {
+        if e.key == key { return true }
+    }
+    false
+}
+
+pub fn MessageCatalog.remove(mut c: myblood.MessageCatalog, key: str) -> bool {
+    let i: u64 = 0u64
+    while i < c.entries.len() {
+        if c.entries[i].key == key {
+            try { let _ = c.entries.remove(i)? } catch { std.NotFound { .. } => () }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+pub fn MessageCatalog.len(c: myblood.MessageCatalog) -> u64 {
+    c.entries.len()
+}
+
+pub fn MessageCatalog.clear(mut c: myblood.MessageCatalog) {
+    c.entries.clear()
+}
+
+/// Return a cloned list of all registered translation keys.
+pub fn MessageCatalog.keys(c: myblood.MessageCatalog) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(c.entries.len())
+    for e in c.entries {
+        out.push(e.key.clone())
+    }
+    out
+}
+
+/// Look up a localized cardinal plural form (`1` uses `key_one`, otherwise `key_other`).
+pub fn MessageCatalog.tr_plural(
+    c: myblood.MessageCatalog,
+    key_one: str,
+    key_other: str,
+    count: u64,
+    fallback_one: str,
+    fallback_other: str,
+) -> str {
+    let singular = c.tr(key_one, fallback_one)
+    let plural = c.tr(key_other, fallback_other)
+    myblood.plural_cardinal(count, singular, plural)
+}
+
+/// Basic cardinal plural helper (`1 item` vs `3 items`).
+pub fn plural_cardinal(count: u64, singular: str, plural: str) -> str {
+    if count == 1u64 { "$count $singular" } else { "$count $plural" }
+}
+
+/// Format large integers compactly (`1200` -> `"1.2K"`, `2500000` -> `"2.5M"`, `1500000000` -> `"1.5B"`).
+pub fn format_compact(n: u64) -> str {
+    if n >= 1_000_000_000u64 {
+        let whole: u64 = n / 1_000_000_000u64
+        let tenths: u64 = (n % 1_000_000_000u64) / 100_000_000u64
+        if tenths == 0u64 { "${whole}B" } else { "${whole}.${tenths}B" }
+    } else if n >= 1_000_000u64 {
+        let whole: u64 = n / 1_000_000u64
+        let tenths: u64 = (n % 1_000_000u64) / 100_000u64
+        if tenths == 0u64 { "${whole}M" } else { "${whole}.${tenths}M" }
+    } else if n >= 1_000u64 {
+        let whole: u64 = n / 1_000u64
+        let tenths: u64 = (n % 1_000u64) / 100u64
+        if tenths == 0u64 { "${whole}K" } else { "${whole}.${tenths}K" }
+    } else {
+        "$n"
+    }
+}

@@ -1,0 +1,208 @@
+namespace myblood
+
+/// Single entry registered in a searchable `CommandRegistry` (`Ctrl+K` Command Palette).
+pub struct CommandItem {
+    id: str
+    title: str
+    category: str = "General"
+    shortcut: str = ""
+}
+
+/// Lightweight searchable command palette registry inspired by modern desktop apps.
+pub struct CommandRegistry {
+    items: Vec<myblood.CommandItem>
+}
+
+pub fn CommandRegistry.new() -> myblood.CommandRegistry {
+    myblood.CommandRegistry { items: Vec.with_capacity(12u64) }
+}
+
+pub fn CommandRegistry.register(
+    mut reg: myblood.CommandRegistry,
+    id: str,
+    title: str,
+    category: str,
+    shortcut: str,
+) {
+    for item in mut reg.items {
+        if item.id == id {
+            item.title = title.clone()
+            item.category = category.clone()
+            item.shortcut = shortcut.clone()
+            return
+        }
+    }
+    reg.items.push(myblood.CommandItem {
+        id: id.clone()
+        title: title.clone()
+        category: category.clone()
+        shortcut: shortcut.clone()
+    })
+}
+
+pub fn CommandRegistry.has(reg: myblood.CommandRegistry, id: str) -> bool {
+    for item in reg.items {
+        if item.id == id { return true }
+    }
+    false
+}
+
+pub fn CommandRegistry.remove(mut reg: myblood.CommandRegistry, id: str) -> bool {
+    let i: u64 = 0u64
+    while i < reg.items.len() {
+        if reg.items[i].id == id {
+            try { let _ = reg.items.remove(i)? } catch { std.NotFound { .. } => () }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+pub fn CommandRegistry.clear(mut reg: myblood.CommandRegistry) {
+    reg.items.clear()
+}
+
+pub fn CommandRegistry.len(reg: myblood.CommandRegistry) -> u64 {
+    reg.items.len()
+}
+
+/// Convert ASCII uppercase bytes (`A`–`Z`) to lowercase (`a`–`z`), leaving other bytes intact.
+pub fn ascii_lower(s: str) -> str {
+    let raw: Vec<u8> = std.bytes.of_str(s)
+    for b in mut raw {
+        if b >= 65u8 && b <= 90u8 {
+            b = b + 32u8
+        }
+    }
+    std.text.from_utf8_lossy(raw)
+}
+
+/// Return all commands matching `query` (case-insensitive ASCII match on title, category, or id).
+pub fn CommandRegistry.search(reg: myblood.CommandRegistry, query: str) -> Vec<myblood.CommandItem> {
+    let out: Vec<myblood.CommandItem> = Vec.with_capacity(reg.items.len())
+    let q_trim = myblood.trim_ascii(query)
+    if q_trim.len() == 0u64 {
+        for item in reg.items {
+            out.push(item.clone())
+        }
+        return out
+    }
+    let q = myblood.ascii_lower(q_trim)
+    for item in reg.items {
+        if myblood.ascii_lower(item.title).contains(q)
+            || myblood.ascii_lower(item.category).contains(q)
+            || myblood.ascii_lower(item.id).contains(q)
+        {
+            out.push(item.clone())
+        }
+    }
+    out
+}
+
+/// Fuzzy-search commands across title, category, and id, returning best matches first.
+pub fn CommandRegistry.search_ranked(reg: myblood.CommandRegistry, query: str) -> Vec<myblood.CommandItem> {
+    let out: Vec<myblood.CommandItem> = Vec.with_capacity(reg.items.len())
+    let q_trim = myblood.trim_ascii(query)
+    if q_trim.len() == 0u64 {
+        for item in reg.items {
+            out.push(item.clone())
+        }
+        return out
+    }
+    let scores: Vec<u64> = Vec.with_capacity(reg.items.len())
+    for item in reg.items {
+        let s_title: u64 = myblood.fuzzy_score(q_trim.clone(), item.title.clone())
+        let s_cat: u64 = myblood.fuzzy_score(q_trim.clone(), item.category.clone())
+        let s_id: u64 = myblood.fuzzy_score(q_trim.clone(), item.id.clone())
+        let best: u64 = s_title
+        if s_cat > best { best = s_cat }
+        if s_id > best { best = s_id }
+        if best > 0u64 {
+            out.push(item.clone())
+            scores.push(best)
+        }
+    }
+    // Simple insertion sort descending by score (stable for equal scores).
+    let n: u64 = out.len()
+    let i: u64 = 1u64
+    while i < n {
+        let j: u64 = i
+        while j > 0u64 && scores[j] > scores[j - 1u64] {
+            let _ = myblood.swap_items(mut scores, j, j - 1u64)
+            let _ = myblood.swap_items(mut out, j, j - 1u64)
+            j -= 1u64
+        }
+        i += 1u64
+    }
+    out
+}
+
+/// Lightweight structured desktop event log for debugging, telemetry, or undo trails.
+pub struct EventLog {
+    entries: Vec<str>
+    max_entries: u64 = 64u64
+}
+
+pub fn EventLog.new(max_entries: u64) -> myblood.EventLog {
+    let cap: u64 = if max_entries < 1u64 { 1u64 } else { max_entries }
+    myblood.EventLog { entries: Vec.with_capacity(16u64), max_entries: cap }
+}
+
+/// Configure maximum retained log entries (minimum 1), trimming oldest entries if needed.
+pub fn EventLog.with_max_entries(move log: myblood.EventLog, max_entries: u64) -> myblood.EventLog {
+    let cap: u64 = if max_entries < 1u64 { 1u64 } else { max_entries }
+    let entries = log.entries
+    while entries.len() > cap {
+        try { let _ = entries.remove(0u64)? } catch { std.NotFound { .. } => break }
+    }
+    myblood.EventLog { entries, max_entries: cap }
+}
+
+pub fn EventLog.push(mut log: myblood.EventLog, entry: str) {
+    if log.max_entries == 0u64 { return }
+    while log.entries.len() >= log.max_entries {
+        try { let _ = log.entries.remove(0u64)? } catch { std.NotFound { .. } => break }
+    }
+    log.entries.push(entry.clone())
+}
+
+pub fn EventLog.len(log: myblood.EventLog) -> u64 {
+    log.entries.len()
+}
+
+pub fn EventLog.is_empty(log: myblood.EventLog) -> bool {
+    log.entries.len() == 0u64
+}
+
+pub fn EventLog.clear(mut log: myblood.EventLog) {
+    log.entries.clear()
+}
+
+/// Return a cloned snapshot of all recorded log entries in chronological order.
+pub fn EventLog.snapshot(log: myblood.EventLog) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(log.entries.len())
+    for e in log.entries {
+        out.push(e.clone())
+    }
+    out
+}
+
+/// Return the newest `count` log entries in chronological order.
+pub fn EventLog.last_n(log: myblood.EventLog, count: u64) -> Vec<str> {
+    let n: u64 = log.entries.len()
+    let start: u64 = if count >= n { 0u64 } else { n - count }
+    let out: Vec<str> = Vec.with_capacity(n - start)
+    for i in start..n {
+        out.push(log.entries[i].clone())
+    }
+    out
+}
+
+pub fn EventLog.latest(log: myblood.EventLog) -> Option<str> {
+    if log.entries.len() == 0u64 {
+        .None
+    } else {
+        .Some(log.entries[log.entries.len() - 1u64].clone())
+    }
+}

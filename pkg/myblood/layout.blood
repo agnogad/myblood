@@ -1,0 +1,167 @@
+namespace myblood
+
+/// Render a full-bleed Material 3 root scaffold with consistent 12pt outer padding.
+pub fn m3_scaffold<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    s: myblood.M3Scheme,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    let root_s = v.style(myblood.m3_root_style(s))
+    v.col(
+        key,
+        ui.Box {
+            style: root_s
+            w: .Fill
+            h: .Fill
+            gap: myblood.SPACE_MD
+            pad: ui.Insets {
+                left: myblood.SPACE_MD
+                top: myblood.SPACE_MD
+                right: myblood.SPACE_MD
+                bottom: myblood.SPACE_MD
+            }
+        },
+        body,
+    )
+}
+
+/// Render a labeled horizontal form row (`label` left, control slot right).
+pub fn m3_form_row<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    hint: str,
+    s: myblood.M3Scheme,
+    control: |mut ui.View<Msg>| -> (),
+) {
+    let lbl_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_heading(13.0) })
+    let hint_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_body(11.0) })
+    v.row(
+        key,
+        ui.Box {
+            w: .Fill
+            h: .Hug
+            align: .Center
+            justify: .SpaceBetween
+            gap: myblood.SPACE_LG
+            pad: ui.Insets { left: 4.0, top: 6.0, right: 4.0, bottom: 6.0 }
+        },
+    ) { mut v =>
+        v.col("${key}_meta", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+            v.text("${key}_lbl", label, lbl_s)
+            if hint.len() > 0u64 {
+                v.text("${key}_hint", hint, hint_s)
+            }
+        }
+        control(mut v)
+    }
+}
+
+/// Render a subtle elevated Material 3 toolbar row.
+pub fn m3_toolbar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    s: myblood.M3Scheme,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    let bar_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_low)
+        border: .Some(ui.Color.with_alpha(s.outline_variant, 0.35))
+        border_w: 1.0
+        radius: s.shape_xl
+        pad: ui.Insets { left: 14.0, top: 8.0, right: 14.0, bottom: 8.0 }
+    })
+    v.row(key, ui.Box { style: bar_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: myblood.SPACE_SM }, body)
+}
+
+/// Render a padded Material 3 card container accepting any child view block.
+pub fn m3_panel<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    s: myblood.M3Scheme,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    let panel_s = v.style(myblood.m3_card_style(s))
+    v.col(key, ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: myblood.SPACE_SM }, body)
+}
+
+/// Render a full-bleed design-system-agnostic root scaffold with 12pt padding.
+pub fn ds_scaffold<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    dt: myblood.DesignTokens,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    let root_s = v.style(myblood.ds_root_style(dt))
+    v.col(
+        key,
+        ui.Box {
+            style: root_s
+            w: .Fill
+            h: .Fill
+            gap: myblood.SPACE_MD
+            pad: ui.Insets {
+                left: myblood.SPACE_MD
+                top: myblood.SPACE_MD
+                right: myblood.SPACE_MD
+                bottom: myblood.SPACE_MD
+            }
+        },
+        body,
+    )
+}
+
+/// Render a design-system-agnostic labeled horizontal form row.
+pub fn ds_form_row<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    hint: str,
+    dt: myblood.DesignTokens,
+    control: |mut ui.View<Msg>| -> (),
+) {
+    let lbl_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(13.0) })
+    let hint_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(11.0) })
+    v.row(
+        key,
+        ui.Box {
+            w: .Fill
+            h: .Hug
+            align: .Center
+            justify: .SpaceBetween
+            gap: myblood.SPACE_LG
+            pad: ui.Insets { left: 4.0, top: 6.0, right: 4.0, bottom: 6.0 }
+        },
+    ) { mut v =>
+        v.col("${key}_meta", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+            v.text("${key}_lbl", label, lbl_s)
+            if hint.len() > 0u64 {
+                v.text("${key}_hint", hint, hint_s)
+            }
+        }
+        control(mut v)
+    }
+}
+
+/// Render a design-system-agnostic toolbar row.
+pub fn ds_toolbar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    dt: myblood.DesignTokens,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    let bar_s = v.style(myblood.ds_toolbar_style(dt))
+    v.row(key, ui.Box { style: bar_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: myblood.SPACE_SM }, body)
+}
+
+/// Render a padded design-system-agnostic card container accepting any child view block.
+pub fn ds_panel<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    dt: myblood.DesignTokens,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    let panel_s = v.style(myblood.ds_card_style(dt))
+    v.col(key, ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: myblood.SPACE_SM }, body)
+}

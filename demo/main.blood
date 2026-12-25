@@ -56,6 +56,10 @@ fn build_demo_bridge() -> myblood.Bridge {
 }
 
 fn draw(s: demo.AppState, mut v: ui.View<demo.Msg>) {
+    let no_mod = ui.Mods {}
+    v.key(.Space, no_mod, .TogglePause)
+    v.key(.Char { ch: 116u32 }, ui.Mods { ctrl: true }, .CycleTheme)
+
     let t = myblood.Theme.for_mode(s.theme_mode)
     let root_s = v.style(myblood.root_style(t))
     let header_s = v.style(ui.Style {
@@ -234,7 +238,7 @@ fn on(mut s: demo.AppState, move msg: demo.Msg, mut cmds: ui.Cmds<demo.Msg>) {
             s.tab = tab
         }
         .ResetPool => {
-            s.pool = myblood.BloodPool.new(128u64)
+            s.pool.clear()
             s.pool.seed_curtain(s.canvas_w, s.canvas_h, 24u64)
         }
     }

@@ -1,0 +1,364 @@
+namespace myblood
+
+/// Supported design languages in MyBlood v1.0.0.
+/// Developers are not locked into Material 3: switch any app across 5 distinct visual systems.
+@derive(Copy, Eq, Show)
+pub enum DesignStyle {
+    Material3
+    Glass
+    Fluent
+    Monochrome
+    Brutalist
+}
+
+pub fn DesignStyle.label(ds: myblood.DesignStyle) -> str {
+    match ds {
+        .Material3 => "Material 3"
+        .Glass => "Liquid Glass"
+        .Fluent => "Fluent"
+        .Monochrome => "Monochrome"
+        .Brutalist => "Brutalist"
+    }
+}
+
+pub fn DesignStyle.next(ds: myblood.DesignStyle) -> myblood.DesignStyle {
+    match ds {
+        .Material3 => .Glass
+        .Glass => .Fluent
+        .Fluent => .Monochrome
+        .Monochrome => .Brutalist
+        .Brutalist => .Material3
+    }
+}
+
+pub fn DesignStyle.prev(ds: myblood.DesignStyle) -> myblood.DesignStyle {
+    match ds {
+        .Material3 => .Brutalist
+        .Glass => .Material3
+        .Fluent => .Glass
+        .Monochrome => .Fluent
+        .Brutalist => .Monochrome
+    }
+}
+
+/// Stable persisted string ID for a `DesignStyle` (for JSON preferences and CLI flags).
+pub fn DesignStyle.to_id(ds: myblood.DesignStyle) -> str {
+    match ds {
+        .Material3 => "material3"
+        .Glass => "glass"
+        .Fluent => "fluent"
+        .Monochrome => "monochrome"
+        .Brutalist => "brutalist"
+    }
+}
+
+/// Resolve a `DesignStyle` from its persisted string ID, defaulting to `.Material3`.
+pub fn DesignStyle.from_id(id: str) -> myblood.DesignStyle {
+    let low = myblood.ascii_lower(myblood.trim_ascii(id))
+    if low == "glass" || low == "liquid_glass" {
+        .Glass
+    } else if low == "fluent" {
+        .Fluent
+    } else if low == "monochrome" || low == "mono" {
+        .Monochrome
+    } else if low == "brutalist" {
+        .Brutalist
+    } else {
+        .Material3
+    }
+}
+
+/// Return all 5 supported `DesignStyle` IDs in cycle order.
+pub fn DesignStyle.id_list() -> Vec<str> {
+    let ids: Vec<str> = Vec.with_capacity(5u64)
+    ids.push("material3")
+    ids.push("glass")
+    ids.push("fluent")
+    ids.push("monochrome")
+    ids.push("brutalist")
+    ids
+}
+
+/// Design-language-agnostic tokens so one widget API renders authentically across 5 aesthetics.
+@derive(Copy)
+pub struct DesignTokens {
+    style: myblood.DesignStyle
+    is_dark: bool
+    bg: ui.Color
+    surface: ui.Color
+    surface_elevated: ui.Color
+    border: ui.Color
+    border_w: f32 = 1.0
+    radius_sm: f32 = 8.0
+    radius_md: f32 = 12.0
+    radius_lg: f32 = 16.0
+    pill_buttons: bool = true
+    accent: ui.Color
+    on_accent: ui.Color
+    text: ui.Color
+    text_muted: ui.Color
+}
+
+/// Bridge any `M3Scheme` into unified `DesignTokens`.
+pub fn DesignTokens.material3(s: myblood.M3Scheme) -> myblood.DesignTokens {
+    myblood.DesignTokens {
+        style: .Material3
+        is_dark: s.is_dark
+        bg: s.surface
+        surface: s.surface_container
+        surface_elevated: s.surface_container_high
+        border: s.outline_variant
+        border_w: 1.0
+        radius_sm: s.shape_sm
+        radius_md: s.shape_md
+        radius_lg: s.shape_lg
+        pill_buttons: true
+        accent: s.primary
+        on_accent: s.on_primary
+        text: s.on_surface
+        text_muted: s.on_surface_variant
+    }
+}
+
+/// Frosted Liquid Glass dark tokens (translucent panels, crisp hairline rims, soft capsules).
+pub fn DesignTokens.glass_dark() -> myblood.DesignTokens {
+    myblood.DesignTokens {
+        style: .Glass
+        is_dark: true
+        bg: ui.Color.from_rgb(0x0B0E14u32, 1.0)
+        surface: ui.Color.with_alpha(ui.Color.from_rgb(0x1B2230u32, 1.0), 0.72)
+        surface_elevated: ui.Color.with_alpha(ui.Color.from_rgb(0x283247u32, 1.0), 0.80)
+        border: ui.Color.with_alpha(ui.Color.from_rgb(0xFFFFFFu32, 1.0), 0.18)
+        border_w: 1.0
+        radius_sm: 10.0
+        radius_md: 16.0
+        radius_lg: 22.0
+        pill_buttons: true
+        accent: ui.Color.from_rgb(0x7CC4FFu32, 1.0)
+        on_accent: ui.Color.from_rgb(0x062138u32, 1.0)
+        text: ui.Color.from_rgb(0xF3F6FCu32, 1.0)
+        text_muted: ui.Color.from_rgb(0xA9B6CCu32, 1.0)
+    }
+}
+
+/// Frosted Liquid Glass light tokens (airy translucent panels, crisp hairline rims, deep sapphire accent).
+pub fn DesignTokens.glass_light() -> myblood.DesignTokens {
+    myblood.DesignTokens {
+        style: .Glass
+        is_dark: false
+        bg: ui.Color.from_rgb(0xEEF2F7u32, 1.0)
+        surface: ui.Color.with_alpha(ui.Color.from_rgb(0xFFFFFFu32, 1.0), 0.78)
+        surface_elevated: ui.Color.with_alpha(ui.Color.from_rgb(0xFFFFFFu32, 1.0), 0.92)
+        border: ui.Color.with_alpha(ui.Color.from_rgb(0x0F172Au32, 1.0), 0.14)
+        border_w: 1.0
+        radius_sm: 10.0
+        radius_md: 16.0
+        radius_lg: 22.0
+        pill_buttons: true
+        accent: ui.Color.from_rgb(0x00335Cu32, 1.0)
+        on_accent: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        text: ui.Color.from_rgb(0x0F172Au32, 1.0)
+        text_muted: ui.Color.from_rgb(0x475569u32, 1.0)
+    }
+}
+
+/// Windows 11 Fluent dark tokens (cool slate surfaces, crisp 4pt/8pt radii, azure accent).
+pub fn DesignTokens.fluent_dark() -> myblood.DesignTokens {
+    myblood.DesignTokens {
+        style: .Fluent
+        is_dark: true
+        bg: ui.Color.from_rgb(0x1C1C1Eu32, 1.0)
+        surface: ui.Color.from_rgb(0x26262Au32, 1.0)
+        surface_elevated: ui.Color.from_rgb(0x313136u32, 1.0)
+        border: ui.Color.from_rgb(0x45454Du32, 1.0)
+        border_w: 1.0
+        radius_sm: 4.0
+        radius_md: 6.0
+        radius_lg: 8.0
+        pill_buttons: false
+        accent: ui.Color.from_rgb(0x60CDFFu32, 1.0)
+        on_accent: ui.Color.from_rgb(0x001D2Au32, 1.0)
+        text: ui.Color.from_rgb(0xF5F5F7u32, 1.0)
+        text_muted: ui.Color.from_rgb(0xB4B4BEu32, 1.0)
+    }
+}
+
+/// Windows 11 Fluent light tokens (clean neutral canvas, crisp 4pt/8pt radii, deep cobalt accent).
+pub fn DesignTokens.fluent_light() -> myblood.DesignTokens {
+    myblood.DesignTokens {
+        style: .Fluent
+        is_dark: false
+        bg: ui.Color.from_rgb(0xF3F3F5u32, 1.0)
+        surface: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        surface_elevated: ui.Color.from_rgb(0xEAEAEFu32, 1.0)
+        border: ui.Color.from_rgb(0xD1D1D6u32, 1.0)
+        border_w: 1.0
+        radius_sm: 4.0
+        radius_md: 6.0
+        radius_lg: 8.0
+        pill_buttons: false
+        accent: ui.Color.from_rgb(0x003266u32, 1.0)
+        on_accent: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        text: ui.Color.from_rgb(0x18181Bu32, 1.0)
+        text_muted: ui.Color.from_rgb(0x52525Bu32, 1.0)
+    }
+}
+
+/// Swiss / Linear-style high-contrast dark Monochrome tokens.
+pub fn DesignTokens.mono_dark() -> myblood.DesignTokens {
+    myblood.DesignTokens {
+        style: .Monochrome
+        is_dark: true
+        bg: ui.Color.from_rgb(0x0A0A0Au32, 1.0)
+        surface: ui.Color.from_rgb(0x141414u32, 1.0)
+        surface_elevated: ui.Color.from_rgb(0x1E1E1Eu32, 1.0)
+        border: ui.Color.from_rgb(0x2F2F2Fu32, 1.0)
+        border_w: 1.0
+        radius_sm: 5.0
+        radius_md: 7.0
+        radius_lg: 9.0
+        pill_buttons: false
+        accent: ui.Color.from_rgb(0xF5F5F5u32, 1.0)
+        on_accent: ui.Color.from_rgb(0x0A0A0Au32, 1.0)
+        text: ui.Color.from_rgb(0xFAFAFAu32, 1.0)
+        text_muted: ui.Color.from_rgb(0xA1A1AAu32, 1.0)
+    }
+}
+
+/// Clean high-contrast light Monochrome tokens.
+pub fn DesignTokens.mono_light() -> myblood.DesignTokens {
+    myblood.DesignTokens {
+        style: .Monochrome
+        is_dark: false
+        bg: ui.Color.from_rgb(0xFAFAFAu32, 1.0)
+        surface: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        surface_elevated: ui.Color.from_rgb(0xF2F2F2u32, 1.0)
+        border: ui.Color.from_rgb(0xD4D4D8u32, 1.0)
+        border_w: 1.0
+        radius_sm: 5.0
+        radius_md: 7.0
+        radius_lg: 9.0
+        pill_buttons: false
+        accent: ui.Color.from_rgb(0x111111u32, 1.0)
+        on_accent: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        text: ui.Color.from_rgb(0x111111u32, 1.0)
+        text_muted: ui.Color.from_rgb(0x52525Bu32, 1.0)
+    }
+}
+
+/// Neo-Brutalist tokens (sharp 0pt corners, bold 2.5pt ink borders, unapologetic contrast).
+pub fn DesignTokens.brutalist() -> myblood.DesignTokens {
+    myblood.DesignTokens {
+        style: .Brutalist
+        is_dark: false
+        bg: ui.Color.from_rgb(0xFFFDF5u32, 1.0)
+        surface: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        surface_elevated: ui.Color.from_rgb(0xFFE500u32, 1.0)
+        border: ui.Color.from_rgb(0x111111u32, 1.0)
+        border_w: 2.5
+        radius_sm: 0.0
+        radius_md: 0.0
+        radius_lg: 0.0
+        pill_buttons: false
+        accent: ui.Color.from_rgb(0xB00020u32, 1.0)
+        on_accent: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        text: ui.Color.from_rgb(0x111111u32, 1.0)
+        text_muted: ui.Color.from_rgb(0x3F3F46u32, 1.0)
+    }
+}
+
+/// Neo-Brutalist dark tokens (sharp 0pt corners, bold 2.5pt chalk borders, high contrast).
+pub fn DesignTokens.brutalist_dark() -> myblood.DesignTokens {
+    myblood.DesignTokens {
+        style: .Brutalist
+        is_dark: true
+        bg: ui.Color.from_rgb(0x0E0E10u32, 1.0)
+        surface: ui.Color.from_rgb(0x18181Bu32, 1.0)
+        surface_elevated: ui.Color.from_rgb(0x27272Au32, 1.0)
+        border: ui.Color.from_rgb(0xF4F4F5u32, 1.0)
+        border_w: 2.5
+        radius_sm: 0.0
+        radius_md: 0.0
+        radius_lg: 0.0
+        pill_buttons: false
+        accent: ui.Color.from_rgb(0xFFE500u32, 1.0)
+        on_accent: ui.Color.from_rgb(0x0E0E10u32, 1.0)
+        text: ui.Color.from_rgb(0xF4F4F5u32, 1.0)
+        text_muted: ui.Color.from_rgb(0xD4D4D8u32, 1.0)
+    }
+}
+
+/// Resolve default `DesignTokens` for any `DesignStyle`.
+pub fn DesignTokens.for_style(ds: myblood.DesignStyle) -> myblood.DesignTokens {
+    myblood.DesignTokens.for_style_mode(ds, true)
+}
+
+/// Resolve `DesignTokens` for any `DesignStyle` in dark (`true`) or light (`false`) appearance.
+pub fn DesignTokens.for_style_mode(ds: myblood.DesignStyle, dark: bool) -> myblood.DesignTokens {
+    match ds {
+        .Material3 => myblood.DesignTokens.material3(if dark { myblood.M3Scheme.crimson_dark() } else { myblood.M3Scheme.rose_light() })
+        .Glass => if dark { myblood.DesignTokens.glass_dark() } else { myblood.DesignTokens.glass_light() }
+        .Fluent => if dark { myblood.DesignTokens.fluent_dark() } else { myblood.DesignTokens.fluent_light() }
+        .Monochrome => if dark { myblood.DesignTokens.mono_dark() } else { myblood.DesignTokens.mono_light() }
+        .Brutalist => if dark { myblood.DesignTokens.brutalist_dark() } else { myblood.DesignTokens.brutalist() }
+    }
+}
+
+/// Unified root surface style for any `DesignTokens`.
+pub fn ds_root_style(dt: myblood.DesignTokens) -> ui.Style {
+    ui.Style { bg: .Some(dt.bg), color: .Some(dt.text) }
+}
+
+/// Unified card container style adapting radius, border weight, and surface fill automatically.
+pub fn ds_card_style(dt: myblood.DesignTokens) -> ui.Style {
+    ui.Style {
+        bg: .Some(dt.surface)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        radius: dt.radius_lg
+        pad: ui.Insets { left: 16.0, top: 14.0, right: 16.0, bottom: 14.0 }
+    }
+}
+
+/// Render a design-system-agnostic button adapting automatically across M3/Glass/Fluent/Mono/Brutalist.
+pub fn ds_button<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    primary: bool,
+    dt: myblood.DesignTokens,
+    move msg: Msg,
+) {
+    let sid = v.style(ui.Style {
+        bg: .Some(if primary { dt.accent } else { dt.surface_elevated })
+        hover_bg: .Some(if primary { ui.Color.with_alpha(dt.accent, 0.86) } else { dt.surface })
+        pressed_bg: .Some(ui.Color.with_alpha(dt.accent, 0.72))
+        border: .Some(if dt.style == .Brutalist || !primary { dt.border } else { ui.Color.clear() })
+        border_w: if dt.style == .Brutalist { dt.border_w } else if !primary { 1.0 } else { 0.0 }
+        color: .Some(if primary { dt.on_accent } else { dt.text })
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 16.0, top: 9.0, right: 16.0, bottom: 9.0 }
+        font: myblood.font_heading(13.0)
+    })
+    v.button_styled(key, label, sid, move msg)
+}
+
+/// Render a design-system-agnostic badge adapting automatically across all 5 visual systems.
+pub fn ds_badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, dt: myblood.DesignTokens) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(if dt.style == .Brutalist { dt.surface_elevated } else { ui.Color.with_alpha(dt.accent, 0.16) })
+        border: .Some(if dt.style == .Brutalist { dt.border } else { ui.Color.with_alpha(dt.accent, 0.45) })
+        border_w: if dt.style == .Brutalist { 2.0 } else { 1.0 }
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 9.0, top: 3.0, right: 9.0, bottom: 3.0 }
+    })
+    let txt_s = v.style(ui.Style {
+        color: .Some(if dt.style == .Brutalist { dt.text } else { dt.accent })
+        font: myblood.font_mono(11.0)
+    })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center }) { mut v =>
+        v.text("${key}_t", label, txt_s)
+    }
+}

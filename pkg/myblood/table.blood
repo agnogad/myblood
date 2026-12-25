@@ -1,0 +1,131 @@
+namespace myblood
+
+/// Sort direction for desktop data tables and list views.
+@derive(Copy, Eq, Show)
+pub enum SortDir {
+    None
+    Asc
+    Desc
+}
+
+pub fn SortDir.toggle(dir: myblood.SortDir) -> myblood.SortDir {
+    match dir {
+        .None => .Asc
+        .Asc => .Desc
+        .Desc => .None
+    }
+}
+
+pub fn SortDir.label(dir: myblood.SortDir) -> str {
+    match dir {
+        .None => ""
+        .Asc => "ASC"
+        .Desc => "DESC"
+    }
+}
+
+/// Headless pagination, sorting, filtering, and row-selection state for data tables.
+pub struct TableState {
+    sort_col: str = ""
+    sort_dir: myblood.SortDir = .None
+    filter: str = ""
+    page: u64 = 1u64
+    page_size: u64 = 10u64
+    selected_row: Option<u64> = .None
+}
+
+pub fn TableState.new(page_size: u64) -> myblood.TableState {
+    let ps: u64 = if page_size < 1u64 { 1u64 } else { page_size }
+    myblood.TableState { page_size: ps }
+}
+
+/// Toggle sort on `column`: `None -> Asc -> Desc -> None` (switches to `Asc` for a new column).
+pub fn TableState.toggle_sort(mut ts: myblood.TableState, column: str) {
+    if ts.sort_col == column {
+        let next = ts.sort_dir.toggle()
+        ts.sort_dir = next
+        if next == .None { ts.sort_col = "" }
+    } else {
+        ts.sort_col = column.clone()
+        ts.sort_dir = .Asc
+    }
+    ts.page = 1u64
+}
+
+/// Set the table filter text and reset pagination to page 1.
+pub fn TableState.set_filter(mut ts: myblood.TableState, query: str) {
+    ts.filter = query.clone()
+    ts.page = 1u64
+}
+
+/// Check whether `haystack` matches the active case-insensitive ASCII filter.
+pub fn TableState.matches(ts: myblood.TableState, haystack: str) -> bool {
+    if ts.filter.len() == 0u64 { return true }
+    myblood.ascii_lower(haystack).contains(myblood.ascii_lower(ts.filter))
+}
+
+/// Compute total page count (minimum `1`) for `total_items`.
+pub fn TableState.page_count(ts: myblood.TableState, total_items: u64) -> u64 {
+    if total_items == 0u64 { return 1u64 }
+    let ps: u64 = if ts.page_size < 1u64 { 1u64 } else { ts.page_size }
+    (total_items + ps - 1u64) / ps
+}
+
+/// Clamp the active page number into `[1, page_count(total_items)]`.
+pub fn TableState.clamp_page(mut ts: myblood.TableState, total_items: u64) {
+    let max_p: u64 = ts.page_count(total_items)
+    if ts.page < 1u64 {
+        ts.page = 1u64
+    } else if ts.page > max_p {
+        ts.page = max_p
+    }
+}
+
+/// Advance to the next page within `[1, page_count(total_items)]`.
+pub fn TableState.next_page(mut ts: myblood.TableState, total_items: u64) -> bool {
+    let max_p: u64 = ts.page_count(total_items)
+    if ts.page < max_p {
+        ts.page += 1u64
+        true
+    } else {
+        false
+    }
+}
+
+/// Return to the previous page if above page 1.
+pub fn TableState.prev_page(mut ts: myblood.TableState) -> bool {
+    if ts.page > 1u64 {
+        ts.page -= 1u64
+        true
+    } else {
+        false
+    }
+}
+
+/// Return the `(start, end_excl)` item slice bounds for the current page.
+pub fn TableState.page_bounds(ts: myblood.TableState, total_items: u64) -> (u64, u64) {
+    if total_items == 0u64 { return (0u64, 0u64) }
+    let ps: u64 = if ts.page_size < 1u64 { 1u64 } else { ts.page_size }
+    let max_p: u64 = ts.page_count(total_items)
+    let p: u64 = if ts.page < 1u64 { 1u64 } else if ts.page > max_p { max_p } else { ts.page }
+    let start: u64 = (p - 1u64) * ps
+    let end_excl: u64 = if start + ps < total_items { start + ps } else { total_items }
+    (start, end_excl)
+}
+
+pub fn TableState.select_row(mut ts: myblood.TableState, row_idx: u64) {
+    ts.selected_row = .Some(row_idx)
+}
+
+pub fn TableState.clear_selection(mut ts: myblood.TableState) {
+    ts.selected_row = .None
+}
+
+/// Reset sort, filter, pagination, and selection back to defaults (keeping `page_size`).
+pub fn TableState.reset(mut ts: myblood.TableState) {
+    ts.sort_col = ""
+    ts.sort_dir = .None
+    ts.filter = ""
+    ts.page = 1u64
+    ts.selected_row = .None
+}

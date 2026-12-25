@@ -1,0 +1,171 @@
+namespace myblood
+
+/// Crisp, resolution-independent vector Play triangle drawn with `ui.canvas.Ctx`.
+pub fn draw_icon_play(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.30
+    c.tri_solid(
+        ui.canvas.Pt.new(cx - r * 0.65, cy - r),
+        ui.canvas.Pt.new(cx - r * 0.65, cy + r),
+        ui.canvas.Pt.new(cx + r * 0.95, cy),
+        ink,
+        0u32,
+    )
+}
+
+/// Crisp vector Pause icon (two rounded vertical bars).
+pub fn draw_icon_pause(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.28
+    let dx: f32 = size * 0.14
+    let st = ui.canvas.StrokeStyle { width: myblood.clamp_f32(size * 0.16, 2.0, 5.0), ink, caps: 1u32 }
+    c.line(ui.canvas.Pt.new(cx - dx, cy - r), ui.canvas.Pt.new(cx - dx, cy + r), st)
+    c.line(ui.canvas.Pt.new(cx + dx, cy - r), ui.canvas.Pt.new(cx + dx, cy + r), st)
+}
+
+/// Crisp vector Next-track icon (triangle + end bar).
+pub fn draw_icon_next(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.24
+    c.tri_solid(
+        ui.canvas.Pt.new(cx - r, cy - r),
+        ui.canvas.Pt.new(cx - r, cy + r),
+        ui.canvas.Pt.new(cx + r * 0.45, cy),
+        ink,
+        0u32,
+    )
+    let st = ui.canvas.StrokeStyle { width: myblood.clamp_f32(size * 0.11, 1.5, 3.0), ink, caps: 1u32 }
+    c.line(ui.canvas.Pt.new(cx + r * 0.85, cy - r), ui.canvas.Pt.new(cx + r * 0.85, cy + r), st)
+}
+
+/// Crisp vector Previous-track icon (start bar + left triangle).
+pub fn draw_icon_prev(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.24
+    let st = ui.canvas.StrokeStyle { width: myblood.clamp_f32(size * 0.11, 1.5, 3.0), ink, caps: 1u32 }
+    c.line(ui.canvas.Pt.new(cx - r * 0.85, cy - r), ui.canvas.Pt.new(cx - r * 0.85, cy + r), st)
+    c.tri_solid(
+        ui.canvas.Pt.new(cx + r, cy - r),
+        ui.canvas.Pt.new(cx + r, cy + r),
+        ui.canvas.Pt.new(cx - r * 0.45, cy),
+        ink,
+        0u32,
+    )
+}
+
+/// Crisp vector Checkmark icon.
+pub fn draw_icon_check(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let st = ui.canvas.StrokeStyle { width: myblood.clamp_f32(size * 0.13, 1.8, 3.5), ink, caps: 1u32 }
+    c.line(
+        ui.canvas.Pt.new(size * 0.22, size * 0.54),
+        ui.canvas.Pt.new(size * 0.42, size * 0.74),
+        st,
+    )
+    c.line(
+        ui.canvas.Pt.new(size * 0.42, size * 0.74),
+        ui.canvas.Pt.new(size * 0.80, size * 0.30),
+        st,
+    )
+}
+
+/// Crisp vector Search magnifying glass icon.
+pub fn draw_icon_search(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let st = ui.canvas.StrokeStyle { width: myblood.clamp_f32(size * 0.11, 1.5, 2.8), ink, caps: 1u32 }
+    c.arc(ui.canvas.Pt.new(size * 0.44, size * 0.44), size * 0.22, 0.0, myblood.TAU, st)
+    c.line(
+        ui.canvas.Pt.new(size * 0.60, size * 0.60),
+        ui.canvas.Pt.new(size * 0.80, size * 0.80),
+        st,
+    )
+}
+
+/// Crisp vector Music disc icon.
+pub fn draw_icon_disc(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let st = ui.canvas.StrokeStyle { width: myblood.clamp_f32(size * 0.10, 1.4, 2.6), ink, caps: 1u32 }
+    c.arc(ui.canvas.Pt.new(cx, cy), size * 0.34, 0.0, myblood.TAU, st)
+    c.arc(ui.canvas.Pt.new(cx, cy), size * 0.10, 0.0, myblood.TAU, st)
+}
+
+/// Crisp vector Plus icon (add/create action).
+pub fn draw_icon_plus(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.28
+    let st = ui.canvas.StrokeStyle { width: myblood.clamp_f32(size * 0.12, 1.6, 3.2), ink, caps: 1u32 }
+    c.line(ui.canvas.Pt.new(cx - r, cy), ui.canvas.Pt.new(cx + r, cy), st)
+    c.line(ui.canvas.Pt.new(cx, cy - r), ui.canvas.Pt.new(cx, cy + r), st)
+}
+
+/// Crisp vector Close (`X`) icon.
+pub fn draw_icon_close(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.25
+    let st = ui.canvas.StrokeStyle { width: myblood.clamp_f32(size * 0.12, 1.6, 3.2), ink, caps: 1u32 }
+    c.line(ui.canvas.Pt.new(cx - r, cy - r), ui.canvas.Pt.new(cx + r, cy + r), st)
+    c.line(ui.canvas.Pt.new(cx + r, cy - r), ui.canvas.Pt.new(cx - r, cy + r), st)
+}
+
+/// Crisp vector Refresh arc icon.
+pub fn draw_icon_refresh(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.28
+    let st = ui.canvas.StrokeStyle { width: myblood.clamp_f32(size * 0.11, 1.5, 3.0), ink, caps: 1u32 }
+    c.arc(ui.canvas.Pt.new(cx, cy), r, -0.4, myblood.TAU - 1.15, st)
+    c.line(
+        ui.canvas.Pt.new(cx + r * 0.90, cy - r * 0.35),
+        ui.canvas.Pt.new(cx + r * 0.52, cy - r * 0.72),
+        st,
+    )
+    c.line(
+        ui.canvas.Pt.new(cx + r * 0.90, cy - r * 0.35),
+        ui.canvas.Pt.new(cx + r * 1.18, cy - r * 0.02),
+        st,
+    )
+}
+
+/// Crisp vector Minus icon (remove/decrease action).
+pub fn draw_icon_minus(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.28
+    let st = ui.canvas.StrokeStyle { width: myblood.clamp_f32(size * 0.12, 1.6, 3.2), ink, caps: 1u32 }
+    c.line(ui.canvas.Pt.new(cx - r, cy), ui.canvas.Pt.new(cx + r, cy), st)
+}
+
+/// Crisp vector right chevron icon (`>`) for tree nodes and collapsed accordions.
+pub fn draw_icon_chevron_right(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let st = ui.canvas.StrokeStyle { width: myblood.clamp_f32(size * 0.12, 1.6, 3.2), ink, caps: 1u32 }
+    c.line(
+        ui.canvas.Pt.new(size * 0.38, size * 0.24),
+        ui.canvas.Pt.new(size * 0.66, size * 0.50),
+        st,
+    )
+    c.line(
+        ui.canvas.Pt.new(size * 0.66, size * 0.50),
+        ui.canvas.Pt.new(size * 0.38, size * 0.76),
+        st,
+    )
+}
+
+/// Crisp vector down chevron icon (`v`) for expanded accordions and dropdown menus.
+pub fn draw_icon_chevron_down(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let st = ui.canvas.StrokeStyle { width: myblood.clamp_f32(size * 0.12, 1.6, 3.2), ink, caps: 1u32 }
+    c.line(
+        ui.canvas.Pt.new(size * 0.24, size * 0.38),
+        ui.canvas.Pt.new(size * 0.50, size * 0.66),
+        st,
+    )
+    c.line(
+        ui.canvas.Pt.new(size * 0.50, size * 0.66),
+        ui.canvas.Pt.new(size * 0.76, size * 0.38),
+        st,
+    )
+}

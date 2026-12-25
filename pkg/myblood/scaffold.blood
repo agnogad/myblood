@@ -1,0 +1,60 @@
+namespace myblood
+
+/// Generate a starter `package.blood` manifest for a new MyBlood app (inspired by `oxy create`).
+pub fn generate_starter_package_blood(name: str, myblood_path: str) -> str {
+    let out: str = "Package {\n"
+    out.push("    name: \"${name}\"\n")
+    out.push("    version: \"0.1.0\"\n")
+    out.push("    entry: \"${name}.main\"\n")
+    out.push("    deps: [\n")
+    out.push("        Dep { name: \"myblood\", source: .Path { path: \"${myblood_path}\" } }\n")
+    out.push("        Dep { name: \"ui\", source: .Blood, allow_ffi: true, allow_callbacks: [\"blood_ui_live_relayout_cb\"] }\n")
+    out.push("        Dep { name: \"ui.app\", source: .Blood, allow_ffi: true }\n")
+    out.push("    ]\n")
+    out.push("}\n")
+    out
+}
+
+/// Generate a clean starter `main.blood` file for a new MyBlood app.
+pub fn generate_starter_main_blood(name: str, title: str) -> str {
+    let out: str = "namespace ${name}\n\n"
+    out.push("@derive(Copy, Eq)\npub enum Msg { Toggle }\n\n")
+    out.push("pub struct State { active: bool = true }\n\n")
+    out.push("fn draw(s: ${name}.State, mut v: ui.View<${name}.Msg>) {\n")
+    out.push("    let m3 = myblood.M3Scheme.crimson_dark()\n")
+    out.push("    let root_s = v.style(myblood.m3_root_style(m3))\n")
+    out.push("    let card_s = v.style(myblood.m3_card_elevated_style(m3))\n")
+    out.push("    v.col(\"root\", ui.Box { style: root_s, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>\n")
+    out.push("        v.col(\"card\", ui.Box { style: card_s, w: .Fixed { pt: 360.0 }, h: .Hug, gap: 12.0 }) { mut v =>\n")
+    out.push("            myblood.m3_switch(mut v, \"sw\", \"${title}\", s.active, m3, .Toggle)\n")
+    out.push("            myblood.m3_fab(mut v, \"btn\", \"Action\", m3, .Toggle)\n")
+    out.push("        }\n    }\n}\n\n")
+    out.push("fn on(mut s: ${name}.State, move msg: ${name}.Msg, mut _cmds: ui.Cmds<${name}.Msg>) {\n")
+    out.push("    match move msg { .Toggle => s.active = !s.active }\n}\n\n")
+    out.push("pub fn main() -> u8 {\n")
+    out.push("    let app = myblood.AppBuilder.new(\"${title}\").size(960.0, 620.0)\n")
+    out.push("    provide { ui.WindowHost } { app.run(${name}.State {}, draw, on) }\n}\n")
+    out
+}
+
+/// Generate a starter `main.blood` using MyBlood v2 design-system-agnostic `ds_*` widgets.
+pub fn generate_starter_ds_main_blood(name: str, title: str) -> str {
+    let out: str = "namespace ${name}\n\n"
+    out.push("@derive(Copy, Eq)\npub enum Msg { CycleStyle Toggle }\n\n")
+    out.push("pub struct State { ds: myblood.DesignStyle = .Glass, active: bool = true }\n\n")
+    out.push("fn draw(s: ${name}.State, mut v: ui.View<${name}.Msg>) {\n")
+    out.push("    let dt = myblood.DesignTokens.for_style(s.ds)\n")
+    out.push("    let root_s = v.style(myblood.ds_root_style(dt))\n")
+    out.push("    let card_s = v.style(myblood.ds_card_style(dt))\n")
+    out.push("    v.col(\"root\", ui.Box { style: root_s, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>\n")
+    out.push("        v.col(\"card\", ui.Box { style: card_s, w: .Fixed { pt: 380.0 }, h: .Hug, gap: 12.0 }) { mut v =>\n")
+    out.push("            myblood.ds_switch(mut v, \"sw\", \"${title}\", s.active, dt, .Toggle)\n")
+    out.push("            myblood.ds_button(mut v, \"st\", s.ds.label(), true, dt, .CycleStyle)\n")
+    out.push("        }\n    }\n}\n\n")
+    out.push("fn on(mut s: ${name}.State, move msg: ${name}.Msg, mut _cmds: ui.Cmds<${name}.Msg>) {\n")
+    out.push("    match move msg { .CycleStyle => s.ds = s.ds.next(), .Toggle => s.active = !s.active }\n}\n\n")
+    out.push("pub fn main() -> u8 {\n")
+    out.push("    let app = myblood.AppBuilder.new(\"${title}\").size(960.0, 620.0)\n")
+    out.push("    provide { ui.WindowHost } { app.run(${name}.State {}, draw, on) }\n}\n")
+    out
+}

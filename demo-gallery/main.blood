@@ -1,0 +1,736 @@
+namespace demo_gallery
+
+@derive(Copy, Eq)
+pub enum Section {
+    Overview
+    Controls
+    Feedback
+    Visuals
+    Motion
+    CuiKit
+    CustomSdk
+    Styles
+    Pro
+    Bridge
+}
+
+@derive(Eq)
+pub enum Msg {
+    Tick
+    Go { section: demo_gallery.Section }
+    NavBack
+    NavForward
+    CycleTheme
+    ToggleSwitchA
+    ToggleSwitchB
+    ToggleCheck
+    SetRadio { choice: u64 }
+    SetChip { id: u64 }
+    IncCounter
+    DecCounter
+    UndoCounter
+    RedoCounter
+    PushInfo
+    PushSuccess
+    PushError
+    DismissToast
+    OpenDialog
+    CloseDialog
+    ConfirmDialog
+    SetSearch { q: str }
+    ToggleMotionPause
+    SetMotionSpeed { speed: f32 }
+    TriggerRipple
+    SetSpringTarget { val: f32 }
+    SliderDown
+    SliderUp
+    ToggleAccordionA
+    ToggleAccordionB
+    SetSegment { idx: u64 }
+    SetRating { stars: u64 }
+    SetPlan { plan: u64 }
+    PagePrev
+    PageNext
+    ToggleCopied
+    ToggleLocale
+    SetDesignStyle { ds: myblood.DesignStyle }
+    AdvanceTask
+    Quit
+}
+
+pub struct GalleryState {
+    router: myblood.Router<demo_gallery.Section>
+    toasts: myblood.ToastQueue
+    history: myblood.History<u64>
+    preset: myblood.M3Preset = .CrimsonDark
+    switch_a: bool = true
+    switch_b: bool = false
+    checked: bool = true
+    radio: u64 = 1u64
+    chip: u64 = 0u64
+    counter: u64 = 42u64
+    dialog_open: bool = false
+    search: str = ""
+    t_sec: f32 = 0.0
+    motion_paused: bool = false
+    motion_speed: f32 = 1.0
+    ripple_prog: f32 = 1.0
+    smooth_prog: myblood.SmoothValue
+    slider_val: f32 = 0.65
+    acc_a_open: bool = true
+    acc_b_open: bool = false
+    segment: u64 = 0u64
+    rating: u64 = 4u64
+    plan: u64 = 1u64
+    list_page: u64 = 2u64
+    copied: bool = false
+    locale_tr: bool = false
+    ds: myblood.DesignStyle = .Glass
+    task_status: myblood.TaskStatus = .Todo
+    perf: myblood.PerfMonitor
+    sparkline: myblood.SeriesBuffer
+    started: bool = false
+}
+
+fn GalleryState.new() -> demo_gallery.GalleryState {
+    let spark = myblood.SeriesBuffer.new(28u64)
+    for i in 0..24u64 {
+        spark.push(0.35 + 0.35 * myblood.pulse_wave(i.to_f32() * 0.25, 0.7))
+    }
+    demo_gallery.GalleryState {
+        router: myblood.Router.new(.Overview)
+        toasts: myblood.ToastQueue.new()
+        history: myblood.History.new<u64>(24u64)
+        smooth_prog: myblood.SmoothValue.new(0.65)
+        perf: myblood.PerfMonitor.new(40u64)
+        sparkline: spark
+    }
+}
+
+fn build_bridge_preview() -> myblood.Bridge {
+    let b = myblood.Bridge.new("MyBloodStudio")
+    b.register("getPrefs", "", "AppPrefs", "Load persisted JSON window/theme settings")
+    b.register("savePrefs", "prefs: AppPrefs", "boolean", "Save preferences atomically")
+    b.register("notify", "msg: string, tone: string", "void", "Show native toast notification")
+    b.register_event("ThemeChanged", "{ preset: string }", "Broadcast active Material 3 scheme")
+    b.register_event("WindowResized", "{ w: number; h: number }", "Emit resized viewport metrics")
+    b
+}
+
+fn draw(s: demo_gallery.GalleryState, mut v: ui.View<demo_gallery.Msg>) {
+    let m3 = myblood.M3Scheme.for_preset(s.preset)
+    let page = s.router.current()
+    let rail_s = v.style(myblood.m3_rail_style(m3))
+    let h1_s = v.style(ui.Style { color: .Some(m3.on_surface), font: myblood.font_display(22.0) })
+    let body_s = v.style(ui.Style { color: .Some(m3.on_surface_variant), font: myblood.font_body(12.0) })
+    let code_s = v.style(ui.Style { color: .Some(m3.primary), font: myblood.font_mono(11.0) })
+    let mono_s = v.style(ui.Style { color: .Some(m3.on_surface_variant), font: myblood.font_mono(11.0) })
+    let art_s = v.style(ui.Style {
+        bg: .Some(m3.surface_container_lowest)
+        border: .Some(ui.Color.with_alpha(m3.outline_variant, 0.45))
+        border_w: 1.0
+        radius: m3.shape_lg
+        clip_children: true
+    })
+    let root_s = v.style(myblood.m3_root_style(m3))
+    let panel_s = v.style(myblood.m3_card_style(m3))
+    let tb_s = v.style(ui.Style {
+        bg: .Some(m3.surface_container_low)
+        border: .Some(ui.Color.with_alpha(m3.outline_variant, 0.35))
+        border_w: 1.0
+        radius: m3.shape_xl
+        pad: ui.Insets { left: 14.0, top: 8.0, right: 14.0, bottom: 8.0 }
+    })
+    let t_sec: f32 = s.t_sec
+    let no_mod = ui.Mods {}
+    v.key(.Char { ch: 116u32 }, ui.Mods { ctrl: true }, .CycleTheme)
+    v.key(.Char { ch: 100u32 }, ui.Mods { ctrl: true }, .OpenDialog)
+    v.key(.Char { ch: 110u32 }, ui.Mods { ctrl: true }, .PushInfo)
+    v.key(.Left, ui.Mods { ctrl: true }, .NavBack)
+    v.key(.Right, ui.Mods { ctrl: true }, .NavForward)
+    v.key(.Escape, no_mod, .CloseDialog)
+
+    v.col("root", ui.Box { style: root_s, w: .Fill, h: .Fill, gap: myblood.SPACE_MD, pad: ui.Insets { left: 12.0, top: 12.0, right: 12.0, bottom: 12.0 } }) { mut v =>
+        // mygo-style top custom titlebar
+        myblood.m3_titlebar(mut v, "titlebar", "v${myblood.VERSION}", "MyBlood Material 3 Gallery", m3, .CycleTheme, .Quit)
+
+        v.row("shell", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+            // Left Navigation Rail
+            v.col("rail", ui.Box { style: rail_s, w: .Fixed { pt: 186.0 }, h: .Fill, gap: 6.0, justify: .SpaceBetween }) { mut v =>
+                v.col("nav_top", ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                    myblood.m3_nav_item(mut v, "n_ov", "Overview", page == .Overview, m3, .Go { section: .Overview })
+                    myblood.m3_nav_item(mut v, "n_ct", "Controls", page == .Controls, m3, .Go { section: .Controls })
+                    myblood.m3_nav_item(mut v, "n_fb", "Feedback", page == .Feedback, m3, .Go { section: .Feedback })
+                    myblood.m3_nav_item(mut v, "n_vs", "Visuals", page == .Visuals, m3, .Go { section: .Visuals })
+                    myblood.m3_nav_item(mut v, "n_mt", "Motion Lab", page == .Motion, m3, .Go { section: .Motion })
+                    myblood.m3_nav_item(mut v, "n_cu", "CUI Kit", page == .CuiKit, m3, .Go { section: .CuiKit })
+                    myblood.m3_nav_item(mut v, "n_cs", "Custom SDK", page == .CustomSdk, m3, .Go { section: .CustomSdk })
+                    myblood.m3_nav_item(mut v, "n_ds", "Styles (5x)", page == .Styles, m3, .Go { section: .Styles })
+                    myblood.m3_nav_item(mut v, "n_pr", "Pro Kit", page == .Pro, m3, .Go { section: .Pro })
+                    myblood.m3_nav_item(mut v, "n_br", "IPC Bridge", page == .Bridge, m3, .Go { section: .Bridge })
+                }
+                v.col("nav_foot", ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                    myblood.m3_divider(mut v, "nf_div", m3)
+                    v.row("hist_btns", ui.Box { w: .Fill, h: .Hug, gap: 6.0, justify: .SpaceBetween }) { mut v =>
+                        myblood.m3_button(mut v, "btn_back", "< Back", if s.router.can_back() { .FilledTonal } else { .Text }, m3, .NavBack)
+                        myblood.m3_button(mut v, "btn_fwd", "Fwd >", if s.router.can_forward() { .FilledTonal } else { .Text }, m3, .NavForward)
+                    }
+                    v.text("nf_theme", s.preset.label(), code_s)
+                }
+            }
+
+            // Main Workspace
+            v.col("main", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+                v.row("tb", ui.Box { style: tb_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: myblood.SPACE_SM }) { mut v =>
+                    myblood.m3_search_bar(mut v, "srch", "Filter gallery...", s.search.clone(), 220.0, m3) { move q =>
+                        .SetSearch { q }
+                    }
+                    v.row("tb_r", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+                        myblood.m3_perf_overlay(mut v, "perf_hud", s.perf.clone(), m3)
+                        myblood.m3_chip(mut v, "loc_btn", if s.locale_tr { "TR" } else { "EN" }, s.locale_tr, m3, .ToggleLocale)
+                        myblood.m3_avatar(mut v, "av", "MB", 30.0, m3)
+                        myblood.m3_button(mut v, "btn_dlg", if s.locale_tr { "Diyalog" } else { "Open Dialog" }, .Outlined, m3, .OpenDialog)
+                        myblood.m3_fab(mut v, "btn_toast", "+ Toast", m3, .PushInfo)
+                    }
+                }
+
+                v.scroll("body_scroll", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+                    match page {
+                        .Overview => {
+                            v.col("ov_hero", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: myblood.SPACE_SM }) { mut v =>
+                                v.text("ov_t", "MyBlood v${myblood.VERSION} Component Library", h1_s)
+                                v.text("ov_s", "Pure Blood-Lang desktop UI framework with Material 3 tokens, Router, ToastQueue, Undo/Redo History, JSON AppPrefs, and mygo-style TypeScript IPC Bridge.", body_s)
+                                v.row("ov_kpis", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                    myblood.m3_stat_tile(mut v, "k1", "M3 PRESETS", "7", "5 dark · 2 light", m3)
+                                    myblood.m3_stat_tile(mut v, "k2", "COUNTER", "${s.counter}", "Undo/Redo enabled", m3)
+                                    myblood.m3_stat_tile(mut v, "k3", "TOASTS", "${s.toasts.len()}", "Auto-expiring queue", m3)
+                                    myblood.m3_stat_tile(mut v, "k4", "ROUTE DEPTH", "${s.router.len()}", "Back/Forward stack", m3)
+                                }
+                            }
+                            v.col("ov_hist", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: myblood.SPACE_SM }) { mut v =>
+                                myblood.m3_section_header(mut v, "oh_hdr", "Undo / Redo History Demo", "Value: ${s.counter}", m3)
+                                v.row("oh_btns", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                                    myblood.m3_button(mut v, "c_dec", "-1", .Outlined, m3, .DecCounter)
+                                    myblood.m3_button(mut v, "c_inc", "+1", .Filled, m3, .IncCounter)
+                                    myblood.m3_button(mut v, "c_undo", "Undo", if s.history.can_undo() { .FilledTonal } else { .Text }, m3, .UndoCounter)
+                                    myblood.m3_button(mut v, "c_redo", "Redo", if s.history.can_redo() { .FilledTonal } else { .Text }, m3, .RedoCounter)
+                                }
+                            }
+                            v.col("ov_btns", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: myblood.SPACE_SM }) { mut v =>
+                                myblood.m3_section_header(mut v, "ob_hdr", "Button Hierarchy", "All 5 Material 3 tiers", m3)
+                                v.row("ob_row", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                                    myblood.m3_button(mut v, "bt_f", "Filled", .Filled, m3, .PushSuccess)
+                                    myblood.m3_button(mut v, "bt_t", "Tonal", .FilledTonal, m3, .PushInfo)
+                                    myblood.m3_button(mut v, "bt_e", "Elevated", .Elevated, m3, .PushInfo)
+                                    myblood.m3_button(mut v, "bt_o", "Outlined", .Outlined, m3, .PushInfo)
+                                    myblood.m3_button(mut v, "bt_x", "Text", .Text, m3, .PushInfo)
+                                }
+                            }
+                        }
+                        .Controls => {
+                            v.col("ct_form", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: myblood.SPACE_SM }) { mut v =>
+                                myblood.m3_section_header(mut v, "cf_hdr", "Form Controls", "Interactive state bindings", m3)
+                                myblood.m3_divider(mut v, "cf_div", m3)
+                                myblood.m3_form_row(mut v, "fr_sw1", "Hardware Acceleration", "Enable wgpu/Vulkan rendering path", m3) { mut v =>
+                                    myblood.m3_switch(mut v, "sw1", if s.switch_a { "On" } else { "Off" }, s.switch_a, m3, .ToggleSwitchA)
+                                }
+                                myblood.m3_form_row(mut v, "fr_sw2", "Remember Window Bounds", "Persist size & position via AppPrefs", m3) { mut v =>
+                                    myblood.m3_switch(mut v, "sw2", if s.switch_b { "On" } else { "Off" }, s.switch_b, m3, .ToggleSwitchB)
+                                }
+                                myblood.m3_form_row(mut v, "fr_ck", "Auto-save Session", "Save active route and volume", m3) { mut v =>
+                                    myblood.m3_checkbox(mut v, "ck1", "Enabled", s.checked, m3, .ToggleCheck)
+                                }
+                                myblood.m3_divider(mut v, "cf_div2", m3)
+                                v.row("rad_row", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 16.0 }) { mut v =>
+                                    myblood.m3_radio(mut v, "rd0", "Compact", s.radio == 0u64, m3, .SetRadio { choice: 0u64 })
+                                    myblood.m3_radio(mut v, "rd1", "Comfortable", s.radio == 1u64, m3, .SetRadio { choice: 1u64 })
+                                    myblood.m3_radio(mut v, "rd2", "Spacious", s.radio == 2u64, m3, .SetRadio { choice: 2u64 })
+                                }
+                                v.row("chp_row", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                                    myblood.m3_chip(mut v, "cp0", "All", s.chip == 0u64, m3, .SetChip { id: 0u64 })
+                                    myblood.m3_chip(mut v, "cp1", "Design", s.chip == 1u64, m3, .SetChip { id: 1u64 })
+                                    myblood.m3_chip(mut v, "cp2", "Motion", s.chip == 2u64, m3, .SetChip { id: 2u64 })
+                                    myblood.m3_chip(mut v, "cp3", "IPC", s.chip == 3u64, m3, .SetChip { id: 3u64 })
+                                }
+                            }
+                            v.col("ct_menu", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: myblood.SPACE_SM }) { mut v =>
+                                myblood.m3_section_header(mut v, "cm_hdr", "Menu Rows & Shortcuts", "Desktop context menu style", m3)
+                                myblood.m3_menu_item(mut v, "mi1", "Switch Theme Preset", "Ctrl+T", m3, .CycleTheme)
+                                myblood.m3_menu_item(mut v, "mi2", "Open Confirmation Dialog", "Ctrl+D", m3, .OpenDialog)
+                                myblood.m3_menu_item(mut v, "mi3", "Emit Success Toast", "Ctrl+N", m3, .PushSuccess)
+                            }
+                        }
+                        .Feedback => {
+                            v.col("fb_calls", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: myblood.SPACE_SM }) { mut v =>
+                                myblood.m3_section_header(mut v, "fc_hdr", "Callouts & Notifications", "All 4 semantic tones", m3)
+                                myblood.m3_callout(mut v, "ca1", "Info", "MyBlood builds cleanly on NixOS via scripts/build-nixos.sh.", .Info, m3)
+                                myblood.m3_callout(mut v, "ca2", "Success", "All unit tests passed inside Blood VM.", .Success, m3)
+                                myblood.m3_callout(mut v, "ca3", "Warning", "Window bounds persistence uses JSON defaults if malformed.", .Warning, m3)
+                                myblood.m3_callout(mut v, "ca4", "Error", "Example error alert banner rendered with M3 error tokens.", .Error, m3)
+                                v.row("fb_btns", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }) { mut v =>
+                                    myblood.m3_button(mut v, "tf_i", "Info Toast", .FilledTonal, m3, .PushInfo)
+                                    myblood.m3_button(mut v, "tf_s", "Success Toast", .Filled, m3, .PushSuccess)
+                                    myblood.m3_button(mut v, "tf_e", "Error Toast", .Outlined, m3, .PushError)
+                                }
+                            }
+                            v.col("fb_sk", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: myblood.SPACE_SM }) { mut v =>
+                                myblood.m3_section_header(mut v, "fs_hdr", "Loading Skeletons & Progress", "Tonal placeholders", m3)
+                                myblood.m3_skeleton(mut v, "sk1", 320.0, 14.0, m3)
+                                myblood.m3_skeleton(mut v, "sk2", 220.0, 14.0, m3)
+                                myblood.m3_linear_progress(mut v, "lp1", 0.68, 320.0, m3)
+                                myblood.m3_slider_visual(mut v, "sl1", 0.52, 320.0, m3)
+                            }
+                            myblood.m3_empty_state(mut v, "es1", "No items archived yet", "Use the button below to trigger a toast action.", "Trigger Action", m3, .PushSuccess)
+                        }
+                        .Visuals => {
+                            v.col("vs_art", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                myblood.m3_section_header(mut v, "va_hdr", "Procedural Artwork & Live Spectrum", "Zero external image assets", m3)
+                                v.row("va_row", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 14.0 }) { mut v =>
+                                    for i in 0..3u64 {
+                                        v.col("va_c_$i", ui.Box { style: art_s, w: .Fixed { pt: 112.0 }, h: .Fixed { pt: 112.0 } }) { mut v =>
+                                            v.canvas("va_cv_$i", ui.Size { w: 112.0, h: 112.0 }) { mut c, _time =>
+                                                myblood.draw_m3_artwork(mut c, 112.0, i, t_sec, true, m3)
+                                            }
+                                        }
+                                    }
+                                    v.col("va_eq_w", ui.Box { style: art_s, w: .Fixed { pt: 280.0 }, h: .Fixed { pt: 112.0 } }) { mut v =>
+                                        v.canvas("va_eq", ui.Size { w: 280.0, h: 112.0 }) { mut c, _time =>
+                                            myblood.draw_m3_equalizer(mut c, 280.0, 112.0, t_sec, true, 0.9, m3)
+                                        }
+                                    }
+                                }
+                                myblood.m3_divider(mut v, "vi_div", m3)
+                                v.text("vi_lbl", "Resolution-Independent Vector Canvas Icons", mono_s)
+                                v.row("vi_row", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 16.0 }) { mut v =>
+                                    let ink = m3.primary
+                                    v.canvas("ic_play", ui.Size { w: 28.0, h: 28.0 }) { mut c, _time => myblood.draw_icon_play(mut c, 28.0, ink) }
+                                    v.canvas("ic_pause", ui.Size { w: 28.0, h: 28.0 }) { mut c, _time => myblood.draw_icon_pause(mut c, 28.0, ink) }
+                                    v.canvas("ic_prev", ui.Size { w: 28.0, h: 28.0 }) { mut c, _time => myblood.draw_icon_prev(mut c, 28.0, ink) }
+                                    v.canvas("ic_next", ui.Size { w: 28.0, h: 28.0 }) { mut c, _time => myblood.draw_icon_next(mut c, 28.0, ink) }
+                                    v.canvas("ic_check", ui.Size { w: 28.0, h: 28.0 }) { mut c, _time => myblood.draw_icon_check(mut c, 28.0, ink) }
+                                    v.canvas("ic_search", ui.Size { w: 28.0, h: 28.0 }) { mut c, _time => myblood.draw_icon_search(mut c, 28.0, ink) }
+                                    v.canvas("ic_disc", ui.Size { w: 28.0, h: 28.0 }) { mut c, _time => myblood.draw_icon_disc(mut c, 28.0, ink) }
+                                }
+                            }
+                        }
+                        .Motion => {
+                            let rip_p: f32 = s.ripple_prog
+                            let sm_v: f32 = myblood.clamp_f32(s.smooth_prog.get(), 0.0, 1.0)
+                            let spark_snap = s.sparkline.snapshot()
+                            v.col("mt_hero", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                myblood.m3_section_header(mut v, "mh_hdr", "Aurora Ambient & Click Ripple", "Live 60Hz-style canvas motion", m3)
+                                v.col("mt_canvas_w", ui.Box { style: art_s, w: .Fill, h: .Fixed { pt: 132.0 } }) { mut v =>
+                                    v.canvas("mt_aurora", ui.Size { w: 720.0, h: 132.0 }) { mut c, _time =>
+                                        myblood.draw_m3_aurora(mut c, 720.0, 132.0, t_sec, m3)
+                                        myblood.draw_m3_ripple(mut c, 360.0, 66.0, 180.0, rip_p, m3.primary)
+                                        myblood.draw_m3_sparkline(mut c, 720.0, 132.0, spark_snap, m3)
+                                    }
+                                }
+                                v.row("mt_btns", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 8.0 }) { mut v =>
+                                    v.row("mt_bl", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }) { mut v =>
+                                        myblood.m3_fab(mut v, "btn_rip", "Trigger Ripple", m3, .TriggerRipple)
+                                        myblood.m3_button(mut v, "btn_mp", if s.motion_paused { "Resume" } else { "Pause" }, .FilledTonal, m3, .ToggleMotionPause)
+                                    }
+                                    v.row("mt_br", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
+                                        myblood.m3_chip(mut v, "sp_05", "0.5x", s.motion_speed < 0.75, m3, .SetMotionSpeed { speed: 0.5 })
+                                        myblood.m3_chip(mut v, "sp_10", "1x", s.motion_speed >= 0.75 && s.motion_speed <= 1.5, m3, .SetMotionSpeed { speed: 1.0 })
+                                        myblood.m3_chip(mut v, "sp_20", "2x", s.motion_speed > 1.5, m3, .SetMotionSpeed { speed: 2.0 })
+                                    }
+                                }
+                            }
+                            v.col("mt_spring", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                myblood.m3_section_header(mut v, "ms_hdr", "Spring Physics & Live Loaders", "Click targets to watch smooth overshoot", m3)
+                                v.row("ms_row", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+                                    v.row("ms_rings", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 14.0 }) { mut v =>
+                                        v.canvas("ms_spin", ui.Size { w: 48.0, h: 48.0 }) { mut c, _time => myblood.draw_m3_spinner(mut c, 48.0, t_sec, m3) }
+                                        v.canvas("ms_radar", ui.Size { w: 48.0, h: 48.0 }) { mut c, _time => myblood.draw_m3_radar_pulse(mut c, 48.0, t_sec, m3.primary) }
+                                        v.canvas("ms_ring", ui.Size { w: 48.0, h: 48.0 }) { mut c, _time => myblood.draw_m3_progress_ring(mut c, 48.0, sm_v, m3) }
+                                    }
+                                    v.row("ms_tgts", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
+                                        myblood.m3_button(mut v, "tg_0", "0%", .Outlined, m3, .SetSpringTarget { val: 0.0 })
+                                        myblood.m3_button(mut v, "tg_35", "35%", .Outlined, m3, .SetSpringTarget { val: 0.35 })
+                                        myblood.m3_button(mut v, "tg_70", "70%", .FilledTonal, m3, .SetSpringTarget { val: 0.70 })
+                                        myblood.m3_button(mut v, "tg_100", "100%", .Filled, m3, .SetSpringTarget { val: 1.0 })
+                                    }
+                                }
+                                myblood.m3_linear_progress(mut v, "ms_bar", sm_v, 480.0, m3)
+                                myblood.m3_interactive_slider(mut v, "ms_sl", "Kinetic Damping Level", s.slider_val, 240.0, m3, .SliderDown, .SliderUp)
+                            }
+                            v.col("mt_acc", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                                myblood.m3_accordion_header(mut v, "ac_a", "Easing Curves Included in MyBlood v${myblood.VERSION}", s.acc_a_open, m3, .ToggleAccordionA)
+                                if s.acc_a_open {
+                                    v.text("ac_a_b", "ease_in_cubic · ease_out_cubic · ease_in_out_cubic · ease_out_back · ease_out_bounce · Tween · SmoothValue (Spring-backed)", body_s)
+                                }
+                                myblood.m3_accordion_header(mut v, "ac_b", "Interactive Canvas Effects", s.acc_b_open, m3, .ToggleAccordionB)
+                                if s.acc_b_open {
+                                    v.text("ac_b_b", "draw_m3_aurora · draw_m3_ripple · draw_m3_spinner · draw_m3_radar_pulse · draw_m3_sparkline · draw_m3_progress_ring", body_s)
+                                }
+                            }
+                        }
+                        .CuiKit => {
+                            let chart_vals: Vec<f32> = Vec.with_capacity(7u64)
+                            chart_vals.push(0.42)
+                            chart_vals.push(0.68)
+                            chart_vals.push(0.55)
+                            chart_vals.push(0.88)
+                            chart_vals.push(0.74)
+                            chart_vals.push(0.94)
+                            chart_vals.push(0.61)
+
+                            v.col("ck_top", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                myblood.m3_section_header(mut v, "ckt_hdr", "CUI-Inspired Components", "Segmented · Rating · Pagination · Keycaps", m3)
+                                v.row("ckt_r1", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+                                    myblood.m3_segmented_3(mut v, "ck_seg", "List", "Board", "Timeline", s.segment, m3, .SetSegment { idx: 0u64 }, .SetSegment { idx: 1u64 }, .SetSegment { idx: 2u64 })
+                                    myblood.m3_rating(mut v, "ck_rat", s.rating, m3) { stars => .SetRating { stars } }
+                                    myblood.m3_pagination(mut v, "ck_pg", s.list_page, 4u64, m3, .PagePrev, .PageNext)
+                                }
+                                v.row("ckt_r2", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+                                    v.row("ckt_keys", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+                                        myblood.m3_keycap(mut v, "kc1", "Ctrl+K", m3)
+                                        myblood.m3_keycap(mut v, "kc2", "Space", m3)
+                                        myblood.m3_keycap(mut v, "kc3", "Esc", m3)
+                                        myblood.m3_code_pill(mut v, "cp_ex", "myblood.m3_fab()", m3)
+                                    }
+                                    myblood.m3_copy_pill(mut v, "cpy", "blood test --engine vm", s.copied, m3, .ToggleCopied)
+                                }
+                            }
+                            v.col("ck_plans", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                                myblood.m3_section_header(mut v, "ckp_hdr", "Radio Cards & Password / OTP", "Type in search bar to test strength", m3)
+                                v.row("ckp_row", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                    myblood.m3_radio_card(mut v, "rc0", "Starter", "Core widgets & theming", "Free", s.plan == 0u64, m3, .SetPlan { plan: 0u64 })
+                                    myblood.m3_radio_card(mut v, "rc1", "Studio", "Motion, charts & IPC bridge", "$12", s.plan == 1u64, m3, .SetPlan { plan: 1u64 })
+                                    myblood.m3_radio_card(mut v, "rc2", "Enterprise", "Full desktop suite", "$39", s.plan == 2u64, m3, .SetPlan { plan: 2u64 })
+                                }
+                                v.row("ckp_auth", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+                                    myblood.m3_password_meter(mut v, "pwd_m", if s.search.len() > 0u64 { s.search.clone() } else { "MyBlood!2026" }, m3)
+                                    myblood.m3_otp_display(mut v, "otp_d", "482910", m3)
+                                }
+                            }
+                            v.row("ck_viz", ui.Box { w: .Fill, h: .Hug, gap: 12.0 }) { mut v =>
+                                v.col("ck_charts", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                                    myblood.m3_section_header(mut v, "ckc_hdr", "Bar & Donut Charts", "Canvas-rendered data viz", m3)
+                                    v.row("ckc_r", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 14.0 }) { mut v =>
+                                        v.canvas("ck_bar", ui.Size { w: 280.0, h: 110.0 }) { mut c, _time => myblood.draw_m3_bar_chart(mut c, 280.0, 110.0, chart_vals, m3) }
+                                        v.canvas("ck_don", ui.Size { w: 110.0, h: 110.0 }) { mut c, _time => myblood.draw_m3_donut_chart(mut c, 110.0, 48.0, 32.0, 20.0, m3) }
+                                    }
+                                }
+                                v.col("ck_sys", ui.Box { style: panel_s, w: .Fixed { pt: 290.0 }, h: .Hug, gap: 8.0 }) { mut v =>
+                                    myblood.m3_section_header(mut v, "cks_hdr", "Meters & Timeline", "Live thresholds", m3)
+                                    myblood.m3_meter(mut v, "mt_cpu", "CPU", 0.42, 250.0, m3)
+                                    myblood.m3_meter(mut v, "mt_ram", "Memory", 0.74, 250.0, m3)
+                                    myblood.m3_meter(mut v, "mt_dsk", "Storage", 0.91, 250.0, m3)
+                                    myblood.m3_divider(mut v, "tl_div", m3)
+                                    myblood.m3_timeline_item(mut v, "tl1", "v${myblood.VERSION} Verified", "Now", "CUI-inspired kit + cross-style parity verified (240/240 tests).", true, m3)
+                                    myblood.m3_timeline_item(mut v, "tl2", "NixOS Wayland Build", "2m ago", "Linked natively via build-nixos.sh.", false, m3)
+                                }
+                            }
+                        }
+                        .CustomSdk => {
+                            let pill_spec = myblood.ComponentSpec.new().as_pill().as_accent().pad(18.0, 9.0)
+                            let card_spec = myblood.ComponentSpec.new().as_elevated().round(10.0).pad(16.0, 10.0)
+                            let out_spec = myblood.ComponentSpec.new().as_outlined().as_pill().pad(16.0, 9.0)
+                            let dial_val: f32 = myblood.clamp_f32(s.slider_val, 0.0, 1.0)
+                            let wgsl_preview = myblood.generate_wgsl_aurora_shader()
+
+                            v.col("cs_top", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                myblood.m3_section_header(mut v, "cst_hdr", "Custom Component SDK", "ComponentSpec -> ui.Style in 1 line", m3)
+                                v.row("cst_row", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
+                                    myblood.custom_button(mut v, "cb1", "Custom Accent Pill", pill_spec, m3, .PushSuccess)
+                                    myblood.custom_button(mut v, "cb2", "Custom Elevated", card_spec, m3, .PushInfo)
+                                    myblood.custom_button(mut v, "cb3", "Custom Outlined", out_spec, m3, .TriggerRipple)
+                                }
+                                v.row("cst_dial_r", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 16.0 }) { mut v =>
+                                    v.canvas("cs_dial", ui.Size { w: 72.0, h: 72.0 }) { mut c, _time =>
+                                        myblood.draw_custom_dial(mut c, 72.0, dial_val, m3)
+                                    }
+                                    v.col("cs_dial_c", ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                                        v.text("cs_dt", "Custom Radial Dial Component", body_s)
+                                        myblood.m3_interactive_slider(mut v, "cs_sl", "Dial Value", dial_val, 220.0, m3, .SliderDown, .SliderUp)
+                                    }
+                                }
+                            }
+                            v.col("cs_web", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                                myblood.m3_section_header(mut v, "csw_hdr", "Studio Charts, Heatmap & Live Validation", "v${myblood.VERSION} extras", m3)
+                                let heat: Vec<f32> = Vec.with_capacity(14u64)
+                                for i in 0..14u64 {
+                                    heat.push(((i * 37u64) % 100u64).to_f32() / 100.0)
+                                }
+                                let area_pts = s.sparkline.snapshot()
+                                v.row("st_viz_r", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+                                    v.canvas("st_area", ui.Size { w: 280.0, h: 96.0 }) { mut c, _time => myblood.draw_m3_area_chart(mut c, 280.0, 96.0, area_pts, m3) }
+                                    v.canvas("st_gauge", ui.Size { w: 160.0, h: 96.0 }) { mut c, _time => myblood.draw_m3_gauge_semi(mut c, 160.0, 96.0, dial_val, m3) }
+                                }
+                                v.canvas("st_heat", ui.Size { w: 420.0, h: 26.0 }) { mut c, _time => myblood.draw_m3_heatmap_row(mut c, 420.0, 26.0, heat, m3) }
+                                myblood.m3_divider(mut v, "st_div", m3)
+                                myblood.m3_labeled_value(mut v, "lv1", "Renderer", "Native wgpu / WebGPU WGSL", m3)
+                                myblood.m3_labeled_value(mut v, "lv2", "Extra Schemes", "Ocean Dark · Forest Dark · Paper Light", m3)
+                                let email_res = myblood.validate_email(if s.search.len() > 0u64 { s.search.clone() } else { "dev@myblood.dev" })
+                                myblood.m3_field_error(mut v, "em_err", email_res, m3)
+                                v.text("csw_code", wgsl_preview, code_s)
+                            }
+                        }
+                        .Styles => {
+                            let dt = myblood.DesignTokens.for_style(s.ds)
+                            let card_dt_s = v.style(myblood.ds_card_style(dt))
+                            let ds_title_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_display(18.0) })
+                            let ds_sub_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(12.0) })
+
+                            v.col("ds_top", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                myblood.m3_section_header(mut v, "dst_hdr", "Multi-Design-System Switcher", "Active: ${s.ds.label()}", m3)
+                                v.row("dst_chips", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
+                                    myblood.m3_chip(mut v, "ds_m3", "Material 3", s.ds == .Material3, m3, .SetDesignStyle { ds: .Material3 })
+                                    myblood.m3_chip(mut v, "ds_gl", "Liquid Glass", s.ds == .Glass, m3, .SetDesignStyle { ds: .Glass })
+                                    myblood.m3_chip(mut v, "ds_fl", "Fluent", s.ds == .Fluent, m3, .SetDesignStyle { ds: .Fluent })
+                                    myblood.m3_chip(mut v, "ds_mn", "Monochrome", s.ds == .Monochrome, m3, .SetDesignStyle { ds: .Monochrome })
+                                    myblood.m3_chip(mut v, "ds_br", "Brutalist", s.ds == .Brutalist, m3, .SetDesignStyle { ds: .Brutalist })
+                                }
+                                v.col("ds_preview", ui.Box { style: card_dt_s, w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                    v.row("dsp_top", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+                                        v.text("dsp_t", "${s.ds.label()} Preview Card", ds_title_s)
+                                        myblood.ds_badge(mut v, "dsp_b", "v${myblood.VERSION}", dt)
+                                    }
+                                    v.text("dsp_s", "One widget API renders authentically across Material 3, Liquid Glass, Fluent, Monochrome, and Brutalist.", ds_sub_s)
+                                    v.row("dsp_btns", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }) { mut v =>
+                                        myblood.ds_button(mut v, "dsp_p", "Primary Action", true, dt, .PushSuccess)
+                                        myblood.ds_button(mut v, "dsp_o", "Secondary", false, dt, .PushInfo)
+                                        myblood.ds_switch(mut v, "dsp_sw", "Live Sync", s.switch_a, dt, .ToggleSwitchA)
+                                    }
+                                    myblood.ds_divider(mut v, "dsp_div", dt)
+                                    myblood.ds_progress(mut v, "dsp_pg", s.slider_val, 300.0, dt)
+                                    myblood.ds_segmented_3(mut v, "dsp_seg", "List", "Board", "Feed", s.segment, dt, .SetSegment { idx: 0u64 }, .SetSegment { idx: 1u64 }, .SetSegment { idx: 2u64 })
+                                    myblood.ds_alert(mut v, "dsp_al", "Unified Design Kit", "Every control adapts seamlessly across all 5 styles.", dt)
+                                    v.row("dsp_stats", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                        myblood.ds_stat(mut v, "dss1", "DESIGN STYLES", "5", dt)
+                                        myblood.ds_stat(mut v, "dss2", "M3 SCHEMES", "7", dt)
+                                        myblood.ds_stat(mut v, "dss3", "VM TESTS", "240", dt)
+                                    }
+                                    v.row("dsp_sd", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
+                                        myblood.ds_status_dot(mut v, "dss_on", "Online", .Online, dt)
+                                        myblood.ds_status_dot(mut v, "dss_bz", "Syncing", .Busy, dt)
+                                        myblood.ds_badge(mut v, "dss_wcag", "WCAG ${myblood.wcag_grade(dt.text, dt.bg)}", dt)
+                                        myblood.ds_custom_button(mut v, "dss_cb", "DS Custom", myblood.ComponentSpec.new().as_pill().as_accent().pad(14.0, 6.0), dt, .PushSuccess)
+                                    }
+                                }
+                            }
+                            v.col("ds_extra", ui.Box { style: card_dt_s, w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                                myblood.ds_kanban_header(mut v, "kb_hdr", "Kanban Preview", 1u64, dt)
+                                myblood.ds_kanban_card(mut v, "kb_c1", "Ship MyBlood v${myblood.VERSION}", s.task_status.label(), "Advance ->", dt, .AdvanceTask)
+                                myblood.ds_quote_block(mut v, "qt1", "Design systems should empower apps, never box them in.", "MyBlood v${myblood.VERSION}", dt)
+                                myblood.ds_code_block(mut v, "cb_ex", "blood", "let dt = myblood.DesignTokens.for_style_mode(.Brutalist, false)", dt)
+                                v.row("kh_row", ui.Box { w: .Hug, h: .Hug, gap: 14.0 }) { mut v =>
+                                    myblood.ds_kbd_hint(mut v, "kh1", "Ctrl+K", "Commands", dt)
+                                    myblood.ds_kbd_hint(mut v, "kh2", "Ctrl+T", "Theme", dt)
+                                    myblood.ds_kbd_hint(mut v, "kh3", "Ctrl+L", "Dark/Light", dt)
+                                }
+                            }
+                        }
+                        .Pro => {
+                            let crumbs: Vec<str> = Vec.with_capacity(3u64)
+                            crumbs.push("Workspace")
+                            crumbs.push("Gallery")
+                            crumbs.push("Pro Kit")
+                            let cmds_reg = myblood.CommandRegistry.new()
+                            cmds_reg.register("theme.cycle", "Cycle Material 3 Theme", "Appearance", "Ctrl+T")
+                            cmds_reg.register("dialog.open", "Open Confirmation Dialog", "Overlay", "Ctrl+D")
+                            cmds_reg.register("toast.push", "Send Toast Notification", "Feedback", "Ctrl+N")
+                            cmds_reg.register("nav.back", "Navigate Back", "Router", "Ctrl+Left")
+                            let matches = cmds_reg.search(s.search.clone())
+                            let pct: f32 = myblood.clamp_f32(s.counter.to_f32() / 100.0, 0.05, 1.0)
+
+                            v.col("pr_top", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                myblood.m3_section_header(mut v, "pt_hdr", "Pro Desktop Kit", "Breadcrumbs · Status · Stepper · Ring", m3)
+                                myblood.m3_breadcrumbs(mut v, "pr_bc", crumbs, m3)
+                                v.row("pr_st_row", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+                                    v.row("pr_dots", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 14.0 }) { mut v =>
+                                        myblood.m3_status_dot(mut v, "sd1", "Online", .Online, m3)
+                                        myblood.m3_status_dot(mut v, "sd2", "Syncing", .Busy, m3)
+                                        myblood.m3_status_dot(mut v, "sd3", "Idle", .Idle, m3)
+                                        myblood.m3_status_dot(mut v, "sd4", "Alert", .Error, m3)
+                                    }
+                                    myblood.m3_stepper(mut v, "pr_step", "${s.counter}%", m3, .DecCounter, .IncCounter)
+                                    v.canvas("pr_ring", ui.Size { w: 48.0, h: 48.0 }) { mut c, _time =>
+                                        myblood.draw_m3_progress_ring(mut c, 48.0, pct, m3)
+                                    }
+                                }
+                            }
+                            v.col("pr_tbl", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+                                myblood.m3_section_header(mut v, "ptb_hdr", "Command Registry & Data Table", "${matches.len()} matches", m3)
+                                myblood.m3_table_header(mut v, "th", "COMMAND", "CATEGORY", "SHORTCUT", m3)
+                                let m_n: u64 = matches.len()
+                                for i in 0..m_n {
+                                    let it = matches[i].clone()
+                                    myblood.m3_table_row(mut v, "tr_$i", it.title, it.category, it.shortcut, i == 0u64, m3)
+                                }
+                            }
+                        }
+                        .Bridge => {
+                            let ts = build_bridge_preview().generate_ts_client()
+                            v.col("br_pan", ui.Box { style: panel_s, w: .Fill, h: .Hug, gap: myblood.SPACE_SM }) { mut v =>
+                                myblood.m3_section_header(mut v, "bp_hdr", "Auto-Generated TypeScript Client", "RPC invoke + SSE subscribe", m3)
+                                v.text("bp_code", ts, code_s)
+                            }
+                        }
+                    }
+
+                    if s.dialog_open {
+                        v.row("dlg_wrap", ui.Box { w: .Fill, h: .Hug, justify: .Center }) { mut v =>
+                            myblood.m3_dialog(
+                                mut v,
+                                "demo_dlg",
+                                "Reset Gallery Counter?",
+                                "This demonstrates MyBlood's reusable Material 3 dialog card with Undo/Redo snapshot recording.",
+                                "Cancel",
+                                "Reset to 42",
+                                m3,
+                                .CloseDialog,
+                                .ConfirmDialog,
+                            )
+                        }
+                    }
+                }
+
+                // Bottom-right Toast Queue Snackbar
+                if !s.toasts.is_empty() {
+                    v.row("toast_host", ui.Box { w: .Fill, h: .Hug, justify: .End }) { mut v =>
+                        myblood.m3_toast_banner(mut v, "g_toast", s.toasts.clone(), m3, .DismissToast)
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn on(mut s: demo_gallery.GalleryState, move msg: demo_gallery.Msg, mut cmds: ui.Cmds<demo_gallery.Msg>) {
+    match move msg {
+        .Tick => {
+            let dt: f32 = 0.06
+            s.perf.record_ms(60.0)
+            s.toasts.tick(dt)
+            s.smooth_prog.step(dt)
+            if s.ripple_prog < 1.0 {
+                s.ripple_prog = myblood.clamp_f32(s.ripple_prog + dt * 1.45, 0.0, 1.0)
+            }
+            if !s.motion_paused {
+                s.t_sec = s.t_sec + dt * s.motion_speed
+                let next_sample: f32 = myblood.clamp_f32(
+                    0.22 + 0.52 * myblood.pulse_wave(s.t_sec, 0.55) + 0.18 * myblood.pulse_wave(s.t_sec, 1.4),
+                    0.08,
+                    0.95,
+                )
+                s.sparkline.push(next_sample)
+            }
+            cmds.after(std.time.millis(60i64), .Tick)
+        }
+        .Go { section } => { s.router.push(section) }
+        .NavBack => { let _ = s.router.back() }
+        .NavForward => { let _ = s.router.forward() }
+        .CycleTheme => {
+            s.preset = s.preset.next()
+            s.toasts.info("Theme: ${s.preset.label()}")
+        }
+        .ToggleSwitchA => { s.switch_a = !s.switch_a }
+        .ToggleSwitchB => { s.switch_b = !s.switch_b }
+        .ToggleCheck => { s.checked = !s.checked }
+        .SetRadio { choice } => { s.radio = choice }
+        .SetChip { id } => { s.chip = id }
+        .IncCounter => {
+            s.history.record(s.counter)
+            s.counter += 1u64
+        }
+        .DecCounter => {
+            if s.counter > 0u64 {
+                s.history.record(s.counter)
+                s.counter -= 1u64
+            }
+        }
+        .UndoCounter => {
+            match s.history.undo(s.counter) {
+                .Some(prev) => {
+                    s.counter = prev
+                    s.toasts.info("Undid counter change")
+                }
+                .None => ()
+            }
+        }
+        .RedoCounter => {
+            match s.history.redo(s.counter) {
+                .Some(next) => {
+                    s.counter = next
+                    s.toasts.info("Redid counter change")
+                }
+                .None => ()
+            }
+        }
+        .PushInfo => { s.toasts.info("Info toast from ToastQueue") }
+        .PushSuccess => { s.toasts.success("Saved successfully!") }
+        .PushError => { s.toasts.error("Simulated error notification") }
+        .DismissToast => {
+            match s.toasts.latest() {
+                .Some(t) => s.toasts.dismiss(t.id)
+                .None => ()
+            }
+        }
+        .OpenDialog => { s.dialog_open = true }
+        .CloseDialog => { s.dialog_open = false }
+        .ConfirmDialog => {
+            s.history.record(s.counter)
+            s.counter = 42u64
+            s.dialog_open = false
+            s.toasts.success("Counter reset to 42")
+        }
+        .SetSearch { q } => { s.search = q }
+        .ToggleMotionPause => { s.motion_paused = !s.motion_paused }
+        .SetMotionSpeed { speed } => { s.motion_speed = speed }
+        .TriggerRipple => { s.ripple_prog = 0.02 }
+        .SetSpringTarget { val } => {
+            s.smooth_prog.set_target(val)
+            s.ripple_prog = 0.02
+        }
+        .SliderDown => { s.slider_val = myblood.clamp_f32(s.slider_val - 0.1, 0.0, 1.0) }
+        .SliderUp => { s.slider_val = myblood.clamp_f32(s.slider_val + 0.1, 0.0, 1.0) }
+        .ToggleAccordionA => { s.acc_a_open = !s.acc_a_open }
+        .ToggleAccordionB => { s.acc_b_open = !s.acc_b_open }
+        .SetSegment { idx } => { s.segment = idx }
+        .SetRating { stars } => {
+            s.rating = stars
+            s.toasts.info("Rated $stars / 5 stars")
+        }
+        .SetPlan { plan } => { s.plan = plan }
+        .PagePrev => { if s.list_page > 1u64 { s.list_page -= 1u64 } }
+        .PageNext => { if s.list_page < 4u64 { s.list_page += 1u64 } }
+        .ToggleCopied => {
+            s.copied = !s.copied
+            if s.copied { s.toasts.success("Command marked as copied!") }
+        }
+        .ToggleLocale => {
+            s.locale_tr = !s.locale_tr
+            s.toasts.info(if s.locale_tr { "Dil: Turkce" } else { "Locale: English" })
+        }
+        .SetDesignStyle { ds } => {
+            s.ds = ds
+            s.toasts.info("Style: ${ds.label()}")
+        }
+        .AdvanceTask => {
+            s.task_status = s.task_status.next()
+            s.toasts.success("Task -> ${s.task_status.label()}")
+        }
+        .Quit => { cmds.quit() }
+    }
+    if !s.started {
+        s.started = true
+        cmds.after(std.time.millis(60i64), .Tick)
+    }
+}
+
+pub fn main() -> u8 {
+    let app = myblood.AppBuilder.new("MyBlood v${myblood.VERSION} — Material 3 Gallery")
+        .size(1160.0, 760.0)
+        .min_size(880.0, 580.0)
+        .theme(.Crimson)
+        .single_instance(true)
+        .remember_bounds(true)
+        .with_tray("MyBlood Gallery")
+    provide { ui.WindowHost } {
+        app.run(GalleryState.new(), draw, on)
+    }
+}

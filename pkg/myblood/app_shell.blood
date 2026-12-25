@@ -1,0 +1,154 @@
+namespace myblood
+
+/// Cross-style sidebar container style adapting across all 5 design languages.
+pub fn ds_sidebar_style(dt: myblood.DesignTokens) -> ui.Style {
+    ui.Style {
+        bg: .Some(dt.surface)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        radius: dt.radius_lg
+        pad: ui.Insets { left: 10.0, top: 14.0, right: 10.0, bottom: 14.0 }
+    }
+}
+
+/// Cross-style toolbar container style adapting across all 5 design languages.
+pub fn ds_toolbar_style(dt: myblood.DesignTokens) -> ui.Style {
+    ui.Style {
+        bg: .Some(dt.surface)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        radius: dt.radius_lg
+        pad: ui.Insets { left: 14.0, top: 8.0, right: 14.0, bottom: 8.0 }
+    }
+}
+
+/// Design-system-agnostic custom desktop titlebar.
+pub fn ds_titlebar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    badge_text: str,
+    title: str,
+    dt: myblood.DesignTokens,
+    move on_style_next: Msg,
+    move on_close: Msg,
+) {
+    let bar_s = v.style(ui.Style {
+        bg: .Some(dt.surface)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_md }
+        pad: ui.Insets { left: 14.0, top: 6.0, right: 10.0, bottom: 6.0 }
+    })
+    let t_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(13.0) })
+    v.row(key, ui.Box { style: bar_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+        v.row("${key}_l", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+            myblood.ds_badge(mut v, "${key}_b", badge_text, dt)
+            v.text("${key}_t", title, t_s)
+        }
+        v.row("${key}_r", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+            myblood.ds_button(mut v, "${key}_st", dt.style.label(), false, dt, move on_style_next)
+            myblood.ds_button(mut v, "${key}_cl", "x", false, dt, move on_close)
+        }
+    }
+}
+
+/// Design-system-agnostic section header.
+pub fn ds_section_header<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    meta: str,
+    dt: myblood.DesignTokens,
+) {
+    let t_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(15.0) })
+    let m_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+        v.text("${key}_t", title, t_s)
+        v.text("${key}_m", meta, m_s)
+    }
+}
+
+/// Design-system-agnostic keyboard shortcut keycap.
+pub fn ds_keycap<Msg>(mut v: ui.View<Msg>, key: str, combo: str, dt: myblood.DesignTokens) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: if dt.style == .Brutalist { 2.0 } else { 1.0 }
+        radius: if dt.style == .Brutalist { 0.0 } else { 6.0 }
+        pad: ui.Insets { left: 7.0, top: 2.0, right: 7.0, bottom: 3.0 }
+    })
+    let txt_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center }) { mut v =>
+        v.text("${key}_t", combo, txt_s)
+    }
+}
+
+/// Design-system-agnostic initials avatar.
+pub fn ds_avatar<Msg>(mut v: ui.View<Msg>, key: str, initials: str, size_pt: f32, dt: myblood.DesignTokens) {
+    let sz: f32 = myblood.clamp_f32(size_pt, 24.0, 96.0)
+    let box_s = v.style(ui.Style {
+        bg: .Some(dt.accent)
+        border: .Some(if dt.style == .Brutalist { dt.border } else { ui.Color.clear() })
+        border_w: if dt.style == .Brutalist { 2.0 } else { 0.0 }
+        corners: if dt.pill_buttons { .Circle } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+    })
+    let txt_s = v.style(ui.Style {
+        color: .Some(dt.on_accent)
+        font: myblood.font_heading(myblood.clamp_f32(sz * 0.36, 10.0, 26.0))
+    })
+    v.row(key, ui.Box { style: box_s, w: .Fixed { pt: sz }, h: .Fixed { pt: sz }, align: .Center, justify: .Center }) { mut v =>
+        v.text("${key}_t", initials, txt_s)
+    }
+}
+
+/// Design-system-agnostic 3-column data table header.
+pub fn ds_table_header<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    a: str,
+    b: str,
+    c: str,
+    dt: myblood.DesignTokens,
+) {
+    let hdr_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(if dt.style == .Brutalist { dt.border } else { ui.Color.clear() })
+        border_w: if dt.style == .Brutalist { 2.0 } else { 0.0 }
+        radius: dt.radius_sm
+        pad: ui.Insets { left: 12.0, top: 7.0, right: 12.0, bottom: 7.0 }
+    })
+    let txt_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: hdr_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+        v.text("${key}_a", a, txt_s)
+        v.text("${key}_b", b, txt_s)
+        v.text("${key}_c", c, txt_s)
+    }
+}
+
+/// Design-system-agnostic 3-column data table row with hover highlight.
+pub fn ds_table_row<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    a: str,
+    b: str,
+    c: str,
+    selected: bool,
+    dt: myblood.DesignTokens,
+) {
+    let row_s = v.style(ui.Style {
+        bg: .Some(if selected { ui.Color.with_alpha(dt.accent, 0.16) } else { ui.Color.clear() })
+        hover_bg: .Some(dt.surface_elevated)
+        radius: dt.radius_sm
+        pad: ui.Insets { left: 12.0, top: 8.0, right: 12.0, bottom: 8.0 }
+    })
+    let a_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(12.0) })
+    let b_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(12.0) })
+    let c_s = v.style(ui.Style { color: .Some(dt.accent), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: row_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+        v.text("${key}_a", a, a_s)
+        v.text("${key}_b", b, b_s)
+        v.text("${key}_c", c, c_s)
+    }
+}

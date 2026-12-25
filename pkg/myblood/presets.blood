@@ -1,0 +1,145 @@
+namespace myblood
+
+/// Ocean Slate dark Material 3 scheme (general-purpose SaaS / devtool palette).
+pub fn M3Scheme.ocean_dark() -> myblood.M3Scheme {
+    myblood.M3Scheme {
+        preset: .CrimsonDark
+        is_dark: true
+        primary: ui.Color.from_rgb(0x8CD0F8u32, 1.0)
+        on_primary: ui.Color.from_rgb(0x00344Cu32, 1.0)
+        primary_container: ui.Color.from_rgb(0x004C6Du32, 1.0)
+        on_primary_container: ui.Color.from_rgb(0xC6E7FFu32, 1.0)
+        secondary: ui.Color.from_rgb(0xB6C9D8u32, 1.0)
+        on_secondary: ui.Color.from_rgb(0x21323Eu32, 1.0)
+        secondary_container: ui.Color.from_rgb(0x374955u32, 1.0)
+        on_secondary_container: ui.Color.from_rgb(0xD2E5F4u32, 1.0)
+        tertiary: ui.Color.from_rgb(0xCCC1E8u32, 1.0)
+        on_tertiary: ui.Color.from_rgb(0x332C4Bu32, 1.0)
+        tertiary_container: ui.Color.from_rgb(0x4A4263u32, 1.0)
+        on_tertiary_container: ui.Color.from_rgb(0xE8DDFFu32, 1.0)
+        surface: ui.Color.from_rgb(0x0F1418u32, 1.0)
+        surface_dim: ui.Color.from_rgb(0x0B1014u32, 1.0)
+        surface_bright: ui.Color.from_rgb(0x343A3Fu32, 1.0)
+        surface_container_lowest: ui.Color.from_rgb(0x090E12u32, 1.0)
+        surface_container_low: ui.Color.from_rgb(0x161C20u32, 1.0)
+        surface_container: ui.Color.from_rgb(0x1B2126u32, 1.0)
+        surface_container_high: ui.Color.from_rgb(0x252B30u32, 1.0)
+        surface_container_highest: ui.Color.from_rgb(0x30363Bu32, 1.0)
+        on_surface: ui.Color.from_rgb(0xDEE3E8u32, 1.0)
+        on_surface_variant: ui.Color.from_rgb(0xC0C7CDu32, 1.0)
+        outline: ui.Color.from_rgb(0x8A9297u32, 1.0)
+        outline_variant: ui.Color.from_rgb(0x40484Du32, 1.0)
+        error: ui.Color.from_rgb(0xFFB4ABu32, 1.0)
+        on_error: ui.Color.from_rgb(0x690005u32, 1.0)
+        inverse_surface: ui.Color.from_rgb(0xDEE3E8u32, 1.0)
+        inverse_on_surface: ui.Color.from_rgb(0x2B3136u32, 1.0)
+        inverse_primary: ui.Color.from_rgb(0x10668Bu32, 1.0)
+    }
+}
+
+/// Forest Moss dark Material 3 scheme (calm green/obsidian palette).
+pub fn M3Scheme.forest_dark() -> myblood.M3Scheme {
+    myblood.M3Scheme {
+        preset: .CrimsonDark
+        is_dark: true
+        primary: ui.Color.from_rgb(0x95D5A6u32, 1.0)
+        on_primary: ui.Color.from_rgb(0x00391Cu32, 1.0)
+        primary_container: ui.Color.from_rgb(0x13512Fu32, 1.0)
+        on_primary_container: ui.Color.from_rgb(0xB0F1C1u32, 1.0)
+        secondary: ui.Color.from_rgb(0xB6CCB9u32, 1.0)
+        on_secondary: ui.Color.from_rgb(0x213527u32, 1.0)
+        secondary_container: ui.Color.from_rgb(0x374B3Cu32, 1.0)
+        on_secondary_container: ui.Color.from_rgb(0xD2E8D4u32, 1.0)
+        tertiary: ui.Color.from_rgb(0xA1CED8u32, 1.0)
+        on_tertiary: ui.Color.from_rgb(0x00363Eu32, 1.0)
+        tertiary_container: ui.Color.from_rgb(0x1E4D56u32, 1.0)
+        on_tertiary_container: ui.Color.from_rgb(0xBDEAF5u32, 1.0)
+        surface: ui.Color.from_rgb(0x0F1511u32, 1.0)
+        surface_dim: ui.Color.from_rgb(0x0B100Du32, 1.0)
+        surface_bright: ui.Color.from_rgb(0x343B36u32, 1.0)
+        surface_container_lowest: ui.Color.from_rgb(0x090F0Bu32, 1.0)
+        surface_container_low: ui.Color.from_rgb(0x161D18u32, 1.0)
+        surface_container: ui.Color.from_rgb(0x1B211Du32, 1.0)
+        surface_container_high: ui.Color.from_rgb(0x252C27u32, 1.0)
+        surface_container_highest: ui.Color.from_rgb(0x303731u32, 1.0)
+        on_surface: ui.Color.from_rgb(0xDEE4DEu32, 1.0)
+        on_surface_variant: ui.Color.from_rgb(0xC0C9C0u32, 1.0)
+        outline: ui.Color.from_rgb(0x8A938Bu32, 1.0)
+        outline_variant: ui.Color.from_rgb(0x414942u32, 1.0)
+        error: ui.Color.from_rgb(0xFFB4ABu32, 1.0)
+        on_error: ui.Color.from_rgb(0x690005u32, 1.0)
+        inverse_surface: ui.Color.from_rgb(0xDEE4DEu32, 1.0)
+        inverse_on_surface: ui.Color.from_rgb(0x2B322Du32, 1.0)
+        inverse_primary: ui.Color.from_rgb(0x2E6A45u32, 1.0)
+    }
+}
+
+/// Editorial Warm Paper light Material 3 scheme (for notes, readers, and docs apps).
+pub fn M3Scheme.paper_light() -> myblood.M3Scheme {
+    myblood.M3Scheme {
+        preset: .RoseLight
+        is_dark: false
+        primary: ui.Color.from_rgb(0x355CA8u32, 1.0)
+        on_primary: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        primary_container: ui.Color.from_rgb(0xD8E2FFu32, 1.0)
+        on_primary_container: ui.Color.from_rgb(0x001A41u32, 1.0)
+        secondary: ui.Color.from_rgb(0x575E71u32, 1.0)
+        on_secondary: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        secondary_container: ui.Color.from_rgb(0xDBE2F9u32, 1.0)
+        on_secondary_container: ui.Color.from_rgb(0x141B2Cu32, 1.0)
+        tertiary: ui.Color.from_rgb(0x715573u32, 1.0)
+        on_tertiary: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        tertiary_container: ui.Color.from_rgb(0xFBD7FCu32, 1.0)
+        on_tertiary_container: ui.Color.from_rgb(0x29132Du32, 1.0)
+        surface: ui.Color.from_rgb(0xFAF8F3u32, 1.0)
+        surface_dim: ui.Color.from_rgb(0xDDDAD2u32, 1.0)
+        surface_bright: ui.Color.from_rgb(0xFAF8F3u32, 1.0)
+        surface_container_lowest: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        surface_container_low: ui.Color.from_rgb(0xF4F1EBu32, 1.0)
+        surface_container: ui.Color.from_rgb(0xEEEDE6u32, 1.0)
+        surface_container_high: ui.Color.from_rgb(0xE8E6DFu32, 1.0)
+        surface_container_highest: ui.Color.from_rgb(0xE2E0D9u32, 1.0)
+        on_surface: ui.Color.from_rgb(0x1B1B18u32, 1.0)
+        on_surface_variant: ui.Color.from_rgb(0x46464Fu32, 1.0)
+        outline: ui.Color.from_rgb(0x767680u32, 1.0)
+        outline_variant: ui.Color.from_rgb(0xC6C6D0u32, 1.0)
+        error: ui.Color.from_rgb(0xBA1A1Au32, 1.0)
+        on_error: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        inverse_surface: ui.Color.from_rgb(0x30302Cu32, 1.0)
+        inverse_on_surface: ui.Color.from_rgb(0xF2F0E9u32, 1.0)
+        inverse_primary: ui.Color.from_rgb(0xAFC6FFu32, 1.0)
+    }
+}
+
+/// Resolve any of the 7 built-in Material 3 schemes by ID (case-insensitive ASCII).
+pub fn scheme_from_id(id: str) -> myblood.M3Scheme {
+    let low = myblood.ascii_lower(myblood.trim_ascii(id))
+    if low == "venous_dark" || low == "venous" {
+        myblood.M3Scheme.venous_dark()
+    } else if low == "plasma_dark" || low == "plasma" {
+        myblood.M3Scheme.plasma_dark()
+    } else if low == "rose_light" || low == "rose" {
+        myblood.M3Scheme.rose_light()
+    } else if low == "ocean_dark" || low == "ocean" {
+        myblood.M3Scheme.ocean_dark()
+    } else if low == "forest_dark" || low == "forest" {
+        myblood.M3Scheme.forest_dark()
+    } else if low == "paper_light" || low == "paper" {
+        myblood.M3Scheme.paper_light()
+    } else {
+        myblood.M3Scheme.crimson_dark()
+    }
+}
+
+/// Return all 7 built-in Material 3 scheme IDs in display order.
+pub fn scheme_id_list() -> Vec<str> {
+    let ids: Vec<str> = Vec.with_capacity(7u64)
+    ids.push("crimson_dark")
+    ids.push("venous_dark")
+    ids.push("plasma_dark")
+    ids.push("rose_light")
+    ids.push("ocean_dark")
+    ids.push("forest_dark")
+    ids.push("paper_light")
+    ids
+}

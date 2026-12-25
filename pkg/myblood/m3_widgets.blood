@@ -1,0 +1,648 @@
+namespace myblood
+
+/// Material 3 button emphasis tiers.
+@derive(Copy, Eq, Show)
+pub enum M3ButtonKind {
+    Filled
+    FilledTonal
+    Elevated
+    Outlined
+    Text
+}
+
+/// Root Material 3 background surface style.
+pub fn m3_root_style(s: myblood.M3Scheme) -> ui.Style {
+    ui.Style { bg: .Some(s.surface), color: .Some(s.on_surface) }
+}
+
+/// Material 3 Navigation Rail container style.
+pub fn m3_rail_style(s: myblood.M3Scheme) -> ui.Style {
+    ui.Style {
+        bg: .Some(s.surface_container_low)
+        border: .Some(s.outline_variant)
+        border_w: 1.0
+        radius: s.shape_xl
+        pad: ui.Insets { left: 10.0, top: 14.0, right: 10.0, bottom: 14.0 }
+    }
+}
+
+/// Material 3 filled tonal card (`surface_container`).
+pub fn m3_card_style(s: myblood.M3Scheme) -> ui.Style {
+    ui.Style {
+        bg: .Some(s.surface_container)
+        radius: s.shape_lg
+        pad: ui.Insets { left: 16.0, top: 14.0, right: 16.0, bottom: 14.0 }
+    }
+}
+
+/// Material 3 elevated card (`surface_container_high` with subtle outline).
+pub fn m3_card_elevated_style(s: myblood.M3Scheme) -> ui.Style {
+    ui.Style {
+        bg: .Some(s.surface_container_high)
+        border: .Some(ui.Color.with_alpha(s.outline_variant, 0.55))
+        border_w: 1.0
+        radius: s.shape_xl
+        pad: ui.Insets { left: 18.0, top: 16.0, right: 18.0, bottom: 16.0 }
+    }
+}
+
+/// Material 3 outlined card (`surface_container_low` with hairline outline).
+pub fn m3_card_outlined_style(s: myblood.M3Scheme) -> ui.Style {
+    ui.Style {
+        bg: .Some(s.surface_container_low)
+        border: .Some(s.outline_variant)
+        border_w: 1.0
+        radius: s.shape_lg
+        pad: ui.Insets { left: 14.0, top: 12.0, right: 14.0, bottom: 12.0 }
+    }
+}
+
+/// Build an `ui.Style` for any Material 3 button kind.
+pub fn m3_button_style(kind: myblood.M3ButtonKind, s: myblood.M3Scheme) -> ui.Style {
+    let pad = ui.Insets { left: 18.0, top: 9.0, right: 18.0, bottom: 9.0 }
+    let font = myblood.font_heading(13.0)
+    match kind {
+        .Filled => ui.Style {
+            bg: .Some(s.primary)
+            hover_bg: .Some(ui.Color.with_alpha(s.primary, 0.88))
+            pressed_bg: .Some(ui.Color.with_alpha(s.primary, 0.74))
+            color: .Some(s.on_primary)
+            corners: .Capsule
+            radius: s.shape_full
+            pad
+            font
+        }
+        .FilledTonal => ui.Style {
+            bg: .Some(s.secondary_container)
+            hover_bg: .Some(s.surface_container_highest)
+            pressed_bg: .Some(ui.Color.with_alpha(s.primary, 0.28))
+            color: .Some(s.on_secondary_container)
+            corners: .Capsule
+            radius: s.shape_full
+            pad
+            font
+        }
+        .Elevated => ui.Style {
+            bg: .Some(s.surface_container_high)
+            hover_bg: .Some(s.surface_container_highest)
+            pressed_bg: .Some(ui.Color.with_alpha(s.primary, 0.20))
+            border: .Some(ui.Color.with_alpha(s.outline_variant, 0.70))
+            border_w: 1.0
+            color: .Some(s.primary)
+            corners: .Capsule
+            radius: s.shape_full
+            pad
+            font
+        }
+        .Outlined => ui.Style {
+            bg: .Some(ui.Color.clear())
+            hover_bg: .Some(ui.Color.with_alpha(s.primary, 0.12))
+            pressed_bg: .Some(ui.Color.with_alpha(s.primary, 0.22))
+            border: .Some(s.outline)
+            border_w: 1.0
+            color: .Some(s.primary)
+            corners: .Capsule
+            radius: s.shape_full
+            pad
+            font
+        }
+        .Text => ui.Style {
+            bg: .Some(ui.Color.clear())
+            hover_bg: .Some(ui.Color.with_alpha(s.primary, 0.10))
+            pressed_bg: .Some(ui.Color.with_alpha(s.primary, 0.18))
+            color: .Some(s.primary)
+            corners: .Capsule
+            radius: s.shape_full
+            pad: ui.Insets { left: 12.0, top: 8.0, right: 12.0, bottom: 8.0 }
+            font
+        }
+    }
+}
+
+/// Render a Material 3 pill button.
+pub fn m3_button<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    kind: myblood.M3ButtonKind,
+    s: myblood.M3Scheme,
+    move msg: Msg,
+) {
+    let sid = v.style(myblood.m3_button_style(kind, s))
+    v.button_styled(key, label, sid, move msg)
+}
+
+/// Render a Material 3 Floating Action Button (FAB) with expressive rounded square geometry.
+pub fn m3_fab<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    s: myblood.M3Scheme,
+    move msg: Msg,
+) {
+    let sid = v.style(ui.Style {
+        bg: .Some(s.primary_container)
+        hover_bg: .Some(s.primary)
+        pressed_bg: .Some(ui.Color.with_alpha(s.primary, 0.80))
+        color: .Some(s.on_primary_container)
+        hover_color: .Some(s.on_primary)
+        radius: s.shape_lg
+        pad: ui.Insets { left: 20.0, top: 12.0, right: 20.0, bottom: 12.0 }
+        font: myblood.font_display(14.0)
+    })
+    v.button_styled(key, label, sid, move msg)
+}
+
+/// Render a compact Material 3 icon/glyph toggle button.
+pub fn m3_icon_button<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    glyph: str,
+    active: bool,
+    s: myblood.M3Scheme,
+    move msg: Msg,
+) {
+    let bg = if active { s.primary_container } else { ui.Color.clear() }
+    let hover = if active { s.primary } else { ui.Color.with_alpha(s.on_surface, 0.10) }
+    let fg = if active { s.on_primary_container } else { s.on_surface_variant }
+    let sid = v.style(ui.Style {
+        bg: .Some(bg)
+        hover_bg: .Some(hover)
+        pressed_bg: .Some(ui.Color.with_alpha(s.primary, 0.24))
+        color: .Some(fg)
+        hover_color: .Some(if active { s.on_primary } else { s.on_surface })
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 11.0, top: 7.0, right: 11.0, bottom: 7.0 }
+        font: myblood.font_heading(13.0)
+    })
+    v.button_styled(key, glyph, sid, move msg)
+}
+
+/// Render a Material 3 filter / suggestion chip with selected tonal state.
+pub fn m3_chip<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    selected: bool,
+    s: myblood.M3Scheme,
+    move msg: Msg,
+) {
+    let sid = if selected {
+        v.style(ui.Style {
+            bg: .Some(s.secondary_container)
+            hover_bg: .Some(ui.Color.with_alpha(s.secondary_container, 0.85))
+            color: .Some(s.on_secondary_container)
+            radius: s.shape_sm
+            pad: ui.Insets { left: 14.0, top: 6.0, right: 14.0, bottom: 6.0 }
+            font: myblood.font_heading(12.0)
+        })
+    } else {
+        v.style(ui.Style {
+            bg: .Some(ui.Color.clear())
+            hover_bg: .Some(ui.Color.with_alpha(s.on_surface, 0.08))
+            border: .Some(s.outline_variant)
+            border_w: 1.0
+            color: .Some(s.on_surface_variant)
+            hover_color: .Some(s.on_surface)
+            radius: s.shape_sm
+            pad: ui.Insets { left: 14.0, top: 6.0, right: 14.0, bottom: 6.0 }
+            font: myblood.font_body(12.0)
+        })
+    }
+    v.button_styled(key, label, sid, move msg)
+}
+
+/// Render a Material 3 Navigation Rail / Drawer pill destination.
+pub fn m3_nav_item<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    selected: bool,
+    s: myblood.M3Scheme,
+    move msg: Msg,
+) {
+    let sid = if selected {
+        v.style(ui.Style {
+            bg: .Some(s.primary_container)
+            hover_bg: .Some(ui.Color.with_alpha(s.primary_container, 0.90))
+            color: .Some(s.on_primary_container)
+            corners: .Capsule
+            radius: s.shape_full
+            pad: ui.Insets { left: 16.0, top: 10.0, right: 16.0, bottom: 10.0 }
+            font: myblood.font_heading(13.0)
+        })
+    } else {
+        v.style(ui.Style {
+            bg: .Some(ui.Color.clear())
+            hover_bg: .Some(ui.Color.with_alpha(s.on_surface, 0.08))
+            color: .Some(s.on_surface_variant)
+            hover_color: .Some(s.on_surface)
+            corners: .Capsule
+            radius: s.shape_full
+            pad: ui.Insets { left: 16.0, top: 10.0, right: 16.0, bottom: 10.0 }
+            font: myblood.font_body(13.0)
+        })
+    }
+    v.button_styled(key, label, sid, move msg)
+}
+
+/// Render a Material 3 small tonal tag / pill badge.
+pub fn m3_badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, s: myblood.M3Scheme) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(s.tertiary_container)
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 10.0, top: 3.0, right: 10.0, bottom: 3.0 }
+    })
+    let txt_s = v.style(ui.Style {
+        color: .Some(s.on_tertiary_container)
+        font: myblood.font_mono(10.0)
+    })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center }) { mut v =>
+        v.text("${key}_t", label, txt_s)
+    }
+}
+
+/// Render a subtle Material 3 horizontal hairline divider (`outline_variant`).
+pub fn m3_divider<Msg>(mut v: ui.View<Msg>, key: str, s: myblood.M3Scheme) {
+    let div_s = v.style(ui.Style {
+        bg: .Some(ui.Color.with_alpha(s.outline_variant, 0.55))
+    })
+    v.rect(key, ui.Box { style: div_s, w: .Fill, h: .Fixed { pt: 1.0 } })
+}
+
+/// Render a Material 3 section header with title and supporting metadata.
+pub fn m3_section_header<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    meta: str,
+    s: myblood.M3Scheme,
+) {
+    let title_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_heading(15.0) })
+    let meta_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+        v.text("${key}_title", title, title_s)
+        v.text("${key}_meta", meta, meta_s)
+    }
+}
+
+/// Render a Material 3 inverse-surface snackbar notification banner.
+pub fn m3_snackbar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    message: str,
+    s: myblood.M3Scheme,
+    move on_dismiss: Msg,
+) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(s.inverse_surface)
+        radius: s.shape_md
+        pad: ui.Insets { left: 16.0, top: 8.0, right: 10.0, bottom: 8.0 }
+    })
+    let msg_s = v.style(ui.Style { color: .Some(s.inverse_on_surface), font: myblood.font_body(12.0) })
+    let btn_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(ui.Color.with_alpha(s.inverse_primary, 0.16))
+        color: .Some(s.inverse_primary)
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 10.0, top: 4.0, right: 10.0, bottom: 4.0 }
+        font: myblood.font_heading(11.0)
+    })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
+        v.text("${key}_msg", message, msg_s)
+        v.button_styled("${key}_ok", "OK", btn_s, move on_dismiss)
+    }
+}
+
+/// Render a pill-shaped Material 3 search bar backed by a native `ui.View.field`.
+pub fn m3_search_bar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    value: str,
+    width_pt: f32,
+    s: myblood.M3Scheme,
+    send: |move str| -> Msg,
+) {
+    let wrap_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_highest)
+        border: .Some(ui.Color.with_alpha(s.outline_variant, 0.45))
+        border_w: 1.0
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 12.0, top: 2.0, right: 8.0, bottom: 2.0 }
+    })
+    let field_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        color: .Some(s.on_surface)
+        font: myblood.font_body(12.0)
+    })
+    let icon_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_mono(11.0) })
+    let spec = ui.FieldSpec {
+        w: .Fill
+        h: .Fixed { pt: 28.0 }
+        font: .Some(myblood.font_body(12.0))
+        style: field_s
+    }
+    v.row(key, ui.Box { style: wrap_s, w: .Fixed { pt: width_pt }, h: .Fixed { pt: 34.0 }, align: .Center, gap: 6.0 }) { mut v =>
+        v.text("${key}_ic", "/", icon_s)
+        v.field("${key}_in", label, value, spec, send)
+    }
+}
+
+/// Render a Material 3 linear progress bar with active indicator and track stop dot.
+pub fn m3_linear_progress<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    ratio: f32,
+    width_pt: f32,
+    s: myblood.M3Scheme,
+) {
+    let r: f32 = myblood.clamp_f32(ratio, 0.0, 1.0)
+    let safe_w: f32 = if width_pt < 12.0 { 12.0 } else { width_pt }
+    let inner_w: f32 = safe_w - 8.0
+    let fill_w: f32 = inner_w * r
+    let track_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_highest)
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 1.0, top: 1.0, right: 1.0, bottom: 1.0 }
+    })
+    let fill_s = v.style(ui.Style {
+        bg: .Some(s.primary)
+        corners: .Capsule
+        radius: s.shape_full
+    })
+    let dot_s = v.style(ui.Style {
+        bg: .Some(s.primary)
+        corners: .Circle
+        radius: 3.0
+    })
+    v.row(key, ui.Box { style: track_s, w: .Fixed { pt: safe_w }, h: .Fixed { pt: 6.0 }, align: .Center, justify: .SpaceBetween }) { mut v =>
+        if fill_w >= 4.0 {
+            v.rect("${key}_fill", ui.Box { style: fill_s, w: .Fixed { pt: fill_w }, h: .Fixed { pt: 4.0 } })
+        }
+        v.rect("${key}_stop", ui.Box { style: dot_s, w: .Fixed { pt: 4.0 }, h: .Fixed { pt: 4.0 } })
+    }
+}
+
+/// Render a Material 3 slider track with active fill and expressive vertical thumb indicator.
+pub fn m3_slider_visual<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    ratio: f32,
+    width_pt: f32,
+    s: myblood.M3Scheme,
+) {
+    let r: f32 = myblood.clamp_f32(ratio, 0.0, 1.0)
+    let safe_w: f32 = if width_pt < 16.0 { 16.0 } else { width_pt }
+    let track_w: f32 = safe_w - 12.0
+    let fill_w: f32 = track_w * r
+    let rest_w: f32 = myblood.clamp_f32(track_w - fill_w, 0.0, track_w)
+    let fill_s = v.style(ui.Style {
+        bg: .Some(s.primary)
+        corners: .Capsule
+        radius: s.shape_full
+    })
+    let thumb_s = v.style(ui.Style {
+        bg: .Some(s.primary)
+        corners: .Capsule
+        radius: s.shape_full
+    })
+    let track_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_highest)
+        corners: .Capsule
+        radius: s.shape_full
+    })
+    v.row(key, ui.Box { w: .Fixed { pt: safe_w }, h: .Fixed { pt: 16.0 }, align: .Center, gap: 3.0 }) { mut v =>
+        if fill_w >= 4.0 {
+            v.rect("${key}_a", ui.Box { style: fill_s, w: .Fixed { pt: fill_w }, h: .Fixed { pt: 5.0 } })
+        }
+        v.rect("${key}_thumb", ui.Box { style: thumb_s, w: .Fixed { pt: 4.0 }, h: .Fixed { pt: 15.0 } })
+        if rest_w >= 4.0 {
+            v.rect("${key}_b", ui.Box { style: track_s, w: .Fixed { pt: rest_w }, h: .Fixed { pt: 4.0 } })
+        }
+    }
+}
+
+/// Draw procedural album artwork on a `ui.canvas.Ctx` using Material 3 tonal colors.
+/// Each `seed` yields a distinct geometric vinyl cover with grooves, sheen, and center label.
+pub fn draw_m3_artwork(
+    mut c: ui.canvas.Ctx,
+    size: f32,
+    seed: u64,
+    t_sec: f32,
+    playing: bool,
+    s: myblood.M3Scheme,
+) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let c1 = match seed % 4u64 {
+        0u64 => s.primary_container
+        1u64 => s.secondary_container
+        2u64 => s.tertiary_container
+        _ => s.surface_container_highest
+    }
+    let c2 = match seed % 4u64 {
+        0u64 => s.primary
+        1u64 => s.tertiary
+        2u64 => s.secondary
+        _ => s.primary
+    }
+    let c3 = match seed % 4u64 {
+        0u64 => s.surface_container_highest
+        1u64 => s.primary_container
+        2u64 => s.secondary_container
+        _ => s.tertiary_container
+    }
+
+    // Layered diagonal tonal backdrop
+    c.tri(
+        ui.canvas.Pt.new(0.0, 0.0),
+        ui.canvas.Pt.new(size, 0.0),
+        ui.canvas.Pt.new(0.0, size),
+        c1,
+        c3,
+        s.surface_container_lowest,
+        0u32,
+    )
+    c.tri(
+        ui.canvas.Pt.new(size, 0.0),
+        ui.canvas.Pt.new(size, size),
+        ui.canvas.Pt.new(0.0, size),
+        c3,
+        ui.Color.with_alpha(c2, 0.72),
+        s.surface_container_lowest,
+        0u32,
+    )
+    // Soft upper-left specular sheen wedge
+    c.tri(
+        ui.canvas.Pt.new(0.0, 0.0),
+        ui.canvas.Pt.new(size * 0.72, 0.0),
+        ui.canvas.Pt.new(0.0, size * 0.55),
+        ui.Color.with_alpha(s.on_surface, if s.is_dark { 0.08 } else { 0.14 }),
+        ui.Color.clear(),
+        ui.Color.clear(),
+        0u32,
+    )
+
+    // Outer subtle vinyl disc ring
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        size * 0.42,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: 1.4, ink: ui.Color.with_alpha(s.on_surface, 0.18), caps: 1u32 },
+    )
+
+    // Expressive rotating vinyl grooves
+    let spin: f32 = if playing { t_sec * 1.15 } else { seed.to_f32() * 0.9 }
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        size * 0.35,
+        spin,
+        spin + 2.35,
+        ui.canvas.StrokeStyle { width: size * 0.055, ink: ui.Color.with_alpha(c2, 0.90), caps: 1u32 },
+    )
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        size * 0.35,
+        spin + 3.14,
+        spin + 4.90,
+        ui.canvas.StrokeStyle { width: size * 0.025, ink: ui.Color.with_alpha(s.on_surface, 0.28), caps: 1u32 },
+    )
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        size * 0.24,
+        spin + 1.2,
+        spin + 3.8,
+        ui.canvas.StrokeStyle { width: size * 0.032, ink: ui.Color.with_alpha(s.on_primary_container, 0.65), caps: 1u32 },
+    )
+    // Center spindle & label ring
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        size * 0.125,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: 2.2, ink: c2, caps: 1u32 },
+    )
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        size * 0.04,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: 2.0, ink: s.on_surface, caps: 1u32 },
+    )
+}
+
+/// Draw a live Material 3 Expressive audio spectrum visualizer with peak caps and grid lines.
+pub fn draw_m3_equalizer(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    t_sec: f32,
+    playing: bool,
+    energy: f32,
+    s: myblood.M3Scheme,
+) {
+    let bars: u64 = 24u64
+    let pad_x: f32 = 14.0
+    let usable_w: f32 = if w > pad_x * 2.0 { w - pad_x * 2.0 } else { w }
+    let step: f32 = usable_w / bars.to_f32()
+    let base_y: f32 = h - 12.0
+    let max_h: f32 = if h > 28.0 { h - 28.0 } else { h * 0.7 }
+    let bar_w: f32 = myblood.clamp_f32(step * 0.56, 3.0, 12.0)
+
+    // Subtle horizontal reference grid lines (25%, 50%, 75%)
+    for g in 1..=3u64 {
+        let gy: f32 = base_y - max_h * (g.to_f32() * 0.25)
+        c.line(
+            ui.canvas.Pt.new(pad_x, gy),
+            ui.canvas.Pt.new(w - pad_x, gy),
+            ui.canvas.StrokeStyle { width: 1.0, ink: ui.Color.with_alpha(s.outline_variant, 0.22) },
+        )
+    }
+
+    // Crisp baseline
+    c.line(
+        ui.canvas.Pt.new(pad_x, base_y),
+        ui.canvas.Pt.new(w - pad_x, base_y),
+        ui.canvas.StrokeStyle { width: 1.2, ink: ui.Color.with_alpha(s.outline_variant, 0.55) },
+    )
+
+    for i in 0..bars {
+        let fi: f32 = i.to_f32()
+        let center_bias: f32 = 1.0 - ((fi / (bars - 1u64).to_f32()) - 0.5).abs() * 1.15
+        let env: f32 = myblood.clamp_f32(center_bias, 0.28, 1.0)
+        let wave_a: f32 = myblood.sin_approx(t_sec * (3.1 + (i % 5u64).to_f32() * 0.58) + fi * 0.72)
+        let wave_b: f32 = myblood.cos_approx(t_sec * 1.85 + fi * 1.13)
+        let amp: f32 = if playing {
+            myblood.clamp_f32((0.28 + 0.42 * (wave_a * 0.5 + 0.5) + 0.30 * (wave_b * 0.5 + 0.5)) * env * energy, 0.14, 0.96)
+        } else {
+            0.10 + 0.08 * env
+        }
+        let bar_h: f32 = max_h * amp
+        let x: f32 = pad_x + (fi + 0.5) * step
+        let ink = if i % 4u64 == 0u64 { s.tertiary } else if i % 2u64 == 0u64 { s.primary } else { s.secondary }
+        c.line(
+            ui.canvas.Pt.new(x, base_y),
+            ui.canvas.Pt.new(x, base_y - bar_h),
+            ui.canvas.StrokeStyle {
+                width: bar_w
+                ink: ui.Color.with_alpha(ink, if playing { 0.92 } else { 0.45 })
+                caps: 1u32
+            },
+        )
+        // Floating peak-hold cap
+        if playing && bar_h > 10.0 {
+            let cap_y: f32 = base_y - bar_h - 4.0
+            c.line(
+                ui.canvas.Pt.new(x, cap_y),
+                ui.canvas.Pt.new(x, cap_y - 1.5),
+                ui.canvas.StrokeStyle {
+                    width: bar_w
+                    ink: ui.Color.with_alpha(s.on_surface, 0.65)
+                    caps: 1u32
+                },
+            )
+        }
+    }
+}
+
+/// Draw a compact Material 3 playback waveform progress strip.
+pub fn draw_m3_progress_wave(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    progress: f32,
+    seed: u64,
+    s: myblood.M3Scheme,
+) {
+    let bars: u64 = 44u64
+    let pad_x: f32 = 4.0
+    let usable_w: f32 = if w > pad_x * 2.0 { w - pad_x * 2.0 } else { w }
+    let step: f32 = usable_w / bars.to_f32()
+    let mid_y: f32 = h * 0.5
+    let max_half: f32 = if h > 8.0 { h * 0.42 } else { h * 0.35 }
+    let p: f32 = myblood.clamp_f32(progress, 0.0, 1.0)
+    let bar_w: f32 = myblood.clamp_f32(step * 0.52, 2.0, 4.5)
+
+    for i in 0..bars {
+        let frac: f32 = i.to_f32() / bars.to_f32()
+        let f_seed: f32 = seed.to_f32() * 1.37
+        let n1: f32 = myblood.sin_approx(i.to_f32() * 0.65 + f_seed)
+        let n2: f32 = myblood.cos_approx(i.to_f32() * 1.42 + f_seed * 0.7)
+        let amp: f32 = myblood.clamp_f32(0.28 + 0.45 * (n1 * 0.5 + 0.5) + 0.27 * (n2 * 0.5 + 0.5), 0.18, 1.0)
+        let hh: f32 = max_half * amp
+        let x: f32 = pad_x + (i.to_f32() + 0.5) * step
+        let ink = if frac <= p { s.primary } else { ui.Color.with_alpha(s.outline_variant, 0.65) }
+        c.line(
+            ui.canvas.Pt.new(x, mid_y - hh),
+            ui.canvas.Pt.new(x, mid_y + hh),
+            ui.canvas.StrokeStyle { width: bar_w, ink, caps: 1u32 },
+        )
+    }
+}

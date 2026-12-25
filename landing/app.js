@@ -62,6 +62,7 @@
 
     spawnDrip(w) {
       if (this.drops.length >= this.cap) return;
+      const maxLife = 2.2 + Math.random() * 2.5;
       this.drops.push({
         x: 10 + Math.random() * Math.max(80, w - 20),
         y: 6 + Math.random() * 14,
@@ -69,8 +70,8 @@
         vy: 30 + Math.random() * 80,
         r: 2 + Math.random() * 4.2,
         tail: 10 + Math.random() * 26,
-        life: 2.2 + Math.random() * 2.5,
-        maxLife: 4.5,
+        life: maxLife,
+        maxLife,
         splash: false,
       });
     }
@@ -393,11 +394,11 @@ export const MyBloodDemo = {
   },
   /** Spawn arterial blood burst */
   async triggerSplat(x: number, y: number): Promise<boolean> {
-    return invoke<boolean>('triggerSplat', {})
+    return invoke<boolean>('triggerSplat', { x, y })
   },
   /** Switch active blood palette */
   async setTheme(mode: 'crimson' | 'venous' | 'plasma'): Promise<void> {
-    return invoke<void>('setTheme', {})
+    return invoke<void>('setTheme', { mode })
   },
 }`;
 

@@ -1,0 +1,377 @@
+namespace myblood
+
+/// Dynamic ordered tab bar state machine with safe active-tab tracking.
+pub struct TabBarState {
+    ids: Vec<str>
+    active: u64 = 0u64
+}
+
+pub fn TabBarState.new() -> myblood.TabBarState {
+    myblood.TabBarState { ids: Vec.with_capacity(8u64), active: 0u64 }
+}
+
+pub fn TabBarState.len(tb: myblood.TabBarState) -> u64 {
+    tb.ids.len()
+}
+
+pub fn TabBarState.is_empty(tb: myblood.TabBarState) -> bool {
+    tb.ids.len() == 0u64
+}
+
+pub fn TabBarState.active_index(tb: myblood.TabBarState) -> u64 {
+    tb.active
+}
+
+pub fn TabBarState.active_id(tb: myblood.TabBarState) -> Option<str> {
+    if tb.ids.len() == 0u64 { return .None }
+    if tb.active >= tb.ids.len() { return .None }
+    .Some(tb.ids[tb.active].clone())
+}
+
+pub fn TabBarState.contains(tb: myblood.TabBarState, id: str) -> bool {
+    for item in tb.ids {
+        if item == id { return true }
+    }
+    false
+}
+
+/// Add a tab by ID. If already present, does not duplicate; activates it when `activate` is true.
+pub fn TabBarState.add(mut tb: myblood.TabBarState, id: str, activate: bool) {
+    let i: u64 = 0u64
+    while i < tb.ids.len() {
+        if tb.ids[i] == id {
+            if activate { tb.active = i }
+            return
+        }
+        i += 1u64
+    }
+    tb.ids.push(id.clone())
+    if activate || tb.ids.len() == 1u64 {
+        tb.active = tb.ids.len() - 1u64
+    }
+}
+
+/// Select a tab by index, clamping into `[0, len - 1]`. Returns `false` if empty.
+pub fn TabBarState.select_index(mut tb: myblood.TabBarState, idx: u64) -> bool {
+    if tb.ids.len() == 0u64 { return false }
+    let max_idx: u64 = tb.ids.len() - 1u64
+    tb.active = if idx > max_idx { max_idx } else { idx }
+    true
+}
+
+/// Select a tab by ID. Returns `true` if found.
+pub fn TabBarState.select_id(mut tb: myblood.TabBarState, id: str) -> bool {
+    let i: u64 = 0u64
+    while i < tb.ids.len() {
+        if tb.ids[i] == id {
+            tb.active = i
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Move active tab forward with wrap-around.
+pub fn TabBarState.next(mut tb: myblood.TabBarState) -> u64 {
+    if tb.ids.len() == 0u64 { return 0u64 }
+    tb.active = (tb.active + 1u64) % tb.ids.len()
+    tb.active
+}
+
+/// Move active tab backward with wrap-around.
+pub fn TabBarState.prev(mut tb: myblood.TabBarState) -> u64 {
+    if tb.ids.len() == 0u64 { return 0u64 }
+    tb.active = if tb.active == 0u64 { tb.ids.len() - 1u64 } else { tb.active - 1u64 }
+    tb.active
+}
+
+/// Close a tab by ID, keeping `active` valid. Returns `true` if removed.
+pub fn TabBarState.close_id(mut tb: myblood.TabBarState, id: str) -> bool {
+    let i: u64 = 0u64
+    while i < tb.ids.len() {
+        if tb.ids[i] == id {
+            try { let _ = tb.ids.remove(i)? } catch { std.NotFound { .. } => return false }
+            if tb.ids.len() == 0u64 {
+                tb.active = 0u64
+            } else if i < tb.active {
+                tb.active -= 1u64
+            } else if tb.active >= tb.ids.len() {
+                tb.active = tb.ids.len() - 1u64
+            }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Close the currently active tab. Returns its ID when present.
+pub fn TabBarState.close_active(mut tb: myblood.TabBarState) -> Option<str> {
+    if tb.ids.len() == 0u64 || tb.active >= tb.ids.len() { return .None }
+    let id = tb.ids[tb.active].clone()
+    let _ = tb.close_id(id.clone())
+    .Some(id)
+}
+
+/// Reorder a tab from `from_idx` to `to_idx` while keeping the same tab active.
+pub fn TabBarState.move_tab(mut tb: myblood.TabBarState, from_idx: u64, to_idx: u64) -> bool {
+    if tb.ids.len() == 0u64 { return false }
+    if from_idx >= tb.ids.len() || to_idx >= tb.ids.len() { return false }
+    let active_id = tb.ids[tb.active].clone()
+    let moved: bool = myblood.move_item(mut tb.ids, from_idx, to_idx)
+    if moved {
+        let _ = tb.select_id(active_id)
+    }
+    moved
+}
+
+pub fn TabBarState.clear(mut tb: myblood.TabBarState) {
+    tb.ids.clear()
+    tb.active = 0u64
+}
+
+pub fn TabBarState.snapshot(tb: myblood.TabBarState) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(tb.ids.len())
+    for item in tb.ids {
+        out.push(item.clone())
+    }
+    out
+}
+
+/// Stacked modal / dialog / drawer coordinator supporting Escape-to-pop and targeted dismiss.
+pub struct ModalStack {
+    stack: Vec<str>
+}
+
+pub fn ModalStack.new() -> myblood.ModalStack {
+    myblood.ModalStack { stack: Vec.with_capacity(4u64) }
+}
+
+pub fn ModalStack.len(ms: myblood.ModalStack) -> u64 {
+    ms.stack.len()
+}
+
+pub fn ModalStack.is_empty(ms: myblood.ModalStack) -> bool {
+    ms.stack.len() == 0u64
+}
+
+pub fn ModalStack.top(ms: myblood.ModalStack) -> Option<str> {
+    if ms.stack.len() == 0u64 { return .None }
+    .Some(ms.stack[ms.stack.len() - 1u64].clone())
+}
+
+pub fn ModalStack.contains(ms: myblood.ModalStack, id: str) -> bool {
+    for item in ms.stack {
+        if item == id { return true }
+    }
+    false
+}
+
+/// Open a modal by ID. If already open, brings it to the top instead of duplicating.
+pub fn ModalStack.push(mut ms: myblood.ModalStack, id: str) {
+    let _ = ms.dismiss(id.clone())
+    ms.stack.push(id.clone())
+}
+
+/// Close and return the topmost modal, if any.
+pub fn ModalStack.pop(mut ms: myblood.ModalStack) -> Option<str> {
+    try { .Some(ms.stack.pop()?) } catch { std.NotFound { .. } => .None }
+}
+
+/// Dismiss a specific modal anywhere in the stack. Returns `true` if removed.
+pub fn ModalStack.dismiss(mut ms: myblood.ModalStack, id: str) -> bool {
+    let i: u64 = 0u64
+    while i < ms.stack.len() {
+        if ms.stack[i] == id {
+            try { let _ = ms.stack.remove(i)? } catch { std.NotFound { .. } => return false }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+pub fn ModalStack.clear(mut ms: myblood.ModalStack) {
+    ms.stack.clear()
+}
+
+pub fn ModalStack.snapshot(ms: myblood.ModalStack) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(ms.stack.len())
+    for item in ms.stack {
+        out.push(item.clone())
+    }
+    out
+}
+
+/// Linear multi-step wizard / onboarding flow state machine.
+@derive(Copy)
+pub struct StepFlow {
+    current: u64 = 0u64
+    total: u64 = 1u64
+    completed: bool = false
+}
+
+pub fn StepFlow.new(total: u64) -> myblood.StepFlow {
+    let safe_total: u64 = if total < 1u64 { 1u64 } else { total }
+    myblood.StepFlow { current: 0u64, total: safe_total, completed: false }
+}
+
+pub fn StepFlow.is_first(sf: myblood.StepFlow) -> bool {
+    sf.current == 0u64
+}
+
+pub fn StepFlow.is_last(sf: myblood.StepFlow) -> bool {
+    sf.current + 1u64 >= sf.total
+}
+
+/// Normalized completion ratio in `[0.0, 1.0]`.
+pub fn StepFlow.progress(sf: myblood.StepFlow) -> f32 {
+    if sf.completed { return 1.0 }
+    if sf.total <= 1u64 { return 0.0 }
+    myblood.clamp_f32(sf.current.to_f32() / (sf.total - 1u64).to_f32(), 0.0, 1.0)
+}
+
+/// Advance one step; calling `next` on the final step marks the flow completed.
+pub fn StepFlow.next(mut sf: myblood.StepFlow) -> bool {
+    if sf.current + 1u64 < sf.total {
+        sf.current += 1u64
+        true
+    } else if !sf.completed {
+        sf.completed = true
+        true
+    } else {
+        false
+    }
+}
+
+/// Move back one step and clear `completed`.
+pub fn StepFlow.prev(mut sf: myblood.StepFlow) -> bool {
+    if sf.completed {
+        sf.completed = false
+        return true
+    }
+    if sf.current > 0u64 {
+        sf.current -= 1u64
+        true
+    } else {
+        false
+    }
+}
+
+/// Jump directly to a step index clamped into `[0, total - 1]`.
+pub fn StepFlow.go_to(mut sf: myblood.StepFlow, idx: u64) {
+    let max_idx: u64 = sf.total - 1u64
+    sf.current = if idx > max_idx { max_idx } else { idx }
+    sf.completed = false
+}
+
+pub fn StepFlow.complete_all(mut sf: myblood.StepFlow) {
+    sf.current = sf.total - 1u64
+    sf.completed = true
+}
+
+pub fn StepFlow.reset(mut sf: myblood.StepFlow) {
+    sf.current = 0u64
+    sf.completed = false
+}
+
+/// Expand/collapse coordinator supporting both single-open accordion and multi-open modes.
+pub struct AccordionState {
+    open_ids: Vec<str>
+    allow_multiple: bool = false
+}
+
+pub fn AccordionState.new(allow_multiple: bool) -> myblood.AccordionState {
+    myblood.AccordionState { open_ids: Vec.with_capacity(8u64), allow_multiple }
+}
+
+pub fn AccordionState.is_open(ac: myblood.AccordionState, id: str) -> bool {
+    for item in ac.open_ids {
+        if item == id { return true }
+    }
+    false
+}
+
+pub fn AccordionState.open_count(ac: myblood.AccordionState) -> u64 {
+    ac.open_ids.len()
+}
+
+pub fn AccordionState.open(mut ac: myblood.AccordionState, id: str) {
+    if ac.is_open(id.clone()) { return }
+    if !ac.allow_multiple {
+        ac.open_ids.clear()
+    }
+    ac.open_ids.push(id.clone())
+}
+
+pub fn AccordionState.close(mut ac: myblood.AccordionState, id: str) -> bool {
+    let i: u64 = 0u64
+    while i < ac.open_ids.len() {
+        if ac.open_ids[i] == id {
+            try { let _ = ac.open_ids.remove(i)? } catch { std.NotFound { .. } => return false }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+pub fn AccordionState.toggle(mut ac: myblood.AccordionState, id: str) {
+    if ac.is_open(id.clone()) {
+        let _ = ac.close(id)
+    } else {
+        ac.open(id)
+    }
+}
+
+pub fn AccordionState.close_all(mut ac: myblood.AccordionState) {
+    ac.open_ids.clear()
+}
+
+/// Reusable search + single-tag filter bar state for lists, libraries, and command tables.
+pub struct FilterBarState {
+    query: str = ""
+    active_tag: str = "all"
+    case_sensitive: bool = false
+}
+
+pub fn FilterBarState.new() -> myblood.FilterBarState {
+    myblood.FilterBarState {}
+}
+
+pub fn FilterBarState.set_query(mut fb: myblood.FilterBarState, query: str) {
+    fb.query = query.clone()
+}
+
+pub fn FilterBarState.clear_query(mut fb: myblood.FilterBarState) {
+    fb.query = ""
+}
+
+pub fn FilterBarState.set_tag(mut fb: myblood.FilterBarState, tag: str) {
+    let trimmed = myblood.trim_ascii(tag)
+    fb.active_tag = if trimmed.len() == 0u64 { "all" } else { myblood.ascii_lower(trimmed) }
+}
+
+pub fn FilterBarState.reset(mut fb: myblood.FilterBarState) {
+    fb.query = ""
+    fb.active_tag = "all"
+}
+
+pub fn FilterBarState.is_active(fb: myblood.FilterBarState) -> bool {
+    fb.query.len() > 0u64 || fb.active_tag != "all"
+}
+
+pub fn FilterBarState.matches(fb: myblood.FilterBarState, haystack: str, row_tag: str) -> bool {
+    if fb.active_tag != "all" && myblood.ascii_lower(row_tag) != fb.active_tag {
+        return false
+    }
+    if fb.query.len() == 0u64 {
+        return true
+    }
+    if fb.case_sensitive {
+        haystack.contains(fb.query)
+    } else {
+        myblood.ascii_lower(haystack).contains(myblood.ascii_lower(fb.query))
+    }
+}

@@ -1,0 +1,104 @@
+namespace myblood
+
+/// Standard 3-column Kanban task workflow status.
+@derive(Copy, Eq, Show)
+pub enum TaskStatus {
+    Todo
+    Doing
+    Done
+}
+
+pub fn TaskStatus.label(st: myblood.TaskStatus) -> str {
+    match st {
+        .Todo => "To Do"
+        .Doing => "In Progress"
+        .Done => "Done"
+    }
+}
+
+pub fn TaskStatus.next(st: myblood.TaskStatus) -> myblood.TaskStatus {
+    match st {
+        .Todo => .Doing
+        .Doing => .Done
+        .Done => .Todo
+    }
+}
+
+pub fn TaskStatus.prev(st: myblood.TaskStatus) -> myblood.TaskStatus {
+    match st {
+        .Todo => .Done
+        .Doing => .Todo
+        .Done => .Doing
+    }
+}
+
+pub fn TaskStatus.is_done(st: myblood.TaskStatus) -> bool {
+    st == .Done
+}
+
+pub fn TaskStatus.to_id(st: myblood.TaskStatus) -> str {
+    match st {
+        .Todo => "todo"
+        .Doing => "doing"
+        .Done => "done"
+    }
+}
+
+pub fn TaskStatus.from_id(id: str) -> myblood.TaskStatus {
+    let low = myblood.ascii_lower(myblood.trim_ascii(id))
+    if low == "doing" || low == "in_progress" {
+        .Doing
+    } else if low == "done" {
+        .Done
+    } else {
+        .Todo
+    }
+}
+
+/// Render a Material 3 Kanban column header with count badge.
+pub fn m3_kanban_header<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    count: u64,
+    s: myblood.M3Scheme,
+) {
+    let hdr_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_high)
+        radius: s.shape_md
+        pad: ui.Insets { left: 12.0, top: 8.0, right: 12.0, bottom: 8.0 }
+    })
+    let t_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_heading(13.0) })
+    v.row(key, ui.Box { style: hdr_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+        v.text("${key}_t", title, t_s)
+        myblood.m3_badge(mut v, "${key}_cnt", "$count", s)
+    }
+}
+
+/// Render a tactile Material 3 Kanban task card with tag pill and quick-advance button.
+pub fn m3_kanban_card<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    tag: str,
+    action_label: str,
+    s: myblood.M3Scheme,
+    move on_action: Msg,
+) {
+    let card_s = v.style(ui.Style {
+        bg: .Some(s.surface_container)
+        hover_bg: .Some(s.surface_container_high)
+        border: .Some(ui.Color.with_alpha(s.outline_variant, 0.45))
+        border_w: 1.0
+        radius: s.shape_md
+        pad: ui.Insets { left: 12.0, top: 10.0, right: 12.0, bottom: 10.0 }
+    })
+    let t_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_heading(13.0) })
+    v.col(key, ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+        v.text("${key}_t", title, t_s)
+        v.row("${key}_foot", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 8.0 }) { mut v =>
+            myblood.m3_badge(mut v, "${key}_tag", tag, s)
+            myblood.m3_button(mut v, "${key}_btn", action_label, .Text, s, move on_action)
+        }
+    }
+}

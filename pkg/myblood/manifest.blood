@@ -1,0 +1,64 @@
+namespace myblood
+
+/// MyGo-style desktop application manifest descriptor for packaging and validation.
+@derive(std.Json, Eq)
+pub struct AppManifest {
+    app_id: str
+    name: str
+    version: str = "0.1.0"
+    author: str = ""
+    default_w: u64 = 1120u64
+    default_h: u64 = 720u64
+    min_w: u64 = 640u64
+    min_h: u64 = 420u64
+    single_instance: bool = true
+    url_scheme: str = ""
+}
+
+/// Result of validating an `AppManifest`.
+pub struct ManifestCheck {
+    ok: bool
+    error: str = ""
+}
+
+priv fn has_ws(s: str) -> bool {
+    for b in std.bytes.of_str(s) {
+        if myblood.is_ascii_ws(b) {
+            return true
+        }
+    }
+    false
+}
+
+/// Validate required desktop manifest fields and sane window bounds.
+pub fn validate_manifest(m: myblood.AppManifest) -> myblood.ManifestCheck {
+    if myblood.is_blank(m.app_id) {
+        return myblood.ManifestCheck { ok: false, error: "app_id must not be empty" }
+    }
+    if has_ws(m.app_id) {
+        return myblood.ManifestCheck { ok: false, error: "app_id must not contain whitespace" }
+    }
+    if myblood.is_blank(m.name) {
+        return myblood.ManifestCheck { ok: false, error: "name must not be empty" }
+    }
+    if myblood.is_blank(m.version) {
+        return myblood.ManifestCheck { ok: false, error: "version must not be empty" }
+    }
+    if m.min_w == 0u64 || m.min_h == 0u64 {
+        return myblood.ManifestCheck { ok: false, error: "min window size must be > 0" }
+    }
+    if m.default_w < m.min_w || m.default_h < m.min_h {
+        return myblood.ManifestCheck { ok: false, error: "default window size must be >= min size" }
+    }
+    myblood.ManifestCheck { ok: true, error: "" }
+}
+
+/// Serialize an `AppManifest` to JSON.
+pub fn encode_manifest(m: myblood.AppManifest) -> str {
+    std.json.encode(m)
+}
+
+/// Parse an `AppManifest` from JSON.
+pub fn decode_manifest(raw: str) -> myblood.AppManifest fails { std.json.Bad } {
+    std.json.decode(raw)?
+}

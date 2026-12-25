@@ -1,6 +1,12 @@
 .blood/
+.build/
+*.ll/
 myblood-app
 myblood-demo
+demo-music-app
+demo-gallery-app
+demo-studio-app
+demo-gui-app
 *.exe
 *.dll
 *.pdb

@@ -1,0 +1,171 @@
+namespace myblood
+
+/// Material 3 responsive window size classes for adaptive desktop layouts.
+@derive(Copy, Eq, Show)
+pub enum Breakpoint {
+    Compact
+    Medium
+    Expanded
+    Large
+}
+
+/// Classify a viewport width in points (`<600`, `600..839`, `840..1199`, `>=1200`).
+pub fn breakpoint_for_width(width_pt: f32) -> myblood.Breakpoint {
+    if width_pt < 600.0 {
+        .Compact
+    } else if width_pt < 840.0 {
+        .Medium
+    } else if width_pt < 1200.0 {
+        .Expanded
+    } else {
+        .Large
+    }
+}
+
+/// Recommended grid column count for a responsive `Breakpoint`.
+pub fn Breakpoint.columns(bp: myblood.Breakpoint) -> u64 {
+    match bp {
+        .Compact => 1u64
+        .Medium => 2u64
+        .Expanded => 3u64
+        .Large => 4u64
+    }
+}
+
+pub fn Breakpoint.is_compact(bp: myblood.Breakpoint) -> bool {
+    bp == .Compact
+}
+
+pub fn Breakpoint.label(bp: myblood.Breakpoint) -> str {
+    match bp {
+        .Compact => "Compact"
+        .Medium => "Medium"
+        .Expanded => "Expanded"
+        .Large => "Large"
+    }
+}
+
+pub fn Breakpoint.to_id(bp: myblood.Breakpoint) -> str {
+    match bp {
+        .Compact => "compact"
+        .Medium => "medium"
+        .Expanded => "expanded"
+        .Large => "large"
+    }
+}
+
+pub fn Breakpoint.from_id(id: str) -> Option<myblood.Breakpoint> {
+    let low: str = myblood.ascii_lower(myblood.trim_ascii(id))
+    if low == "compact" {
+        .Some(.Compact)
+    } else if low == "medium" {
+        .Some(.Medium)
+    } else if low == "expanded" {
+        .Some(.Expanded)
+    } else if low == "large" {
+        .Some(.Large)
+    } else {
+        .None
+    }
+}
+
+/// Scale `(src_w, src_h)` proportionally to fit inside `(max_w, max_h)`.
+pub fn aspect_fit(src_w: f32, src_h: f32, max_w: f32, max_h: f32) -> (f32, f32) {
+    if src_w <= 0.0 || src_h <= 0.0 || max_w <= 0.0 || max_h <= 0.0 {
+        return (0.0, 0.0)
+    }
+    let sx: f32 = max_w / src_w
+    let sy: f32 = max_h / src_h
+    let scale: f32 = if sx < sy { sx } else { sy }
+    (src_w * scale, src_h * scale)
+}
+
+/// Axis-aligned rectangle for hit-testing, overlays, and canvas layout math.
+@derive(Copy)
+pub struct Rect {
+    x: f32 = 0.0
+    y: f32 = 0.0
+    w: f32 = 0.0
+    h: f32 = 0.0
+}
+
+pub fn Rect.new(x: f32, y: f32, w: f32, h: f32) -> myblood.Rect {
+    myblood.Rect {
+        x
+        y
+        w: if w < 0.0 { 0.0 } else { w }
+        h: if h < 0.0 { 0.0 } else { h }
+    }
+}
+
+/// Return `true` when `(px, py)` lies inside or on the edges of `r`.
+pub fn Rect.contains(r: myblood.Rect, px: f32, py: f32) -> bool {
+    px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h
+}
+
+/// Return `true` when two rectangles overlap.
+pub fn Rect.intersects(a: myblood.Rect, b: myblood.Rect) -> bool {
+    a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+}
+
+/// Return the center point `(cx, cy)` of `r`.
+pub fn Rect.center(r: myblood.Rect) -> (f32, f32) {
+    (r.x + r.w * 0.5, r.y + r.h * 0.5)
+}
+
+/// Return the area (`w * h`) of `r`.
+pub fn Rect.area(r: myblood.Rect) -> f32 {
+    r.w * r.h
+}
+
+/// Shrink `r` inward on all sides by `pad`, clamping width/height to `>= 0`.
+pub fn Rect.inset(r: myblood.Rect, pad: f32) -> myblood.Rect {
+    let p: f32 = if pad < 0.0 { 0.0 } else { pad }
+    myblood.Rect.new(r.x + p, r.y + p, r.w - p * 2.0, r.h - p * 2.0)
+}
+
+/// Expand `r` outward on all sides by `pad`.
+pub fn Rect.expand(r: myblood.Rect, pad: f32) -> myblood.Rect {
+    let p: f32 = if pad < 0.0 { 0.0 } else { pad }
+    myblood.Rect.new(r.x - p, r.y - p, r.w + p * 2.0, r.h + p * 2.0)
+}
+
+/// Compute the bounding rectangle enclosing both `a` and `b`.
+pub fn Rect.union(a: myblood.Rect, b: myblood.Rect) -> myblood.Rect {
+    let min_x: f32 = if a.x < b.x { a.x } else { b.x }
+    let min_y: f32 = if a.y < b.y { a.y } else { b.y }
+    let ax2: f32 = a.x + a.w
+    let bx2: f32 = b.x + b.w
+    let ay2: f32 = a.y + a.h
+    let by2: f32 = b.y + b.h
+    let max_x: f32 = if ax2 > bx2 { ax2 } else { bx2 }
+    let max_y: f32 = if ay2 > by2 { ay2 } else { by2 }
+    myblood.Rect.new(min_x, min_y, max_x - min_x, max_y - min_y)
+}
+
+/// Return `true` when the rectangle has zero width or zero height.
+pub fn Rect.is_empty(r: myblood.Rect) -> bool {
+    r.w <= 0.0 || r.h <= 0.0
+}
+
+/// Translate `r` by `(dx, dy)`.
+pub fn Rect.offset(r: myblood.Rect, dx: f32, dy: f32) -> myblood.Rect {
+    myblood.Rect.new(r.x + dx, r.y + dy, r.w, r.h)
+}
+
+/// Compute the overlapping rectangle of `a` and `b`, or `.None` if disjoint.
+pub fn Rect.intersect(a: myblood.Rect, b: myblood.Rect) -> Option<myblood.Rect> {
+    let x1: f32 = if a.x > b.x { a.x } else { b.x }
+    let y1: f32 = if a.y > b.y { a.y } else { b.y }
+    let ax2: f32 = a.x + a.w
+    let bx2: f32 = b.x + b.w
+    let ay2: f32 = a.y + a.h
+    let by2: f32 = b.y + b.h
+    let x2: f32 = if ax2 < bx2 { ax2 } else { bx2 }
+    let y2: f32 = if ay2 < by2 { ay2 } else { by2 }
+    if x2 <= x1 || y2 <= y1 {
+        .None
+    } else {
+        .Some(myblood.Rect.new(x1, y1, x2 - x1, y2 - y1))
+    }
+}

@@ -1,0 +1,118 @@
+namespace myblood
+
+/// Design-system-agnostic checkbox adapting automatically across all 5 styles.
+pub fn ds_checkbox<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    checked: bool,
+    dt: myblood.DesignTokens,
+    move on_toggle: Msg,
+) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(if checked { dt.accent } else { ui.Color.clear() })
+        border: .Some(if checked && dt.style != .Brutalist { dt.accent } else { dt.border })
+        border_w: if dt.style == .Brutalist { 2.0 } else { 1.5 }
+        radius: if dt.style == .Brutalist { 0.0 } else { 4.0 }
+    })
+    let mark_s = v.style(ui.Style { color: .Some(dt.on_accent), font: myblood.font_heading(12.0) })
+    let lbl_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_body(13.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        v.on_click(move on_toggle)
+        v.row("${key}_bx", ui.Box { style: box_s, w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v =>
+            if checked {
+                v.text("${key}_mk", "v", mark_s)
+            }
+        }
+        if label.len() > 0u64 {
+            v.text("${key}_l", label, lbl_s)
+        }
+    }
+}
+
+/// Design-system-agnostic radio button.
+pub fn ds_radio<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    selected: bool,
+    dt: myblood.DesignTokens,
+    move on_select: Msg,
+) {
+    let ring_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        border: .Some(if selected { dt.accent } else { dt.border })
+        border_w: 2.0
+        corners: if dt.style == .Brutalist { .Rounded } else { .Circle }
+        radius: if dt.style == .Brutalist { 0.0 } else { 999.0 }
+    })
+    let dot_s = v.style(ui.Style {
+        bg: .Some(dt.accent)
+        corners: if dt.style == .Brutalist { .Rounded } else { .Circle }
+        radius: if dt.style == .Brutalist { 0.0 } else { 999.0 }
+    })
+    let lbl_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_body(13.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        v.on_click(move on_select)
+        v.row("${key}_rg", ui.Box { style: ring_s, w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v =>
+            if selected {
+                v.rect("${key}_dt", ui.Box { style: dot_s, w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 10.0 } })
+            }
+        }
+        if label.len() > 0u64 {
+            v.text("${key}_l", label, lbl_s)
+        }
+    }
+}
+
+/// Design-system-agnostic numeric stepper (`- value +`).
+pub fn ds_stepper<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    value_label: str,
+    dt: myblood.DesignTokens,
+    move on_dec: Msg,
+    move on_inc: Msg,
+) {
+    let wrap_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 4.0, top: 2.0, right: 4.0, bottom: 2.0 }
+    })
+    let val_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_mono(12.0) })
+    v.row(key, ui.Box { style: wrap_s, w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        myblood.ds_button(mut v, "${key}_dec", "-", false, dt, move on_dec)
+        v.text("${key}_val", value_label, val_s)
+        myblood.ds_button(mut v, "${key}_inc", "+", false, dt, move on_inc)
+    }
+}
+
+/// Design-system-agnostic 5-star rating selector.
+pub fn ds_rating<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    value: u64,
+    dt: myblood.DesignTokens,
+    on_rate: |u64| -> Msg,
+) {
+    let on_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        color: .Some(dt.accent)
+        pad: ui.Insets { left: 4.0, top: 2.0, right: 4.0, bottom: 2.0 }
+        font: myblood.font_display(16.0)
+    })
+    let off_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        color: .Some(dt.border)
+        pad: ui.Insets { left: 4.0, top: 2.0, right: 4.0, bottom: 2.0 }
+        font: myblood.font_display(16.0)
+    })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 2.0 }) { mut v =>
+        for i in 1..=5u64 {
+            v.button_styled("${key}_s_$i", if i <= value { "★" } else { "☆" }, if i <= value { on_s } else { off_s }, on_rate(i))
+        }
+    }
+}

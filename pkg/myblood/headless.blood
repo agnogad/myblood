@@ -1,0 +1,190 @@
+namespace myblood
+
+/// WAI-ARIA style roving keyboard focus index state machine (inspired by `bloodstained_headless`).
+@derive(Copy)
+pub struct Roving {
+    index: u64 = 0u64
+    count: u64 = 0u64
+    wrap: bool = true
+}
+
+pub fn Roving.new(count: u64, wrap: bool) -> myblood.Roving {
+    myblood.Roving { index: 0u64, count, wrap }
+}
+
+pub fn Roving.next(mut r: myblood.Roving) -> u64 {
+    if r.count == 0u64 { return 0u64 }
+    if r.index + 1u64 < r.count {
+        r.index += 1u64
+    } else if r.wrap {
+        r.index = 0u64
+    }
+    r.index
+}
+
+pub fn Roving.prev(mut r: myblood.Roving) -> u64 {
+    if r.count == 0u64 { return 0u64 }
+    if r.index > 0u64 {
+        r.index -= 1u64
+    } else if r.wrap {
+        r.index = r.count - 1u64
+    }
+    r.index
+}
+
+pub fn Roving.home(mut r: myblood.Roving) -> u64 {
+    r.index = 0u64
+    0u64
+}
+
+pub fn Roving.end(mut r: myblood.Roving) -> u64 {
+    r.index = if r.count > 0u64 { r.count - 1u64 } else { 0u64 }
+    r.index
+}
+
+/// Update item count and clamp active focus index into the new valid range.
+pub fn Roving.set_count(mut r: myblood.Roving, count: u64) {
+    r.count = count
+    if count == 0u64 {
+        r.index = 0u64
+    } else if r.index >= count {
+        r.index = count - 1u64
+    }
+}
+
+/// Frame-driven debouncer so search queries or disk saves fire only after input settles.
+@derive(Copy)
+pub struct Debouncer {
+    delay_sec: f32 = 0.25
+    remaining_sec: f32 = 0.0
+    pending: bool = false
+}
+
+pub fn Debouncer.new(delay_sec: f32) -> myblood.Debouncer {
+    let d: f32 = if delay_sec > 0.01 { delay_sec } else { 0.01 }
+    myblood.Debouncer { delay_sec: d, remaining_sec: 0.0, pending: false }
+}
+
+pub fn Debouncer.trigger(mut db: myblood.Debouncer) {
+    db.remaining_sec = db.delay_sec
+    db.pending = true
+}
+
+/// Cancel any pending debounced trigger without firing.
+pub fn Debouncer.cancel(mut db: myblood.Debouncer) {
+    db.remaining_sec = 0.0
+    db.pending = false
+}
+
+/// Advance timer by `dt` seconds. Returns `true` on the frame the debounced action fires.
+pub fn Debouncer.tick(mut db: myblood.Debouncer, dt: f32) -> bool {
+    if !db.pending { return false }
+    db.remaining_sec = db.remaining_sec - myblood.clamp_f32(dt, 0.0, 1.0)
+    if db.remaining_sec <= 0.0 {
+        db.pending = false
+        db.remaining_sec = 0.0
+        true
+    } else {
+        false
+    }
+}
+
+/// Bounded zoom & pan state machine for canvases, charts, image viewers, and node graphs.
+@derive(Copy)
+pub struct ZoomPanState {
+    zoom: f32 = 1.0
+    min_zoom: f32 = 0.25
+    max_zoom: f32 = 4.0
+    pan_x: f32 = 0.0
+    pan_y: f32 = 0.0
+}
+
+pub fn ZoomPanState.new() -> myblood.ZoomPanState {
+    myblood.ZoomPanState {}
+}
+
+pub fn ZoomPanState.zoom_in(mut zp: myblood.ZoomPanState, factor: f32) {
+    zp.zoom = myblood.clamp_f32(zp.zoom * factor, zp.min_zoom, zp.max_zoom)
+}
+
+pub fn ZoomPanState.zoom_out(mut zp: myblood.ZoomPanState, factor: f32) {
+    let f: f32 = if factor > 0.01 { factor } else { 1.0 }
+    zp.zoom = myblood.clamp_f32(zp.zoom / f, zp.min_zoom, zp.max_zoom)
+}
+
+pub fn ZoomPanState.pan(mut zp: myblood.ZoomPanState, dx: f32, dy: f32) {
+    zp.pan_x = zp.pan_x + dx
+    zp.pan_y = zp.pan_y + dy
+}
+
+pub fn ZoomPanState.reset(mut zp: myblood.ZoomPanState) {
+    zp.zoom = 1.0
+    zp.pan_x = 0.0
+    zp.pan_y = 0.0
+}
+
+/// Update zoom bounds safely (swaps if inverted, enforces `>= 0.05`) and clamps current zoom.
+pub fn ZoomPanState.set_bounds(mut zp: myblood.ZoomPanState, min_zoom: f32, max_zoom: f32) {
+    let raw_lo: f32 = if min_zoom <= max_zoom { min_zoom } else { max_zoom }
+    let raw_hi: f32 = if min_zoom <= max_zoom { max_zoom } else { min_zoom }
+    let lo: f32 = if raw_lo < 0.05 { 0.05 } else { raw_lo }
+    let hi: f32 = if raw_hi < lo { lo } else { raw_hi }
+    zp.min_zoom = lo
+    zp.max_zoom = hi
+    zp.zoom = myblood.clamp_f32(zp.zoom, lo, hi)
+}
+
+/// Expansion state tracker for tree views, sidebars, and collapsible folders.
+pub struct TreeState {
+    open_ids: Vec<str>
+}
+
+pub fn TreeState.new() -> myblood.TreeState {
+    myblood.TreeState { open_ids: Vec.with_capacity(8u64) }
+}
+
+pub fn TreeState.is_open(ts: myblood.TreeState, id: str) -> bool {
+    for item in ts.open_ids {
+        if item == id { return true }
+    }
+    false
+}
+
+pub fn TreeState.open(mut ts: myblood.TreeState, id: str) {
+    if !ts.is_open(id.clone()) {
+        ts.open_ids.push(id.clone())
+    }
+}
+
+pub fn TreeState.close(mut ts: myblood.TreeState, id: str) -> bool {
+    let i: u64 = 0u64
+    while i < ts.open_ids.len() {
+        if ts.open_ids[i] == id {
+            try { let _ = ts.open_ids.remove(i)? } catch { std.NotFound { .. } => () }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+pub fn TreeState.open_count(ts: myblood.TreeState) -> u64 {
+    ts.open_ids.len()
+}
+
+/// Collapse all expanded tree nodes.
+pub fn TreeState.close_all(mut ts: myblood.TreeState) {
+    ts.open_ids.clear()
+}
+
+pub fn TreeState.toggle(mut ts: myblood.TreeState, id: str) {
+    let i: u64 = 0u64
+    while i < ts.open_ids.len() {
+        if ts.open_ids[i] == id {
+            try { let _ = ts.open_ids.remove(i)? } catch { std.NotFound { .. } => () }
+            return
+        }
+        i += 1u64
+    }
+    ts.open_ids.push(id.clone())
+}

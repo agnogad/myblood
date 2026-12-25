@@ -1,0 +1,163 @@
+namespace myblood
+
+/// Design-system-agnostic compact icon / glyph button.
+pub fn ds_icon_button<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    glyph: str,
+    active: bool,
+    dt: myblood.DesignTokens,
+    move msg: Msg,
+) {
+    let sid = v.style(ui.Style {
+        bg: .Some(if active { dt.accent } else { ui.Color.clear() })
+        hover_bg: .Some(if active { dt.accent } else { dt.surface_elevated })
+        pressed_bg: .Some(ui.Color.with_alpha(dt.accent, 0.25))
+        border: .Some(if dt.style == .Brutalist { dt.border } else { ui.Color.clear() })
+        border_w: if dt.style == .Brutalist { 2.0 } else { 0.0 }
+        color: .Some(if active { dt.on_accent } else { dt.text_muted })
+        hover_color: .Some(if active { dt.on_accent } else { dt.text })
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 10.0, top: 6.0, right: 10.0, bottom: 6.0 }
+        font: myblood.font_heading(13.0)
+    })
+    v.button_styled(key, glyph, sid, move msg)
+}
+
+/// Design-system-agnostic connected 3-option segmented control.
+pub fn ds_segmented_3<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label_a: str,
+    label_b: str,
+    label_c: str,
+    selected: u64,
+    dt: myblood.DesignTokens,
+    move on_a: Msg,
+    move on_b: Msg,
+    move on_c: Msg,
+) {
+    let wrap_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 3.0, top: 3.0, right: 3.0, bottom: 3.0 }
+    })
+    let active_s = v.style(ui.Style {
+        bg: .Some(dt.accent)
+        color: .Some(dt.on_accent)
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 14.0, top: 6.0, right: 14.0, bottom: 6.0 }
+        font: myblood.font_heading(12.0)
+    })
+    let idle_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(dt.surface)
+        color: .Some(dt.text_muted)
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        pad: ui.Insets { left: 14.0, top: 6.0, right: 14.0, bottom: 6.0 }
+        font: myblood.font_body(12.0)
+    })
+    v.row(key, ui.Box { style: wrap_s, w: .Hug, h: .Hug, align: .Center, gap: 2.0 }) { mut v =>
+        v.button_styled("${key}_a", label_a, if selected == 0u64 { active_s } else { idle_s }, move on_a)
+        v.button_styled("${key}_b", label_b, if selected == 1u64 { active_s } else { idle_s }, move on_b)
+        v.button_styled("${key}_c", label_c, if selected == 2u64 { active_s } else { idle_s }, move on_c)
+    }
+}
+
+/// Design-system-agnostic slider track with active fill and vertical thumb.
+pub fn ds_slider_visual<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    ratio: f32,
+    width_pt: f32,
+    dt: myblood.DesignTokens,
+) {
+    let r: f32 = myblood.clamp_f32(ratio, 0.0, 1.0)
+    let safe_w: f32 = if width_pt < 16.0 { 16.0 } else { width_pt }
+    let track_w: f32 = safe_w - 12.0
+    let fill_w: f32 = track_w * r
+    let rest_w: f32 = myblood.clamp_f32(track_w - fill_w, 0.0, track_w)
+    let fill_s = v.style(ui.Style {
+        bg: .Some(dt.accent)
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { 0.0 }
+    })
+    let thumb_s = v.style(ui.Style {
+        bg: .Some(if dt.style == .Brutalist { dt.border } else { dt.accent })
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { 0.0 }
+    })
+    let track_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(if dt.style == .Brutalist { dt.border } else { ui.Color.clear() })
+        border_w: if dt.style == .Brutalist { 1.5 } else { 0.0 }
+        corners: if dt.pill_buttons { .Capsule } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { 0.0 }
+    })
+    v.row(key, ui.Box { w: .Fixed { pt: safe_w }, h: .Fixed { pt: 16.0 }, align: .Center, gap: 3.0 }) { mut v =>
+        if fill_w >= 4.0 {
+            v.rect("${key}_a", ui.Box { style: fill_s, w: .Fixed { pt: fill_w }, h: .Fixed { pt: 5.0 } })
+        }
+        v.rect("${key}_thumb", ui.Box { style: thumb_s, w: .Fixed { pt: 4.0 }, h: .Fixed { pt: 15.0 } })
+        if rest_w >= 4.0 {
+            v.rect("${key}_b", ui.Box { style: track_s, w: .Fixed { pt: rest_w }, h: .Fixed { pt: 4.0 } })
+        }
+    }
+}
+
+/// Design-system-agnostic interactive slider row (`-`, track, `+`, percentage).
+pub fn ds_interactive_slider<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    ratio: f32,
+    width_pt: f32,
+    dt: myblood.DesignTokens,
+    move on_dec: Msg,
+    move on_inc: Msg,
+) {
+    let pct_lbl: str = myblood.format_percent(ratio)
+    let lbl_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(12.0) })
+    let pct_s = v.style(ui.Style { color: .Some(dt.accent), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+        v.text("${key}_lbl", label, lbl_s)
+        v.row("${key}_ctrl", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+            myblood.ds_icon_button(mut v, "${key}_dn", "-", false, dt, move on_dec)
+            myblood.ds_slider_visual(mut v, "${key}_bar", ratio, width_pt, dt)
+            myblood.ds_icon_button(mut v, "${key}_up", "+", false, dt, move on_inc)
+            v.text("${key}_pct", pct_lbl, pct_s)
+        }
+    }
+}
+
+/// Design-system-agnostic 6-digit OTP verification code box row.
+pub fn ds_otp_display<Msg>(mut v: ui.View<Msg>, key: str, digits: str, dt: myblood.DesignTokens) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        radius: dt.radius_sm
+    })
+    let txt_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_display(18.0) })
+    let raw: Vec<u8> = std.bytes.of_str(digits)
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+        for i in 0..6u64 {
+            let ch = if i < raw.len() {
+                let single: Vec<u8> = Vec.with_capacity(1u64)
+                single.push(raw[i])
+                std.text.from_utf8_lossy(single)
+            } else {
+                "-"
+            }
+            v.row("${key}_d_$i", ui.Box { style: box_s, w: .Fixed { pt: 34.0 }, h: .Fixed { pt: 40.0 }, align: .Center, justify: .Center }) { mut v =>
+                v.text("${key}_t_$i", ch, txt_s)
+            }
+        }
+    }
+}

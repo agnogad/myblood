@@ -1,0 +1,140 @@
+namespace myblood
+
+/// Design-system-agnostic breadcrumb strip (`Home / Projects / MyBlood`).
+pub fn ds_breadcrumbs<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    segments: Vec<str>,
+    dt: myblood.DesignTokens,
+) {
+    let sep_s = v.style(ui.Style { color: .Some(dt.border), font: myblood.font_mono(11.0) })
+    let dim_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(12.0) })
+    let cur_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(12.0) })
+    let n: u64 = segments.len()
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+        for i in 0..n {
+            if i > 0u64 {
+                v.text("${key}_sep_$i", "/", sep_s)
+            }
+            v.text("${key}_seg_$i", segments[i].clone(), if i + 1u64 == n { cur_s } else { dim_s })
+        }
+    }
+}
+
+/// Design-system-agnostic collapsible accordion header.
+pub fn ds_accordion_header<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    expanded: bool,
+    dt: myblood.DesignTokens,
+    move on_toggle: Msg,
+) {
+    let row_s = v.style(ui.Style {
+        bg: .Some(if expanded { dt.surface_elevated } else { dt.surface })
+        hover_bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        radius: dt.radius_md
+        pad: ui.Insets { left: 14.0, top: 10.0, right: 14.0, bottom: 10.0 }
+    })
+    let t_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(13.0) })
+    let g_s = v.style(ui.Style { color: .Some(dt.accent), font: myblood.font_mono(12.0) })
+    v.row(key, ui.Box { style: row_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+        v.on_click(move on_toggle)
+        v.text("${key}_t", title, t_s)
+        v.text("${key}_g", if expanded { "v" } else { ">" }, g_s)
+    }
+}
+
+/// Design-system-agnostic selectable radio card (`title` + `subtitle` + `price`).
+pub fn ds_radio_card<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    subtitle: str,
+    meta: str,
+    selected: bool,
+    dt: myblood.DesignTokens,
+    move on_select: Msg,
+) {
+    let card_s = v.style(ui.Style {
+        bg: .Some(if selected { ui.Color.with_alpha(dt.accent, 0.16) } else { dt.surface })
+        hover_bg: .Some(dt.surface_elevated)
+        border: .Some(if selected && dt.style != .Brutalist { dt.accent } else { dt.border })
+        border_w: if selected && dt.style != .Brutalist { 2.0 } else { dt.border_w }
+        radius: dt.radius_md
+        pad: ui.Insets { left: 14.0, top: 12.0, right: 14.0, bottom: 12.0 }
+    })
+    let t_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(13.0) })
+    let s_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(11.0) })
+    let m_s = v.style(ui.Style { color: .Some(dt.accent), font: myblood.font_mono(12.0) })
+    v.col(key, ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+        v.on_click(move on_select)
+        v.row("${key}_top", ui.Box { w: .Fill, h: .Hug, justify: .SpaceBetween, align: .Center }) { mut v =>
+            v.text("${key}_t", title, t_s)
+            v.text("${key}_m", meta, m_s)
+        }
+        v.text("${key}_s", subtitle, s_s)
+    }
+}
+
+/// Design-system-agnostic loading skeleton placeholder.
+pub fn ds_skeleton<Msg>(mut v: ui.View<Msg>, key: str, w_pt: f32, h_pt: f32, dt: myblood.DesignTokens) {
+    let safe_w: f32 = if w_pt < 4.0 { 4.0 } else { w_pt }
+    let safe_h: f32 = if h_pt < 4.0 { 4.0 } else { h_pt }
+    let sk_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        radius: dt.radius_sm
+    })
+    v.rect(key, ui.Box { style: sk_s, w: .Fixed { pt: safe_w }, h: .Fixed { pt: safe_h } })
+}
+
+/// Design-system-agnostic copy-to-clipboard pill.
+pub fn ds_copy_pill<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    value: str,
+    copied: bool,
+    dt: myblood.DesignTokens,
+    move on_copy: Msg,
+) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(if copied && dt.style != .Brutalist { dt.accent } else { dt.border })
+        border_w: dt.border_w
+        radius: dt.radius_sm
+        pad: ui.Insets { left: 10.0, top: 4.0, right: 6.0, bottom: 4.0 }
+    })
+    let val_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
+        v.text("${key}_v", value, val_s)
+        myblood.ds_button(mut v, "${key}_b", if copied { "Copied" } else { "Copy" }, copied, dt, move on_copy)
+    }
+}
+
+/// Design-system-agnostic semantic status dot with label (`Online`, `Busy`, `Idle`, `Error`).
+pub fn ds_status_dot<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    tone: myblood.StatusTone,
+    dt: myblood.DesignTokens,
+) {
+    let dot_col = match tone {
+        .Online => ui.Color.from_rgb(0x4CAF50u32, 1.0)
+        .Busy => ui.Color.from_rgb(0xF59E0Bu32, 1.0)
+        .Idle => dt.text_muted
+        .Error => ui.Color.from_rgb(0xEF4444u32, 1.0)
+    }
+    let dot_s = v.style(ui.Style {
+        bg: .Some(dot_col)
+        corners: if dt.style == .Brutalist { .Rounded } else { .Circle }
+        radius: if dt.style == .Brutalist { 0.0 } else { 999.0 }
+    })
+    let lbl_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(12.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+        v.rect("${key}_dot", ui.Box { style: dot_s, w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 } })
+        v.text("${key}_lbl", label, lbl_s)
+    }
+}

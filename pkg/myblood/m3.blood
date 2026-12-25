@@ -1,0 +1,287 @@
+namespace myblood
+
+/// Material 3 tonal color scheme presets built for MyBlood desktop apps.
+@derive(Copy, Eq, Show)
+pub enum M3Preset {
+    CrimsonDark
+    VenousDark
+    PlasmaDark
+    RoseLight
+}
+
+/// Complete Material 3 color, surface-elevation, and shape token system.
+@derive(Copy)
+pub struct M3Scheme {
+    preset: myblood.M3Preset
+    is_dark: bool
+    // Core accent roles
+    primary: ui.Color
+    on_primary: ui.Color
+    primary_container: ui.Color
+    on_primary_container: ui.Color
+    secondary: ui.Color
+    on_secondary: ui.Color
+    secondary_container: ui.Color
+    on_secondary_container: ui.Color
+    tertiary: ui.Color
+    on_tertiary: ui.Color
+    tertiary_container: ui.Color
+    on_tertiary_container: ui.Color
+    // Surface tonal elevation ramp (lowest -> highest)
+    surface: ui.Color
+    surface_dim: ui.Color
+    surface_bright: ui.Color
+    surface_container_lowest: ui.Color
+    surface_container_low: ui.Color
+    surface_container: ui.Color
+    surface_container_high: ui.Color
+    surface_container_highest: ui.Color
+    // Content & outlines
+    on_surface: ui.Color
+    on_surface_variant: ui.Color
+    outline: ui.Color
+    outline_variant: ui.Color
+    error: ui.Color
+    on_error: ui.Color
+    inverse_surface: ui.Color
+    inverse_on_surface: ui.Color
+    inverse_primary: ui.Color
+    // Material 3 shape scale (points)
+    shape_xs: f32 = 4.0
+    shape_sm: f32 = 8.0
+    shape_md: f32 = 12.0
+    shape_lg: f32 = 16.0
+    shape_xl: f32 = 28.0
+    shape_full: f32 = 999.0
+}
+
+/// Arterial Crimson dark Material 3 scheme (seed #C8102E).
+pub fn M3Scheme.crimson_dark() -> myblood.M3Scheme {
+    myblood.M3Scheme {
+        preset: .CrimsonDark
+        is_dark: true
+        primary: ui.Color.from_rgb(0xFFB3B8u32, 1.0)
+        on_primary: ui.Color.from_rgb(0x680018u32, 1.0)
+        primary_container: ui.Color.from_rgb(0x920025u32, 1.0)
+        on_primary_container: ui.Color.from_rgb(0xFFDADCu32, 1.0)
+        secondary: ui.Color.from_rgb(0xE6BDBFu32, 1.0)
+        on_secondary: ui.Color.from_rgb(0x44292Bu32, 1.0)
+        secondary_container: ui.Color.from_rgb(0x5D3F41u32, 1.0)
+        on_secondary_container: ui.Color.from_rgb(0xFFDADCu32, 1.0)
+        tertiary: ui.Color.from_rgb(0xE5C18Du32, 1.0)
+        on_tertiary: ui.Color.from_rgb(0x422C05u32, 1.0)
+        tertiary_container: ui.Color.from_rgb(0x5B431Au32, 1.0)
+        on_tertiary_container: ui.Color.from_rgb(0xFFDDAFu32, 1.0)
+        surface: ui.Color.from_rgb(0x140C0Du32, 1.0)
+        surface_dim: ui.Color.from_rgb(0x110A0Bu32, 1.0)
+        surface_bright: ui.Color.from_rgb(0x3B2F30u32, 1.0)
+        surface_container_lowest: ui.Color.from_rgb(0x0E0708u32, 1.0)
+        surface_container_low: ui.Color.from_rgb(0x1D1314u32, 1.0)
+        surface_container: ui.Color.from_rgb(0x221718u32, 1.0)
+        surface_container_high: ui.Color.from_rgb(0x2D2122u32, 1.0)
+        surface_container_highest: ui.Color.from_rgb(0x382C2Du32, 1.0)
+        on_surface: ui.Color.from_rgb(0xF0DEDFu32, 1.0)
+        on_surface_variant: ui.Color.from_rgb(0xD7C1C2u32, 1.0)
+        outline: ui.Color.from_rgb(0x9F8C8Du32, 1.0)
+        outline_variant: ui.Color.from_rgb(0x524344u32, 1.0)
+        error: ui.Color.from_rgb(0xFFB4ABu32, 1.0)
+        on_error: ui.Color.from_rgb(0x690005u32, 1.0)
+        inverse_surface: ui.Color.from_rgb(0xF0DEDFu32, 1.0)
+        inverse_on_surface: ui.Color.from_rgb(0x362A2Bu32, 1.0)
+        inverse_primary: ui.Color.from_rgb(0xB31D3Au32, 1.0)
+    }
+}
+
+/// Venous Burgundy dark Material 3 scheme (seed #A31647).
+pub fn M3Scheme.venous_dark() -> myblood.M3Scheme {
+    myblood.M3Scheme {
+        preset: .VenousDark
+        is_dark: true
+        primary: ui.Color.from_rgb(0xF8B1CEu32, 1.0)
+        on_primary: ui.Color.from_rgb(0x5A0A32u32, 1.0)
+        primary_container: ui.Color.from_rgb(0x7B214Au32, 1.0)
+        on_primary_container: ui.Color.from_rgb(0xFFD8E6u32, 1.0)
+        secondary: ui.Color.from_rgb(0xDFBDCBu32, 1.0)
+        on_secondary: ui.Color.from_rgb(0x412933u32, 1.0)
+        secondary_container: ui.Color.from_rgb(0x593F4Au32, 1.0)
+        on_secondary_container: ui.Color.from_rgb(0xFDD9E7u32, 1.0)
+        tertiary: ui.Color.from_rgb(0xF0BE98u32, 1.0)
+        on_tertiary: ui.Color.from_rgb(0x482910u32, 1.0)
+        tertiary_container: ui.Color.from_rgb(0x623F24u32, 1.0)
+        on_tertiary_container: ui.Color.from_rgb(0xFFDCBEu32, 1.0)
+        surface: ui.Color.from_rgb(0x130D12u32, 1.0)
+        surface_dim: ui.Color.from_rgb(0x0F0A0Eu32, 1.0)
+        surface_bright: ui.Color.from_rgb(0x382F36u32, 1.0)
+        surface_container_lowest: ui.Color.from_rgb(0x0C070Bu32, 1.0)
+        surface_container_low: ui.Color.from_rgb(0x1B141Au32, 1.0)
+        surface_container: ui.Color.from_rgb(0x20181Fu32, 1.0)
+        surface_container_high: ui.Color.from_rgb(0x2B222Au32, 1.0)
+        surface_container_highest: ui.Color.from_rgb(0x362C34u32, 1.0)
+        on_surface: ui.Color.from_rgb(0xECE0E7u32, 1.0)
+        on_surface_variant: ui.Color.from_rgb(0xD4C2CBu32, 1.0)
+        outline: ui.Color.from_rgb(0x9D8C95u32, 1.0)
+        outline_variant: ui.Color.from_rgb(0x50434Bu32, 1.0)
+        error: ui.Color.from_rgb(0xFFB4ABu32, 1.0)
+        on_error: ui.Color.from_rgb(0x690005u32, 1.0)
+        inverse_surface: ui.Color.from_rgb(0xECE0E7u32, 1.0)
+        inverse_on_surface: ui.Color.from_rgb(0x332A30u32, 1.0)
+        inverse_primary: ui.Color.from_rgb(0x9D255Au32, 1.0)
+    }
+}
+
+/// Plasma Amber dark Material 3 scheme (seed #D9381E).
+pub fn M3Scheme.plasma_dark() -> myblood.M3Scheme {
+    myblood.M3Scheme {
+        preset: .PlasmaDark
+        is_dark: true
+        primary: ui.Color.from_rgb(0xFFB49Au32, 1.0)
+        on_primary: ui.Color.from_rgb(0x5F1600u32, 1.0)
+        primary_container: ui.Color.from_rgb(0x852509u32, 1.0)
+        on_primary_container: ui.Color.from_rgb(0xFFDBCFu32, 1.0)
+        secondary: ui.Color.from_rgb(0xE7BEAFu32, 1.0)
+        on_secondary: ui.Color.from_rgb(0x442A20u32, 1.0)
+        secondary_container: ui.Color.from_rgb(0x5D4035u32, 1.0)
+        on_secondary_container: ui.Color.from_rgb(0xFFDBCFu32, 1.0)
+        tertiary: ui.Color.from_rgb(0xD8C58Du32, 1.0)
+        on_tertiary: ui.Color.from_rgb(0x3B2F05u32, 1.0)
+        tertiary_container: ui.Color.from_rgb(0x534519u32, 1.0)
+        on_tertiary_container: ui.Color.from_rgb(0xF5E1A7u32, 1.0)
+        surface: ui.Color.from_rgb(0x150E0Bu32, 1.0)
+        surface_dim: ui.Color.from_rgb(0x110B08u32, 1.0)
+        surface_bright: ui.Color.from_rgb(0x3C302Bu32, 1.0)
+        surface_container_lowest: ui.Color.from_rgb(0x0E0806u32, 1.0)
+        surface_container_low: ui.Color.from_rgb(0x1E1511u32, 1.0)
+        surface_container: ui.Color.from_rgb(0x231915u32, 1.0)
+        surface_container_high: ui.Color.from_rgb(0x2E231Eu32, 1.0)
+        surface_container_highest: ui.Color.from_rgb(0x3A2E28u32, 1.0)
+        on_surface: ui.Color.from_rgb(0xF1DFD9u32, 1.0)
+        on_surface_variant: ui.Color.from_rgb(0xD8C2B9u32, 1.0)
+        outline: ui.Color.from_rgb(0xA08D85u32, 1.0)
+        outline_variant: ui.Color.from_rgb(0x53433Du32, 1.0)
+        error: ui.Color.from_rgb(0xFFB4ABu32, 1.0)
+        on_error: ui.Color.from_rgb(0x690005u32, 1.0)
+        inverse_surface: ui.Color.from_rgb(0xF1DFD9u32, 1.0)
+        inverse_on_surface: ui.Color.from_rgb(0x362B27u32, 1.0)
+        inverse_primary: ui.Color.from_rgb(0xB83A14u32, 1.0)
+    }
+}
+
+/// Warm Rose Material 3 light scheme (seed #B31D3A).
+pub fn M3Scheme.rose_light() -> myblood.M3Scheme {
+    myblood.M3Scheme {
+        preset: .RoseLight
+        is_dark: false
+        primary: ui.Color.from_rgb(0xB31D3Au32, 1.0)
+        on_primary: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        primary_container: ui.Color.from_rgb(0xFFDADCu32, 1.0)
+        on_primary_container: ui.Color.from_rgb(0x40000Du32, 1.0)
+        secondary: ui.Color.from_rgb(0x765658u32, 1.0)
+        on_secondary: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        secondary_container: ui.Color.from_rgb(0xFFDADCu32, 1.0)
+        on_secondary_container: ui.Color.from_rgb(0x2C1517u32, 1.0)
+        tertiary: ui.Color.from_rgb(0x76592Fu32, 1.0)
+        on_tertiary: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        tertiary_container: ui.Color.from_rgb(0xFFDDAFu32, 1.0)
+        on_tertiary_container: ui.Color.from_rgb(0x291800u32, 1.0)
+        surface: ui.Color.from_rgb(0xFFF8F7u32, 1.0)
+        surface_dim: ui.Color.from_rgb(0xE8D6D6u32, 1.0)
+        surface_bright: ui.Color.from_rgb(0xFFF8F7u32, 1.0)
+        surface_container_lowest: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        surface_container_low: ui.Color.from_rgb(0xFFF0F0u32, 1.0)
+        surface_container: ui.Color.from_rgb(0xFCEAEAu32, 1.0)
+        surface_container_high: ui.Color.from_rgb(0xF6E4E4u32, 1.0)
+        surface_container_highest: ui.Color.from_rgb(0xF0DEDEu32, 1.0)
+        on_surface: ui.Color.from_rgb(0x23191Au32, 1.0)
+        on_surface_variant: ui.Color.from_rgb(0x524344u32, 1.0)
+        outline: ui.Color.from_rgb(0x857374u32, 1.0)
+        outline_variant: ui.Color.from_rgb(0xD7C1C2u32, 1.0)
+        error: ui.Color.from_rgb(0xBA1A1Au32, 1.0)
+        on_error: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        inverse_surface: ui.Color.from_rgb(0x362A2Bu32, 1.0)
+        inverse_on_surface: ui.Color.from_rgb(0xFCEAEAu32, 1.0)
+        inverse_primary: ui.Color.from_rgb(0xFFB3B8u32, 1.0)
+    }
+}
+
+/// Resolve an `M3Scheme` from an `M3Preset`.
+pub fn M3Scheme.for_preset(preset: myblood.M3Preset) -> myblood.M3Scheme {
+    match preset {
+        .CrimsonDark => myblood.M3Scheme.crimson_dark()
+        .VenousDark => myblood.M3Scheme.venous_dark()
+        .PlasmaDark => myblood.M3Scheme.plasma_dark()
+        .RoseLight => myblood.M3Scheme.rose_light()
+    }
+}
+
+/// Bridge an existing MyBlood `PaletteMode` to its corresponding Material 3 dark scheme.
+pub fn M3Scheme.for_mode(mode: myblood.PaletteMode) -> myblood.M3Scheme {
+    match mode {
+        .Crimson => myblood.M3Scheme.crimson_dark()
+        .Venous => myblood.M3Scheme.venous_dark()
+        .Plasma => myblood.M3Scheme.plasma_dark()
+    }
+}
+
+/// Cycle to the next Material 3 preset.
+pub fn M3Preset.next(p: myblood.M3Preset) -> myblood.M3Preset {
+    match p {
+        .CrimsonDark => .VenousDark
+        .VenousDark => .PlasmaDark
+        .PlasmaDark => .RoseLight
+        .RoseLight => .CrimsonDark
+    }
+}
+
+/// Cycle to the previous Material 3 preset.
+pub fn M3Preset.prev(p: myblood.M3Preset) -> myblood.M3Preset {
+    match p {
+        .CrimsonDark => .RoseLight
+        .VenousDark => .CrimsonDark
+        .PlasmaDark => .VenousDark
+        .RoseLight => .PlasmaDark
+    }
+}
+
+/// Display name for a Material 3 preset.
+pub fn M3Preset.label(p: myblood.M3Preset) -> str {
+    match p {
+        .CrimsonDark => "Crimson Dark"
+        .VenousDark => "Venous Dark"
+        .PlasmaDark => "Plasma Dark"
+        .RoseLight => "Rose Light"
+    }
+}
+
+/// Format seconds as `M:SS` (e.g., `84` -> `"1:24"`).
+pub fn format_duration(total_sec: u64) -> str {
+    let mins: u64 = total_sec / 60u64
+    let secs: u64 = total_sec % 60u64
+    "$mins:${myblood.format_padded_u64(secs, 2u64)}"
+}
+
+/// Format seconds as `H:MM:SS` when >= 1 hour, otherwise `M:SS`.
+pub fn format_duration_hms(total_sec: u64) -> str {
+    if total_sec < 3600u64 {
+        return myblood.format_duration(total_sec)
+    }
+    let hrs: u64 = total_sec / 3600u64
+    let mins: u64 = (total_sec % 3600u64) / 60u64
+    let secs: u64 = total_sec % 60u64
+    "$hrs:${myblood.format_padded_u64(mins, 2u64)}:${myblood.format_padded_u64(secs, 2u64)}"
+}
+
+/// Format seconds as compact human duration (`"0s"`, `"45s"`, `"1m 30s"`, `"2h"`, `"1h 5m"`).
+pub fn format_duration_human(total_sec: u64) -> str {
+    if total_sec < 60u64 {
+        return "${total_sec}s"
+    }
+    if total_sec < 3600u64 {
+        let m: u64 = total_sec / 60u64
+        let s: u64 = total_sec % 60u64
+        if s == 0u64 { "${m}m" } else { "${m}m ${s}s" }
+    } else {
+        let h: u64 = total_sec / 3600u64
+        let m: u64 = (total_sec % 3600u64) / 60u64
+        if m == 0u64 { "${h}h" } else { "${h}h ${m}m" }
+    }
+}

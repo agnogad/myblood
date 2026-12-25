@@ -1,0 +1,102 @@
+namespace myblood
+
+/// Generic multi-selection set for desktop lists, file browsers, tables, and node graphs.
+pub struct SelectionSet<T> {
+    items: Vec<T>
+}
+
+pub fn SelectionSet.new<T>() -> myblood.SelectionSet<T> {
+    myblood.SelectionSet { items: Vec.with_capacity(8u64) }
+}
+
+pub fn SelectionSet.len<T>(sel: myblood.SelectionSet<T>) -> u64 {
+    sel.items.len()
+}
+
+pub fn SelectionSet.is_empty<T>(sel: myblood.SelectionSet<T>) -> bool {
+    sel.items.len() == 0u64
+}
+
+pub fn SelectionSet.contains<T: std.Eq>(sel: myblood.SelectionSet<T>, item: T) -> bool {
+    for x in sel.items {
+        if x == item { return true }
+    }
+    false
+}
+
+/// Add `item` to the selection if not already present. Returns `true` when newly added.
+pub fn SelectionSet.select<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, item: T) -> bool {
+    if sel.contains(item.clone()) { return false }
+    sel.items.push(item.clone())
+    true
+}
+
+/// Remove `item` from the selection. Returns `true` when found and removed.
+pub fn SelectionSet.deselect<T: std.Eq>(mut sel: myblood.SelectionSet<T>, item: T) -> bool {
+    let i: u64 = 0u64
+    while i < sel.items.len() {
+        if sel.items[i] == item {
+            try { let _ = sel.items.remove(i)? } catch { std.NotFound { .. } => () }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Toggle `item`'s selection state. Returns `true` when `item` is selected afterward.
+pub fn SelectionSet.toggle<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, item: T) -> bool {
+    if sel.deselect(item.clone()) {
+        false
+    } else {
+        sel.items.push(item.clone())
+        true
+    }
+}
+
+/// Replace the entire selection with a single item (standard click behavior).
+pub fn SelectionSet.select_only<T: std.Clone>(mut sel: myblood.SelectionSet<T>, item: T) {
+    sel.items.clear()
+    sel.items.push(item.clone())
+}
+
+/// Replace selection with deduplicated entries from `items`.
+pub fn SelectionSet.select_all<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, items: Vec<T>) {
+    sel.items.clear()
+    for it in items {
+        if !sel.contains(it.clone()) {
+            sel.items.push(it.clone())
+        }
+    }
+}
+
+/// Toggle all unique items: clears when every item is already selected, otherwise selects all.
+pub fn SelectionSet.toggle_all<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, items: Vec<T>) -> bool {
+    let all_present: bool = items.len() > 0u64
+    for it in items {
+        if !sel.contains(it.clone()) {
+            all_present = false
+            break
+        }
+    }
+    if all_present {
+        sel.items.clear()
+        false
+    } else {
+        sel.select_all(items)
+        sel.items.len() > 0u64
+    }
+}
+
+pub fn SelectionSet.clear<T>(mut sel: myblood.SelectionSet<T>) {
+    sel.items.clear()
+}
+
+/// Return a cloned snapshot of selected items in insertion order.
+pub fn SelectionSet.snapshot<T: std.Clone>(sel: myblood.SelectionSet<T>) -> Vec<T> {
+    let out: Vec<T> = Vec.with_capacity(sel.items.len())
+    for x in sel.items {
+        out.push(x.clone())
+    }
+    out
+}

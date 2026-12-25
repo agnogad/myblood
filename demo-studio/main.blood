@@ -1,0 +1,361 @@
+namespace demo_studio
+
+@derive(Copy, Eq)
+pub enum Page {
+    Dashboard
+    Workspace
+    Activity
+}
+
+@derive(Eq)
+pub enum Msg {
+    Tick
+    SetPage { page: demo_studio.Page }
+    SetStyle { ds: myblood.DesignStyle }
+    CycleStyle
+    ToggleDark
+    TogglePalette
+    SetQuery { q: str }
+    SetPaletteQuery { q: str }
+    SetTab { idx: u64 }
+    ToggleSync
+    ProgressUp
+    ProgressDown
+    OpenDialog
+    CloseDialog
+    DismissToast
+    Quit
+}
+
+pub struct StudioState {
+    ds: myblood.DesignStyle = .Glass
+    dark_mode: bool = true
+    page: demo_studio.Page = .Dashboard
+    tab: u64 = 0u64
+    query: str = ""
+    palette_query: str = ""
+    palette_open: bool = false
+    dialog_open: bool = false
+    sync_on: bool = true
+    progress: f32 = 0.68
+    t_sec: f32 = 0.0
+    toasts: myblood.ToastQueue
+    spark: myblood.SeriesBuffer
+    pm: myblood.PerfMonitor
+    started: bool = false
+}
+
+fn StudioState.new() -> demo_studio.StudioState {
+    let spark = myblood.SeriesBuffer.new(24u64)
+    for i in 0..20u64 {
+        spark.push(0.28 + 0.45 * myblood.pulse_wave(i.to_f32() * 0.25, 0.7))
+    }
+    let pm = myblood.PerfMonitor.new(24u64)
+    pm.record_ms(60.0)
+    demo_studio.StudioState {
+        toasts: myblood.ToastQueue.new()
+        spark
+        pm
+    }
+}
+
+fn build_commands() -> myblood.CommandRegistry {
+    let reg = myblood.CommandRegistry.new()
+    reg.register("style.next", "Cycle Design Style", "Theme", "Ctrl+T")
+    reg.register("theme.mode", "Toggle Dark / Light", "Theme", "Ctrl+L")
+    reg.register("page.dash", "Open Dashboard", "Nav", "Ctrl+1")
+    reg.register("page.work", "Open Workspace", "Nav", "Ctrl+2")
+    reg.register("page.act", "Open Activity Feed", "Nav", "Ctrl+3")
+    reg.register("dlg.open", "Open Confirm Dialog", "Overlay", "Ctrl+D")
+    reg
+}
+
+fn match_row(haystack: str, query: str, status_tag: str, tab: u64) -> bool {
+    let tab_ok: bool = match tab {
+        0u64 => true
+        1u64 => status_tag == "v2.2" || status_tag == "WGSL"
+        _ => status_tag == "Ready"
+    }
+    if !tab_ok { return false }
+    if query.len() == 0u64 { return true }
+    myblood.ascii_lower(haystack).contains(myblood.ascii_lower(query))
+}
+
+fn draw(s: demo_studio.StudioState, mut v: ui.View<demo_studio.Msg>) {
+    let dt = myblood.DesignTokens.for_style_mode(s.ds, s.dark_mode)
+    let root_s = v.style(myblood.ds_root_style(dt))
+    let side_s = v.style(myblood.ds_sidebar_style(dt))
+    let tb_s = v.style(myblood.ds_toolbar_style(dt))
+    let card_s = v.style(myblood.ds_card_style(dt))
+    let canvas_box_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        radius: dt.radius_md
+        clip_children: true
+    })
+    let h1_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_display(24.0) })
+    let body_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(12.0) })
+    let t_sec: f32 = s.t_sec
+    let spark_snap = s.spark.snapshot()
+
+    let no_mod = ui.Mods {}
+    v.key(.Char { ch: 107u32 }, ui.Mods { ctrl: true }, .TogglePalette)
+    v.key(.Char { ch: 116u32 }, ui.Mods { ctrl: true }, .CycleStyle)
+    v.key(.Char { ch: 108u32 }, ui.Mods { ctrl: true }, .ToggleDark)
+    v.key(.Char { ch: 100u32 }, ui.Mods { ctrl: true }, .OpenDialog)
+    v.key(.Char { ch: 49u32 }, ui.Mods { ctrl: true }, .SetPage { page: .Dashboard })
+    v.key(.Char { ch: 50u32 }, ui.Mods { ctrl: true }, .SetPage { page: .Workspace })
+    v.key(.Char { ch: 51u32 }, ui.Mods { ctrl: true }, .SetPage { page: .Activity })
+    v.key(.Escape, no_mod, .CloseDialog)
+
+    v.col("root", ui.Box { style: root_s, w: .Fill, h: .Fill, gap: 12.0, pad: ui.Insets { left: 14.0, top: 14.0, right: 14.0, bottom: 14.0 } }) { mut v =>
+        // Full cross-style titlebar
+        myblood.ds_titlebar(mut v, "tb_win", "v${myblood.VERSION}", "MyBlood Studio — ${s.ds.label()}", dt, .CycleStyle, .Quit)
+
+        v.row("shell", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+            // Full cross-style sidebar
+            v.col("sidebar", ui.Box { style: side_s, w: .Fixed { pt: 190.0 }, h: .Fill, gap: 6.0, justify: .SpaceBetween }) { mut v =>
+                v.col("sb_top", ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                    v.row("sb_brand", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                        myblood.ds_avatar(mut v, "sb_av", "MB", 30.0, dt)
+                        myblood.ds_badge(mut v, "sb_bd", "STUDIO", dt)
+                    }
+                    myblood.ds_divider(mut v, "sb_div", dt)
+                    myblood.ds_nav_item(mut v, "nv_dash", "Dashboard", s.page == .Dashboard, dt, .SetPage { page: .Dashboard })
+                    myblood.ds_nav_item(mut v, "nv_work", "Workspace", s.page == .Workspace, dt, .SetPage { page: .Workspace })
+                    myblood.ds_nav_item(mut v, "nv_act", "Activity", s.page == .Activity, dt, .SetPage { page: .Activity })
+                }
+                v.col("sb_bot", ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                    myblood.ds_divider(mut v, "sb_d2", dt)
+                    myblood.ds_switch(mut v, "sb_sw", "Live FX", s.sync_on, dt, .ToggleSync)
+                    myblood.ds_button(mut v, "sb_cmd", "Commands (Ctrl+K)", false, dt, .TogglePalette)
+                }
+            }
+
+            // Main workspace
+            v.col("main", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+                // Style switcher toolbar
+                v.row("toolbar", ui.Box { style: tb_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 8.0 }) { mut v =>
+                    v.row("st_chips", ui.Box { w: .Hug, h: .Hug, gap: 5.0 }) { mut v =>
+                        myblood.ds_chip(mut v, "c_m3", "Material 3", s.ds == .Material3, dt, .SetStyle { ds: .Material3 })
+                        myblood.ds_chip(mut v, "c_gl", "Glass", s.ds == .Glass, dt, .SetStyle { ds: .Glass })
+                        myblood.ds_chip(mut v, "c_fl", "Fluent", s.ds == .Fluent, dt, .SetStyle { ds: .Fluent })
+                        myblood.ds_chip(mut v, "c_mn", "Mono", s.ds == .Monochrome, dt, .SetStyle { ds: .Monochrome })
+                        myblood.ds_chip(mut v, "c_br", "Brutalist", s.ds == .Brutalist, dt, .SetStyle { ds: .Brutalist })
+                    }
+                    v.row("tb_r_acts", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
+                        myblood.ds_button(mut v, "btn_mode", if s.dark_mode { "Light" } else { "Dark" }, false, dt, .ToggleDark)
+                        myblood.ds_button(mut v, "btn_dlg", "Dialog", true, dt, .OpenDialog)
+                    }
+                }
+
+                v.scroll("content", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+                    match s.page {
+                        .Dashboard => {
+                            v.col("hero", ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                v.text("h_t", "One Codebase. Five Design Languages.", h1_s)
+                                v.text("h_s", "Every surface, button, border, chart, and overlay adapts instantly using MyBlood v${myblood.VERSION} DesignTokens.", body_s)
+                                v.col("hero_fx", ui.Box { style: canvas_box_s, w: .Fill, h: .Fixed { pt: 128.0 } }) { mut v =>
+                                    v.canvas("fx_cv", ui.Size { w: 720.0, h: 128.0 }) { mut c, _time =>
+                                        myblood.draw_ds_dot_grid(mut c, 720.0, 128.0, 32.0, dt)
+                                        myblood.draw_ds_aurora(mut c, 720.0, 128.0, t_sec, dt)
+                                        myblood.draw_ds_sparkline(mut c, 720.0, 128.0, spark_snap, dt)
+                                    }
+                                }
+                            }
+                            v.row("kpis", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                myblood.ds_stat(mut v, "k1", "STYLES", "5", dt)
+                                myblood.ds_stat(mut v, "k2", "M3 SCHEMES", "7", dt)
+                                myblood.ds_stat(mut v, "k3", "TESTS", "240", dt)
+                                myblood.ds_stat(mut v, "k4", "VERSION", myblood.VERSION, dt)
+                            }
+                            v.col("bars_card", ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                                myblood.ds_section_header(mut v, "bc_hdr", "Throughput & Progress", "Target ${myblood.format_percent(s.progress)} · adapts per style", dt)
+                                let bars: Vec<f32> = Vec.with_capacity(8u64)
+                                bars.push(0.42)
+                                bars.push(0.68)
+                                bars.push(0.55)
+                                bars.push(0.90)
+                                bars.push(0.76)
+                                bars.push(0.84)
+                                bars.push(0.61)
+                                bars.push(0.95)
+                                v.canvas("bar_cv", ui.Size { w: 460.0, h: 112.0 }) { mut c, _time =>
+                                    myblood.draw_ds_bar_chart(mut c, 460.0, 112.0, bars, dt)
+                                }
+                                v.row("pg_row", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 14.0 }) { mut v =>
+                                    let pg_val: f32 = s.progress
+                                    v.canvas("pg_ring", ui.Size { w: 48.0, h: 48.0 }) { mut c, _time =>
+                                        myblood.draw_ds_progress_ring(mut c, 48.0, pg_val, dt)
+                                    }
+                                    myblood.ds_interactive_slider(mut v, "ds_sl", "Target Progress", s.progress, 240.0, dt, .ProgressDown, .ProgressUp)
+                                }
+                            }
+                        }
+                        .Workspace => {
+                            v.col("ws_card", ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                myblood.ds_section_header(mut v, "ws_hdr", "Cross-Style Data Workspace", "Tabs · Table · Search", dt)
+                                v.row("ws_top", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+                                    myblood.ds_tabs_3(mut v, "ws_tabs", "All", "Active", "Shipped", s.tab, dt, .SetTab { idx: 0u64 }, .SetTab { idx: 1u64 }, .SetTab { idx: 2u64 })
+                                    myblood.ds_search_bar(mut v, "ws_srch", "Filter modules...", s.query.clone(), 220.0, dt) { move q => .SetQuery { q } }
+                                }
+                                myblood.ds_table_header(mut v, "ws_th", "MODULE", "CATEGORY", "STATUS", dt)
+                                let q_str = s.query.clone()
+                                let shown_rows: u64 = 0u64
+                                if match_row("design_system.blood tokens", q_str.clone(), "v2.2", s.tab) {
+                                    myblood.ds_table_row(mut v, "ws_r1", "design_system.blood", "Tokens", "v2.2", true, dt)
+                                    shown_rows += 1u64
+                                }
+                                if match_row("ds_kit.blood controls", q_str.clone(), "Ready", s.tab) {
+                                    myblood.ds_table_row(mut v, "ws_r2", "ds_kit.blood", "Controls", "Ready", false, dt)
+                                    shown_rows += 1u64
+                                }
+                                if match_row("ds_overlays.blood overlays", q_str.clone(), "Ready", s.tab) {
+                                    myblood.ds_table_row(mut v, "ws_r3", "ds_overlays.blood", "Overlays", "Ready", false, dt)
+                                    shown_rows += 1u64
+                                }
+                                if match_row("canvas_fx.blood visuals", q_str.clone(), "Ready", s.tab) {
+                                    myblood.ds_table_row(mut v, "ws_r4", "canvas_fx.blood", "Visuals", "Ready", false, dt)
+                                    shown_rows += 1u64
+                                }
+                                if match_row("web.blood webgpu", q_str.clone(), "WGSL", s.tab) {
+                                    myblood.ds_table_row(mut v, "ws_r5", "web.blood", "WebGPU", "WGSL", false, dt)
+                                    shown_rows += 1u64
+                                }
+                                if match_row("ds_docs.blood docs forms meter pagination", q_str.clone(), "v2.2", s.tab) {
+                                    myblood.ds_table_row(mut v, "ws_r6", "ds_docs.blood", "Docs/Forms", "v2.2", false, dt)
+                                    shown_rows += 1u64
+                                }
+                                if match_row("ds_workflow.blood kanban timeline callout", q_str.clone(), "v2.2", s.tab) {
+                                    myblood.ds_table_row(mut v, "ws_r7", "ds_workflow.blood", "Workflow", "v2.2", false, dt)
+                                    shown_rows += 1u64
+                                }
+                                if match_row("ds_controls.blood slider segmented otp icon", q_str.clone(), "v2.2", s.tab) {
+                                    myblood.ds_table_row(mut v, "ws_r8", "ds_controls.blood", "Controls", "v2.2", false, dt)
+                                    shown_rows += 1u64
+                                }
+                                if match_row("table.blood hotkeys text_utils layout_math list_ops", q_str.clone(), "v2.2", s.tab) {
+                                    myblood.ds_table_row(mut v, "ws_r9", "table.blood + desktop utils", "Desktop", "v2.2", false, dt)
+                                    shown_rows += 1u64
+                                }
+                                if match_row("workspace_state.blood tabbar modalstack stepflow", q_str.clone(), "v2.2", s.tab) {
+                                    myblood.ds_table_row(mut v, "ws_r10", "workspace_state.blood", "State", "v2.2", false, dt)
+                                    shown_rows += 1u64
+                                }
+                                if shown_rows == 0u64 {
+                                    myblood.ds_empty_state(mut v, "ws_no_match", "No modules match filter", "Clear the search query or switch tab to see all modules.", "Open Palette", dt, .TogglePalette)
+                                }
+                            }
+                            myblood.ds_empty_state(mut v, "ws_em", "Create a new custom component", "Use ComponentSpec or DesignTokens to ship in any aesthetic.", "Open Palette", dt, .TogglePalette)
+                        }
+                        .Activity => {
+                            v.col("act_card", ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                                myblood.ds_section_header(mut v, "ac_hdr", "Release Timeline", "MyBlood v${myblood.VERSION}", dt)
+                                myblood.ds_timeline_item(mut v, "tl1", "MyBlood v${myblood.VERSION} Verified", "Now", "Cross-style ds_docs + ds_workflow + ds_controls + workspace_state + fuzzy, 240/240 VM tests passing.", true, dt)
+                                myblood.ds_timeline_item(mut v, "tl2", "WebGPU Target Verified", "v0.6", "Browser WGSL aurora shader + UTF-8-safe HTML escaping.", false, dt)
+                                myblood.ds_timeline_item(mut v, "tl3", "WCAG AA Contrast Verified", "v0.9", "All 7 M3 schemes + 10 DesignTokens + 3 classic themes pass >= 4.5:1.", false, dt)
+                                myblood.ds_divider(mut v, "ac_div", dt)
+                                myblood.ds_callout(mut v, "ac_co", "Keyboard Shortcuts", "Press Ctrl+T to cycle styles, Ctrl+K for Command Palette, Esc to close dialogs.", .Info, dt)
+                                myblood.ds_meter(mut v, "ac_mt", "Build Readiness", s.progress, 320.0, dt)
+                                v.row("ac_kbd_row", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 14.0 }) { mut v =>
+                                    myblood.ds_status_dot(mut v, "ac_sd", "VM Tests 240/240", .Online, dt)
+                                    myblood.ds_badge(mut v, "ac_wg", "WCAG ${myblood.wcag_grade(dt.text, dt.bg)}", dt)
+                                    myblood.ds_perf_overlay(mut v, "ac_pf", s.pm.clone(), dt)
+                                    myblood.ds_kbd_hint(mut v, "ac_k1", "Ctrl+K", "Palette", dt)
+                                    myblood.ds_kbd_hint(mut v, "ac_k2", "Ctrl+T", "Style", dt)
+                                    myblood.ds_kbd_hint(mut v, "ac_k3", "Esc", "Close", dt)
+                                }
+                            }
+                        }
+                    }
+
+                    if s.palette_open {
+                        v.row("pal_host", ui.Box { w: .Fill, h: .Hug, justify: .Center }) { mut v =>
+                            myblood.ds_command_palette(mut v, "pal", s.palette_query.clone(), build_commands(), dt, { move q => .SetPaletteQuery { q } }, .TogglePalette)
+                        }
+                    }
+                    if s.dialog_open {
+                        v.row("dlg_host", ui.Box { w: .Fill, h: .Hug, justify: .Center }) { mut v =>
+                            myblood.ds_dialog(mut v, "st_dlg", "Switch Design System?", "This dialog adapts automatically to ${s.ds.label()} tokens.", "Cancel", "Next Style", dt, .CloseDialog, .CycleStyle)
+                        }
+                    }
+                }
+
+                if !s.toasts.is_empty() {
+                    v.row("t_host", ui.Box { w: .Fill, h: .Hug, justify: .End }) { mut v =>
+                        myblood.ds_toast_banner(mut v, "st_toast", s.toasts.clone(), dt, .DismissToast)
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn on(mut s: demo_studio.StudioState, move msg: demo_studio.Msg, mut cmds: ui.Cmds<demo_studio.Msg>) {
+    match move msg {
+        .Tick => {
+            let dt: f32 = 0.06
+            s.toasts.tick(dt)
+            s.pm.record_ms(60.0)
+            if s.sync_on {
+                s.t_sec = s.t_sec + dt
+                s.spark.push(myblood.clamp_f32(0.2 + 0.55 * myblood.pulse_wave(s.t_sec, 0.55) + 0.18 * myblood.pulse_wave(s.t_sec, 1.3), 0.08, 0.95))
+            }
+            cmds.after(std.time.millis(60i64), .Tick)
+        }
+        .SetPage { page } => { s.page = page }
+        .SetStyle { ds } => {
+            s.ds = ds
+            s.toasts.info("Switched to ${ds.label()}")
+        }
+        .CycleStyle => {
+            s.ds = s.ds.next()
+            s.dialog_open = false
+            s.toasts.info("Switched to ${s.ds.label()}")
+        }
+        .ToggleDark => {
+            s.dark_mode = !s.dark_mode
+            s.toasts.info(if s.dark_mode { "Dark appearance" } else { "Light appearance" })
+        }
+        .TogglePalette => {
+            s.palette_open = !s.palette_open
+            if !s.palette_open { s.palette_query = "" }
+        }
+        .SetQuery { q } => { s.query = q }
+        .SetPaletteQuery { q } => { s.palette_query = q }
+        .SetTab { idx } => { s.tab = idx }
+        .ToggleSync => { s.sync_on = !s.sync_on }
+        .ProgressUp => { s.progress = myblood.clamp_f32(s.progress + 0.1, 0.0, 1.0) }
+        .ProgressDown => { s.progress = myblood.clamp_f32(s.progress - 0.1, 0.0, 1.0) }
+        .OpenDialog => { s.dialog_open = true }
+        .CloseDialog => {
+            s.dialog_open = false
+            s.palette_open = false
+            s.palette_query = ""
+        }
+        .DismissToast => {
+            match s.toasts.latest() {
+                .Some(t) => s.toasts.dismiss(t.id)
+                .None => ()
+            }
+        }
+        .Quit => { cmds.quit() }
+    }
+    if !s.started {
+        s.started = true
+        cmds.after(std.time.millis(60i64), .Tick)
+    }
+}
+
+pub fn main() -> u8 {
+    let app = myblood.AppBuilder.new("MyBlood Studio v${myblood.VERSION}")
+        .size(1180.0, 760.0)
+        .min_size(900.0, 600.0)
+        .single_instance(true)
+        .remember_bounds(true)
+        .with_tray("MyBlood Studio")
+    provide { ui.WindowHost } {
+        app.run(StudioState.new(), draw, on)
+    }
+}

@@ -1,0 +1,72 @@
+namespace myblood
+
+/// Format a byte count into human-readable units (`B`, `KB`, `MB`, `GB`).
+pub fn format_bytes(bytes: u64) -> str {
+    let kb: u64 = 1024u64
+    let mb: u64 = 1024u64 * 1024u64
+    let gb: u64 = 1024u64 * 1024u64 * 1024u64
+    if bytes >= gb {
+        let whole: u64 = bytes / gb
+        let tenths: u64 = ((bytes % gb) * 10u64) / gb
+        if tenths == 0u64 { "${whole} GB" } else { "${whole}.${tenths} GB" }
+    } else if bytes >= mb {
+        let whole: u64 = bytes / mb
+        let tenths: u64 = ((bytes % mb) * 10u64) / mb
+        if tenths == 0u64 { "${whole} MB" } else { "${whole}.${tenths} MB" }
+    } else if bytes >= kb {
+        let whole: u64 = bytes / kb
+        let tenths: u64 = ((bytes % kb) * 10u64) / kb
+        if tenths == 0u64 { "${whole} KB" } else { "${whole}.${tenths} KB" }
+    } else {
+        "$bytes B"
+    }
+}
+
+/// Format a normalized ratio in `[0.0, 1.0]` as an integer percentage (`"68%"`).
+pub fn format_percent(ratio: f32) -> str {
+    let pct: u64 = (myblood.clamp_f32(ratio, 0.0, 1.0) * 100.0).to_u64()
+    "$pct%"
+}
+
+/// Format a frame time or latency in milliseconds (`"16ms"`, clamped `>= 0`).
+pub fn format_ms(ms: f32) -> str {
+    let v: u64 = (if ms < 0.0 { 0.0 } else { ms }).to_u64()
+    "${v}ms"
+}
+
+/// Format a frame time in milliseconds as FPS (`"60 FPS"`, returns `"0 FPS"` for `<= 0.1ms`).
+pub fn format_fps(frame_ms: f32) -> str {
+    if frame_ms <= 0.1 { return "0 FPS" }
+    let fps: u64 = (1000.0 / frame_ms).to_u64()
+    "$fps FPS"
+}
+
+/// Format a signed integer delta with an explicit `+` sign for positive values (`"+12"`, `"-3"`, `"0"`).
+pub fn format_signed_delta(delta: i64) -> str {
+    if delta > 0i64 {
+        "+$delta"
+    } else {
+        "$delta"
+    }
+}
+
+/// Format a completed-vs-total pair (`"3 / 5"`).
+pub fn format_ratio_pair(done: u64, total: u64) -> str {
+    "$done / $total"
+}
+
+/// Left-pad an unsigned integer with `'0'` up to `width` characters (`7, 3` -> `"007"`).
+pub fn format_padded_u64(n: u64, width: u64) -> str {
+    let s: str = "$n"
+    let len: u64 = s.len()
+    if len >= width { return s }
+    let pad: u64 = width - len
+    let out: Vec<u8> = Vec.with_capacity(width)
+    for _ in 0..pad {
+        out.push(48u8)
+    }
+    for b in std.bytes.of_str(s) {
+        out.push(b)
+    }
+    std.text.from_utf8_lossy(out)
+}

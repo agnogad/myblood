@@ -1,0 +1,45 @@
+namespace myblood
+
+/// Cross-target clipboard buffer for copy/paste workflows (zero OS FFI required).
+pub struct ClipboardState {
+    text: str = ""
+    copy_count: u64 = 0u64
+}
+
+pub fn ClipboardState.new() -> myblood.ClipboardState {
+    myblood.ClipboardState {}
+}
+
+pub fn ClipboardState.set_text(mut cb: myblood.ClipboardState, value: str) {
+    cb.text = value.clone()
+    cb.copy_count += 1u64
+}
+
+pub fn ClipboardState.paste(cb: myblood.ClipboardState) -> str {
+    cb.text.clone()
+}
+
+pub fn ClipboardState.has_text(cb: myblood.ClipboardState) -> bool {
+    cb.text.len() > 0u64
+}
+
+pub fn ClipboardState.is_empty(cb: myblood.ClipboardState) -> bool {
+    cb.text.len() == 0u64
+}
+
+/// Return current clipboard text and clear the buffer (cut semantics).
+pub fn ClipboardState.take(mut cb: myblood.ClipboardState) -> str {
+    let out = cb.text.clone()
+    cb.text = ""
+    out
+}
+
+pub fn ClipboardState.clear(mut cb: myblood.ClipboardState) {
+    cb.text = ""
+}
+
+/// Clear clipboard text and reset `copy_count` to zero.
+pub fn ClipboardState.reset(mut cb: myblood.ClipboardState) {
+    cb.text = ""
+    cb.copy_count = 0u64
+}

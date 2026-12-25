@@ -1,0 +1,69 @@
+namespace myblood
+
+/// Render a design-system-agnostic notification feed item.
+pub fn ds_notification_item<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    time_label: str,
+    detail: str,
+    dt: myblood.DesignTokens,
+) {
+    let row_s = v.style(ui.Style {
+        bg: .Some(dt.surface_elevated)
+        border: .Some(dt.border)
+        border_w: dt.border_w
+        radius: dt.radius_md
+        pad: ui.Insets { left: 12.0, top: 9.0, right: 12.0, bottom: 9.0 }
+    })
+    let dot_s = v.style(ui.Style {
+        bg: .Some(dt.accent)
+        corners: if dt.pill_buttons { .Circle } else { .Rounded }
+        radius: if dt.pill_buttons { 999.0 } else { 0.0 }
+    })
+    let t_s = v.style(ui.Style { color: .Some(dt.text), font: myblood.font_heading(13.0) })
+    let tm_s = v.style(ui.Style { color: .Some(dt.accent), font: myblood.font_mono(10.0) })
+    let d_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(12.0) })
+    v.row(key, ui.Box { style: row_s, w: .Fill, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
+        v.rect("${key}_dot", ui.Box { style: dot_s, w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 } })
+        v.col("${key}_c", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+            v.row("${key}_top", ui.Box { w: .Fill, h: .Hug, justify: .SpaceBetween, align: .Center }) { mut v =>
+                v.text("${key}_t", title, t_s)
+                v.text("${key}_tm", time_label, tm_s)
+            }
+            v.text("${key}_d", detail, d_s)
+        }
+    }
+}
+
+/// Render a searchable Command Palette overlay card powered by `CommandRegistry`.
+pub fn ds_command_palette<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    query: str,
+    reg: myblood.CommandRegistry,
+    dt: myblood.DesignTokens,
+    on_query: |move str| -> Msg,
+    move on_close: Msg,
+) {
+    let card_s = v.style(myblood.ds_card_style(dt))
+    let matches = reg.search_ranked(query.clone())
+    v.col(key, ui.Box { style: card_s, w: .Fixed { pt: 460.0 }, h: .Hug, gap: 10.0 }) { mut v =>
+        v.row("${key}_top", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 8.0 }) { mut v =>
+            myblood.ds_search_bar(mut v, "${key}_in", "Type a command...", query, 360.0, dt, on_query)
+            myblood.ds_button(mut v, "${key}_cl", "Esc", false, dt, move on_close)
+        }
+        myblood.ds_divider(mut v, "${key}_div", dt)
+        myblood.ds_table_header(mut v, "${key}_th", "COMMAND", "CATEGORY", "KEY", dt)
+        let n: u64 = if matches.len() > 5u64 { 5u64 } else { matches.len() }
+        if n == 0u64 {
+            let empty_s = v.style(ui.Style { color: .Some(dt.text_muted), font: myblood.font_body(12.0) })
+            v.text("${key}_empty", "No matching commands", empty_s)
+        } else {
+            for i in 0..n {
+                let it = matches[i].clone()
+                myblood.ds_table_row(mut v, "${key}_r_$i", it.title, it.category, it.shortcut, i == 0u64, dt)
+            }
+        }
+    }
+}

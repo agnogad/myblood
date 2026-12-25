@@ -1,0 +1,90 @@
+namespace myblood
+
+/// Simple, reusable navigation stack modeled after desktop SPA routers.
+/// Keeps a bounded back/forward history so apps get multi-page navigation in one line.
+pub struct Router<R> {
+    history: Vec<R>
+    cursor: u64 = 0u64
+    max_history: u64 = 32u64
+}
+
+pub fn Router.new<R: std.Clone>(move initial: R) -> myblood.Router<R> {
+    let history: Vec<R> = Vec.with_capacity(8u64)
+    history.push(move initial)
+    myblood.Router { history, cursor: 0u64, max_history: 32u64 }
+}
+
+/// Current active route.
+pub fn Router.current<R: std.Clone>(r: myblood.Router<R>) -> R {
+    r.history[r.cursor].clone()
+}
+
+/// Total entries currently stored in history.
+pub fn Router.len<R>(r: myblood.Router<R>) -> u64 {
+    r.history.len()
+}
+
+/// Whether navigating backward is possible.
+pub fn Router.can_back<R>(r: myblood.Router<R>) -> bool {
+    r.cursor > 0u64
+}
+
+/// Whether navigating forward is possible.
+pub fn Router.can_forward<R>(r: myblood.Router<R>) -> bool {
+    r.cursor + 1u64 < r.history.len()
+}
+
+/// Push a new route, clearing any forward history beyond `cursor`.
+pub fn Router.push<R: std.Clone>(mut r: myblood.Router<R>, move route: R) {
+    if r.max_history == 0u64 { return }
+    let keep: u64 = r.cursor + 1u64
+    while r.history.len() > keep {
+        try { let _ = r.history.pop()? } catch { std.NotFound { .. } => break }
+    }
+    r.history.push(move route)
+    while r.history.len() > r.max_history {
+        try { let _ = r.history.remove(0u64)? } catch { std.NotFound { .. } => break }
+    }
+    r.cursor = r.history.len() - 1u64
+}
+
+/// Replace the current route in-place without adding a history step.
+pub fn Router.replace<R>(mut r: myblood.Router<R>, move route: R) {
+    r.history[r.cursor] = move route
+}
+
+/// Reset navigation history to a single root route.
+pub fn Router.reset<R>(mut r: myblood.Router<R>, move route: R) {
+    r.history.clear()
+    r.history.push(move route)
+    r.cursor = 0u64
+}
+
+/// Configure the maximum retained navigation history length (minimum 1).
+pub fn Router.with_max_history<R>(move r: myblood.Router<R>, max_history: u64) -> myblood.Router<R> {
+    let cap: u64 = if max_history < 1u64 { 1u64 } else { max_history }
+    let history = r.history
+    let cursor: u64 = r.cursor
+    while history.len() > cap {
+        try { let _ = history.remove(0u64)? } catch { std.NotFound { .. } => break }
+        if cursor > 0u64 { cursor -= 1u64 }
+    }
+    if cursor >= history.len() && history.len() > 0u64 {
+        cursor = history.len() - 1u64
+    }
+    myblood.Router { history, cursor, max_history: cap }
+}
+
+/// Step backward one route if possible. Returns `true` when the route changed.
+pub fn Router.back<R>(mut r: myblood.Router<R>) -> bool {
+    if r.cursor == 0u64 { return false }
+    r.cursor -= 1u64
+    true
+}
+
+/// Step forward one route if possible. Returns `true` when the route changed.
+pub fn Router.forward<R>(mut r: myblood.Router<R>) -> bool {
+    if r.cursor + 1u64 >= r.history.len() { return false }
+    r.cursor += 1u64
+    true
+}

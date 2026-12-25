@@ -1,0 +1,63 @@
+namespace myblood
+
+/// Load `AppPrefs` from a JSON file, returning safe defaults on missing or invalid files.
+pub fn load_prefs_file(path: str) -> myblood.AppPrefs needs { std.sys.Fs } {
+    try {
+        let raw = std.sys.Fs.read_text(path)?
+        myblood.decode_prefs(raw)
+    } catch {
+        std.sys.IoError { .. } => myblood.AppPrefs {}
+        std.Malformed { .. } => myblood.AppPrefs {}
+    }
+}
+
+priv fn write_text_file(path: str, payload: str) -> bool needs { std.sys.Fs } {
+    try {
+        std.sys.Fs.write(path, std.bytes.of_str(payload))?
+        true
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+}
+
+/// Save `AppPrefs` to a JSON file on disk (sanitized into safe bounds first).
+pub fn save_prefs_file(path: str, prefs: myblood.AppPrefs) -> bool needs { std.sys.Fs } {
+    write_text_file(path, myblood.encode_prefs(prefs.sanitized()))
+}
+
+/// Load a `ThemePresetJson` from disk, returning default custom tokens on missing or invalid files.
+pub fn load_theme_file(path: str) -> myblood.ThemePresetJson needs { std.sys.Fs } {
+    try {
+        let raw = std.sys.Fs.read_text(path)?
+        myblood.decode_theme_json_or_default(raw)
+    } catch {
+        std.sys.IoError { .. } => myblood.ThemePresetJson {}
+        std.Malformed { .. } => myblood.ThemePresetJson {}
+    }
+}
+
+/// Save a `ThemePresetJson` to a JSON file on disk.
+pub fn save_theme_file(path: str, theme: myblood.ThemePresetJson) -> bool needs { std.sys.Fs } {
+    write_text_file(path, myblood.encode_theme_json(theme))
+}
+
+/// Load an `AppManifest` from disk, returning `None` on missing or invalid files.
+pub fn load_manifest_file(path: str) -> Option<myblood.AppManifest> needs { std.sys.Fs } {
+    try {
+        let raw = std.sys.Fs.read_text(path)?
+        let parsed: myblood.AppManifest = try {
+            myblood.decode_manifest(raw)?
+        } catch {
+            std.json.Bad { .. } => return .None
+        }
+        .Some(parsed)
+    } catch {
+        std.sys.IoError { .. } => .None
+        std.Malformed { .. } => .None
+    }
+}
+
+/// Save an `AppManifest` to a JSON file on disk.
+pub fn save_manifest_file(path: str, manifest: myblood.AppManifest) -> bool needs { std.sys.Fs } {
+    write_text_file(path, myblood.encode_manifest(manifest))
+}

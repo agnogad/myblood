@@ -1,0 +1,233 @@
+namespace myblood
+
+test "table state handles sort cycling, filtering, pagination bounds, and selection" {
+    let ts = myblood.TableState.new(0u64)
+    assert ts.page_size == 1u64
+
+    let t = myblood.TableState.new(3u64)
+    t.toggle_sort("name")
+    assert t.sort_col == "name" && t.sort_dir == .Asc
+    t.toggle_sort("name")
+    assert t.sort_dir == .Desc
+    t.toggle_sort("name")
+    assert t.sort_dir == .None && t.sort_col == ""
+
+    assert t.page_count(0u64) == 1u64
+    assert t.page_count(7u64) == 3u64
+    let (s0, e0) = t.page_bounds(7u64)
+    assert s0 == 0u64 && e0 == 3u64
+    assert t.next_page(7u64)
+    let (s1, e1) = t.page_bounds(7u64)
+    assert s1 == 3u64 && e1 == 6u64
+    assert t.next_page(7u64)
+    let (s2, e2) = t.page_bounds(7u64)
+    assert s2 == 6u64 && e2 == 7u64
+    assert !t.next_page(7u64)
+    assert t.prev_page()
+
+    t.set_filter("STUDIO")
+    assert t.page == 1u64
+    assert t.matches("MyBlood Studio v2.2")
+    assert !t.matches("Music Player")
+
+    t.select_row(2u64)
+    let sel = match t.selected_row { .Some(i) => i, .None => 99u64 }
+    assert sel == 2u64
+    t.clear_selection()
+    let cleared = match t.selected_row { .None => true, .Some(_) => false }
+    assert cleared
+}
+
+test "hotkey map normalizes combos, deduplicates, filters by category, and unbinds" {
+    let hm = myblood.HotkeyMap.new()
+    hm.bind("Ctrl+K", "palette.open", "Nav")
+    hm.bind("ctrl+k", "palette.toggle", "Overlay")
+    hm.bind("Ctrl+T", "theme.cycle", "Theme")
+    assert hm.len() == 2u64
+    assert hm.has("CTRL+K")
+    let act = match hm.lookup("ctrl+k") { .Some(a) => a, .None => "" }
+    assert act == "palette.toggle"
+
+    assert hm.by_category("overlay").len() == 1u64
+    assert !hm.unbind("Ctrl+Z")
+    assert hm.unbind("CTRL+K")
+    assert !hm.has("Ctrl+K") && hm.len() == 1u64
+    hm.clear()
+    assert hm.len() == 0u64
+}
+
+test "text_utils trims whitespace, truncates on utf-8 boundaries, and builds initials" {
+    assert myblood.trim_ascii("  \t hello dünya \r\n ") == "hello dünya"
+    assert myblood.trim_ascii("   ") == ""
+    assert myblood.trim_ascii("") == ""
+
+    assert myblood.truncate_text("short", 10u64) == "short"
+    assert myblood.truncate_text("hello world", 8u64) == "hello..."
+    assert myblood.truncate_text("abcdef", 3u64) == "..."
+    assert myblood.truncate_text("şekerli", 4u64) == "..."
+    assert myblood.truncate_text("şekerli", 5u64) == "ş..."
+
+    assert myblood.initials_from_name("Ada Lovelace") == "AL"
+    assert myblood.initials_from_name("  my-blood_ui ") == "MB"
+    assert myblood.initials_from_name("Solo") == "S"
+    assert myblood.initials_from_name("") == ""
+}
+
+test "breakpoints classify widths and aspect_fit scales proportionally" {
+    assert myblood.breakpoint_for_width(400.0) == .Compact
+    assert myblood.breakpoint_for_width(400.0).columns() == 1u64
+    assert myblood.breakpoint_for_width(400.0).is_compact()
+    assert myblood.breakpoint_for_width(720.0) == .Medium
+    assert myblood.breakpoint_for_width(1024.0) == .Expanded
+    assert myblood.breakpoint_for_width(1440.0) == .Large
+    assert myblood.breakpoint_for_width(1440.0).columns() == 4u64
+
+    let (fw, fh) = myblood.aspect_fit(1920.0, 1080.0, 640.0, 480.0)
+    assert (fw - 640.0).abs() < 0.1 && (fh - 360.0).abs() < 0.1
+    let (zw, zh) = myblood.aspect_fit(0.0, 100.0, 640.0, 480.0)
+    assert zw == 0.0 && zh == 0.0
+}
+
+test "rect handles negative dimensions, hit-testing, intersection, and center" {
+    let bad = myblood.Rect.new(10.0, 20.0, -5.0, -8.0)
+    assert bad.w == 0.0 && bad.h == 0.0
+    let a = myblood.Rect.new(0.0, 0.0, 100.0, 50.0)
+    let b = myblood.Rect.new(80.0, 20.0, 40.0, 40.0)
+    let c = myblood.Rect.new(200.0, 200.0, 20.0, 20.0)
+    assert a.contains(50.0, 25.0) && !a.contains(101.0, 25.0)
+    assert a.intersects(b) && !a.intersects(c)
+    let (cx, cy) = a.center()
+    assert (cx - 50.0).abs() < 0.01 && (cy - 25.0).abs() < 0.01
+}
+
+test "swap_items and move_item reorder lists safely with bounds checks" {
+    let items: Vec<u64> = Vec.with_capacity(4u64)
+    items.push(10u64)
+    items.push(20u64)
+    items.push(30u64)
+    items.push(40u64)
+    assert !myblood.swap_items(mut items, 0u64, 9u64)
+    assert myblood.swap_items(mut items, 0u64, 1u64)
+    assert items[0u64] == 20u64 && items[1u64] == 10u64
+    assert !myblood.move_item(mut items, 2u64, 8u64)
+    assert myblood.move_item(mut items, 0u64, 3u64)
+    assert items[0u64] == 10u64 && items[3u64] == 20u64
+    assert myblood.move_item(mut items, 3u64, 1u64)
+    assert items[1u64] == 20u64 && items[2u64] == 30u64 && items[3u64] == 40u64
+}
+
+test "toast queue snapshot preserves chronological order" {
+    let q = myblood.ToastQueue.new()
+    q.info("one")
+    q.success("two")
+    let snap = q.snapshot()
+    assert snap.len() == 2u64
+    assert snap[0u64].message == "one" && snap[1u64].message == "two"
+}
+
+test "rect area, inset, expand, and union compute exact geometry" {
+    let r = myblood.Rect.new(10.0, 20.0, 100.0, 60.0)
+    assert (r.area() - 6000.0).abs() < 0.1
+    let inner = r.inset(10.0)
+    assert inner.x == 20.0 && inner.y == 30.0 && inner.w == 80.0 && inner.h == 40.0
+    let collapsed = r.inset(99.0)
+    assert collapsed.w == 0.0 && collapsed.h == 0.0
+    let outer = r.expand(5.0)
+    assert outer.x == 5.0 && outer.w == 110.0
+    let u = myblood.Rect.new(0.0, 0.0, 10.0, 10.0).union(myblood.Rect.new(20.0, 15.0, 5.0, 5.0))
+    assert u.x == 0.0 && u.y == 0.0 && u.w == 25.0 && u.h == 20.0
+}
+
+test "slugify_ascii and word_count_ascii handle punctuation and whitespace" {
+    assert myblood.slugify_ascii("MyBlood Studio v2.2!") == "myblood-studio-v2-2"
+    assert myblood.slugify_ascii("  ---  ") == ""
+    assert myblood.slugify_ascii("Hello   World") == "hello-world"
+    assert myblood.word_count_ascii("") == 0u64
+    assert myblood.word_count_ascii("  \t\n  ") == 0u64
+    assert myblood.word_count_ascii("one   two\tthree\nfour") == 4u64
+}
+
+test "selection set supports deduplicated multi-select, toggle, select_only, and select_all" {
+    let sel = myblood.SelectionSet.new<str>()
+    assert sel.is_empty()
+    assert sel.select("a.blood")
+    assert !sel.select("a.blood")
+    assert sel.toggle("b.blood")
+    assert sel.len() == 2u64 && sel.contains("a.blood") && sel.contains("b.blood")
+    assert !sel.toggle("a.blood")
+    assert sel.len() == 1u64 && !sel.contains("a.blood")
+    sel.select_only("c.blood")
+    assert sel.len() == 1u64 && sel.contains("c.blood")
+
+    let batch: Vec<str> = Vec.with_capacity(3u64)
+    batch.push("x")
+    batch.push("y")
+    batch.push("x")
+    sel.select_all(batch)
+    let snap = sel.snapshot()
+    assert snap.len() == 2u64 && snap[0u64] == "x" && snap[1u64] == "y"
+    sel.clear()
+    assert sel.is_empty()
+}
+
+test "table state reset clears sort, filter, page, and selection while keeping page_size" {
+    let t = myblood.TableState.new(5u64)
+    t.toggle_sort("title")
+    t.set_filter("foo")
+    let _ = t.next_page(20u64)
+    t.select_row(2u64)
+    t.reset()
+    assert t.sort_col == "" && t.sort_dir == .None && t.filter == ""
+    assert t.page == 1u64 && t.page_size == 5u64
+    let no_sel = match t.selected_row { .None => true, .Some(_) => false }
+    assert no_sel
+}
+
+test "hotkey map snapshot returns cloned bindings" {
+    let hm = myblood.HotkeyMap.new()
+    hm.bind("Ctrl+S", "file.save", "File")
+    hm.bind("Ctrl+O", "file.open", "File")
+    let snap = hm.snapshot()
+    assert snap.len() == 2u64 && snap[0u64].action_id == "file.save"
+}
+
+test "format utilities format bytes, percentages, ms, and fps cleanly" {
+    assert myblood.format_bytes(0u64) == "0 B"
+    assert myblood.format_bytes(512u64) == "512 B"
+    assert myblood.format_bytes(1024u64) == "1 KB"
+    assert myblood.format_bytes(1536u64) == "1.5 KB"
+    assert myblood.format_bytes(2u64 * 1024u64 * 1024u64) == "2 MB"
+    assert myblood.format_bytes(1024u64 * 1024u64 * 1024u64) == "1 GB"
+
+    assert myblood.format_percent(-0.5) == "0%"
+    assert myblood.format_percent(0.68) == "68%"
+    assert myblood.format_percent(2.0) == "100%"
+
+    assert myblood.format_ms(-3.0) == "0ms"
+    assert myblood.format_ms(16.9) == "16ms"
+    assert myblood.format_fps(0.0) == "0 FPS"
+    assert myblood.format_fps(16.0) == "62 FPS"
+}
+
+test "toast queue remove_tone clears only matching severity" {
+    let q = myblood.ToastQueue.new()
+    q.info("i1")
+    q.error("e1")
+    q.info("i2")
+    assert q.remove_tone(.Info) == 2u64
+    assert q.len() == 1u64
+    let is_err = match q.latest() { .Some(t) => t.tone == .Error, .None => false }
+    assert is_err
+}
+
+test "selection set toggle_all selects all then clears on repeat" {
+    let sel = myblood.SelectionSet.new<u64>()
+    let items: Vec<u64> = Vec.with_capacity(3u64)
+    items.push(1u64)
+    items.push(2u64)
+    items.push(3u64)
+    assert sel.toggle_all(items.clone())
+    assert sel.len() == 3u64
+    assert !sel.toggle_all(items)
+    assert sel.is_empty()
+}

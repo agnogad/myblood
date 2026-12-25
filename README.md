@@ -1,42 +1,310 @@
 # MyBlood
 
-A blood-themed desktop UI framework inspired by **mygo.run**, written in pure **[Blood](https://github.com/anomalyco/blood)**.
+[![Version](https://img.shields.io/badge/version-2.2.0-b91c1c?style=flat-square)](#)
+[![Blood](https://img.shields.io/badge/blood-0.0.20-18181b?style=flat-square)](https://github.com/anomalyco/blood)
+[![Tests](https://img.shields.io/badge/tests-240%2F240%20passing-15803d?style=flat-square)](#test-suite)
 
-## Project Structure
+Build desktop and WebGPU applications in pure **[Blood](https://github.com/anomalyco/blood)** with a live-swappable multi-design-system UI engine, fluent app lifecycle APIs, and typed IPC client generation.
 
+Inspired by **[mygo.run](https://mygo.run)**, MyBlood keeps getting started effortless while shipping the widgets, headless state machines, charts, persistence, accessibility helpers, and packaging metadata needed for real desktop apps.
+
+---
+
+## Two Ways to Build UI
+
+- **Multi-Design-System Native UI (`ds_*`)** — Write your view once against style-agnostic widgets and switch the entire window live between **Material 3**, **Liquid Glass**, **Fluent**, **Monochrome**, and **Brutalist** in both **Dark** and **Light** modes (10 built-in presets).
+- **Material 3 & Classic Native UI (`m3_*`)** — Reach directly for tonal Material 3 schemes (`CrimsonDark`, `VenousDark`, `PlasmaDark`, `RoseLight`, `OceanDark`, `ForestDark`, `PaperLight`) or classic MyBlood palettes with full color-role parity and vector canvas rendering.
+
+Both paradigms share the same fluent `AppBuilder`, `Router`, `ToastQueue`, `History`, `CommandRegistry`, JSON-RPC `Bridge`, and file-backed `AppPrefs` storage.
+
+---
+
+## Features
+
+- **5 Design Systems × 2 Modes** — Live runtime switching across `Material3`, `Glass`, `Fluent`, `Monochrome`, and `Brutalist` in dark and light polarities, plus user-supplied JSON theme presets (`ThemePresetJson`).
+- **Fluent Desktop Shell** — `AppBuilder` with window sizing, resizability, single-instance guard, bounds persistence, system tray config, and deduplicating menus/shortcuts.
+- **Typed JSON-RPC & TS Client Generator** — `Bridge` emits RPC envelopes and automatically generates typed TypeScript `invoke<T>` / `subscribe<T>` clients with parameter forwarding.
+- **Headless State Machines** — Reusable `Router<R>`, `History<T>`, `ToastQueue`, `TableState`, `SelectionSet<T>`, `HotkeyMap`, `TabBarState`, `ModalStack`, `StepFlow`, `AccordionState`, `FilterBarState`, `Roving`, `Debouncer`, `ZoomPanState`, and `TreeState`.
+- **Charts, Vector Icons & Motion** — Bar, area, donut, heatmap, sparkline, gauge, progress-ring, and equalizer renderers; resolution-independent canvas icons; springs, tweens, easing curves, particle physics, and ECG sampling.
+- **Built-in Accessibility & Validation** — WCAG AA/AAA contrast ratios, alpha compositing, accessible foreground picking, and composable form validators (`email`, `password`, `min_len`, `max_len`, `matches`, ranges).
+- **Zero-FFI Persistence & Config** — JSON encode/decode and sanitized disk helpers for `AppPrefs`, `ThemePresetJson`, and `AppManifest` via `std.sys.Fs`.
+- **WebGPU Target Helpers** — WGSL aurora shader generation, `RenderBackend`/`TargetConfig` descriptors, and UTF-8-safe escaped HTML bootstrapping.
+- **Cross-Cutting Utilities** — `CommandRegistry` with ranked fuzzy search (`Ctrl+K`), `MessageCatalog` with pluralization, `ClipboardState`, MRU `RecentFiles`, `PerfMonitor` HUD, `KnobRegistry`, responsive `Breakpoint`/`Rect` math, and display formatters.
+
+---
+
+## Getting Started
+
+### Scaffold a New App
+
+Generate a runnable project in one command (pass `--ds` for a multi-design-system starter):
+
+```bash
+./scripts/new-app.sh --ds my_notes "My Notes"
 ```
-myblood/
-├── workspace.blood
-├── pkg/myblood/
-│   ├── lib.blood             # Framework version and metadata
-│   ├── theme.blood           # Arterial Crimson, Venous Burgundy, and Plasma Amber palettes
-│   ├── motion.blood          # BloodPool particle physics, Spring, and P-Q-R-S-T ECG waveform
-│   ├── app.blood             # mygo.run-style fluent AppBuilder and WindowConfig
-│   ├── bridge.blood          # JSON-RPC envelope & automatic TypeScript IPC client generator
-│   ├── widgets.blood         # Native ui.View widgets + canvas blood curtain / ECG renderers
-│   └── myblood_tests.blood   # Unit tests (6/6 passing)
-├── demo/
-│   └── main.blood            # Crimson Pulse Monitor (bloody, animated native GUI demo)
-├── demo-app/
-│   └── main.blood            # Zero-C pure Blood native binary demo (runs in a terminal window)
-└── landing/
-    ├── index.html            # Blood-themed landing page + embedded live demo
-    ├── styles.css            # Obsidian + arterial crimson design system
-    └── app.js                # 60 FPS blood curtain, splat particles, ECG & theme switcher
+
+### Multi-Design-System Example
+
+Write your UI with `ds_*` widgets and switch design systems and modes dynamically at runtime:
+
+```blood
+namespace hello_ds
+
+@derive(Copy, Eq)
+pub enum Msg { CycleStyle Toggle }
+
+pub struct State {
+    ds: myblood.DesignStyle = .Glass
+    active: bool = true
+}
+
+fn draw(s: hello_ds.State, mut v: ui.View<hello_ds.Msg>) {
+    let dt = myblood.DesignTokens.for_style(s.ds)
+    let root_s = v.style(myblood.ds_root_style(dt))
+    let card_s = v.style(myblood.ds_card_style(dt))
+
+    v.col("root", ui.Box { style: root_s, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        v.col("card", ui.Box { style: card_s, w: .Fixed { pt: 380.0 }, h: .Hug, gap: 12.0 }) { mut v =>
+            myblood.ds_switch(mut v, "sw", "Hello MyBlood", s.active, dt, .Toggle)
+            myblood.ds_button(mut v, "st", s.ds.label(), true, dt, .CycleStyle)
+        }
+    }
+}
+
+fn on(mut s: hello_ds.State, move msg: hello_ds.Msg, mut _cmds: ui.Cmds<hello_ds.Msg>) {
+    match move msg {
+        .CycleStyle => s.ds = s.ds.next()
+        .Toggle => s.active = !s.active
+    }
+}
+
+pub fn main() -> u8 {
+    let app = myblood.AppBuilder.new("Hello MyBlood")
+        .size(960.0, 620.0)
+        .single_instance(true)
+        .remember_bounds(true)
+    provide { ui.WindowHost } {
+        app.run(hello_ds.State {}, draw, on)
+    }
+}
 ```
 
-## Verification
+### Material 3 Example
+
+Use `m3_*` helpers directly when you want explicit Material 3 tonal hierarchy:
+
+```blood
+namespace hello_m3
+
+@derive(Copy, Eq)
+pub enum Msg { Toggle }
+
+pub struct State { enabled: bool = false }
+
+fn draw(s: hello_m3.State, mut v: ui.View<hello_m3.Msg>) {
+    let m3 = myblood.M3Scheme.crimson_dark()
+    myblood.m3_scaffold(mut v, "root", m3) { mut v =>
+        myblood.m3_panel(mut v, "card", m3) { mut v =>
+            myblood.m3_switch(mut v, "sw", "Notifications", s.enabled, m3, .Toggle)
+            myblood.m3_fab(mut v, "go", "Continue", m3, .Toggle)
+        }
+    }
+}
+
+fn on(mut s: hello_m3.State, move msg: hello_m3.Msg, mut _cmds: ui.Cmds<hello_m3.Msg>) {
+    match move msg {
+        .Toggle => s.enabled = !s.enabled
+    }
+}
+
+pub fn main() -> u8 {
+    let app = myblood.AppBuilder.new("Hello Material 3")
+        .size(960.0, 620.0)
+    provide { ui.WindowHost } {
+        app.run(hello_m3.State {}, draw, on)
+    }
+}
+```
+
+---
+
+## Building & Verification
+
+### Type-Check & Test
 
 ```bash
 blood check
 blood test pkg/myblood --engine vm
 ```
 
-> **NixOS Note:** When `blood 0.0.20` links C FFI sources inside external package `ui` (`linux/shell_linux.c`), NixOS's `clang-wrapper-21.1.8` symlink resolves standard headers outside the package root, so `blood build demo.main` is rejected. Pure Blood checks (`blood check` across `pkg/myblood`, `demo`, and `demo-app`), VM tests (`blood test pkg/myblood --engine vm`, 6/6 passing), and the zero-C native binary (`blood build demo_app.main -o ./myblood-app`) all succeed cleanly.
+### Building Native GUI Apps on NixOS
 
-## Landing Page & Live Demo
+With `blood 0.0.20`, linking C FFI sources inside the external `ui` package (`linux/shell_linux.c`) can fail under NixOS's `clang-wrapper` symlink resolution. Use the included [shell.nix](shell.nix) and [scripts/build-nixos.sh](scripts/build-nixos.sh), which emits LLVM IR via `blood build --emit ir` and links natively with `clang`, `pkg-config`, Wayland/X11, HarfBuzz, FreeType, and `wgpu`:
 
 ```bash
-python3 -m http.server 8080 -d landing
-# Open http://127.0.0.1:8080/
+# MyBlood Studio (flagship multi-design-system app)
+nix-shell --run "./scripts/build-nixos.sh demo_studio.main -o ./demo-studio-app"
+nix-shell --run "./demo-studio-app"
+
+# PulseWave (Material 3 music player)
+nix-shell --run "./scripts/build-nixos.sh demo_music.main -o ./demo-music-app"
+nix-shell --run "./demo-music-app"
+
+# Material 3 Kitchen Sink Gallery
+nix-shell --run "./scripts/build-nixos.sh demo_gallery.main -o ./demo-gallery-app"
+nix-shell --run "./demo-gallery-app"
+
+# Crimson Pulse Monitor
+nix-shell --run "./scripts/build-nixos.sh demo.main -o ./demo-gui-app"
+nix-shell --run "./demo-gui-app"
+```
+
+---
+
+## Workspace Demos
+
+| Directory | App | Highlights |
+|---|---|---|
+| [`demo-studio/`](demo-studio/) | **MyBlood Studio** *(Flagship)* | 100% `ds_*` app with live style switching (`Ctrl+T`), dark/light toggle (`Ctrl+L`), `Ctrl+K` command palette, `Ctrl+D` dialog, `Ctrl+1/2/3` navigation, dot-grid aurora charts, progress ring, slider, timeline, table, and toasts. |
+| [`demo-music/`](demo-music/) | **PulseWave** | Material 3 desktop music player with navigation rail, live search, genre chips, vinyl hero artwork, progress waveform, peak-hold equalizer, reorderable queue, shortcuts, and 4 themes. |
+| [`demo-gallery/`](demo-gallery/) | **M3 Gallery** | Interactive showcase of Material 3 widgets, `Router` back/forward, `History` undo/redo, `ToastQueue`, dialogs, canvas icons, and `Bridge` TypeScript client preview. |
+| [`demo/`](demo/) | **Crimson Pulse** | Original animated blood curtain, particle physics, and cardiac ECG monitor. |
+| [`demo-app/`](demo-app/) | **Terminal Demo** | Pure Blood zero-C native binary example. |
+| [`landing/`](landing/) | **Landing Page** | Obsidian and arterial crimson web showcase. |
+| [`web-demo/`](web-demo/) | **Web Demo** | Browser preview assets. |
+
+---
+
+## Architecture & Modules (`pkg/myblood/`)
+
+MyBlood contains 66 Blood files organized into cohesive modules:
+
+### App Shell, Config & IPC
+
+| Module | Purpose |
+|---|---|
+| `lib.blood` | Framework version (`2.2.0`) and banner metadata |
+| `app.blood` | Fluent `AppBuilder`, `WindowConfig`, `TrayConfig`, deduplicating `MenuItem`/`Shortcut`, single-instance & bounds flags |
+| `bridge.blood` | JSON-RPC envelopes, deduplicating `RpcMethod`/`RpcEvent` registry, and TypeScript client generator |
+| `config.blood` | Serializable `AppPrefs` JSON encode/decode with safe sanitization |
+| `storage.blood` | Disk persistence helpers for prefs, theme JSON, and app manifests via `std.sys.Fs` |
+| `manifest.blood` | `AppManifest` packaging metadata, JSON encode/decode, and validation |
+| `file_dialog.blood` | Path utilities (`basename`, `dirname`, `stem`, `extension`, `join`), extension matchers, and bounded MRU `RecentFiles` |
+| `clipboard.blood` | Zero-FFI cross-target `ClipboardState` |
+
+### Multi-Design-System Engine (`ds_*`)
+
+| Module | Purpose |
+|---|---|
+| `design_system.blood` | `DesignStyle` (5 styles), `DesignTokens` (10 dark/light presets), `ds_root_style`, `ds_card_style`, `ds_button`, `ds_badge` |
+| `ds_kit.blood` | Core inputs and display widgets: `ds_input_style`, `ds_divider`, `ds_switch`, `ds_progress`, `ds_stat`, `ds_alert`, `ds_nav_item` |
+| `ds_overlays.blood` | Overlays and bars: `ds_chip`, `ds_tabs_3`, `ds_dialog`, `ds_empty_state`, `ds_toast`, `ds_snackbar`, `ds_toast_banner`, `ds_search_bar` |
+| `ds_forms.blood` | Form controls: `ds_checkbox`, `ds_radio`, `ds_stepper`, `ds_rating` |
+| `ds_controls.blood` | Interactive controls: `ds_icon_button`, `ds_segmented_3`, `ds_slider_visual`, `ds_interactive_slider`, `ds_otp_display` |
+| `ds_more.blood` | Navigation & status: `ds_breadcrumbs`, `ds_accordion_header`, `ds_radio_card`, `ds_skeleton`, `ds_copy_pill`, `ds_status_dot` |
+| `ds_docs.blood` | Docs, errors & metrics: `ds_code_pill`, `ds_code_block`, `ds_quote_block`, `ds_kbd_hint`, `ds_field_error`, `ds_labeled_value`, `ds_stat_tile`, `ds_pagination`, `ds_meter`, `ds_password_meter`, `ds_filter_summary` |
+| `ds_workflow.blood` | Workflow & chrome: `ds_kanban_header`, `ds_kanban_card`, `ds_timeline_item`, `ds_callout`, `ds_menu_item`, `ds_perf_overlay`, `ds_step_indicator`, `ds_accordion_item` |
+| `app_shell.blood` | Chrome & tables: `ds_sidebar_style`, `ds_toolbar_style`, `ds_titlebar`, `ds_section_header`, `ds_keycap`, `ds_avatar`, `ds_table_header`, `ds_table_row` |
+| `command_center.blood` | Cross-style `ds_command_palette` (`Ctrl+K`) and `ds_notification_item` |
+| `theme_json.blood` | JSON skinning (`ThemePresetJson`) with clamped `to_tokens` conversion |
+
+### Material 3 & Classic Kits
+
+| Module | Purpose |
+|---|---|
+| `m3.blood` | Material 3 tonal schemes (`CrimsonDark`, `VenousDark`, `PlasmaDark`, `RoseLight`) and duration formatters |
+| `presets.blood` | Additional schemes (`ocean_dark`, `forest_dark`, `paper_light`), `scheme_from_id`, `scheme_id_list` |
+| `theme.blood` | Classic MyBlood palettes (`Crimson`, `Venous`, `Plasma`) |
+| `color.blood` | Spacing scale (`SPACE_XS`–`SPACE_2XL`) and color math (`mix`, `lighten`, `darken`, `luminance`, `with_alpha`, `is_dark`, `invert`, `on`) |
+| `layout.blood` | `m3_*` and `ds_*` layout wrappers (`scaffold`, `toolbar`, `panel`, `form_row`) |
+| `m3_widgets.blood` | Core M3 controls, equalizer, artwork, and progress wave |
+| `m3_extras.blood` | M3 switches, checkboxes, radios, dialogs, avatars, callouts, skeletons, titlebar, and toast banners |
+| `m3_pro.blood` | `StatusTone`, status dot, breadcrumbs, stepper, table rows, and progress ring |
+| `m3_notes.blood` | Quote blocks, code blocks, and keyboard hint chips |
+| `cui_kit.blood` | Keycaps, code pills, segmented controls, ratings, pagination, meters, OTP display, radio cards, timeline, bar & donut charts |
+| `kanban.blood` | `TaskStatus` state transitions and M3 kanban header/card widgets |
+| `widgets.blood` | Classic MyBlood widgets plus animated blood curtain, drops, and ECG renderers |
+| `component.blood` | Custom component SDK (`ComponentSpec`, `ComponentState`, M3 & DS style resolvers, custom buttons and dials) |
+
+### Visualization, Icons & Motion
+
+| Module | Purpose |
+|---|---|
+| `canvas_fx.blood` | Cross-style dot grid, aurora, bar/area/donut charts, sparkline, semi-gauge, heatmap row, ripple, spinner, and radar pulse |
+| `charts.blood` | M3 area chart, heatmap row, and semi-gauge visualizations |
+| `canvas_icons.blood` | Vector canvas icons (`play`, `pause`, `next`, `prev`, `check`, `search`, `disc`, `plus`, `minus`, `close`, `refresh`, `chevron_*`) |
+| `motion.blood` | `BloodPool` particle physics, `Rng`, `Spring`, trig approximations, and `ecg_sample` |
+| `animate.blood` | Easing curves, `Tween`, `SmoothValue`, `ping_pong`, `pulse_wave`, and `stagger_progress` |
+| `m3_motion.blood` | M3 ripple, spinner, radar pulse, aurora, sparkline, interactive slider, and accordion widgets |
+
+### Headless State, Layout & Utilities
+
+| Module | Purpose |
+|---|---|
+| `router.blood` | Generic `Router<R>` back/forward navigation stack with bounded history |
+| `store.blood` | `ToastQueue` (auto-expiring, tone-filtered, capped) and generic undo/redo `History<T>` |
+| `events.blood` | `ascii_lower`, `CommandRegistry` with ranked search, and bounded `EventLog` |
+| `fuzzy.blood` | Fuzzy subsequence matcher and scorer powering ranked command palette search |
+| `table.blood` | Headless `TableState` with sorting, filtering, pagination, and row selection |
+| `hotkeys.blood` | Case-insensitive `HotkeyMap` with category lookup |
+| `selection.blood` | Generic `SelectionSet<T>` multi-selection helper |
+| `workspace_state.blood` | `TabBarState`, `ModalStack`, `StepFlow`, `AccordionState`, and `FilterBarState` |
+| `headless.blood` | `Roving`, `Debouncer`, `ZoomPanState`, and `TreeState` |
+| `metrics.blood` | Rolling `SeriesBuffer` with `min`, `max`, `sum`, `range`, `avg`, `latest`, `delta`, and normalization |
+| `layout_math.blood` | `Breakpoint`, `aspect_fit`, and `Rect` hit-testing/geometry operations |
+| `list_ops.blood` | Generic `swap_items`, `move_item`, `reverse_items`, and `rotate_left` |
+| `text_utils.blood` | UTF-8-safe `truncate_text` and `initials_from_name`, plus trim, blank, capitalize, slugify, and word count |
+| `format.blood` | `format_bytes`, `format_percent`, `format_ms`, `format_fps`, `format_signed_delta`, `format_ratio_pair`, `format_padded_u64` |
+
+### Accessibility, Forms & Localization
+
+| Module | Purpose |
+|---|---|
+| `a11y.blood` | WCAG contrast ratio, AA/AA-large/AAA checks, `wcag_grade`, `alpha_composite`, and `pick_accessible_fg` |
+| `forms.blood` | Composable validators (`required`, `min_len`, `max_len`, `matches`, `email`, `password`, ranges) plus `m3_field_error` and `m3_labeled_value` |
+| `i18n.blood` | `MessageCatalog` with cardinal pluralization (`tr_plural`) and compact number formatting (`K`/`M`/`B`) |
+
+### Targets, Tooling & Scaffolding
+
+| Module | Purpose |
+|---|---|
+| `render_target.blood` | `RenderBackend` (`NativeWgpu`, `WebGpu`, `WebCanvas`, `Headless`) and `TargetConfig` presets |
+| `web.blood` | WGSL aurora shader generator and UTF-8-safe escaped HTML bootstrapper |
+| `devtools.blood` | `PerfMonitor`, deduplicating `KnobRegistry`, and `m3_perf_overlay` HUD |
+| `scaffold.blood` | Starter code generators for `package.blood`, M3 `main.blood`, and multi-design-system `main.blood` |
+
+---
+
+## Test Suite
+
+Run the full suite with `blood test pkg/myblood --engine vm` (**240 / 240 passing**):
+
+| Test File | Coverage |
+|---|---|
+| `myblood_tests.blood` | Core design systems, M3, CUI kit, overlays, clipboard, file dialog, theme JSON, metrics, WCAG, kanban, i18n, headless, devtools, scaffold, forms, color, motion, easing, router, store, config, manifest, bridge, and `AppBuilder` |
+| `extra_tests.blood` | AAA contrast, preset parity & polarity, bridge TS forwarding/dedup, knob/perf reset, validator edge cases, queue/history/router eviction, UTF-8 safety, and zero-capacity guards |
+| `ds_tests.blood` | Menu/shortcut dedup, DS `ComponentSpec`, enum ID round-trips, `alpha_composite`, path utilities, `RecentFiles`, `MessageCatalog`, `ZoomPanState`, `TreeState`, `Rng`, `BloodPool`, and `wcag_grade` |
+| `app_utils_tests.blood` | `TableState`, `HotkeyMap`, `SelectionSet`, `format.blood`, `text_utils`, `Breakpoint`, `aspect_fit`, `Rect`, `ToastQueue`, and `list_ops` |
+| `workspace_tests.blood` | `TabBarState`, `ModalStack`, `StepFlow`, `AccordionState`, `FilterBarState`, fuzzy matching, ranked command search, and geometry/metric edge cases |
+| `studio_tests.blood` | Whitespace-trimmed enum parsing, cycle inversions, `Breakpoint` columns, duration & signed formatters, password/email validation, `Bridge` inspection, zero-cap containers, and dark/light WCAG AA matrix across all 5 design systems |
+
+---
+
+## Project Layout
+
+```text
+.
+├── workspace.blood       # Blood workspace manifest
+├── pkg/myblood/          # Core framework library & 240 unit tests (66 files)
+├── demo-studio/          # Flagship multi-design-system desktop app
+├── demo-music/           # PulseWave Material 3 music player
+├── demo-gallery/         # Material 3 kitchen sink gallery
+├── demo/                 # Crimson Pulse ECG & particle monitor
+├── demo-app/             # Zero-C pure Blood terminal demo
+├── landing/              # Web landing page
+├── web-demo/             # Web preview assets
+├── scripts/
+│   ├── build-nixos.sh    # NixOS LLVM IR + clang/pkg-config native builder
+│   └── new-app.sh        # Project scaffolder (--ds for multi-design-system)
+└── shell.nix             # NixOS GUI build dependencies (Wayland, X11, HarfBuzz, wgpu)
 ```

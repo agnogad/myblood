@@ -1,0 +1,325 @@
+namespace myblood
+
+/// Render a Material 3 pill toggle switch (`checked` moves thumb right and fills primary).
+pub fn m3_switch<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    checked: bool,
+    s: myblood.M3Scheme,
+    move on_toggle: Msg,
+) {
+    let track_bg = if checked { s.primary } else { s.surface_container_highest }
+    let track_border = if checked { s.primary } else { s.outline }
+    let thumb_bg = if checked { s.on_primary } else { s.outline }
+    let track_s = v.style(ui.Style {
+        bg: .Some(track_bg)
+        border: .Some(track_border)
+        border_w: 1.5
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 3.0, top: 3.0, right: 3.0, bottom: 3.0 }
+    })
+    let thumb_s = v.style(ui.Style {
+        bg: .Some(thumb_bg)
+        corners: .Circle
+        radius: s.shape_full
+    })
+    let lbl_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_body(13.0) })
+    let thumb_sz: f32 = if checked { 16.0 } else { 12.0 }
+
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
+        v.on_click(move on_toggle)
+        v.row(
+            "${key}_trk",
+            ui.Box {
+                style: track_s
+                w: .Fixed { pt: 46.0 }
+                h: .Fixed { pt: 24.0 }
+                align: .Center
+                justify: if checked { .End } else { .Start }
+            },
+        ) { mut v =>
+            v.rect("${key}_th", ui.Box { style: thumb_s, w: .Fixed { pt: thumb_sz }, h: .Fixed { pt: thumb_sz } })
+        }
+        if label.len() > 0u64 {
+            v.text("${key}_lbl", label, lbl_s)
+        }
+    }
+}
+
+/// Render a Material 3 rounded checkbox with label.
+pub fn m3_checkbox<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    checked: bool,
+    s: myblood.M3Scheme,
+    move on_toggle: Msg,
+) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(if checked { s.primary } else { ui.Color.clear() })
+        border: .Some(if checked { s.primary } else { s.outline })
+        border_w: 1.5
+        radius: s.shape_xs
+    })
+    let mark_s = v.style(ui.Style { color: .Some(s.on_primary), font: myblood.font_heading(12.0) })
+    let lbl_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_body(13.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        v.on_click(move on_toggle)
+        v.row("${key}_bx", ui.Box { style: box_s, w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v =>
+            if checked {
+                v.text("${key}_mk", "v", mark_s)
+            }
+        }
+        if label.len() > 0u64 {
+            v.text("${key}_lbl", label, lbl_s)
+        }
+    }
+}
+
+/// Render a Material 3 circular radio button with label.
+pub fn m3_radio<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    selected: bool,
+    s: myblood.M3Scheme,
+    move on_select: Msg,
+) {
+    let ring_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        border: .Some(if selected { s.primary } else { s.outline })
+        border_w: 2.0
+        corners: .Circle
+        radius: s.shape_full
+    })
+    let dot_s = v.style(ui.Style {
+        bg: .Some(s.primary)
+        corners: .Circle
+        radius: s.shape_full
+    })
+    let lbl_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_body(13.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        v.on_click(move on_select)
+        v.row("${key}_rg", ui.Box { style: ring_s, w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v =>
+            if selected {
+                v.rect("${key}_dt", ui.Box { style: dot_s, w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 10.0 } })
+            }
+        }
+        if label.len() > 0u64 {
+            v.text("${key}_lbl", label, lbl_s)
+        }
+    }
+}
+
+/// Render a circular Material 3 initials avatar.
+pub fn m3_avatar<Msg>(mut v: ui.View<Msg>, key: str, initials: str, size_pt: f32, s: myblood.M3Scheme) {
+    let sz: f32 = myblood.clamp_f32(size_pt, 24.0, 96.0)
+    let box_s = v.style(ui.Style {
+        bg: .Some(s.primary_container)
+        border: .Some(ui.Color.with_alpha(s.primary, 0.45))
+        border_w: 1.0
+        corners: .Circle
+        radius: s.shape_full
+    })
+    let txt_s = v.style(ui.Style {
+        color: .Some(s.on_primary_container)
+        font: myblood.font_heading(myblood.clamp_f32(sz * 0.36, 10.0, 28.0))
+    })
+    v.row(key, ui.Box { style: box_s, w: .Fixed { pt: sz }, h: .Fixed { pt: sz }, align: .Center, justify: .Center }) { mut v =>
+        v.text("${key}_t", initials, txt_s)
+    }
+}
+
+/// Render a tonal Material 3 callout / alert banner matching `ToastTone`.
+pub fn m3_callout<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    message: str,
+    tone: myblood.ToastTone,
+    s: myblood.M3Scheme,
+) {
+    let (bg, fg, tag) = match tone {
+        .Info => (s.secondary_container, s.on_secondary_container, "INFO")
+        .Success => (s.tertiary_container, s.on_tertiary_container, "OK")
+        .Warning => (s.surface_container_highest, s.tertiary, "WARN")
+        .Error => (ui.Color.with_alpha(s.error, 0.22), s.error, "ERROR")
+    }
+    let box_s = v.style(ui.Style {
+        bg: .Some(bg)
+        border: .Some(ui.Color.with_alpha(fg, 0.35))
+        border_w: 1.0
+        radius: s.shape_md
+        pad: ui.Insets { left: 14.0, top: 10.0, right: 14.0, bottom: 10.0 }
+    })
+    let tag_s = v.style(ui.Style { color: .Some(fg), font: myblood.font_mono(10.0) })
+    let title_s = v.style(ui.Style { color: .Some(fg), font: myblood.font_heading(13.0) })
+    let msg_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_body(12.0) })
+    v.row(key, ui.Box { style: box_s, w: .Fill, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
+        v.text("${key}_tag", tag, tag_s)
+        v.col("${key}_col", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+            v.text("${key}_t", title, title_s)
+            if message.len() > 0u64 {
+                v.text("${key}_m", message, msg_s)
+            }
+        }
+    }
+}
+
+/// Render a ready-made Material 3 KPI / metric tile.
+pub fn m3_stat_tile<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    value: str,
+    delta: str,
+    s: myblood.M3Scheme,
+) {
+    let box_s = v.style(myblood.m3_card_style(s))
+    let lbl_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_mono(11.0) })
+    let val_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_display(24.0) })
+    let dlt_s = v.style(ui.Style { color: .Some(s.primary), font: myblood.font_mono(11.0) })
+    v.col(key, ui.Box { style: box_s, w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+        v.text("${key}_l", label, lbl_s)
+        v.text("${key}_v", value, val_s)
+        if delta.len() > 0u64 {
+            v.text("${key}_d", delta, dlt_s)
+        }
+    }
+}
+
+/// Render a centered Material 3 empty-state card with an action button.
+pub fn m3_empty_state<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    subtitle: str,
+    action_label: str,
+    s: myblood.M3Scheme,
+    move on_action: Msg,
+) {
+    let box_s = v.style(myblood.m3_card_outlined_style(s))
+    let title_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_heading(15.0) })
+    let sub_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_body(12.0) })
+    v.col(key, ui.Box { style: box_s, w: .Fill, h: .Hug, align: .Center, gap: 8.0, pad: ui.Insets { left: 24.0, top: 24.0, right: 24.0, bottom: 24.0 } }) { mut v =>
+        v.text("${key}_t", title, title_s)
+        v.text("${key}_s", subtitle, sub_s)
+        myblood.m3_button(mut v, "${key}_btn", action_label, .FilledTonal, s, move on_action)
+    }
+}
+
+/// Render a Material 3 confirmation dialog card (pair with an overlay container if desired).
+pub fn m3_dialog<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    body_text: str,
+    cancel_label: str,
+    confirm_label: str,
+    s: myblood.M3Scheme,
+    move on_cancel: Msg,
+    move on_confirm: Msg,
+) {
+    let card_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_high)
+        border: .Some(ui.Color.with_alpha(s.outline_variant, 0.70))
+        border_w: 1.0
+        radius: s.shape_xl
+        pad: ui.Insets { left: 24.0, top: 20.0, right: 24.0, bottom: 20.0 }
+    })
+    let title_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_display(18.0) })
+    let body_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_body(13.0) })
+    v.col(key, ui.Box { style: card_s, w: .Fixed { pt: 380.0 }, h: .Hug, gap: 14.0 }) { mut v =>
+        v.text("${key}_t", title, title_s)
+        v.text("${key}_b", body_text, body_s)
+        v.row("${key}_act", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .End, gap: 8.0 }) { mut v =>
+            myblood.m3_button(mut v, "${key}_can", cancel_label, .Text, s, move on_cancel)
+            myblood.m3_button(mut v, "${key}_ok", confirm_label, .Filled, s, move on_confirm)
+        }
+    }
+}
+
+/// Render a single Material 3 dropdown/context menu row with optional keyboard shortcut hint.
+pub fn m3_menu_item<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    shortcut: str,
+    s: myblood.M3Scheme,
+    move on_select: Msg,
+) {
+    let row_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(ui.Color.with_alpha(s.on_surface, 0.08))
+        pressed_bg: .Some(ui.Color.with_alpha(s.primary, 0.16))
+        radius: s.shape_sm
+        pad: ui.Insets { left: 12.0, top: 8.0, right: 12.0, bottom: 8.0 }
+    })
+    let lbl_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_body(13.0) })
+    let key_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: row_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 16.0 }) { mut v =>
+        v.on_click(move on_select)
+        v.text("${key}_l", label, lbl_s)
+        if shortcut.len() > 0u64 {
+            v.text("${key}_k", shortcut, key_s)
+        }
+    }
+}
+
+/// Render a mygo-style custom desktop window titlebar with brand mark, title, and window controls.
+pub fn m3_titlebar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    badge_text: str,
+    title: str,
+    s: myblood.M3Scheme,
+    move on_theme: Msg,
+    move on_close: Msg,
+) {
+    let bar_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_low)
+        border: .Some(ui.Color.with_alpha(s.outline_variant, 0.45))
+        border_w: 1.0
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 14.0, top: 6.0, right: 10.0, bottom: 6.0 }
+    })
+    let title_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_heading(13.0) })
+    v.row(key, ui.Box { style: bar_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+        v.row("${key}_l", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+            myblood.m3_badge(mut v, "${key}_b", badge_text, s)
+            v.text("${key}_t", title, title_s)
+        }
+        v.row("${key}_r", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+            myblood.m3_button(mut v, "${key}_th", "Theme", .Text, s, move on_theme)
+            myblood.m3_icon_button(mut v, "${key}_cl", "x", false, s, move on_close)
+        }
+    }
+}
+
+/// Render a subtle Material 3 loading skeleton placeholder block.
+pub fn m3_skeleton<Msg>(mut v: ui.View<Msg>, key: str, w_pt: f32, h_pt: f32, s: myblood.M3Scheme) {
+    let sk_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_highest)
+        radius: s.shape_sm
+    })
+    v.rect(key, ui.Box { style: sk_s, w: .Fixed { pt: w_pt }, h: .Fixed { pt: h_pt } })
+}
+
+/// Render the latest toast from a `ToastQueue` as an M3 snackbar if present.
+pub fn m3_toast_banner<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    queue: myblood.ToastQueue,
+    s: myblood.M3Scheme,
+    move on_dismiss: Msg,
+) {
+    match queue.latest() {
+        .Some(toast) => {
+            myblood.m3_snackbar(mut v, key, toast.message, s, move on_dismiss)
+        }
+        .None => ()
+    }
+}

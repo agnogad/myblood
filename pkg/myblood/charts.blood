@@ -1,0 +1,132 @@
+namespace myblood
+
+/// Draw a smooth filled area chart onto a `ui.canvas.Ctx` using Material 3 tonal shading.
+pub fn draw_m3_area_chart(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    samples: Vec<f32>,
+    s: myblood.M3Scheme,
+) {
+    let n: u64 = samples.len()
+    if n < 2u64 { return }
+    let pad: f32 = 10.0
+    let uw: f32 = if w > pad * 2.0 { w - pad * 2.0 } else { w }
+    let base_y: f32 = h - pad
+    let uh: f32 = if h > pad * 2.0 { h - pad * 2.0 } else { h * 0.7 }
+    let step: f32 = uw / (n - 1u64).to_f32()
+    let fill_top = ui.Color.with_alpha(s.primary, 0.30)
+    let fill_bot = ui.Color.with_alpha(s.primary, 0.03)
+
+    let px: f32 = pad
+    let py: f32 = base_y - uh * myblood.clamp_f32(samples[0u64], 0.0, 1.0)
+    for i in 1..n {
+        let cx: f32 = pad + i.to_f32() * step
+        let cy: f32 = base_y - uh * myblood.clamp_f32(samples[i], 0.0, 1.0)
+        // Area quad split into two shaded triangles
+        c.tri(
+            ui.canvas.Pt.new(px, py),
+            ui.canvas.Pt.new(cx, cy),
+            ui.canvas.Pt.new(cx, base_y),
+            fill_top,
+            fill_top,
+            fill_bot,
+            0u32,
+        )
+        c.tri(
+            ui.canvas.Pt.new(px, py),
+            ui.canvas.Pt.new(cx, base_y),
+            ui.canvas.Pt.new(px, base_y),
+            fill_top,
+            fill_bot,
+            fill_bot,
+            0u32,
+        )
+        c.line(
+            ui.canvas.Pt.new(px, py),
+            ui.canvas.Pt.new(cx, cy),
+            ui.canvas.StrokeStyle { width: 2.2, ink: s.primary, caps: 1u32 },
+        )
+        px = cx
+        py = cy
+    }
+    c.line(
+        ui.canvas.Pt.new(pad, base_y),
+        ui.canvas.Pt.new(w - pad, base_y),
+        ui.canvas.StrokeStyle { width: 1.0, ink: ui.Color.with_alpha(s.outline_variant, 0.5) },
+    )
+}
+
+/// Draw a compact horizontal activity heatmap strip (GitHub contributions style).
+pub fn draw_m3_heatmap_row(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    levels: Vec<f32>,
+    s: myblood.M3Scheme,
+) {
+    let n: u64 = levels.len()
+    if n == 0u64 { return }
+    let gap: f32 = 4.0
+    let raw_cell_w: f32 = if n > 1u64 { (w - gap * (n - 1u64).to_f32()) / n.to_f32() } else { w }
+    let cell_w: f32 = if raw_cell_w < 2.0 { 2.0 } else { raw_cell_w }
+    let cy: f32 = h * 0.5
+    let stroke_h: f32 = myblood.clamp_f32(h * 0.72, 6.0, 26.0)
+    for i in 0..n {
+        let lvl: f32 = myblood.clamp_f32(levels[i], 0.0, 1.0)
+        let col = if lvl < 0.15 {
+            s.surface_container_highest
+        } else {
+            myblood.color_mix(s.primary_container, s.primary, lvl)
+        }
+        let x0: f32 = i.to_f32() * (cell_w + gap) + 2.0
+        let seg_w: f32 = if cell_w > 6.0 { cell_w - 4.0 } else { cell_w }
+        let x1: f32 = x0 + seg_w
+        c.line(
+            ui.canvas.Pt.new(x0, cy),
+            ui.canvas.Pt.new(x1, cy),
+            ui.canvas.StrokeStyle { width: stroke_h, ink: col, caps: 1u32 },
+        )
+    }
+}
+
+/// Draw a semi-circular executive gauge (`ratio` in `[0.0, 1.0]`) with threshold color and needle.
+pub fn draw_m3_gauge_semi(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    ratio: f32,
+    s: myblood.M3Scheme,
+) {
+    let k: f32 = myblood.clamp_f32(ratio, 0.0, 1.0)
+    let cx: f32 = w * 0.5
+    let cy: f32 = h * 0.78
+    let r: f32 = myblood.clamp_f32((if w * 0.5 < h { w * 0.5 } else { h }) * 0.68, 18.0, 96.0)
+    let stroke_w: f32 = myblood.clamp_f32(r * 0.20, 4.0, 12.0)
+    let active_col = if k >= 0.85 { s.error } else if k >= 0.65 { s.tertiary } else { s.primary }
+
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        r,
+        myblood.PI,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: stroke_w, ink: s.surface_container_highest, caps: 1u32 },
+    )
+    if k > 0.01 {
+        c.arc(
+            ui.canvas.Pt.new(cx, cy),
+            r,
+            myblood.PI,
+            myblood.PI + myblood.PI * k,
+            ui.canvas.StrokeStyle { width: stroke_w, ink: active_col, caps: 1u32 },
+        )
+    }
+    let ang: f32 = myblood.PI + myblood.PI * k
+    let nx: f32 = cx + myblood.cos_approx(ang) * (r * 0.75)
+    let ny: f32 = cy + myblood.sin_approx(ang) * (r * 0.75)
+    c.line(
+        ui.canvas.Pt.new(cx, cy),
+        ui.canvas.Pt.new(nx, ny),
+        ui.canvas.StrokeStyle { width: 2.4, ink: s.on_surface, caps: 1u32 },
+    )
+}

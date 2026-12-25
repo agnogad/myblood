@@ -1,0 +1,390 @@
+namespace myblood
+
+/// Draw a subtle architectural dot grid background adapting to any `DesignTokens`.
+pub fn draw_ds_dot_grid(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    spacing: f32,
+    dt: myblood.DesignTokens,
+) {
+    if w <= 0.0 || h <= 0.0 { return }
+    let step: f32 = if spacing < 18.0 { 18.0 } else { spacing }
+    let cols: u64 = (w / step).to_u64()
+    let rows: u64 = (h / step).to_u64()
+    let max_c: u64 = if cols > 14u64 { 14u64 } else { cols }
+    let max_r: u64 = if rows > 6u64 { 6u64 } else { rows }
+    let ink = ui.Color.with_alpha(dt.border, if dt.is_dark { 0.45 } else { 0.35 })
+    for r in 0..max_r {
+        for col in 0..max_c {
+            let x: f32 = (col.to_f32() + 0.5) * step
+            let y: f32 = (r.to_f32() + 0.5) * step
+            c.line(
+                ui.canvas.Pt.new(x, y),
+                ui.canvas.Pt.new(x + 1.5, y),
+                ui.canvas.StrokeStyle { width: 2.0, ink, caps: 1u32 },
+            )
+        }
+    }
+}
+
+/// Draw an animated multi-ribbon aurora backdrop using any `DesignTokens`.
+pub fn draw_ds_aurora(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    t_sec: f32,
+    dt: myblood.DesignTokens,
+) {
+    if w <= 0.0 || h <= 0.0 { return }
+    let segs: u64 = 24u64
+    let dx: f32 = w / segs.to_f32()
+    for band in 0..2u64 {
+        let fb: f32 = band.to_f32()
+        let base_y: f32 = h * (0.38 + fb * 0.24)
+        let ink = ui.Color.with_alpha(dt.accent, if band == 0u64 { 0.28 } else { 0.16 })
+        let px: f32 = 0.0
+        let py: f32 = base_y + myblood.sin_approx(t_sec * (0.9 + fb * 0.3) + fb) * (h * 0.18)
+        for i in 1..=segs {
+            let fi: f32 = i.to_f32()
+            let cx: f32 = fi * dx
+            let cy: f32 = base_y + myblood.sin_approx(t_sec * (0.9 + fb * 0.3) + fi * 0.3 + fb) * (h * 0.18)
+            c.line(
+                ui.canvas.Pt.new(px, py),
+                ui.canvas.Pt.new(cx, cy),
+                ui.canvas.StrokeStyle { width: 14.0 + fb * 6.0, ink, caps: 1u32 },
+            )
+            px = cx
+            py = cy
+        }
+    }
+}
+
+/// Draw a style-agnostic bar chart (sharp edges in Brutalist, smooth capsules elsewhere).
+pub fn draw_ds_bar_chart(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    values: Vec<f32>,
+    dt: myblood.DesignTokens,
+) {
+    let n: u64 = values.len()
+    if n == 0u64 { return }
+    let pad: f32 = 12.0
+    let uw: f32 = if w > pad * 2.0 { w - pad * 2.0 } else { w }
+    let base_y: f32 = h - 12.0
+    let max_h: f32 = if h > 24.0 { h - 24.0 } else { h * 0.7 }
+    let step: f32 = uw / n.to_f32()
+    let bar_w: f32 = myblood.clamp_f32(step * 0.58, 6.0, 22.0)
+    let cap: u32 = if dt.style == .Brutalist { 0u32 } else { 1u32 }
+
+    c.line(
+        ui.canvas.Pt.new(pad, base_y),
+        ui.canvas.Pt.new(w - pad, base_y),
+        ui.canvas.StrokeStyle { width: if dt.style == .Brutalist { 2.0 } else { 1.0 }, ink: dt.border },
+    )
+    for i in 0..n {
+        let v: f32 = myblood.clamp_f32(values[i], 0.05, 1.0)
+        let bh: f32 = max_h * v
+        let x: f32 = pad + (i.to_f32() + 0.5) * step
+        let ink = if i % 2u64 == 0u64 { dt.accent } else { ui.Color.with_alpha(dt.text_muted, 0.75) }
+        c.line(
+            ui.canvas.Pt.new(x, base_y),
+            ui.canvas.Pt.new(x, base_y - bh),
+            ui.canvas.StrokeStyle { width: bar_w, ink, caps: cap },
+        )
+    }
+}
+
+/// Draw a style-agnostic sparkline chart with glowing endpoint dot.
+pub fn draw_ds_sparkline(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    samples: Vec<f32>,
+    dt: myblood.DesignTokens,
+) {
+    let n: u64 = samples.len()
+    if n < 2u64 { return }
+    let pad: f32 = 10.0
+    let uw: f32 = if w > pad * 2.0 { w - pad * 2.0 } else { w }
+    let uh: f32 = if h > pad * 2.0 { h - pad * 2.0 } else { h }
+    let step: f32 = uw / (n - 1u64).to_f32()
+    let px: f32 = pad
+    let py: f32 = pad + uh * (1.0 - myblood.clamp_f32(samples[0u64], 0.0, 1.0))
+    for i in 1..n {
+        let cx: f32 = pad + i.to_f32() * step
+        let cy: f32 = pad + uh * (1.0 - myblood.clamp_f32(samples[i], 0.0, 1.0))
+        c.line(
+            ui.canvas.Pt.new(px, py),
+            ui.canvas.Pt.new(cx, cy),
+            ui.canvas.StrokeStyle { width: 2.5, ink: dt.accent, caps: 1u32 },
+        )
+        px = cx
+        py = cy
+    }
+    c.arc(
+        ui.canvas.Pt.new(px, py),
+        4.0,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: 2.4, ink: dt.text, caps: 1u32 },
+    )
+}
+
+/// Draw a style-agnostic circular progress ring (`ratio` in `[0.0, 1.0]`).
+pub fn draw_ds_progress_ring(
+    mut c: ui.canvas.Ctx,
+    size: f32,
+    ratio: f32,
+    dt: myblood.DesignTokens,
+) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.36
+    let stroke_w: f32 = myblood.clamp_f32(size * 0.11, 2.5, 8.0)
+    let k: f32 = myblood.clamp_f32(ratio, 0.0, 1.0)
+    let cap: u32 = if dt.style == .Brutalist { 0u32 } else { 1u32 }
+
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        r,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: stroke_w, ink: dt.border, caps: cap },
+    )
+    if k > 0.01 {
+        let start: f32 = -myblood.PI * 0.5
+        c.arc(
+            ui.canvas.Pt.new(cx, cy),
+            r,
+            start,
+            start + k * myblood.TAU,
+            ui.canvas.StrokeStyle { width: stroke_w, ink: dt.accent, caps: cap },
+        )
+    }
+}
+
+/// Draw a style-agnostic filled area chart from `[0.0, 1.0]` samples.
+pub fn draw_ds_area_chart(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    samples: Vec<f32>,
+    dt: myblood.DesignTokens,
+) {
+    let n: u64 = samples.len()
+    if n < 2u64 { return }
+    let pad: f32 = 10.0
+    let uw: f32 = if w > pad * 2.0 { w - pad * 2.0 } else { w }
+    let base_y: f32 = h - pad
+    let uh: f32 = if h > pad * 2.0 { h - pad * 2.0 } else { h * 0.7 }
+    let step: f32 = uw / (n - 1u64).to_f32()
+    let fill_top = ui.Color.with_alpha(dt.accent, if dt.style == .Brutalist { 0.42 } else { 0.28 })
+    let fill_bot = ui.Color.with_alpha(dt.accent, 0.03)
+
+    let px: f32 = pad
+    let py: f32 = base_y - uh * myblood.clamp_f32(samples[0u64], 0.0, 1.0)
+    for i in 1..n {
+        let cx: f32 = pad + i.to_f32() * step
+        let cy: f32 = base_y - uh * myblood.clamp_f32(samples[i], 0.0, 1.0)
+        c.tri(ui.canvas.Pt.new(px, py), ui.canvas.Pt.new(cx, cy), ui.canvas.Pt.new(cx, base_y), fill_top, fill_top, fill_bot, 0u32)
+        c.tri(ui.canvas.Pt.new(px, py), ui.canvas.Pt.new(cx, base_y), ui.canvas.Pt.new(px, base_y), fill_top, fill_bot, fill_bot, 0u32)
+        c.line(
+            ui.canvas.Pt.new(px, py),
+            ui.canvas.Pt.new(cx, cy),
+            ui.canvas.StrokeStyle { width: if dt.style == .Brutalist { 2.6 } else { 2.2 }, ink: dt.accent, caps: 1u32 },
+        )
+        px = cx
+        py = cy
+    }
+    c.line(
+        ui.canvas.Pt.new(pad, base_y),
+        ui.canvas.Pt.new(w - pad, base_y),
+        ui.canvas.StrokeStyle { width: if dt.style == .Brutalist { 2.0 } else { 1.0 }, ink: dt.border },
+    )
+}
+
+/// Draw a style-agnostic semi-circular executive gauge (`ratio` in `[0.0, 1.0]`).
+pub fn draw_ds_gauge_semi(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    ratio: f32,
+    dt: myblood.DesignTokens,
+) {
+    let k: f32 = myblood.clamp_f32(ratio, 0.0, 1.0)
+    let cx: f32 = w * 0.5
+    let cy: f32 = h * 0.78
+    let r: f32 = myblood.clamp_f32((if w * 0.5 < h { w * 0.5 } else { h }) * 0.68, 18.0, 96.0)
+    let stroke_w: f32 = myblood.clamp_f32(r * 0.20, 4.0, 12.0)
+    let cap: u32 = if dt.style == .Brutalist { 0u32 } else { 1u32 }
+    let active_col = if k >= 0.85 {
+        ui.Color.from_rgb(0xEF4444u32, 1.0)
+    } else if k >= 0.65 {
+        ui.Color.from_rgb(0xF59E0Bu32, 1.0)
+    } else {
+        dt.accent
+    }
+    c.arc(ui.canvas.Pt.new(cx, cy), r, myblood.PI, myblood.TAU, ui.canvas.StrokeStyle { width: stroke_w, ink: dt.border, caps: cap })
+    if k > 0.01 {
+        c.arc(ui.canvas.Pt.new(cx, cy), r, myblood.PI, myblood.PI + myblood.PI * k, ui.canvas.StrokeStyle { width: stroke_w, ink: active_col, caps: cap })
+    }
+    let ang: f32 = myblood.PI + myblood.PI * k
+    let nx: f32 = cx + myblood.cos_approx(ang) * (r * 0.82)
+    let ny: f32 = cy + myblood.sin_approx(ang) * (r * 0.82)
+    c.line(ui.canvas.Pt.new(cx, cy), ui.canvas.Pt.new(nx, ny), ui.canvas.StrokeStyle { width: 2.5, ink: dt.text, caps: cap })
+}
+
+/// Draw a style-agnostic horizontal activity heatmap strip with safe narrow-width clamping.
+pub fn draw_ds_heatmap_row(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    levels: Vec<f32>,
+    dt: myblood.DesignTokens,
+) {
+    let n: u64 = levels.len()
+    if n == 0u64 { return }
+    let gap: f32 = 4.0
+    let raw_cell_w: f32 = if n > 1u64 { (w - gap * (n - 1u64).to_f32()) / n.to_f32() } else { w }
+    let cell_w: f32 = if raw_cell_w < 2.0 { 2.0 } else { raw_cell_w }
+    let cy: f32 = h * 0.5
+    let stroke_h: f32 = myblood.clamp_f32(h * 0.72, 6.0, 26.0)
+    let cap: u32 = if dt.style == .Brutalist { 0u32 } else { 1u32 }
+    for i in 0..n {
+        let lvl: f32 = myblood.clamp_f32(levels[i], 0.0, 1.0)
+        let col = if lvl < 0.15 {
+            dt.surface_elevated
+        } else {
+            myblood.color_mix(dt.surface_elevated, dt.accent, lvl)
+        }
+        let x0: f32 = i.to_f32() * (cell_w + gap) + 2.0
+        let seg_w: f32 = if cell_w > 6.0 { cell_w - 4.0 } else { cell_w }
+        let x1: f32 = x0 + seg_w
+        c.line(ui.canvas.Pt.new(x0, cy), ui.canvas.Pt.new(x1, cy), ui.canvas.StrokeStyle { width: stroke_h, ink: col, caps: cap })
+    }
+}
+
+/// Draw a style-agnostic 3-segment donut chart (clamps negative inputs to zero).
+pub fn draw_ds_donut_chart(
+    mut c: ui.canvas.Ctx,
+    size: f32,
+    a: f32,
+    b: f32,
+    d: f32,
+    dt: myblood.DesignTokens,
+) {
+    let va: f32 = if a > 0.0 { a } else { 0.0 }
+    let vb: f32 = if b > 0.0 { b } else { 0.0 }
+    let vd: f32 = if d > 0.0 { d } else { 0.0 }
+    let total_raw: f32 = va + vb + vd
+    let total: f32 = if total_raw > 0.01 { total_raw } else { 1.0 }
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.34
+    let w: f32 = myblood.clamp_f32(size * 0.14, 4.0, 14.0)
+    let gap: f32 = 0.08
+    let start: f32 = -myblood.PI * 0.5
+    let sweep_a: f32 = (va / total) * myblood.TAU
+    let sweep_b: f32 = (vb / total) * myblood.TAU
+    let sweep_d: f32 = (vd / total) * myblood.TAU
+
+    if sweep_a > gap {
+        c.arc(ui.canvas.Pt.new(cx, cy), r, start, start + sweep_a - gap, ui.canvas.StrokeStyle { width: w, ink: dt.accent, caps: 0u32 })
+    }
+    if sweep_b > gap {
+        c.arc(ui.canvas.Pt.new(cx, cy), r, start + sweep_a, start + sweep_a + sweep_b - gap, ui.canvas.StrokeStyle { width: w, ink: dt.text_muted, caps: 0u32 })
+    }
+    if sweep_d > gap {
+        c.arc(ui.canvas.Pt.new(cx, cy), r, start + sweep_a + sweep_b, start + sweep_a + sweep_b + sweep_d - gap, ui.canvas.StrokeStyle { width: w, ink: dt.border, caps: 0u32 })
+    }
+}
+
+/// Draw a style-agnostic expanding click ripple ring (`progress` in `[0.0, 1.0]`).
+pub fn draw_ds_ripple(
+    mut c: ui.canvas.Ctx,
+    cx: f32,
+    cy: f32,
+    max_radius: f32,
+    progress: f32,
+    dt: myblood.DesignTokens,
+) {
+    let p: f32 = myblood.clamp_f32(progress, 0.0, 1.0)
+    if p <= 0.01 || p >= 0.99 { return }
+    let r: f32 = max_radius * myblood.ease_out_cubic(p)
+    let alpha: f32 = (1.0 - p) * 0.55
+    let w: f32 = 2.0 + (1.0 - p) * 8.0
+    let cap: u32 = if dt.style == .Brutalist { 0u32 } else { 1u32 }
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        r,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: w, ink: ui.Color.with_alpha(dt.accent, alpha), caps: cap },
+    )
+}
+
+/// Draw a style-agnostic indeterminate circular spinner.
+pub fn draw_ds_spinner(
+    mut c: ui.canvas.Ctx,
+    size: f32,
+    t_sec: f32,
+    dt: myblood.DesignTokens,
+) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.36
+    let stroke_w: f32 = myblood.clamp_f32(size * 0.11, 2.5, 6.0)
+    let spin: f32 = t_sec * 4.2
+    let sweep: f32 = 1.2 + 2.4 * myblood.pulse_wave(t_sec, 0.75)
+    let cap: u32 = if dt.style == .Brutalist { 0u32 } else { 1u32 }
+
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        r,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: stroke_w, ink: ui.Color.with_alpha(dt.border, 0.65), caps: cap },
+    )
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        r,
+        spin,
+        spin + sweep,
+        ui.canvas.StrokeStyle { width: stroke_w, ink: dt.accent, caps: cap },
+    )
+}
+
+/// Draw concentric animated radar pulse rings adapting to any `DesignTokens`.
+pub fn draw_ds_radar_pulse(
+    mut c: ui.canvas.Ctx,
+    size: f32,
+    t_sec: f32,
+    dt: myblood.DesignTokens,
+) {
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let max_r: f32 = size * 0.44
+    let cap: u32 = if dt.style == .Brutalist { 0u32 } else { 1u32 }
+    for i in 0..3u64 {
+        let phase_raw: f32 = t_sec * 0.65 + i.to_f32() * 0.333
+        let p: f32 = phase_raw - phase_raw.floor()
+        let r: f32 = 4.0 + max_r * p
+        let alpha: f32 = (1.0 - p) * 0.65
+        c.arc(
+            ui.canvas.Pt.new(cx, cy),
+            r,
+            0.0,
+            myblood.TAU,
+            ui.canvas.StrokeStyle { width: 2.0, ink: ui.Color.with_alpha(dt.accent, alpha), caps: cap },
+        )
+    }
+    c.arc(
+        ui.canvas.Pt.new(cx, cy),
+        4.0,
+        0.0,
+        myblood.TAU,
+        ui.canvas.StrokeStyle { width: 3.5, ink: dt.accent, caps: cap },
+    )
+}

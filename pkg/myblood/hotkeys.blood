@@ -1,0 +1,116 @@
+namespace myblood
+
+/// Single keybinding entry linking a shortcut combo to an action ID.
+pub struct HotkeyEntry {
+    combo: str
+    action_id: str
+    category: str = "General"
+}
+
+/// Case-insensitive shortcut registry for dispatching desktop keyboard bindings.
+pub struct HotkeyMap {
+    entries: Vec<myblood.HotkeyEntry>
+}
+
+pub fn HotkeyMap.new() -> myblood.HotkeyMap {
+    myblood.HotkeyMap { entries: Vec.with_capacity(12u64) }
+}
+
+priv fn normalize_key(s: str) -> str {
+    myblood.ascii_lower(myblood.trim_ascii(s))
+}
+
+/// Register or update a keybinding by normalized combo string (e.g. `"Ctrl+K"`).
+pub fn HotkeyMap.bind(mut hm: myblood.HotkeyMap, combo: str, action_id: str, category: str) {
+    let trimmed = myblood.trim_ascii(combo)
+    let norm = normalize_key(trimmed)
+    if norm.len() == 0u64 { return }
+    for e in mut hm.entries {
+        if normalize_key(e.combo) == norm {
+            e.combo = trimmed.clone()
+            e.action_id = action_id.clone()
+            e.category = category.clone()
+            return
+        }
+    }
+    hm.entries.push(myblood.HotkeyEntry {
+        combo: trimmed.clone()
+        action_id: action_id.clone()
+        category: category.clone()
+    })
+}
+
+/// Look up the action ID bound to `combo` (case-insensitive ASCII match, trims whitespace).
+pub fn HotkeyMap.lookup(hm: myblood.HotkeyMap, combo: str) -> Option<str> {
+    let norm = normalize_key(combo)
+    if norm.len() == 0u64 { return .None }
+    for e in hm.entries {
+        if normalize_key(e.combo) == norm {
+            return .Some(e.action_id.clone())
+        }
+    }
+    .None
+}
+
+/// Reverse lookup: return the combo string bound to `action_id` (case-insensitive ASCII match).
+pub fn HotkeyMap.lookup_action(hm: myblood.HotkeyMap, action_id: str) -> Option<str> {
+    let norm = normalize_key(action_id)
+    if norm.len() == 0u64 { return .None }
+    for e in hm.entries {
+        if normalize_key(e.action_id) == norm {
+            return .Some(e.combo.clone())
+        }
+    }
+    .None
+}
+
+pub fn HotkeyMap.has(hm: myblood.HotkeyMap, combo: str) -> bool {
+    match hm.lookup(combo) {
+        .Some(_) => true
+        .None => false
+    }
+}
+
+/// Remove a binding by combo string. Returns `true` when found and removed.
+pub fn HotkeyMap.unbind(mut hm: myblood.HotkeyMap, combo: str) -> bool {
+    let norm = normalize_key(combo)
+    if norm.len() == 0u64 { return false }
+    let i: u64 = 0u64
+    while i < hm.entries.len() {
+        if normalize_key(hm.entries[i].combo) == norm {
+            try { let _ = hm.entries.remove(i)? } catch { std.NotFound { .. } => () }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Return all bindings matching `category` (case-insensitive ASCII).
+pub fn HotkeyMap.by_category(hm: myblood.HotkeyMap, category: str) -> Vec<myblood.HotkeyEntry> {
+    let target = normalize_key(category)
+    let out: Vec<myblood.HotkeyEntry> = Vec.with_capacity(hm.entries.len())
+    for e in hm.entries {
+        if normalize_key(e.category) == target {
+            out.push(e.clone())
+        }
+    }
+    out
+}
+
+pub fn HotkeyMap.len(hm: myblood.HotkeyMap) -> u64 {
+    hm.entries.len()
+}
+
+pub fn HotkeyMap.clear(mut hm: myblood.HotkeyMap) {
+    hm.entries.clear()
+}
+
+/// Return a cloned snapshot of all registered hotkey bindings.
+pub fn HotkeyMap.snapshot(hm: myblood.HotkeyMap) -> Vec<myblood.HotkeyEntry> {
+    let out: Vec<myblood.HotkeyEntry> = Vec.with_capacity(hm.entries.len())
+    for e in hm.entries {
+        out.push(e.clone())
+    }
+    out
+}

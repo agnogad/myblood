@@ -1,0 +1,415 @@
+namespace myblood
+
+/// Compute a simple password strength score in `[0, 4]`.
+pub fn password_strength_score(pwd: str) -> u64 {
+    let n: u64 = pwd.len()
+    if n == 0u64 { return 0u64 }
+    let has_upper: bool = false
+    let has_lower: bool = false
+    let has_digit: bool = false
+    let has_sym: bool = false
+    for b in std.bytes.of_str(pwd) {
+        if b >= 65u8 && b <= 90u8 {
+            has_upper = true
+        } else if b >= 97u8 && b <= 122u8 {
+            has_lower = true
+        } else if b >= 48u8 && b <= 57u8 {
+            has_digit = true
+        } else if !myblood.is_ascii_ws(b) {
+            has_sym = true
+        }
+    }
+    let score: u64 = 0u64
+    if n >= 8u64 { score += 1u64 }
+    if has_upper && has_lower { score += 1u64 }
+    if has_digit { score += 1u64 }
+    if has_sym || n >= 12u64 { score += 1u64 }
+    score
+}
+
+/// Human-readable strength label for a password score in `[0, 4]`.
+pub fn password_strength_label(score: u64) -> str {
+    match score {
+        0u64 => "Empty"
+        1u64 => "Weak"
+        2u64 => "Fair"
+        3u64 => "Good"
+        _ => "Strong"
+    }
+}
+
+/// Render a CUI-style keyboard shortcut keycap pill (`Ctrl+K`, `Space`, `Esc`).
+pub fn m3_keycap<Msg>(mut v: ui.View<Msg>, key: str, combo: str, s: myblood.M3Scheme) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_highest)
+        border: .Some(s.outline_variant)
+        border_w: 1.0
+        radius: 6.0
+        pad: ui.Insets { left: 7.0, top: 2.0, right: 7.0, bottom: 3.0 }
+    })
+    let txt_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center }) { mut v =>
+        v.text("${key}_t", combo, txt_s)
+    }
+}
+
+/// Render an inline monospace code pill (`cui_code` equivalent).
+pub fn m3_code_pill<Msg>(mut v: ui.View<Msg>, key: str, snippet: str, s: myblood.M3Scheme) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_high)
+        border: .Some(ui.Color.with_alpha(s.outline_variant, 0.5))
+        border_w: 1.0
+        radius: 6.0
+        pad: ui.Insets { left: 8.0, top: 2.0, right: 8.0, bottom: 2.0 }
+    })
+    let txt_s = v.style(ui.Style { color: .Some(s.primary), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center }) { mut v =>
+        v.text("${key}_t", snippet, txt_s)
+    }
+}
+
+/// Render a CUI-style connected 3-option segmented control (`List | Board | Timeline`).
+pub fn m3_segmented_3<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label_a: str,
+    label_b: str,
+    label_c: str,
+    selected: u64,
+    s: myblood.M3Scheme,
+    move on_a: Msg,
+    move on_b: Msg,
+    move on_c: Msg,
+) {
+    let wrap_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_high)
+        border: .Some(ui.Color.with_alpha(s.outline_variant, 0.55))
+        border_w: 1.0
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 3.0, top: 3.0, right: 3.0, bottom: 3.0 }
+    })
+    let active_s = v.style(ui.Style {
+        bg: .Some(s.primary_container)
+        color: .Some(s.on_primary_container)
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 14.0, top: 6.0, right: 14.0, bottom: 6.0 }
+        font: myblood.font_heading(12.0)
+    })
+    let idle_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(ui.Color.with_alpha(s.on_surface, 0.08))
+        color: .Some(s.on_surface_variant)
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 14.0, top: 6.0, right: 14.0, bottom: 6.0 }
+        font: myblood.font_body(12.0)
+    })
+    v.row(key, ui.Box { style: wrap_s, w: .Hug, h: .Hug, align: .Center, gap: 2.0 }) { mut v =>
+        v.button_styled("${key}_a", label_a, if selected == 0u64 { active_s } else { idle_s }, move on_a)
+        v.button_styled("${key}_b", label_b, if selected == 1u64 { active_s } else { idle_s }, move on_b)
+        v.button_styled("${key}_c", label_c, if selected == 2u64 { active_s } else { idle_s }, move on_c)
+    }
+}
+
+/// Render an interactive 5-star rating selector (`cui_rating` equivalent).
+pub fn m3_rating<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    value: u64,
+    s: myblood.M3Scheme,
+    on_rate: |u64| -> Msg,
+) {
+    let on_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        color: .Some(s.tertiary)
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 4.0, top: 2.0, right: 4.0, bottom: 2.0 }
+        font: myblood.font_display(16.0)
+    })
+    let off_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        color: .Some(s.outline)
+        corners: .Capsule
+        radius: s.shape_full
+        pad: ui.Insets { left: 4.0, top: 2.0, right: 4.0, bottom: 2.0 }
+        font: myblood.font_display(16.0)
+    })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 2.0 }) { mut v =>
+        for i in 1..=5u64 {
+            let glyph = if i <= value { "★" } else { "☆" }
+            v.button_styled("${key}_s_$i", glyph, if i <= value { on_s } else { off_s }, on_rate(i))
+        }
+    }
+}
+
+/// Render a CUI-style pagination bar (`Prev`, `Page X / Y`, `Next`).
+pub fn m3_pagination<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    page: u64,
+    total_pages: u64,
+    s: myblood.M3Scheme,
+    move on_prev: Msg,
+    move on_next: Msg,
+) {
+    let safe_total: u64 = if total_pages < 1u64 { 1u64 } else { total_pages }
+    let safe_page: u64 = if page < 1u64 { 1u64 } else if page > safe_total { safe_total } else { page }
+    let lbl_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        myblood.m3_button(mut v, "${key}_prev", "< Prev", if safe_page > 1u64 { .FilledTonal } else { .Text }, s, move on_prev)
+        v.text("${key}_info", "Page ${myblood.format_ratio_pair(safe_page, safe_total)}", lbl_s)
+        myblood.m3_button(mut v, "${key}_next", "Next >", if safe_page < safe_total { .FilledTonal } else { .Text }, s, move on_next)
+    }
+}
+
+/// Render a CUI-style threshold-colored meter gauge (`CPU`, `RAM`, `Storage`).
+pub fn m3_meter<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    ratio: f32,
+    width_pt: f32,
+    s: myblood.M3Scheme,
+) {
+    let k: f32 = myblood.clamp_f32(ratio, 0.0, 1.0)
+    let pct_lbl: str = myblood.format_percent(k)
+    let fill_col = if k >= 0.85 { s.error } else if k >= 0.65 { s.tertiary } else { s.primary }
+    let lbl_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_heading(12.0) })
+    let pct_s = v.style(ui.Style { color: .Some(fill_col), font: myblood.font_mono(11.0) })
+    let track_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_highest)
+        corners: .Capsule
+        radius: s.shape_full
+    })
+    let fill_s = v.style(ui.Style {
+        bg: .Some(fill_col)
+        corners: .Capsule
+        radius: s.shape_full
+    })
+    let safe_w: f32 = if width_pt < 4.0 { 4.0 } else { width_pt }
+    let fill_w: f32 = myblood.clamp_f32(safe_w * k, 4.0, safe_w)
+    v.col(key, ui.Box { w: .Fixed { pt: safe_w }, h: .Hug, gap: 4.0 }) { mut v =>
+        v.row("${key}_top", ui.Box { w: .Fill, h: .Hug, justify: .SpaceBetween, align: .Center }) { mut v =>
+            v.text("${key}_lbl", label, lbl_s)
+            v.text("${key}_pct", pct_lbl, pct_s)
+        }
+        v.row("${key}_trk", ui.Box { style: track_s, w: .Fixed { pt: safe_w }, h: .Fixed { pt: 8.0 }, align: .Center }) { mut v =>
+            v.rect("${key}_fl", ui.Box { style: fill_s, w: .Fixed { pt: fill_w }, h: .Fixed { pt: 8.0 } })
+        }
+    }
+}
+
+/// Render a 4-segment password strength indicator (`cui_password_strength`).
+pub fn m3_password_meter<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    password: str,
+    s: myblood.M3Scheme,
+) {
+    let score: u64 = myblood.password_strength_score(password)
+    let active_col = match score {
+        0u64 => s.outline_variant
+        1u64 => s.error
+        2u64 => s.tertiary
+        3u64 => s.secondary
+        _ => ui.Color.from_rgb(0x4CAF50u32, 1.0)
+    }
+    let lbl_s = v.style(ui.Style { color: .Some(active_col), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+        for i in 1..=4u64 {
+            let seg_s = v.style(ui.Style {
+                bg: .Some(if i <= score { active_col } else { s.surface_container_highest })
+                corners: .Capsule
+                radius: s.shape_full
+            })
+            v.rect("${key}_seg_$i", ui.Box { style: seg_s, w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 6.0 } })
+        }
+        v.text("${key}_lbl", myblood.password_strength_label(score), lbl_s)
+    }
+}
+
+/// Render a 6-digit OTP verification code box row (`cui_otp`).
+pub fn m3_otp_display<Msg>(mut v: ui.View<Msg>, key: str, digits: str, s: myblood.M3Scheme) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_high)
+        border: .Some(s.outline_variant)
+        border_w: 1.0
+        radius: s.shape_sm
+    })
+    let txt_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_display(18.0) })
+    let raw: Vec<u8> = std.bytes.of_str(digits)
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+        for i in 0..6u64 {
+            let ch = if i < raw.len() {
+                let single: Vec<u8> = Vec.with_capacity(1u64)
+                single.push(raw[i])
+                std.text.from_utf8_lossy(single)
+            } else {
+                "-"
+            }
+            v.row("${key}_d_$i", ui.Box { style: box_s, w: .Fixed { pt: 34.0 }, h: .Fixed { pt: 40.0 }, align: .Center, justify: .Center }) { mut v =>
+                v.text("${key}_t_$i", ch, txt_s)
+            }
+        }
+    }
+}
+
+/// Render a CUI-style rich selectable radio card (`title` + `subtitle` + active border).
+pub fn m3_radio_card<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    subtitle: str,
+    price: str,
+    selected: bool,
+    s: myblood.M3Scheme,
+    move on_select: Msg,
+) {
+    let card_s = v.style(ui.Style {
+        bg: .Some(if selected { s.primary_container } else { s.surface_container })
+        hover_bg: .Some(if selected { s.primary_container } else { s.surface_container_high })
+        border: .Some(if selected { s.primary } else { s.outline_variant })
+        border_w: if selected { 1.5 } else { 1.0 }
+        radius: s.shape_md
+        pad: ui.Insets { left: 14.0, top: 12.0, right: 14.0, bottom: 12.0 }
+    })
+    let t_col = if selected { s.on_primary_container } else { s.on_surface }
+    let sub_col = if selected { s.on_primary_container } else { s.on_surface_variant }
+    let t_s = v.style(ui.Style { color: .Some(t_col), font: myblood.font_heading(13.0) })
+    let sub_s = v.style(ui.Style { color: .Some(sub_col), font: myblood.font_body(11.0) })
+    let pr_s = v.style(ui.Style { color: .Some(if selected { s.on_primary_container } else { s.primary }), font: myblood.font_mono(12.0) })
+    v.col(key, ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+        v.on_click(move on_select)
+        v.row("${key}_top", ui.Box { w: .Fill, h: .Hug, justify: .SpaceBetween, align: .Center }) { mut v =>
+            v.text("${key}_t", title, t_s)
+            v.text("${key}_p", price, pr_s)
+        }
+        v.text("${key}_s", subtitle, sub_s)
+    }
+}
+
+/// Render a vertical CUI-style timeline item with node dot, timestamp, and description.
+pub fn m3_timeline_item<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    time_label: str,
+    detail: str,
+    accent: bool,
+    s: myblood.M3Scheme,
+) {
+    let dot_s = v.style(ui.Style {
+        bg: .Some(if accent { s.primary } else { s.outline })
+        corners: .Circle
+        radius: s.shape_full
+    })
+    let t_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_heading(13.0) })
+    let tm_s = v.style(ui.Style { color: .Some(s.primary), font: myblood.font_mono(10.0) })
+    let d_s = v.style(ui.Style { color: .Some(s.on_surface_variant), font: myblood.font_body(12.0) })
+    v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Start, gap: 10.0 }) { mut v =>
+        v.rect("${key}_dot", ui.Box { style: dot_s, w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 10.0 } })
+        v.col("${key}_col", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+            v.row("${key}_hdr", ui.Box { w: .Fill, h: .Hug, justify: .SpaceBetween, align: .Center }) { mut v =>
+                v.text("${key}_t", title, t_s)
+                v.text("${key}_tm", time_label, tm_s)
+            }
+            v.text("${key}_d", detail, d_s)
+        }
+    }
+}
+
+/// Render a copy-to-clipboard pill with live `Copy` / `Copied` visual state.
+pub fn m3_copy_pill<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    value: str,
+    copied: bool,
+    s: myblood.M3Scheme,
+    move on_copy: Msg,
+) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(s.surface_container_high)
+        border: .Some(ui.Color.with_alpha(if copied { s.primary } else { s.outline_variant }, 0.7))
+        border_w: 1.0
+        radius: s.shape_sm
+        pad: ui.Insets { left: 10.0, top: 4.0, right: 6.0, bottom: 4.0 }
+    })
+    let val_s = v.style(ui.Style { color: .Some(s.on_surface), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: box_s, w: .Hug, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
+        v.text("${key}_v", value, val_s)
+        myblood.m3_button(mut v, "${key}_b", if copied { "Copied" } else { "Copy" }, if copied { .Filled } else { .FilledTonal }, s, move on_copy)
+    }
+}
+
+/// Draw a CUI-style rounded vertical bar chart onto a `ui.canvas.Ctx`.
+pub fn draw_m3_bar_chart(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    values: Vec<f32>,
+    s: myblood.M3Scheme,
+) {
+    let n: u64 = values.len()
+    if n == 0u64 { return }
+    let pad: f32 = 12.0
+    let uw: f32 = if w > pad * 2.0 { w - pad * 2.0 } else { w }
+    let base_y: f32 = h - 12.0
+    let max_h: f32 = if h > 24.0 { h - 24.0 } else { h * 0.7 }
+    let step: f32 = uw / n.to_f32()
+    let bar_w: f32 = myblood.clamp_f32(step * 0.56, 6.0, 22.0)
+
+    c.line(
+        ui.canvas.Pt.new(pad, base_y),
+        ui.canvas.Pt.new(w - pad, base_y),
+        ui.canvas.StrokeStyle { width: 1.0, ink: ui.Color.with_alpha(s.outline_variant, 0.5) },
+    )
+    for i in 0..n {
+        let v: f32 = myblood.clamp_f32(values[i], 0.05, 1.0)
+        let bh: f32 = max_h * v
+        let x: f32 = pad + (i.to_f32() + 0.5) * step
+        let ink = if i % 3u64 == 0u64 { s.tertiary } else if i % 2u64 == 0u64 { s.primary } else { s.secondary }
+        c.line(
+            ui.canvas.Pt.new(x, base_y),
+            ui.canvas.Pt.new(x, base_y - bh),
+            ui.canvas.StrokeStyle { width: bar_w, ink, caps: 1u32 },
+        )
+    }
+}
+
+/// Draw a clean 3-segment donut chart onto a `ui.canvas.Ctx`.
+pub fn draw_m3_donut_chart(
+    mut c: ui.canvas.Ctx,
+    size: f32,
+    a: f32,
+    b: f32,
+    d: f32,
+    s: myblood.M3Scheme,
+) {
+    let va: f32 = if a > 0.0 { a } else { 0.0 }
+    let vb: f32 = if b > 0.0 { b } else { 0.0 }
+    let vd: f32 = if d > 0.0 { d } else { 0.0 }
+    let total_raw: f32 = va + vb + vd
+    let total: f32 = if total_raw > 0.01 { total_raw } else { 1.0 }
+    let cx: f32 = size * 0.5
+    let cy: f32 = size * 0.5
+    let r: f32 = size * 0.34
+    let w: f32 = myblood.clamp_f32(size * 0.14, 4.0, 14.0)
+    let gap: f32 = 0.08
+    let start: f32 = -myblood.PI * 0.5
+    let sweep_a: f32 = (va / total) * myblood.TAU
+    let sweep_b: f32 = (vb / total) * myblood.TAU
+    let sweep_d: f32 = (vd / total) * myblood.TAU
+
+    if sweep_a > gap {
+        c.arc(ui.canvas.Pt.new(cx, cy), r, start, start + sweep_a - gap, ui.canvas.StrokeStyle { width: w, ink: s.primary, caps: 0u32 })
+    }
+    if sweep_b > gap {
+        c.arc(ui.canvas.Pt.new(cx, cy), r, start + sweep_a, start + sweep_a + sweep_b - gap, ui.canvas.StrokeStyle { width: w, ink: s.tertiary, caps: 0u32 })
+    }
+    if sweep_d > gap {
+        c.arc(ui.canvas.Pt.new(cx, cy), r, start + sweep_a + sweep_b, start + sweep_a + sweep_b + sweep_d - gap, ui.canvas.StrokeStyle { width: w, ink: s.secondary, caps: 0u32 })
+    }
+}
