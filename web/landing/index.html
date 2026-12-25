@@ -3,243 +3,339 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MyBlood — Pure Blood-Lang UI Framework</title>
-  <meta name="description" content="A dual-mode desktop UI framework inspired by mygo.run, written in pure Blood." />
+  <title>MyBlood — Multi-Design-System UI Framework for Blood</title>
+  <meta name="description" content="Write desktop and WebGPU interfaces once in pure Blood and switch live across Material 3, Liquid Glass, Fluent, Monochrome, and Brutalist in dark and light modes." />
+  <link rel="icon" type="image/png" href="assets/logo.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body data-theme="crimson">
-  <!-- Sticky Dripping Blood Header Curtain -->
-  <canvas id="curtain-canvas" aria-hidden="true"></canvas>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header">
-    <div class="container nav-inner">
-      <a href="#top" class="brand" aria-label="MyBlood Home">
-        <span class="drop-mark" aria-hidden="true"></span>
-        <span class="brand-name">MyBlood</span>
-        <span class="version-pill">v2.2.0</span>
+    <div class="container header-inner">
+      <a href="#top" class="brand" aria-label="MyBlood home">
+        <img src="assets/logo.png" alt="" width="28" height="28" class="brand-logo" />
+        <span>MyBlood</span>
+        <span class="version-meta">2.2.0</span>
       </a>
-      <nav class="nav-links" aria-label="Main navigation">
-        <a href="#demo">Live Demo</a>
-        <a href="#features">Features</a>
-        <a href="#code">API</a>
-        <a href="#bridge">Bridge RPC</a>
-        <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer" class="nav-cta">Blood Lang ↗</a>
+      <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation">
+        Menu
+      </button>
+      <nav id="primary-nav" class="nav-links" aria-label="Primary">
+        <a href="#systems">Design systems</a>
+        <a href="#examples">Examples</a>
+        <a href="#code">Code</a>
+        <a href="#invariants">Invariants</a>
+        <a href="https://github.com/agnogad/myblood" target="_blank" rel="noreferrer" class="nav-github">GitHub</a>
       </nav>
     </div>
   </header>
 
-  <main id="top">
-    <!-- Hero Section -->
-    <section class="hero">
-      <canvas id="hero-splat-canvas" aria-hidden="true"></canvas>
-      <div class="container hero-inner">
-        <div class="hero-eyebrow">
-          <span class="pulse-dot"></span>
-          <span>Native UI framework for anomalyco/blood</span>
-        </div>
-        <h1 class="hero-title">
-          Desktop UI.<br />
-          Runs on <span class="crimson-accent">pure Blood</span>.
-        </h1>
-        <p class="hero-lead">
-          Inspired by <strong>mygo.run</strong>: GPU-accelerated native <code>ui</code> views,
-          an automatic TypeScript IPC bridge, and a fluid blood physics &amp; ECG motion engine
-          in one cohesive toolkit. Zero <code>unsafe</code>, typed effects end to end.
-        </p>
-
-        <div class="hero-actions">
-          <a href="#demo" class="btn btn-primary">Launch Live Demo</a>
-          <a href="#code" class="btn btn-ghost">Explore API</a>
-        </div>
-
-        <div class="install-bar" role="region" aria-label="Install command">
-          <span class="prompt">$</span>
-          <code id="install-cmd">blood pkg add myblood &amp;&amp; blood test</code>
-          <button type="button" class="copy-btn" data-copy="install-cmd">Copy</button>
-        </div>
-
-        <p class="hero-hint">Click anywhere on the hero to trigger an arterial blood splat.</p>
-      </div>
-    </section>
-
-    <!-- Live ECG Divider -->
-    <div class="ecg-strip" aria-hidden="true">
-      <canvas id="ecg-divider"></canvas>
-    </div>
-
-    <!-- Embedded Live Demo (mirror of demo/main.blood) -->
-    <section id="demo" class="section">
-      <div class="container">
-        <div class="section-head">
-          <h2>Crimson Pulse Monitor <span class="tag">Live Demo</span></h2>
-          <p>
-            An interactive preview of the <strong>MyBlood</strong> app in <code>demo/main.blood</code>.
-            Click directly on the canvas to splatter blood and tune BPM, drip rate, and viscosity in real time.
-          </p>
-        </div>
-
-        <div class="demo-window">
-          <div class="demo-titlebar">
-            <div class="win-brand">
-              <span class="pill-badge">MYBLOOD</span>
-              <div>
-                <div class="win-title">Crimson Pulse Monitor</div>
-                <div class="win-sub">Pure Blood-Lang UI Framework · Live Particle &amp; ECG Engine</div>
-              </div>
-            </div>
-            <div class="win-controls">
-              <span id="demo-mode-badge" class="pill-subtle">Arterial</span>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-theme">Theme</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-pause">Pause</button>
-            </div>
-          </div>
-
-          <div class="demo-canvas-wrap">
-            <canvas id="demo-canvas" width="960" height="290" title="Click to splatter blood"></canvas>
-            <div class="canvas-tip">Click to splat · 60 FPS Particles + ECG</div>
-          </div>
-
-          <div class="kpi-grid">
-            <div class="kpi-card">
-              <div class="kpi-label">HEART RATE (BPM)</div>
-              <div class="kpi-value accent-bright" id="kpi-bpm">78 BPM</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">ACTIVE DROPS</div>
-              <div class="kpi-value" id="kpi-drops">0</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">SPLAT BURSTS</div>
-              <div class="kpi-value accent-danger" id="kpi-splats">0</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">VISCOSITY</div>
-              <div class="kpi-value accent-ok" id="kpi-visc">100%</div>
-            </div>
-          </div>
-
-          <div class="demo-tabs" role="tablist">
-            <button type="button" class="tab-btn active" data-tab="monitor">Monitor</button>
-            <button type="button" class="tab-btn" data-tab="lab">Particle Lab</button>
-            <button type="button" class="tab-btn" data-tab="bridge">Bridge RPC</button>
-          </div>
-
-          <div class="demo-panel" id="panel-monitor">
-            <div class="panel-label">ARTERIAL CONTROLS</div>
-            <div class="btn-row">
-              <button type="button" class="btn btn-primary" id="btn-splat">SPLASH</button>
-              <button type="button" class="btn btn-danger" id="btn-burst">TRIPLE BURST</button>
-              <button type="button" class="btn btn-secondary" id="btn-bpm-down">BPM -10</button>
-              <button type="button" class="btn btn-secondary" id="btn-bpm-up">BPM +10</button>
-            </div>
-            <div class="meter-row">
-              <span class="meter-label">PULSE INTENSITY</span>
-              <div class="meter-track"><div class="meter-fill" id="bpm-bar"></div></div>
-            </div>
-          </div>
-
-          <div class="demo-panel hidden" id="panel-lab">
-            <div class="panel-label">BLOOD PHYSICS &amp; VISCOSITY</div>
-            <div class="btn-row">
-              <button type="button" class="btn btn-secondary" id="btn-drip-down">Drip -4</button>
-              <button type="button" class="btn btn-secondary" id="btn-drip-up">Drip +4</button>
-              <button type="button" class="btn btn-secondary" id="btn-visc-down">Thinner</button>
-              <button type="button" class="btn btn-secondary" id="btn-visc-up">Thicker</button>
-              <button type="button" class="btn btn-danger" id="btn-reset">Reset Pool</button>
-            </div>
-            <div class="meter-grid">
-              <div class="meter-row">
-                <span class="meter-label" id="drip-label">DRIP 14/s</span>
-                <div class="meter-track"><div class="meter-fill" id="drip-bar"></div></div>
-              </div>
-              <div class="meter-row">
-                <span class="meter-label" id="visc-label">VISCOSITY 100%</span>
-                <div class="meter-track"><div class="meter-fill meter-ok" id="visc-bar"></div></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="demo-panel hidden" id="panel-bridge">
-            <div class="panel-label">AUTO-GENERATED TYPESCRIPT IPC CLIENT (MYGO-STYLE BRIDGE)</div>
-            <pre class="code-box"><code id="bridge-output"></code></pre>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Features Grid -->
-    <section id="features" class="section section-alt">
-      <div class="container">
-        <div class="section-head">
-          <h2>Why MyBlood?</h2>
-          <p>Pairs the simplicity of <code>mygo.run</code> with Blood's memory safety and speed.</p>
-        </div>
-
-        <div class="feature-grid">
-          <article class="feature-card">
-            <h3>Zero Unsafe</h3>
-            <p>Safe native UI powered by Blood's ownership model — no lifetime annotations and no GC pauses.</p>
-          </article>
-          <article class="feature-card">
-            <h3>Fluent AppBuilder</h3>
-            <p><code>AppBuilder.new(...).size(...).theme(.Crimson).with_tray(...).run(...)</code> for clean window setup.</p>
-          </article>
-          <article class="feature-card">
-            <h3>Blood Physics &amp; ECG</h3>
-            <p><code>BloodPool</code> gravity/viscosity particles, damped <code>Spring</code> motion, and a realistic P-Q-R-S-T waveform.</p>
-          </article>
-          <article class="feature-card">
-            <h3>Typed Bridge RPC</h3>
-            <p>Expose backend methods as JSON-RPC with <code>myblood.Bridge</code> and auto-generate a TypeScript client.</p>
-          </article>
-          <article class="feature-card">
-            <h3>5 Design Systems</h3>
-            <p>Switch live between <code>Material 3</code>, <code>Liquid Glass</code>, <code>Fluent</code>, <code>Monochrome</code>, and <code>Brutalist</code> in Dark &amp; Light mode.</p>
-          </article>
-          <article class="feature-card">
-            <h3>Millisecond Checks</h3>
-            <p><code>blood check</code> and <code>blood test --engine vm</code> validate the entire framework core in moments.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- API Code Showcase -->
-    <section id="code" class="section">
-      <div class="container">
-        <div class="section-head">
-          <h2>Real Blood Code</h2>
-          <p>Actual <code>myblood</code> API snippets straight from the repository.</p>
-        </div>
-
-        <div class="code-showcase">
-          <div class="code-tabs" role="tablist">
-            <button type="button" class="code-tab active" data-code="app">demo/main.blood</button>
-            <button type="button" class="code-tab" data-code="motion">motion.blood</button>
-            <button type="button" class="code-tab" data-code="bridge">bridge.blood</button>
-          </div>
-          <div class="code-pane-wrap">
-            <button type="button" class="copy-btn copy-corner" data-copy="api-code-block">Copy</button>
-            <pre class="code-box large"><code id="api-code-block"></code></pre>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Bridge Summary -->
-    <section id="bridge" class="section section-alt">
-      <div class="container bridge-row">
-        <div>
-          <h2>One core, <span class="crimson-accent">dual mode</span>.</h2>
+  <main id="main">
+    <section id="top" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1>Desktop UI in pure Blood. Five design systems, one codebase.</h1>
           <p class="hero-lead">
-            Just like <code>mygo.run</code>, run natively on Blood's <code>pkg/ui</code> windowing
-            stack or generate a typed TypeScript IPC client via <code>myblood.Bridge</code>.
+            Inspired by <a href="https://mygo.run" target="_blank" rel="noreferrer">mygo.run</a>, MyBlood pairs style-agnostic native widgets with a fluent app builder, headless workspace state, and a typed JSON-RPC TypeScript client generator.
+          </p>
+          <div class="hero-actions">
+            <a href="#code" class="btn btn-primary">Read the code</a>
+            <a href="https://github.com/agnogad/myblood" target="_blank" rel="noreferrer" class="btn btn-secondary">View repository</a>
+          </div>
+          <div class="cmd-line" aria-label="Scaffold command">
+            <code id="scaffold-cmd">./scripts/new-app.sh --ds my_notes "My Notes"</code>
+            <button type="button" class="copy-btn" data-copy="scaffold-cmd">Copy</button>
+          </div>
+          <dl class="fact-strip">
+            <div><dt>Blood</dt><dd>0.0.20</dd></div>
+            <div><dt>Presets</dt><dd>5 &times; 2 modes</dd></div>
+            <div><dt>Files</dt><dd>66</dd></div>
+            <div><dt>Unit tests</dt><dd>240 / 240</dd></div>
+          </dl>
+        </div>
+
+        <figure class="hero-media">
+          <img
+            src="assets/studio-hero.jpg"
+            alt="Concept showcase of MyBlood Studio with style switcher, telemetry charts, and command palette"
+            width="1280"
+            height="720"
+            fetchpriority="high"
+            decoding="sync"
+          />
+          <figcaption>Concept showcase of <code>examples/studio/</code> — live style switcher, sparkline, progress ring, and <code>Ctrl+K</code> palette.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="systems" class="section section-ruled">
+      <div class="container">
+        <div class="section-intro">
+          <h2>Switch the entire window at runtime</h2>
+          <p>
+            Build once with <code>ds_*</code> widgets. Changing <code>DesignStyle</code> or <code>PaletteMode</code> updates surfaces, borders, radii, contrast, and emphasis across the whole app without rewriting views.
           </p>
         </div>
-        <div class="bridge-stat">
-          <div class="kpi-label">TEST STATUS</div>
-          <div class="kpi-value accent-bright">240 / 240 PASS</div>
-          <div class="kpi-sub">blood check: ok · blood test --engine vm</div>
+
+        <div class="sandbox">
+          <div class="sandbox-controls" role="region" aria-label="Design system preview controls">
+            <div class="style-tabs" role="tablist" aria-label="Design style">
+              <button type="button" role="tab" aria-selected="true" data-ds="material3">Material 3</button>
+              <button type="button" role="tab" aria-selected="false" data-ds="glass">Liquid Glass</button>
+              <button type="button" role="tab" aria-selected="false" data-ds="fluent">Fluent</button>
+              <button type="button" role="tab" aria-selected="false" data-ds="monochrome">Monochrome</button>
+              <button type="button" role="tab" aria-selected="false" data-ds="brutalist">Brutalist</button>
+            </div>
+            <button type="button" id="mode-toggle" class="mode-btn" aria-pressed="false">Dark mode</button>
+          </div>
+
+          <div class="preview-stage" data-ds="material3" data-mode="dark" id="ds-preview">
+            <div class="preview-card">
+              <div class="preview-top">
+                <strong id="preview-title">Material 3</strong>
+                <span class="preview-meta" id="preview-meta">Dark · Tonal surfaces</span>
+              </div>
+              <p class="preview-body">
+                Same widget tree, swapped tokens. Every built-in preset is tested against WCAG AA contrast ratios in both dark and light polarities.
+              </p>
+              <div class="preview-row">
+                <button type="button" class="preview-toggle" id="preview-switch" aria-pressed="true">
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                  <span id="preview-switch-label">Notifications on</span>
+                </button>
+                <span class="preview-pill" id="preview-token">ds_button · ds_switch</span>
+              </div>
+              <div class="preview-actions">
+                <button type="button" class="preview-btn-primary" id="preview-cta">Continue</button>
+                <button type="button" class="preview-btn-secondary" id="preview-cycle">Next style</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <figure class="wide-media">
+          <img
+            src="assets/design-systems.jpg"
+            alt="Side-by-side showcase of Material 3, Liquid Glass, Fluent, Monochrome, and Brutalist card styles"
+            width="1280"
+            height="720"
+            loading="lazy"
+          />
+          <figcaption>Visual showcase of the five built-in design systems defined in <code>pkg/myblood/design_system.blood</code>.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="examples" class="section section-ruled">
+      <div class="container">
+        <div class="section-intro">
+          <h2>Four GUI examples in the workspace</h2>
+          <p>
+            Each example lives under <code>examples/</code> and builds natively through <code>scripts/build-nixos.sh</code> using Blood's <code>--emit ir</code> output. Images below are visual concept mockups.
+          </p>
+        </div>
+
+        <div class="examples-list">
+          <article class="example-item">
+            <img
+              src="assets/studio-hero.jpg"
+              alt="MyBlood Studio concept mockup"
+              width="1280"
+              height="720"
+              loading="lazy"
+            />
+            <div class="example-copy">
+              <p class="example-path">examples/studio/</p>
+              <h3>MyBlood Studio</h3>
+              <p>Flagship <code>ds_*</code> desktop app. Live style cycling (<code>Ctrl+T</code>), dark/light toggle (<code>Ctrl+L</code>), <code>Ctrl+K</code> command palette, dialog, telemetry charts, progress ring, timeline, and workspace table.</p>
+            </div>
+          </article>
+
+          <article class="example-item example-item-reverse">
+            <img
+              src="assets/demo-music.jpg"
+              alt="PulseWave Material 3 music player concept mockup"
+              width="1280"
+              height="720"
+              loading="lazy"
+            />
+            <div class="example-copy">
+              <p class="example-path">examples/music/</p>
+              <h3>PulseWave</h3>
+              <p>Material 3 music player with navigation rail, live search bar, genre chips, vinyl artwork, progress waveform, peak-hold equalizer, reorderable queue, and four color schemes.</p>
+            </div>
+          </article>
+
+          <article class="example-item">
+            <img
+              src="assets/demo-gallery.jpg"
+              alt="M3 Gallery component showcase concept mockup"
+              width="1280"
+              height="720"
+              loading="lazy"
+            />
+            <div class="example-copy">
+              <p class="example-path">examples/gallery/</p>
+              <h3>M3 Gallery</h3>
+              <p>Interactive kitchen sink covering buttons, chips, switches, sliders, vector canvas icons, <code>Router</code> back/forward, <code>History</code> undo/redo, <code>ToastQueue</code>, and generated TypeScript IPC client preview.</p>
+            </div>
+          </article>
+
+          <article class="example-item example-item-reverse">
+            <img
+              src="assets/demo-pulse.jpg"
+              alt="Crimson Pulse ECG and particle monitor concept mockup"
+              width="1280"
+              height="720"
+              loading="lazy"
+            />
+            <div class="example-copy">
+              <p class="example-path">examples/pulse/</p>
+              <h3>Crimson Pulse</h3>
+              <p>Original animated blood curtain, particle physics simulation, and cardiac ECG waveform monitor with live BPM and amplitude controls.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="code" class="section section-ruled">
+      <div class="container">
+        <div class="section-intro">
+          <h2>Straightforward Blood API</h2>
+          <p>
+            Pick style-agnostic <code>ds_*</code> widgets for live runtime switching, or call <code>m3_*</code> directly when you want explicit Material 3 tonal roles.
+          </p>
+        </div>
+
+        <div class="code-panel">
+          <div class="code-toolbar">
+            <div class="code-tabs" role="tablist" aria-label="API example">
+              <button type="button" role="tab" aria-selected="true" data-code="ds">Multi-design-system (ds_*)</button>
+              <button type="button" role="tab" aria-selected="false" data-code="m3">Material 3 (m3_*)</button>
+            </div>
+            <button type="button" class="copy-btn" id="copy-code-btn">Copy</button>
+          </div>
+
+          <pre id="code-ds"><code>namespace hello_ds
+
+@derive(Copy, Eq)
+pub enum Msg { CycleStyle Toggle }
+
+pub struct State {
+    ds: myblood.DesignStyle = .Glass
+    active: bool = true
+}
+
+fn draw(s: hello_ds.State, mut v: ui.View&lt;hello_ds.Msg&gt;) {
+    let dt = myblood.DesignTokens.for_style(s.ds)
+    let root_s = v.style(myblood.ds_root_style(dt))
+    let card_s = v.style(myblood.ds_card_style(dt))
+
+    v.col("root", ui.Box { style: root_s, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =&gt;
+        v.col("card", ui.Box { style: card_s, w: .Fixed { pt: 380.0 }, h: .Hug, gap: 12.0 }) { mut v =&gt;
+            myblood.ds_switch(mut v, "sw", "Hello MyBlood", s.active, dt, .Toggle)
+            myblood.ds_button(mut v, "st", s.ds.label(), true, dt, .CycleStyle)
+        }
+    }
+}
+
+fn on(mut s: hello_ds.State, move msg: hello_ds.Msg, mut _cmds: ui.Cmds&lt;hello_ds.Msg&gt;) {
+    match move msg {
+        .CycleStyle =&gt; s.ds = s.ds.next()
+        .Toggle =&gt; s.active = !s.active
+    }
+}
+
+pub fn main() -&gt; u8 {
+    let app = myblood.AppBuilder.new("Hello MyBlood")
+        .size(960.0, 620.0)
+        .single_instance(true)
+        .remember_bounds(true)
+    provide { ui.WindowHost } {
+        app.run(hello_ds.State {}, draw, on)
+    }
+}</code></pre>
+
+          <pre id="code-m3" hidden><code>namespace hello_m3
+
+@derive(Copy, Eq)
+pub enum Msg { Toggle }
+
+pub struct State { enabled: bool = false }
+
+fn draw(s: hello_m3.State, mut v: ui.View&lt;hello_m3.Msg&gt;) {
+    let m3 = myblood.M3Scheme.crimson_dark()
+    myblood.m3_scaffold(mut v, "root", m3) { mut v =&gt;
+        myblood.m3_panel(mut v, "card", m3) { mut v =&gt;
+            myblood.m3_switch(mut v, "sw", "Notifications", s.enabled, m3, .Toggle)
+            myblood.m3_fab(mut v, "go", "Continue", m3, .Toggle)
+        }
+    }
+}
+
+fn on(mut s: hello_m3.State, move msg: hello_m3.Msg, mut _cmds: ui.Cmds&lt;hello_m3.Msg&gt;) {
+    match move msg {
+        .Toggle =&gt; s.enabled = !s.enabled
+    }
+}
+
+pub fn main() -&gt; u8 {
+    let app = myblood.AppBuilder.new("Hello Material 3")
+        .size(960.0, 620.0)
+    provide { ui.WindowHost } {
+        app.run(hello_m3.State {}, draw, on)
+    }
+}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="invariants" class="section section-ruled">
+      <div class="container">
+        <div class="section-intro">
+          <h2>Tested guarantees &amp; verification</h2>
+          <p>
+            Every invariant below is covered by the 240-test VM suite in <code>pkg/myblood/</code>.
+          </p>
+        </div>
+
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th scope="col">Area</th>
+              <th scope="col">Guarantee</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Contrast</td>
+              <td>All 5 <code>DesignStyle</code> values (dark and light) and all Material 3 schemes are tested against WCAG AA ratios.</td>
+            </tr>
+            <tr>
+              <td>Bounded state</td>
+              <td><code>Router</code>, <code>History</code>, <code>ToastQueue</code>, <code>EventLog</code>, <code>SeriesBuffer</code>, and <code>RecentFiles</code> enforce caps and handle zero capacity safely.</td>
+            </tr>
+            <tr>
+              <td>No duplicate registrations</td>
+              <td><code>AppBuilder</code> menus/shortcuts, <code>CommandRegistry</code>, <code>KnobRegistry</code>, and <code>Bridge</code> RPC entries deduplicate automatically.</td>
+            </tr>
+            <tr>
+              <td>Text &amp; HTML safety</td>
+              <td><code>truncate_text</code>, <code>initials_from_name</code>, and <code>generate_web_html()</code> preserve UTF-8 boundaries and escape HTML output.</td>
+            </tr>
+            <tr>
+              <td>Clamped JSON skins</td>
+              <td><code>ThemePresetJson.to_tokens</code> clamps untrusted numeric parameters before producing <code>DesignTokens</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="verify-block">
+          <pre><code>blood check
+blood test pkg/myblood --engine vm   # 240/240 passed
+nix-shell --run "./scripts/build-nixos.sh demo_studio.main -o ./bin/demo-studio-app"</code></pre>
         </div>
       </div>
     </section>
@@ -247,14 +343,18 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <div class="brand">
-        <span class="drop-mark small" aria-hidden="true"></span>
-        <span>MyBlood</span>
+      <div class="footer-brand">
+        <img src="assets/logo.png" alt="" width="24" height="24" />
+        <span>MyBlood v2.2.0</span>
       </div>
-      <p>Built in pure Blood · <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">github.com/anomalyco/blood</a></p>
+      <div class="footer-links">
+        <a href="https://github.com/agnogad/myblood" target="_blank" rel="noreferrer">Repository</a>
+        <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood Lang</a>
+        <a href="https://mygo.run" target="_blank" rel="noreferrer">mygo.run</a>
+      </div>
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js" defer></script>
 </body>
 </html>
