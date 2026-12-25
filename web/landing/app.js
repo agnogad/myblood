@@ -130,6 +130,13 @@
         menuToggle.setAttribute("aria-expanded", "false");
       });
     });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && primaryNav.classList.contains("is-open")) {
+        primaryNav.classList.remove("is-open");
+        menuToggle.setAttribute("aria-expanded", "false");
+        menuToggle.focus();
+      }
+    });
   }
 
   renderPreview();
