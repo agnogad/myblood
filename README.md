@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="MyBlood logo" width="168" />
+  <img src="assets/logo.png" alt="MyBlood banner" width="920" />
 </p>
 
 <h1 align="center">MyBlood</h1>
