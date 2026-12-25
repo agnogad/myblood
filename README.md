@@ -1,51 +1,75 @@
-# MyBlood
+<p align="center">
+  <img src="assets/logo.jpg" alt="MyBlood logo" width="168" />
+</p>
 
-[![Version](https://img.shields.io/badge/version-2.2.0-b91c1c?style=flat-square)](#)
-[![Blood](https://img.shields.io/badge/blood-0.0.20-18181b?style=flat-square)](https://github.com/anomalyco/blood)
-[![Tests](https://img.shields.io/badge/tests-240%2F240%20passing-15803d?style=flat-square)](#test-suite)
+<h1 align="center">MyBlood</h1>
 
-Build desktop and WebGPU applications in pure **[Blood](https://github.com/anomalyco/blood)** with a live-swappable multi-design-system UI engine, fluent app lifecycle APIs, and typed IPC client generation.
+<p align="center">
+  <strong>A multi-design-system desktop &amp; WebGPU UI framework written in pure <a href="https://github.com/anomalyco/blood">Blood</a>.</strong><br />
+  Write your view once — switch the entire window live across 5 design systems in Dark &amp; Light mode.<br />
+  <a href="#quick-start"><strong>Quick Start</strong></a> ·
+  <a href="#design-systems"><strong>Design Systems</strong></a> ·
+  <a href="#workspace-demos"><strong>Demos</strong></a> ·
+  <a href="#architecture--modules-pkgmyblood"><strong>Architecture</strong></a> ·
+  <a href="#hard-invariants"><strong>Invariants</strong></a> ·
+  <a href="#test-suite"><strong>Tests</strong></a> ·
+  <a href="#project-layout"><strong>Layout</strong></a>
+</p>
 
-Inspired by **[mygo.run](https://mygo.run)**, MyBlood keeps getting started effortless while shipping the widgets, headless state machines, charts, persistence, accessibility helpers, and packaging metadata needed for real desktop apps.
+<p align="center">
+  <img src="https://img.shields.io/badge/version-2.2.0-c8102e?style=flat-square" alt="Version 2.2.0" />
+  <img src="https://img.shields.io/badge/blood-0.0.20-160a0e?style=flat-square" alt="Blood 0.0.20" />
+  <img src="https://img.shields.io/badge/design%20systems-5%20%C3%97%202%20modes-c8102e?style=flat-square" alt="5 Design Systems x 2 Modes" />
+  <img src="https://img.shields.io/badge/modules-66-160a0e?style=flat-square" alt="66 Modules" />
+  <img src="https://img.shields.io/badge/tests-240%2F240%20passing-c8102e?style=flat-square" alt="240/240 Tests Passing" />
+</p>
+
+<p align="center">
+  <img src="assets/studio-hero.jpg" alt="MyBlood Studio concept showcase" width="920" />
+</p>
+<p align="center"><em>Concept showcase of <strong>MyBlood Studio</strong> (<code>demo-studio/</code>) — live style switcher, telemetry charts, progress ring, and <code>Ctrl+K</code> command palette.</em></p>
 
 ---
 
-## Two Ways to Build UI
+## Why MyBlood?
 
-- **Multi-Design-System Native UI (`ds_*`)** — Write your view once against style-agnostic widgets and switch the entire window live between **Material 3**, **Liquid Glass**, **Fluent**, **Monochrome**, and **Brutalist** in both **Dark** and **Light** modes (10 built-in presets).
+Inspired by **[mygo.run](https://mygo.run)**, MyBlood keeps getting started effortless while shipping the widgets, headless state machines, charts, persistence, accessibility helpers, and typed IPC client generation needed for real desktop apps:
+
+| Without MyBlood | With MyBlood |
+|---|---|
+| Hardcoding colors and spacing into every screen | Style-agnostic `ds_*` widgets swap live across **5 design systems × 2 modes** |
+| Rebuilding routers, undo stacks, toasts, and tables per app | Built-in `Router<R>`, `History<T>`, `ToastQueue`, `TableState`, `ModalStack`, `TabBarState`, `HotkeyMap` |
+| Hand-writing JSON-RPC envelopes and TypeScript IPC clients | `Bridge` emits RPC envelopes and generates typed `invoke<T>` / `subscribe<T>` TS clients |
+| Unchecked contrast, broken UTF-8 slices, unbounded logs | WCAG AA/AAA helpers, UTF-8-safe text/HTML escaping, capped/zero-cap-safe buffers |
+| Starting every project from blank boilerplate | `./scripts/new-app.sh --ds my_app "My App"` scaffolds a runnable app in one command |
+
+---
+
+## Design Systems
+
+<p align="center">
+  <img src="assets/design-systems.jpg" alt="MyBlood 5 design systems showcase" width="920" />
+</p>
+<p align="center"><em>Visual showcase of MyBlood's five live-swappable design systems: <strong>Material 3</strong>, <strong>Liquid Glass</strong>, <strong>Fluent</strong>, <strong>Monochrome</strong>, and <strong>Brutalist</strong>.</em></p>
+
+MyBlood gives you **two ways to build UI** sharing the exact same app shell, router, store, and IPC bridge:
+
+- **Multi-Design-System Native UI (`ds_*`)** — Write your view once against style-agnostic widgets (`ds_button`, `ds_switch`, `ds_dialog`, `ds_command_palette`, `ds_table_row`, `draw_ds_*` charts) and cycle the entire window at runtime between `Material3`, `Glass`, `Fluent`, `Monochrome`, and `Brutalist` in both **Dark** and **Light** modes (10 built-in presets + `ThemePresetJson` custom skins).
 - **Material 3 & Classic Native UI (`m3_*`)** — Reach directly for tonal Material 3 schemes (`CrimsonDark`, `VenousDark`, `PlasmaDark`, `RoseLight`, `OceanDark`, `ForestDark`, `PaperLight`) or classic MyBlood palettes with full color-role parity and vector canvas rendering.
 
-Both paradigms share the same fluent `AppBuilder`, `Router`, `ToastQueue`, `History`, `CommandRegistry`, JSON-RPC `Bridge`, and file-backed `AppPrefs` storage.
-
 ---
 
-## Features
+## Quick Start
 
-- **5 Design Systems × 2 Modes** — Live runtime switching across `Material3`, `Glass`, `Fluent`, `Monochrome`, and `Brutalist` in dark and light polarities, plus user-supplied JSON theme presets (`ThemePresetJson`).
-- **Fluent Desktop Shell** — `AppBuilder` with window sizing, resizability, single-instance guard, bounds persistence, system tray config, and deduplicating menus/shortcuts.
-- **Typed JSON-RPC & TS Client Generator** — `Bridge` emits RPC envelopes and automatically generates typed TypeScript `invoke<T>` / `subscribe<T>` clients with parameter forwarding.
-- **Headless State Machines** — Reusable `Router<R>`, `History<T>`, `ToastQueue`, `TableState`, `SelectionSet<T>`, `HotkeyMap`, `TabBarState`, `ModalStack`, `StepFlow`, `AccordionState`, `FilterBarState`, `Roving`, `Debouncer`, `ZoomPanState`, and `TreeState`.
-- **Charts, Vector Icons & Motion** — Bar, area, donut, heatmap, sparkline, gauge, progress-ring, and equalizer renderers; resolution-independent canvas icons; springs, tweens, easing curves, particle physics, and ECG sampling.
-- **Built-in Accessibility & Validation** — WCAG AA/AAA contrast ratios, alpha compositing, accessible foreground picking, and composable form validators (`email`, `password`, `min_len`, `max_len`, `matches`, ranges).
-- **Zero-FFI Persistence & Config** — JSON encode/decode and sanitized disk helpers for `AppPrefs`, `ThemePresetJson`, and `AppManifest` via `std.sys.Fs`.
-- **WebGPU Target Helpers** — WGSL aurora shader generation, `RenderBackend`/`TargetConfig` descriptors, and UTF-8-safe escaped HTML bootstrapping.
-- **Cross-Cutting Utilities** — `CommandRegistry` with ranked fuzzy search (`Ctrl+K`), `MessageCatalog` with pluralization, `ClipboardState`, MRU `RecentFiles`, `PerfMonitor` HUD, `KnobRegistry`, responsive `Breakpoint`/`Rect` math, and display formatters.
+### 1. Scaffold a New App
 
----
-
-## Getting Started
-
-### Scaffold a New App
-
-Generate a runnable project in one command (pass `--ds` for a multi-design-system starter):
+Generate a runnable project in one command (add `--ds` for a multi-design-system starter):
 
 ```bash
 ./scripts/new-app.sh --ds my_notes "My Notes"
 ```
 
-### Multi-Design-System Example
-
-Write your UI with `ds_*` widgets and switch design systems and modes dynamically at runtime:
+### 2. Multi-Design-System UI (`ds_*`)
 
 ```blood
 namespace hello_ds
@@ -89,9 +113,7 @@ pub fn main() -> u8 {
 }
 ```
 
-### Material 3 Example
-
-Use `m3_*` helpers directly when you want explicit Material 3 tonal hierarchy:
+### 3. Material 3 UI (`m3_*`)
 
 ```blood
 namespace hello_m3
@@ -134,7 +156,7 @@ pub fn main() -> u8 {
 
 ```bash
 blood check
-blood test pkg/myblood --engine vm
+blood test pkg/myblood --engine vm   # 240/240 passed
 ```
 
 ### Building Native GUI Apps on NixOS
@@ -177,7 +199,7 @@ nix-shell --run "./demo-gui-app"
 
 ## Architecture & Modules (`pkg/myblood/`)
 
-MyBlood contains 66 Blood files organized into cohesive modules:
+MyBlood ships **66 Blood files** organized into cohesive, independently testable modules:
 
 ### App Shell, Config & IPC
 
@@ -275,6 +297,16 @@ MyBlood contains 66 Blood files organized into cohesive modules:
 
 ---
 
+## Hard Invariants
+
+1. **WCAG AA verified across all presets:** All 5 `DesignStyle` values in both dark and light polarities and all Material 3 schemes are tested against contrast thresholds.
+2. **Bounded, zero-cap-safe containers:** `Router`, `History`, `ToastQueue`, `EventLog`, `SeriesBuffer`, and `RecentFiles` enforce capacity limits and handle zero capacity safely.
+3. **Deduplicating registries:** `AppBuilder` menus/shortcuts, `CommandRegistry`, `KnobRegistry`, and `Bridge` RPC methods/events never accumulate duplicate entries.
+4. **UTF-8 & escaping safety:** `truncate_text`, `initials_from_name`, and `generate_web_html()` operate safely on UTF-8 text and escape HTML output.
+5. **Clamped custom skins:** `ThemePresetJson.to_tokens` clamps untrusted numeric parameters before constructing `DesignTokens`.
+
+---
+
 ## Test Suite
 
 Run the full suite with `blood test pkg/myblood --engine vm` (**240 / 240 passing**):
@@ -293,7 +325,8 @@ Run the full suite with `blood test pkg/myblood --engine vm` (**240 / 240 passin
 ## Project Layout
 
 ```text
-.
+myblood/
+├── assets/               # README branding & visual showcases (logo, studio hero, design systems)
 ├── workspace.blood       # Blood workspace manifest
 ├── pkg/myblood/          # Core framework library & 240 unit tests (66 files)
 ├── demo-studio/          # Flagship multi-design-system desktop app
@@ -308,3 +341,15 @@ Run the full suite with `blood test pkg/myblood --engine vm` (**240 / 240 passin
 │   └── new-app.sh        # Project scaffolder (--ds for multi-design-system)
 └── shell.nix             # NixOS GUI build dependencies (Wayland, X11, HarfBuzz, wgpu)
 ```
+
+---
+
+## Star History
+
+<a href="https://www.star-history.com/#agnogad/myblood&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=agnogad/myblood&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=agnogad/myblood&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=agnogad/myblood&type=Date" />
+  </picture>
+</a>
