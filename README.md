@@ -27,7 +27,7 @@
 <p align="center">
   <img src="assets/studio-hero.jpg" alt="MyBlood Studio concept showcase" width="920" />
 </p>
-<p align="center"><em>Concept showcase of <strong>MyBlood Studio</strong> (<code>demo-studio/</code>) — live style switcher, telemetry charts, progress ring, and <code>Ctrl+K</code> command palette.</em></p>
+<p align="center"><em>Concept showcase of <strong>MyBlood Studio</strong> (<code>examples/studio/</code>) — live style switcher, telemetry charts, progress ring, and <code>Ctrl+K</code> command palette.</em></p>
 
 ---
 
@@ -165,20 +165,20 @@ With `blood 0.0.20`, linking C FFI sources inside the external `ui` package (`li
 
 ```bash
 # MyBlood Studio (flagship multi-design-system app)
-nix-shell --run "./scripts/build-nixos.sh demo_studio.main -o ./demo-studio-app"
-nix-shell --run "./demo-studio-app"
+nix-shell --run "./scripts/build-nixos.sh demo_studio.main -o ./bin/demo-studio-app"
+nix-shell --run "./bin/demo-studio-app"
 
 # PulseWave (Material 3 music player)
-nix-shell --run "./scripts/build-nixos.sh demo_music.main -o ./demo-music-app"
-nix-shell --run "./demo-music-app"
+nix-shell --run "./scripts/build-nixos.sh demo_music.main -o ./bin/demo-music-app"
+nix-shell --run "./bin/demo-music-app"
 
 # Material 3 Kitchen Sink Gallery
-nix-shell --run "./scripts/build-nixos.sh demo_gallery.main -o ./demo-gallery-app"
-nix-shell --run "./demo-gallery-app"
+nix-shell --run "./scripts/build-nixos.sh demo_gallery.main -o ./bin/demo-gallery-app"
+nix-shell --run "./bin/demo-gallery-app"
 
 # Crimson Pulse Monitor
-nix-shell --run "./scripts/build-nixos.sh demo.main -o ./demo-gui-app"
-nix-shell --run "./demo-gui-app"
+nix-shell --run "./scripts/build-nixos.sh demo.main -o ./bin/demo-gui-app"
+nix-shell --run "./bin/demo-gui-app"
 ```
 
 ---
@@ -187,13 +187,13 @@ nix-shell --run "./demo-gui-app"
 
 | Directory | App | Highlights |
 |---|---|---|
-| [`demo-studio/`](demo-studio/) | **MyBlood Studio** *(Flagship)* | 100% `ds_*` app with live style switching (`Ctrl+T`), dark/light toggle (`Ctrl+L`), `Ctrl+K` command palette, `Ctrl+D` dialog, `Ctrl+1/2/3` navigation, dot-grid aurora charts, progress ring, slider, timeline, table, and toasts. |
-| [`demo-music/`](demo-music/) | **PulseWave** | Material 3 desktop music player with navigation rail, live search, genre chips, vinyl hero artwork, progress waveform, peak-hold equalizer, reorderable queue, shortcuts, and 4 themes. |
-| [`demo-gallery/`](demo-gallery/) | **M3 Gallery** | Interactive showcase of Material 3 widgets, `Router` back/forward, `History` undo/redo, `ToastQueue`, dialogs, canvas icons, and `Bridge` TypeScript client preview. |
-| [`demo/`](demo/) | **Crimson Pulse** | Original animated blood curtain, particle physics, and cardiac ECG monitor. |
-| [`demo-app/`](demo-app/) | **Terminal Demo** | Pure Blood zero-C native binary example. |
-| [`landing/`](landing/) | **Landing Page** | Obsidian and arterial crimson web showcase. |
-| [`web-demo/`](web-demo/) | **Web Demo** | Browser preview assets. |
+| [`examples/studio/`](examples/studio/) | **MyBlood Studio** *(Flagship)* | 100% `ds_*` app with live style switching (`Ctrl+T`), dark/light toggle (`Ctrl+L`), `Ctrl+K` command palette, `Ctrl+D` dialog, `Ctrl+1/2/3` navigation, dot-grid aurora charts, progress ring, slider, timeline, table, and toasts. |
+| [`examples/music/`](examples/music/) | **PulseWave** | Material 3 desktop music player with navigation rail, live search, genre chips, vinyl hero artwork, progress waveform, peak-hold equalizer, reorderable queue, shortcuts, and 4 themes. |
+| [`examples/gallery/`](examples/gallery/) | **M3 Gallery** | Interactive showcase of Material 3 widgets, `Router` back/forward, `History` undo/redo, `ToastQueue`, dialogs, canvas icons, and `Bridge` TypeScript client preview. |
+| [`examples/pulse/`](examples/pulse/) | **Crimson Pulse** | Original animated blood curtain, particle physics, and cardiac ECG monitor. |
+| [`examples/cli/`](examples/cli/) | **Terminal Demo** | Pure Blood zero-C native binary example. |
+| [`web/landing/`](web/landing/) | **Landing Page** | Obsidian and arterial crimson web showcase. |
+| [`web/demo/`](web/demo/) | **Web Demo** | Browser preview assets. |
 
 ---
 
@@ -327,19 +327,22 @@ Run the full suite with `blood test pkg/myblood --engine vm` (**240 / 240 passin
 ```text
 myblood/
 ├── assets/               # README branding & visual showcases (logo, studio hero, design systems)
-├── workspace.blood       # Blood workspace manifest
-├── pkg/myblood/          # Core framework library & 240 unit tests (66 files)
-├── demo-studio/          # Flagship multi-design-system desktop app
-├── demo-music/           # PulseWave Material 3 music player
-├── demo-gallery/         # Material 3 kitchen sink gallery
-├── demo/                 # Crimson Pulse ECG & particle monitor
-├── demo-app/             # Zero-C pure Blood terminal demo
-├── landing/              # Web landing page
-├── web-demo/             # Web preview assets
+├── examples/             # Runnable Blood apps
+│   ├── studio/           # Flagship multi-design-system desktop app (demo_studio)
+│   ├── music/            # PulseWave Material 3 music player (demo_music)
+│   ├── gallery/          # Material 3 kitchen sink gallery (demo_gallery)
+│   ├── pulse/            # Crimson Pulse ECG & particle monitor (demo)
+│   └── cli/              # Zero-C pure Blood terminal demo (demo_app)
+├── pkg/
+│   └── myblood/          # Core framework library & 240 unit tests (66 files)
+├── web/                  # Web showcase & browser preview
+│   ├── landing/          # Obsidian & arterial crimson landing page
+│   └── demo/             # Web demo preview assets
 ├── scripts/
-│   ├── build-nixos.sh    # NixOS LLVM IR + clang/pkg-config native builder
-│   └── new-app.sh        # Project scaffolder (--ds for multi-design-system)
-└── shell.nix             # NixOS GUI build dependencies (Wayland, X11, HarfBuzz, wgpu)
+│   ├── build-nixos.sh    # NixOS LLVM IR + clang/pkg-config native builder (outputs to ./bin/)
+│   └── new-app.sh        # Project scaffolder (creates apps under examples/)
+├── shell.nix             # NixOS GUI build dependencies (Wayland, X11, HarfBuzz, wgpu)
+└── workspace.blood       # Blood workspace manifest
 ```
 
 ---

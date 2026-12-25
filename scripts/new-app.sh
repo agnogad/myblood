@@ -25,7 +25,7 @@ TITLE="${2:-$NAME}"
 TITLE_ESC="${TITLE//\\/\\\\}"
 TITLE_ESC="${TITLE_ESC//\"/\\\"}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP_DIR="$ROOT/$NAME"
+APP_DIR="$ROOT/examples/$NAME"
 
 if [[ -e "$APP_DIR" ]]; then
   echo "error: target directory already exists: $APP_DIR" >&2
@@ -40,7 +40,7 @@ Package {
     version: "0.1.0"
     entry: "$NAME.main"
     deps: [
-        Dep { name: "myblood", source: .Path { path: "../pkg/myblood" } }
+        Dep { name: "myblood", source: .Path { path: "../../pkg/myblood" } }
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
         Dep { name: "ui.app", source: .Blood, allow_ffi: true }
     ]
@@ -110,4 +110,4 @@ EOF
 fi
 
 echo "ok: scaffolded $APP_DIR"
-echo "next: add \"$NAME\" to workspace.blood and run: blood check"
+echo "next: add \"examples/$NAME\" to workspace.blood and run: blood check"

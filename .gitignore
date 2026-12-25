@@ -1,5 +1,6 @@
 .blood/
 .build/
+bin/
 *.ll/
 myblood-app
 myblood-demo

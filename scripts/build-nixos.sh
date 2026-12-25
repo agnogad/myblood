@@ -6,8 +6,8 @@ set -euo pipefail
 # without modifying blood itself or bypassing any workspace check.
 #
 # Usage:
-#   nix-shell --run "./scripts/build-nixos.sh demo_music.main -o ./demo-music-app"
-#   nix-shell --run "./scripts/build-nixos.sh demo.main -o ./demo-gui-app"
+#   nix-shell --run "./scripts/build-nixos.sh demo_music.main -o ./bin/demo-music-app"
+#   nix-shell --run "./scripts/build-nixos.sh demo.main -o ./bin/demo-gui-app"
 
 if [[ $# -lt 1 ]]; then
   echo "usage: $0 <entry> [-o OUT]" >&2
@@ -16,7 +16,7 @@ fi
 
 ENTRY="$1"
 shift
-OUT="./myblood-gui"
+OUT="./bin/myblood-gui"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -o)
@@ -100,6 +100,7 @@ done
 shopt -u nullglob
 
 echo "==> [4/4] Linking $OUT"
+mkdir -p "$(dirname "$OUT")"
 clang "$OBJ_DIR"/*.o "${LDFLAGS[@]}" -o "$OUT"
 echo "ok: built $OUT"
 echo "run: nix-shell --run \"$OUT\""

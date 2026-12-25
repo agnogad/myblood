@@ -1,3 +1,3 @@
 Workspace {
-    members: ["pkg/myblood", "demo", "demo-app", "demo-music", "demo-gallery", "demo-studio"]
+    members: ["pkg/myblood", "examples/studio", "examples/music", "examples/gallery", "examples/pulse", "examples/cli"]
 }
