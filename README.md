@@ -9,6 +9,7 @@
   Write your view once — switch the entire window live across 5 design systems in Dark &amp; Light mode.<br />
   <a href="https://agnogad.github.io/myblood/"><strong>Manifesto →</strong></a> ·
   <a href="https://agnogad.github.io/myblood/demo/"><strong>Live Lab →</strong></a> ·
+  <a href="https://agnogad.github.io/myblood/atlas/"><strong>Component Atlas →</strong></a> ·
   <a href="#quick-start"><strong>Quick Start</strong></a> ·
   <a href="#design-systems"><strong>Design Systems</strong></a> ·
   <a href="#workspace-demos"><strong>Demos</strong></a> ·
@@ -19,17 +20,20 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.2.0-c8102e?style=flat-square" alt="Version 2.2.0" />
+  <img src="https://img.shields.io/badge/version-2.3.0-c8102e?style=flat-square" alt="Version 2.3.0" />
   <img src="https://img.shields.io/badge/blood-0.0.20-160a0e?style=flat-square" alt="Blood 0.0.20" />
   <img src="https://img.shields.io/badge/design%20systems-5%20%C3%97%202%20modes-c8102e?style=flat-square" alt="5 Design Systems x 2 Modes" />
-  <img src="https://img.shields.io/badge/modules-66-160a0e?style=flat-square" alt="66 Modules" />
-  <img src="https://img.shields.io/badge/tests-240%2F240%20passing-c8102e?style=flat-square" alt="240/240 Tests Passing" />
+  <img src="https://img.shields.io/badge/modules-64-160a0e?style=flat-square" alt="64 Modules" />
+  <img src="https://img.shields.io/badge/tests-269%2F269%20passing-c8102e?style=flat-square" alt="269/269 Tests Passing" />
+  <img src="https://img.shields.io/badge/public%20functions-826-160a0e?style=flat-square" alt="826 Public Functions" />
 </p>
 
 <p align="center">
   <a href="https://agnogad.github.io/myblood/"><strong>Open the Manifesto →</strong></a>
   &nbsp;·&nbsp;
   <a href="https://agnogad.github.io/myblood/demo/"><strong>Open the Live Lab →</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://agnogad.github.io/myblood/atlas/"><strong>Open the Component Atlas →</strong></a>
 </p>
 
 ---
@@ -56,15 +60,18 @@ The public face of MyBlood is a hand-built static site with no web framework and
 |---|---|
 | [`/`](https://agnogad.github.io/myblood/) | **Manifesto** — WebGL arterial-flow hero with a live ECG HUD, scroll-driven chapters, a five-skin token theatre, four interactive browser specimens, live code tabs, and a WCAG contrast matrix computed in the browser from the same tokens. |
 | [`/demo/`](https://agnogad.github.io/myblood/demo/) | **Live Lab** — a domain-warped fluid rendered with WGSL on WebGPU and an adaptive low-resolution Canvas 2D fallback. Four Material 3 tonal schemes (Crimson, Venous, Plasma, Rose), pointer stirring, pulse on click or `Space`, `P` to pause, `T` to cycle, `1`–`4` to pick a scheme, `I` for the token sheet. |
+| [`/atlas/`](https://agnogad.github.io/myblood/atlas/) | **Component Atlas** — interactive specimens of every `ds_*` primitive across five design systems and two polarities, plus live Calendar, Picker, Color Studio and Number Field workbenches whose transitions mirror the Blood state machines, a measured 10-skin WCAG contrast matrix and AA/AAA table, and an API explorer reading `api.json`. |
+| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 64 modules, 826 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
+| [`/llms.txt`](https://agnogad.github.io/myblood/llms.txt) · [`/llms-full.txt`](https://agnogad.github.io/myblood/llms-full.txt) | **Agent docs** — compact usage guide and full signature reference for coding agents, generated from the same source of truth. |
 
-Both pages self-host Instrument Serif, Instrument Sans and JetBrains Mono, honour `prefers-reduced-motion`, and work from any static file server.
+All three pages self-host Instrument Serif, Instrument Sans and JetBrains Mono, honour `prefers-reduced-motion`, and work from any static file server.
 
 ```bash
-./scripts/assemble-site.sh _site                 # landing at /, Live Lab at /demo/, visuals at /assets/
+./scripts/assemble-site.sh _site                 # landing /, Live Lab /demo/, Atlas /atlas/, generated docs, visuals /assets/
 python3 -m http.server 8080 --directory _site     # preview the exact GitHub Pages artifact
 ```
 
-The [Deploy GitHub Pages](.github/workflows/pages.yml) workflow runs the same script on every push to `main` that touches `web/`, `assets/`, or the script.
+The [Deploy GitHub Pages](.github/workflows/pages.yml) workflow runs the same script on every push to `main` that touches `web/`, `pkg/myblood/`, the generated docs, `assets/`, or the script.
 
 ---
 
@@ -179,7 +186,8 @@ pub fn main() -> u8 {
 
 ```bash
 blood check
-blood test pkg/myblood --engine vm   # 240/240 passed
+blood test pkg/myblood --engine vm   # 269/269 passed
+node scripts/gen-docs.mjs            # refresh api.json, llms.txt, llms-full.txt
 ```
 
 ### Static Web Showcase
@@ -187,7 +195,7 @@ blood test pkg/myblood --engine vm   # 240/240 passed
 ```bash
 ./scripts/assemble-site.sh _site
 python3 -m http.server 8080 --directory _site
-# open http://localhost:8080/ and http://localhost:8080/demo/
+# open http://localhost:8080/, http://localhost:8080/demo/ and http://localhost:8080/atlas/
 ```
 
 ### Building Native GUI Apps on NixOS
@@ -254,13 +262,13 @@ nix-shell --run "./bin/demo-gui-app"
 
 ## Architecture & Modules (`pkg/myblood/`)
 
-MyBlood ships **66 Blood files** organized into cohesive, independently testable modules:
+MyBlood ships **64 framework modules** (75 `.blood` files including 11 test suites) organized into cohesive, independently testable units:
 
 ### App Shell, Config & IPC
 
 | Module | Purpose |
 |---|---|
-| `lib.blood` | Framework version (`2.2.0`) and banner metadata |
+| `lib.blood` | Framework version (`2.3.0`) and banner metadata |
 | `app.blood` | Fluent `AppBuilder`, `WindowConfig`, `TrayConfig`, deduplicating `MenuItem`/`Shortcut`, single-instance & bounds flags |
 | `bridge.blood` | JSON-RPC envelopes, deduplicating `RpcMethod`/`RpcEvent` registry, and TypeScript client generator |
 | `config.blood` | Serializable `AppPrefs` JSON encode/decode with safe sanitization |
@@ -292,7 +300,7 @@ MyBlood ships **66 Blood files** organized into cohesive, independently testable
 | `m3.blood` | Material 3 tonal schemes (`CrimsonDark`, `VenousDark`, `PlasmaDark`, `RoseLight`) and duration formatters |
 | `presets.blood` | Additional schemes (`ocean_dark`, `forest_dark`, `paper_light`), `scheme_from_id`, `scheme_id_list` |
 | `theme.blood` | Classic MyBlood palettes (`Crimson`, `Venous`, `Plasma`) |
-| `color.blood` | Spacing scale (`SPACE_XS`–`SPACE_2XL`) and color math (`mix`, `lighten`, `darken`, `luminance`, `with_alpha`, `is_dark`, `invert`, `on`) |
+| `color.blood` | Spacing scale (`SPACE_XS`–`SPACE_2XL`), color math (`color_mix`, `color_lighten`, `color_darken`, `color_luminance`, `color_with_alpha`, `color_alpha_scale`, `color_is_dark`, `color_invert`, `color_on`) and HSV/HSL/hex conversion (`ColorHsv`, `ColorHsl`, `color_to_hsv`, `color_from_hsv`, `color_to_hsl`, `color_from_hsl`, `color_to_hex`, `color_from_hex`) |
 | `layout.blood` | `m3_*` and `ds_*` layout wrappers (`scaffold`, `toolbar`, `panel`, `form_row`) |
 | `m3_widgets.blood` | Core M3 controls, equalizer, artwork, and progress wave |
 | `m3_extras.blood` | M3 switches, checkboxes, radios, dialogs, avatars, callouts, skeletons, titlebar, and toast banners |
@@ -333,6 +341,15 @@ MyBlood ships **66 Blood files** organized into cohesive, independently testable
 | `text_utils.blood` | UTF-8-safe `truncate_text` and `initials_from_name`, plus trim, blank, capitalize, slugify, and word count |
 | `format.blood` | `format_bytes`, `format_percent`, `format_ms`, `format_fps`, `format_signed_delta`, `format_ratio_pair`, `format_padded_u64` |
 
+### Calendar, Pickers & Numeric Input
+
+| Module | Purpose |
+|---|---|
+| `date.blood` | Civil calendar arithmetic: `CivilDate` (Gregorian validation, leap years, epoch days, weekdays, ISO parse/format, month/year math, labels), `CivilTime`, `MonthGrid`, `CalendarState`, `DateRange`, and two-click `RangePickerState` |
+| `color_picker.blood` | Color picker state machine: `PickerSpace` (HSB/HSL/RGB), `PickerChannel`, `PickerColor` conversions/round-trips, hex and channel parsing, brand swatches, and `ColorPickerState` |
+| `picker.blood` | Generic `PickerState<T>` and `PickerOption<T>`: fuzzy-filtered single and multiple combobox with keyboard active row, disabled skipping, selection toggling and `PickerEvent` transitions |
+| `number_field.blood` | `NumberFieldState` and `NumberEvent` (`Edit`, `Commit`, `Step`, `Cancel`): bound sanitization, step snapping, clamped stepping, draft restore on invalid commit and display formatting |
+
 ### Accessibility, Forms & Localization
 
 | Module | Purpose |
@@ -364,7 +381,7 @@ MyBlood ships **66 Blood files** organized into cohesive, independently testable
 
 ## Test Suite
 
-Run the full suite with `blood test pkg/myblood --engine vm` (**240 / 240 passing**):
+Run the full suite with `blood test pkg/myblood --engine vm` (**269 / 269 passing**):
 
 | Test File | Coverage |
 |---|---|
@@ -374,6 +391,11 @@ Run the full suite with `blood test pkg/myblood --engine vm` (**240 / 240 passin
 | `app_utils_tests.blood` | `TableState`, `HotkeyMap`, `SelectionSet`, `format.blood`, `text_utils`, `Breakpoint`, `aspect_fit`, `Rect`, `ToastQueue`, and `list_ops` |
 | `workspace_tests.blood` | `TabBarState`, `ModalStack`, `StepFlow`, `AccordionState`, `FilterBarState`, fuzzy matching, ranked command search, and geometry/metric edge cases |
 | `studio_tests.blood` | Whitespace-trimmed enum parsing, cycle inversions, `Breakpoint` columns, duration & signed formatters, password/email validation, `Bridge` inspection, zero-cap containers, and dark/light WCAG AA matrix across all 5 design systems |
+| `date_tests.blood` | 11 tests — Gregorian validation and leap years, epoch offsets/weekdays, ISO parsing, arithmetic, relative labels, six-week month grids, calendar navigation, date ranges, range picker anchoring/preview/commit, civil time and civil datetime |
+| `color_tests.blood` | 4 tests — hex parsing/formatting, HSV primaries and round trips, HSL hue/round trips |
+| `color_picker_tests.blood` | 6 tests — space/channel metadata, HSB/HSL/RGB/hex conversion, channel editing, channel text parsing, brand swatches, picker state transitions |
+| `picker_tests.blood` | 5 tests — fuzzy filtering, disabled-row skipping, single/multiple selection semantics, event state machine |
+| `number_field_tests.blood` | 3 tests — constructor sanitization, draft edit/commit/restore, stepping/clamping/display formatting |
 
 ---
 
@@ -389,14 +411,19 @@ myblood/
 │   ├── pulse/            # Crimson Pulse ECG & particle monitor (demo)
 │   └── cli/              # Zero-C pure Blood terminal demo (demo_app)
 ├── pkg/
-│   └── myblood/          # Core framework library & 240 unit tests (66 files)
+│   └── myblood/          # Core framework library & 269 unit tests (75 files, 64 modules + 11 test suites)
 ├── web/                  # Static browser showcase (no bundler)
 │   ├── landing/          # Circulation manifesto, specimens, shared web tokens & fonts
-│   └── demo/             # Live Lab — WebGPU/Canvas 2D fluid study
+│   ├── demo/             # Live Lab — WebGPU/Canvas 2D fluid study
+│   └── atlas/            # Component Atlas — specimens, live workbenches, contrast & API explorer
 ├── scripts/
-│   ├── assemble-site.sh  # Assemble _site/ for GitHub Pages (landing + demo + assets)
+│   ├── assemble-site.sh  # Assemble _site/ for GitHub Pages (landing + demo + atlas + docs + assets)
+│   ├── gen-docs.mjs      # Generate api.json, llms.txt and llms-full.txt from pkg/myblood
 │   ├── build-nixos.sh    # NixOS LLVM IR + clang/pkg-config native builder (outputs to ./bin/)
 │   └── new-app.sh        # Project scaffolder (creates apps under examples/)
+├── api.json              # Generated machine-readable API catalog
+├── llms.txt              # Generated agent usage guide
+├── llms-full.txt         # Generated full API reference
 ├── shell.nix             # NixOS GUI build dependencies (Wayland, X11, HarfBuzz, wgpu)
 └── workspace.blood       # Blood workspace manifest
 ```

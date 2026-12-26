@@ -1,0 +1,191 @@
+namespace myblood
+
+test "picker space and channel metadata" {
+    assert myblood.PickerSpace.label(.Hsb) == "HSB"
+    assert myblood.PickerSpace.label(.Hsl) == "HSL"
+    assert myblood.PickerSpace.label(.Rgb) == "RGB"
+    assert myblood.PickerSpace.to_id(.Hsl) == "hsl"
+    assert myblood.PickerSpace.from_id("rgb") == .Rgb
+    assert myblood.PickerSpace.from_id("unknown") == .Hsb
+
+    assert myblood.PickerChannel.maximum(.Hue) == 360.0
+    assert myblood.PickerChannel.maximum(.Red) == 255.0
+    assert myblood.PickerChannel.maximum(.Alpha) == 1.0
+    assert myblood.PickerChannel.maximum(.Saturation) == 1.0
+    assert myblood.PickerChannel.label(.Brightness) == "Brightness"
+    assert myblood.PickerChannel.label(.Lightness) == "Lightness"
+
+    let hs = myblood.PickerSpace.channels(.Hsb)
+    assert hs.len() == 4u64
+    assert hs[0u64] == .Hue
+    assert hs[1u64] == .Saturation
+    assert hs[2u64] == .Brightness
+    assert hs[3u64] == .Alpha
+    let hl = myblood.PickerSpace.channels(.Hsl)
+    assert hl[2u64] == .Lightness
+    let rgb = myblood.PickerSpace.channels(.Rgb)
+    assert rgb[0u64] == .Red
+    assert rgb[1u64] == .Green
+    assert rgb[2u64] == .Blue
+}
+
+test "picker color converts between HSB, HSL, RGB and hex" {
+    let red = myblood.PickerColor.hsb(0.0, 1.0, 1.0)
+    assert red.to_hex() == "#FF0000"
+    let c = red.to_color()
+    assert (c.r - 1.0).abs() < 0.001 && c.g.abs() < 0.001 && c.b.abs() < 0.001
+
+    let crimson = myblood.PickerColor.from_hex("#C8102E") ?? red
+    assert crimson.to_hex() == "#C8102E"
+    assert (crimson.channel(.Hue, .Hsb) - 350.5).abs() < 2.0
+
+    let sample = myblood.PickerColor.from_color(ui.Color { r: 0.2, g: 0.6, b: 0.9, a: 0.5 })
+    let back = myblood.PickerColor.from_color(sample.to_color())
+    assert (back.channel(.Hue, .Hsb) - sample.channel(.Hue, .Hsb)).abs() < 0.5
+    assert (back.channel(.Saturation, .Hsb) - sample.channel(.Saturation, .Hsb)).abs() < 0.01
+    assert (back.channel(.Brightness, .Hsb) - sample.channel(.Brightness, .Hsb)).abs() < 0.01
+    assert (back.channel(.Alpha, .Hsb) - 0.5).abs() < 0.01
+    assert sample.with_alpha(0.25).to_hex() == "#3399E640"
+    let bad: bool = match myblood.PickerColor.from_hex("bogus") {
+        .None => true
+        .Some(_) => false
+    }
+    assert bad
+    assert sample.to_hsv().v == sample.channel(.Brightness, .Hsb)
+
+    let via_hsl = myblood.PickerColor.hsl(120.0, 1.0, 0.25)
+    let col = via_hsl.to_color()
+    assert col.r.abs() < 0.001
+    assert (col.g - 0.5).abs() < 0.002
+    assert col.b.abs() < 0.001
+}
+
+test "picker color channel editing retains hue and clamps values" {
+    let blue = myblood.PickerColor.hsb(210.0, 1.0, 1.0)
+    let gray = blue.with_channel(.Saturation, .Hsb, 0.0)
+    assert gray.channel(.Saturation, .Hsb).abs() < 0.001
+    assert (gray.channel(.Hue, .Hsb) - 210.0).abs() < 0.001
+    let restored = gray.with_channel(.Saturation, .Hsb, 1.0)
+    assert restored.to_hex() == "#0080FF"
+
+    let dark = blue.with_channel(.Brightness, .Hsb, 0.0)
+    assert dark.channel(.Brightness, .Hsb).abs() < 0.001
+    assert (dark.channel(.Hue, .Hsb) - 210.0).abs() < 0.001
+    assert dark.to_hex() == "#000000"
+
+    let hs = myblood.PickerColor.hsl(210.0, 0.5, 0.4)
+    assert (hs.channel(.Saturation, .Hsl) - 0.5).abs() < 0.001
+    assert (hs.channel(.Lightness, .Hsl) - 0.4).abs() < 0.001
+    let hs2 = hs.with_channel(.Lightness, .Hsl, 0.5)
+    assert (hs2.channel(.Lightness, .Hsl) - 0.5).abs() < 0.001
+    assert (hs2.channel(.Hue, .Hsl) - 210.0).abs() < 0.001
+    let clamped = hs.with_channel(.Alpha, .Hsl, 5.0)
+    assert (clamped.channel(.Alpha, .Hsl) - 1.0).abs() < 0.001
+    let nan = hs.with_channel(.Hue, .Hsl, std.f32.sqrt(-1.0))
+    assert (nan.channel(.Hue, .Hsl) - 210.0).abs() < 0.001
+
+    let r = hs.with_channel(.Red, .Rgb, 255.0)
+    assert (r.channel(.Red, .Rgb) - 255.0).abs() < 0.01
+    let r0 = hs.with_channel(.Red, .Rgb, -10.0)
+    assert r0.channel(.Red, .Rgb).abs() < 0.01
+
+    let retained = dark.with_channel(.Blue, .Rgb, 0.0)
+    assert (retained.channel(.Hue, .Rgb) - 210.0).abs() < 0.5
+    assert retained.channel(.Red, .Rgb).abs() < 0.01
+}
+
+test "picker color formats and parses channel text" {
+    let c = myblood.PickerColor.hsb(210.0, 1.0, 1.0).with_alpha(0.5)
+    assert myblood.format_channel_value(c, .Hue, .Hsb) == "210°"
+    assert myblood.format_channel_value(c, .Saturation, .Hsb) == "100%"
+    assert myblood.format_channel_value(c, .Alpha, .Hsb) == "50%"
+    assert myblood.format_channel_value(c, .Green, .Rgb) == "128"
+
+    let parsed = myblood.parse_color_input(c, .None, .Hsb, " #00FF00 ") ?? c
+    assert parsed.to_hex() == "#00FF00"
+    let no_color: bool = match myblood.parse_color_input(c, .None, .Hsb, "nope") {
+        .None => true
+        .Some(_) => false
+    }
+    assert no_color
+
+    let hue = myblood.parse_color_input(c, .Some(.Hue), .Hsb, " 180° ") ?? c
+    assert (hue.channel(.Hue, .Hsb) - 180.0).abs() < 0.01
+    let alpha = myblood.parse_color_input(c, .Some(.Alpha), .Hsb, "25%") ?? c
+    assert (alpha.channel(.Alpha, .Hsb) - 0.25).abs() < 0.001
+    let sat = myblood.parse_color_input(c, .Some(.Saturation), .Hsb, "40%") ?? c
+    assert (sat.channel(.Saturation, .Hsb) - 0.4).abs() < 0.001
+    let red = myblood.parse_color_input(c, .Some(.Red), .Rgb, "128") ?? c
+    assert (red.channel(.Red, .Rgb) - 128.0).abs() < 0.5
+    let over = myblood.parse_color_input(c, .Some(.Red), .Rgb, "999") ?? c
+    assert (over.channel(.Red, .Rgb) - 255.0).abs() < 0.01
+    let no_channel: bool = match myblood.parse_color_input(c, .Some(.Hue), .Hsb, "abc") {
+        .None => true
+        .Some(_) => false
+    }
+    assert no_channel
+    let bad_percent: bool = match myblood.parse_color_input(c, .Some(.Hue), .Hsb, "100%") {
+        .None => true
+        .Some(_) => false
+    }
+    assert bad_percent
+    let bad_alpha: bool = match myblood.parse_color_input(c, .Some(.Alpha), .Hsb, "NaN") {
+        .None => true
+        .Some(_) => false
+    }
+    assert bad_alpha
+}
+
+test "brand swatches cover MyBlood palette" {
+    let sw = myblood.picker_brand_swatches()
+    assert sw.len() == 8u64
+    assert sw[0u64].to_hex() == "#C8102E"
+    assert sw[1u64].to_hex() == "#FF3B52"
+    assert sw[5u64].to_hex() == "#F3E9E2"
+    assert sw[7u64].to_hex() == "#FFE500"
+}
+
+test "color picker state edits channels, hex, steps and open flag" {
+    let closed: bool = match myblood.ColorPickerState.from_hex("nope!") {
+        .None => true
+        .Some(_) => false
+    }
+    assert closed
+    let s0 = myblood.ColorPickerState.from_hex("#C8102E") ?? myblood.ColorPickerState.new(myblood.PickerColor.hsb(0.0, 0.0, 0.0))
+    assert !s0.is_open()
+    assert s0.space() == .Hsb
+    assert s0.hex() == "#C8102E"
+    let s = s0
+    s.open()
+    assert s.is_open()
+    s.toggle()
+    assert !s.is_open()
+    s.toggle()
+    s.close()
+    assert !s.is_open()
+
+    s.set_space(.Hsl)
+    assert s.space() == .Hsl
+    s.set_channel(.Lightness, 0.5)
+    assert (s.color().channel(.Lightness, .Hsl) - 0.5).abs() < 0.001
+    assert s.set_hex("#336699")
+    assert s.hex() == "#336699"
+    assert !s.set_hex("#zzzzzz")
+    assert s.hex() == "#336699"
+
+    s.set_space(.Rgb)
+    assert s.set_channel_text(.Red, "16")
+    assert (s.color().channel(.Red, .Rgb) - 16.0).abs() < 0.5
+    assert !s.set_channel_text(.Red, "oops")
+    s.step_channel(.Green, 2i64)
+    assert (s.color().channel(.Green, .Rgb) - 104.0).abs() < 0.6
+    s.step_channel(.Blue, 1000i64)
+    assert (s.color().channel(.Blue, .Rgb) - 255.0).abs() < 0.01
+
+    s.set_space(.Hsb)
+    s.set_color(myblood.PickerColor.hsb(10.0, 0.5, 0.5))
+    s.step_channel(.Hue, 5i64)
+    assert (s.color().channel(.Hue, .Hsb) - 15.0).abs() < 0.01
+    s.step_channel(.Alpha, -10i64)
+    assert (s.color().channel(.Alpha, .Hsb) - 0.9).abs() < 0.001
+}

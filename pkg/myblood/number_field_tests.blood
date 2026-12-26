@@ -1,0 +1,100 @@
+namespace myblood
+
+test "number field constructor sanitizes bounds, steps and initial value" {
+    let a = myblood.NumberFieldState.new(7.4, 0.0, 10.0, 1.0)
+    assert (a.value() - 7.0).abs() < 0.001
+    assert a.min() == 0.0 && a.max() == 10.0 && a.step() == 1.0
+    assert !a.is_editing()
+    assert !a.at_min() && !a.at_max()
+
+    let inverted = myblood.NumberFieldState.new(999.0, 10.0, 0.0, 1.0)
+    assert inverted.min() == 0.0 && inverted.max() == 10.0
+    assert (inverted.value() - 10.0).abs() < 0.001
+    assert inverted.at_max()
+
+    let bad_step = myblood.NumberFieldState.new(-5.0, -10.0, 20.0, 0.0)
+    assert bad_step.step() == 1.0
+    assert (bad_step.value() - -5.0).abs() < 0.001
+    let neg_step = myblood.NumberFieldState.new(-5.0, -10.0, 20.0, -3.0)
+    assert neg_step.step() == 1.0
+
+    let frac = myblood.NumberFieldState.new(1.1, 0.5, 5.0, 0.25)
+    assert (frac.value() - 1.0).abs() < 0.001
+    let nan_init = myblood.NumberFieldState.new(std.f32.sqrt(-1.0), 2.0, 6.0, 1.0)
+    assert (nan_init.value() - 2.0).abs() < 0.001
+    assert nan_init.at_min()
+}
+
+test "number field edits drafts and commits only valid values" {
+    let s = myblood.NumberFieldState.new(4.0, 0.0, 100.0, 1.0)
+    s.apply(.Edit { text: "12.6" })
+    assert s.is_editing()
+    assert (s.value() - 4.0).abs() < 0.001
+    assert s.draft() == .Some("12.6")
+    assert s.display() == "12.6"
+    assert s.commit()
+    assert !s.is_editing()
+    assert s.draft() == .None
+    assert (s.value() - 13.0).abs() < 0.001
+    assert s.display() == "13"
+
+    s.apply(.Edit { text: "12x" })
+    assert !s.commit()
+    assert (s.value() - 13.0).abs() < 0.001
+    assert !s.is_editing()
+
+    s.apply(.Edit { text: " 250 " })
+    assert s.commit()
+    assert (s.value() - 100.0).abs() < 0.001
+    s.apply(.Edit { text: "-20" })
+    assert s.commit()
+    assert s.value().abs() < 0.001
+    s.apply(.Edit { text: "NaN" })
+    assert !s.commit()
+    assert s.value().abs() < 0.001
+    s.apply(.Edit { text: "inf" })
+    let _ = s.commit()
+    assert s.value().abs() < 0.001
+    s.apply(.Commit)
+    assert (s.value() - 0.0).abs() < 0.001
+
+    s.apply(.Edit { text: "8" })
+    s.apply(.Cancel)
+    assert !s.is_editing()
+    assert s.value().abs() < 0.001
+}
+
+test "number field steps clamp bounds, commit drafts and format displays" {
+    let s = myblood.NumberFieldState.new(5.0, 0.0, 10.0, 1.0)
+    s.apply(.Step { amount: 2i64 })
+    assert (s.value() - 7.0).abs() < 0.001
+    s.apply(.Step { amount: 100i64 })
+    assert (s.value() - 10.0).abs() < 0.001
+    assert s.at_max()
+    s.apply(.Step { amount: -100i64 })
+    assert s.value().abs() < 0.001
+    assert s.at_min()
+
+    s.apply(.Edit { text: "5.4" })
+    s.apply(.Step { amount: 1i64 })
+    assert !s.is_editing()
+    assert (s.value() - 6.0).abs() < 0.001
+
+    let frac = myblood.NumberFieldState.new(0.0, 0.0, 2.0, 0.25)
+    frac.apply(.Step { amount: 3i64 })
+    assert (frac.value() - 0.75).abs() < 0.001
+    assert frac.display() == "0.75"
+    frac.set_value(1.3)
+    assert (frac.value() - 1.25).abs() < 0.001
+    assert frac.display() == "1.25"
+    frac.apply(.Edit { text: "9" })
+    frac.set_value(2.0)
+    assert !frac.is_editing()
+    assert frac.display() == "2"
+
+    let big = myblood.NumberFieldState.new(0.0, 0.0, 1000.0, 1.0)
+    big.apply(.Step { amount: 9223372036854775807i64 })
+    assert (big.value() - 1000.0).abs() < 0.001
+    big.apply(.Step { amount: -9223372036854775807i64 })
+    assert big.value().abs() < 0.001
+}

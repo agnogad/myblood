@@ -1,0 +1,1009 @@
+# MyBlood — full API reference
+
+Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
+64 modules · 826 public functions · 269 tests.
+See llms.txt for quick start, design-system guidance and agent rules.
+
+### `pkg/myblood/a11y.blood` (7 functions)
+- `pub fn contrast_ratio(fg: ui.Color, bg: ui.Color) -> f32`
+- `pub fn meets_wcag_aa(fg: ui.Color, bg: ui.Color) -> bool`
+- `pub fn meets_wcag_aa_large(fg: ui.Color, bg: ui.Color) -> bool`
+- `pub fn meets_wcag_aaa(fg: ui.Color, bg: ui.Color) -> bool`
+- `pub fn wcag_grade(fg: ui.Color, bg: ui.Color) -> str`
+- `pub fn alpha_composite(fg: ui.Color, bg: ui.Color) -> ui.Color`
+- `pub fn pick_accessible_fg(bg: ui.Color, light: ui.Color, dark: ui.Color) -> ui.Color`
+
+### `pkg/myblood/animate.blood` (23 functions)
+Structs: `Tween`, `SmoothValue`
+- `pub fn ease_in_quad(t: f32) -> f32`
+- `pub fn ease_out_quad(t: f32) -> f32`
+- `pub fn ease_in_out_quad(t: f32) -> f32`
+- `pub fn ease_in_cubic(t: f32) -> f32`
+- `pub fn ping_pong(t: f32) -> f32`
+- `pub fn ease_in_out_cubic(t: f32) -> f32`
+- `pub fn ease_out_back(t: f32) -> f32`
+- `pub fn ease_out_bounce(t: f32) -> f32`
+- `pub fn pulse_wave(t_sec: f32, hz: f32) -> f32`
+- `pub fn stagger_progress(elapsed: f32, index: u64, step_delay: f32, item_duration: f32) -> f32`
+- `pub fn Tween.new(from: f32, to: f32, duration: f32) -> myblood.Tween`
+- `pub fn Tween.progress(tw: myblood.Tween) -> f32`
+- `pub fn Tween.is_done(tw: myblood.Tween) -> bool`
+- `pub fn Tween.value(tw: myblood.Tween) -> f32`
+- `pub fn Tween.step(mut tw: myblood.Tween, dt: f32)`
+- `pub fn Tween.reset(mut tw: myblood.Tween)`
+- `pub fn Tween.set_duration(mut tw: myblood.Tween, duration: f32)`
+- `pub fn Tween.retarget(mut tw: myblood.Tween, new_to: f32)`
+- `pub fn SmoothValue.new(initial: f32) -> myblood.SmoothValue`
+- `pub fn SmoothValue.set_target(mut sv: myblood.SmoothValue, target: f32)`
+- `pub fn SmoothValue.snap(mut sv: myblood.SmoothValue, value: f32)`
+- `pub fn SmoothValue.step(mut sv: myblood.SmoothValue, dt: f32)`
+- `pub fn SmoothValue.get(sv: myblood.SmoothValue) -> f32`
+
+### `pkg/myblood/app.blood` (17 functions)
+Structs: `WindowConfig`, `TrayConfig`, `MenuItem`, `Shortcut`, `AppBuilder`
+- `pub fn AppBuilder.new(title: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.size(move b: myblood.AppBuilder, width: f32, height: f32) -> myblood.AppBuilder`
+- `pub fn AppBuilder.min_size(move b: myblood.AppBuilder, min_w: f32, min_h: f32) -> myblood.AppBuilder`
+- `pub fn AppBuilder.frameless(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder`
+- `pub fn AppBuilder.resizable(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder`
+- `pub fn AppBuilder.theme(move b: myblood.AppBuilder, mode: myblood.PaletteMode) -> myblood.AppBuilder`
+- `pub fn AppBuilder.with_tray(move b: myblood.AppBuilder, tooltip: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.add_menu(move b: myblood.AppBuilder, id: str, label: str, shortcut: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.has_menu(b: myblood.AppBuilder, id: str) -> bool`
+- `pub fn AppBuilder.remove_menu(move b: myblood.AppBuilder, id: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.with_shortcut(move b: myblood.AppBuilder, combo: str, action_id: str, description: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.has_shortcut(b: myblood.AppBuilder, combo: str) -> bool`
+- `pub fn AppBuilder.remove_shortcut(move b: myblood.AppBuilder, combo: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.single_instance(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder`
+- `pub fn AppBuilder.remember_bounds(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder`
+- `pub fn run<S, Msg: std.Clone + std.Storable>( config: myblood.WindowConfig, move state: S, draw: |S, mut ui.View<Msg>| -> (), on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (), ) -> u8 needs`
+- `pub fn AppBuilder.run<S, Msg: std.Clone + std.Storable>( move b: myblood.AppBuilder, move state: S, draw: |S, mut ui.View<Msg>| -> (), on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (), ) -> u8 needs`
+
+### `pkg/myblood/app_shell.blood` (8 functions)
+- `pub fn ds_sidebar_style(dt: myblood.DesignTokens) -> ui.Style`
+- `pub fn ds_toolbar_style(dt: myblood.DesignTokens) -> ui.Style`
+- `pub fn ds_titlebar<Msg>( mut v: ui.View<Msg>, key: str, badge_text: str, title: str, dt: myblood.DesignTokens, move on_style_next: Msg, move on_close: Msg, )`
+- `pub fn ds_section_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, meta: str, dt: myblood.DesignTokens, )`
+- `pub fn ds_keycap<Msg>(mut v: ui.View<Msg>, key: str, combo: str, dt: myblood.DesignTokens)`
+- `pub fn ds_avatar<Msg>(mut v: ui.View<Msg>, key: str, initials: str, size_pt: f32, dt: myblood.DesignTokens)`
+- `pub fn ds_table_header<Msg>( mut v: ui.View<Msg>, key: str, a: str, b: str, c: str, dt: myblood.DesignTokens, )`
+- `pub fn ds_table_row<Msg>( mut v: ui.View<Msg>, key: str, a: str, b: str, c: str, selected: bool, dt: myblood.DesignTokens, )`
+
+### `pkg/myblood/bridge.blood` (18 functions)
+Structs: `RpcMethod`, `RpcRequest`, `RpcResponse`, `RpcEvent`, `Bridge`
+- `pub fn Bridge.new(namespace_name: str) -> myblood.Bridge`
+- `pub fn Bridge.register(mut b: myblood.Bridge, name: str, params_ts: str, returns_ts: str, summary: str)`
+- `pub fn Bridge.register_event(mut b: myblood.Bridge, name: str, payload_ts: str, summary: str)`
+- `pub fn Bridge.has_event(b: myblood.Bridge, name: str) -> bool`
+- `pub fn Bridge.is_empty(b: myblood.Bridge) -> bool`
+- `pub fn Bridge.method_names(b: myblood.Bridge) -> Vec<str>`
+- `pub fn Bridge.event_names(b: myblood.Bridge) -> Vec<str>`
+- `pub fn Bridge.remove_method(mut b: myblood.Bridge, name: str) -> bool`
+- `pub fn Bridge.remove_event(mut b: myblood.Bridge, name: str) -> bool`
+- `pub fn Bridge.clear(mut b: myblood.Bridge)`
+- `pub fn Bridge.event_count(b: myblood.Bridge) -> u64`
+- `pub fn Bridge.ok(id: u64, result: str) -> myblood.RpcResponse`
+- `pub fn Bridge.err(id: u64, message: str) -> myblood.RpcResponse`
+- `pub fn Bridge.len(b: myblood.Bridge) -> u64`
+- `pub fn Bridge.has_method(b: myblood.Bridge, name: str) -> bool`
+- `pub fn encode_response(resp: myblood.RpcResponse) -> str`
+- `pub fn decode_request(raw: str) -> myblood.RpcRequest fails`
+- `pub fn Bridge.generate_ts_client(b: myblood.Bridge) -> str`
+
+### `pkg/myblood/canvas_fx.blood` (12 functions)
+- `pub fn draw_ds_dot_grid( mut c: ui.canvas.Ctx, w: f32, h: f32, spacing: f32, dt: myblood.DesignTokens, )`
+- `pub fn draw_ds_aurora( mut c: ui.canvas.Ctx, w: f32, h: f32, t_sec: f32, dt: myblood.DesignTokens, )`
+- `pub fn draw_ds_bar_chart( mut c: ui.canvas.Ctx, w: f32, h: f32, values: Vec<f32>, dt: myblood.DesignTokens, )`
+- `pub fn draw_ds_sparkline( mut c: ui.canvas.Ctx, w: f32, h: f32, samples: Vec<f32>, dt: myblood.DesignTokens, )`
+- `pub fn draw_ds_progress_ring( mut c: ui.canvas.Ctx, size: f32, ratio: f32, dt: myblood.DesignTokens, )`
+- `pub fn draw_ds_area_chart( mut c: ui.canvas.Ctx, w: f32, h: f32, samples: Vec<f32>, dt: myblood.DesignTokens, )`
+- `pub fn draw_ds_gauge_semi( mut c: ui.canvas.Ctx, w: f32, h: f32, ratio: f32, dt: myblood.DesignTokens, )`
+- `pub fn draw_ds_heatmap_row( mut c: ui.canvas.Ctx, w: f32, h: f32, levels: Vec<f32>, dt: myblood.DesignTokens, )`
+- `pub fn draw_ds_donut_chart( mut c: ui.canvas.Ctx, size: f32, a: f32, b: f32, d: f32, dt: myblood.DesignTokens, )`
+- `pub fn draw_ds_ripple( mut c: ui.canvas.Ctx, cx: f32, cy: f32, max_radius: f32, progress: f32, dt: myblood.DesignTokens, )`
+- `pub fn draw_ds_spinner( mut c: ui.canvas.Ctx, size: f32, t_sec: f32, dt: myblood.DesignTokens, )`
+- `pub fn draw_ds_radar_pulse( mut c: ui.canvas.Ctx, size: f32, t_sec: f32, dt: myblood.DesignTokens, )`
+
+### `pkg/myblood/canvas_icons.blood` (13 functions)
+- `pub fn draw_icon_play(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+- `pub fn draw_icon_pause(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+- `pub fn draw_icon_next(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+- `pub fn draw_icon_prev(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+- `pub fn draw_icon_check(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+- `pub fn draw_icon_search(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+- `pub fn draw_icon_disc(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+- `pub fn draw_icon_plus(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+- `pub fn draw_icon_close(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+- `pub fn draw_icon_refresh(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+- `pub fn draw_icon_minus(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+- `pub fn draw_icon_chevron_right(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+- `pub fn draw_icon_chevron_down(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+
+### `pkg/myblood/charts.blood` (3 functions)
+- `pub fn draw_m3_area_chart( mut c: ui.canvas.Ctx, w: f32, h: f32, samples: Vec<f32>, s: myblood.M3Scheme, )`
+- `pub fn draw_m3_heatmap_row( mut c: ui.canvas.Ctx, w: f32, h: f32, levels: Vec<f32>, s: myblood.M3Scheme, )`
+- `pub fn draw_m3_gauge_semi( mut c: ui.canvas.Ctx, w: f32, h: f32, ratio: f32, s: myblood.M3Scheme, )`
+
+### `pkg/myblood/clipboard.blood` (8 functions)
+Structs: `ClipboardState`
+- `pub fn ClipboardState.new() -> myblood.ClipboardState`
+- `pub fn ClipboardState.set_text(mut cb: myblood.ClipboardState, value: str)`
+- `pub fn ClipboardState.paste(cb: myblood.ClipboardState) -> str`
+- `pub fn ClipboardState.has_text(cb: myblood.ClipboardState) -> bool`
+- `pub fn ClipboardState.is_empty(cb: myblood.ClipboardState) -> bool`
+- `pub fn ClipboardState.take(mut cb: myblood.ClipboardState) -> str`
+- `pub fn ClipboardState.clear(mut cb: myblood.ClipboardState)`
+- `pub fn ClipboardState.reset(mut cb: myblood.ClipboardState)`
+
+### `pkg/myblood/color.blood` (15 functions)
+Structs: `ColorHsv`, `ColorHsl`
+Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2XL`
+- `pub fn color_mix(a: ui.Color, b: ui.Color, t: f32) -> ui.Color`
+- `pub fn color_lighten(c: ui.Color, amount: f32) -> ui.Color`
+- `pub fn color_darken(c: ui.Color, amount: f32) -> ui.Color`
+- `pub fn color_luminance(c: ui.Color) -> f32`
+- `pub fn color_with_alpha(c: ui.Color, alpha: f32) -> ui.Color`
+- `pub fn color_alpha_scale(c: ui.Color, factor: f32) -> ui.Color`
+- `pub fn color_is_dark(c: ui.Color) -> bool`
+- `pub fn color_invert(c: ui.Color) -> ui.Color`
+- `pub fn color_on(bg: ui.Color, light: ui.Color, dark: ui.Color) -> ui.Color`
+- `pub fn color_to_hsv(c: ui.Color) -> myblood.ColorHsv`
+- `pub fn color_from_hsv(hsv: myblood.ColorHsv) -> ui.Color`
+- `pub fn color_to_hsl(c: ui.Color) -> myblood.ColorHsl`
+- `pub fn color_from_hsl(hsl: myblood.ColorHsl) -> ui.Color`
+- `pub fn color_to_hex(c: ui.Color) -> str`
+- `pub fn color_from_hex(text: str) -> Option<ui.Color>`
+
+### `pkg/myblood/color_picker.blood` (34 functions)
+Structs: `PickerColor`, `ColorPickerState`
+Enums: `PickerSpace`, `PickerChannel`
+- `pub fn PickerSpace.label(space: myblood.PickerSpace) -> str`
+- `pub fn PickerSpace.to_id(space: myblood.PickerSpace) -> str`
+- `pub fn PickerSpace.from_id(id: str) -> myblood.PickerSpace`
+- `pub fn PickerChannel.maximum(channel: myblood.PickerChannel) -> f32`
+- `pub fn PickerChannel.label(channel: myblood.PickerChannel) -> str`
+- `pub fn PickerSpace.channels(space: myblood.PickerSpace) -> Vec<myblood.PickerChannel>`
+- `pub fn PickerColor.hsb(hue: f32, saturation: f32, brightness: f32) -> myblood.PickerColor`
+- `pub fn PickerColor.hsl(hue: f32, saturation: f32, lightness: f32) -> myblood.PickerColor`
+- `pub fn PickerColor.from_color(c: ui.Color) -> myblood.PickerColor`
+- `pub fn PickerColor.from_hex(text: str) -> Option<myblood.PickerColor>`
+- `pub fn PickerColor.to_color(p: myblood.PickerColor) -> ui.Color`
+- `pub fn PickerColor.to_hsv(p: myblood.PickerColor) -> myblood.ColorHsv`
+- `pub fn PickerColor.to_hex(p: myblood.PickerColor) -> str`
+- `pub fn PickerColor.with_alpha(p: myblood.PickerColor, value: f32) -> myblood.PickerColor`
+- `pub fn PickerColor.channel(p: myblood.PickerColor, channel: myblood.PickerChannel, space: myblood.PickerSpace) -> f32`
+- `pub fn PickerColor.with_channel( p: myblood.PickerColor, channel: myblood.PickerChannel, space: myblood.PickerSpace, value: f32, ) -> myblood.PickerColor`
+- `pub fn format_channel_value(p: myblood.PickerColor, channel: myblood.PickerChannel, space: myblood.PickerSpace) -> str`
+- `pub fn parse_color_input( base: myblood.PickerColor, channel: Option<myblood.PickerChannel>, space: myblood.PickerSpace, input: str, ) -> Option<myblood.PickerColor>`
+- `pub fn picker_brand_swatches() -> Vec<myblood.PickerColor>`
+- `pub fn ColorPickerState.new(color: myblood.PickerColor) -> myblood.ColorPickerState`
+- `pub fn ColorPickerState.from_hex(text: str) -> Option<myblood.ColorPickerState>`
+- `pub fn ColorPickerState.color(s: myblood.ColorPickerState) -> myblood.PickerColor`
+- `pub fn ColorPickerState.space(s: myblood.ColorPickerState) -> myblood.PickerSpace`
+- `pub fn ColorPickerState.set_space(mut s: myblood.ColorPickerState, space: myblood.PickerSpace)`
+- `pub fn ColorPickerState.set_color(mut s: myblood.ColorPickerState, color: myblood.PickerColor)`
+- `pub fn ColorPickerState.set_hex(mut s: myblood.ColorPickerState, text: str) -> bool`
+- `pub fn ColorPickerState.set_channel(mut s: myblood.ColorPickerState, channel: myblood.PickerChannel, value: f32)`
+- `pub fn ColorPickerState.set_channel_text(mut s: myblood.ColorPickerState, channel: myblood.PickerChannel, text: str) -> bool`
+- `pub fn ColorPickerState.step_channel(mut s: myblood.ColorPickerState, channel: myblood.PickerChannel, steps: i64)`
+- `pub fn ColorPickerState.hex(s: myblood.ColorPickerState) -> str`
+- `pub fn ColorPickerState.open(mut s: myblood.ColorPickerState)`
+- `pub fn ColorPickerState.close(mut s: myblood.ColorPickerState)`
+- `pub fn ColorPickerState.toggle(mut s: myblood.ColorPickerState)`
+- `pub fn ColorPickerState.is_open(s: myblood.ColorPickerState) -> bool`
+
+### `pkg/myblood/command_center.blood` (2 functions)
+- `pub fn ds_notification_item<Msg>( mut v: ui.View<Msg>, key: str, title: str, time_label: str, detail: str, dt: myblood.DesignTokens, )`
+- `pub fn ds_command_palette<Msg>( mut v: ui.View<Msg>, key: str, query: str, reg: myblood.CommandRegistry, dt: myblood.DesignTokens, on_query: |move str| -> Msg, move on_close: Msg, )`
+
+### `pkg/myblood/component.blood` (15 functions)
+Structs: `ComponentSpec`
+Enums: `ComponentState`
+- `pub fn ComponentSpec.new() -> myblood.ComponentSpec`
+- `pub fn ComponentSpec.pad(c: myblood.ComponentSpec, x: f32, y: f32) -> myblood.ComponentSpec`
+- `pub fn ComponentSpec.round(c: myblood.ComponentSpec, radius: f32) -> myblood.ComponentSpec`
+- `pub fn ComponentSpec.as_pill(c: myblood.ComponentSpec) -> myblood.ComponentSpec`
+- `pub fn ComponentSpec.as_elevated(c: myblood.ComponentSpec) -> myblood.ComponentSpec`
+- `pub fn ComponentSpec.as_outlined(c: myblood.ComponentSpec) -> myblood.ComponentSpec`
+- `pub fn ComponentSpec.with_border_w(c: myblood.ComponentSpec, width: f32) -> myblood.ComponentSpec`
+- `pub fn ComponentSpec.as_flat(c: myblood.ComponentSpec) -> myblood.ComponentSpec`
+- `pub fn ComponentSpec.as_accent(c: myblood.ComponentSpec) -> myblood.ComponentSpec`
+- `pub fn resolve_component_style(spec: myblood.ComponentSpec, s: myblood.M3Scheme) -> ui.Style`
+- `pub fn custom_button<Msg>( mut v: ui.View<Msg>, key: str, label: str, spec: myblood.ComponentSpec, s: myblood.M3Scheme, move msg: Msg, )`
+- `pub fn draw_custom_dial( mut c: ui.canvas.Ctx, size: f32, value: f32, s: myblood.M3Scheme, )`
+- `pub fn resolve_ds_component_style(spec: myblood.ComponentSpec, dt: myblood.DesignTokens) -> ui.Style`
+- `pub fn ds_custom_button<Msg>( mut v: ui.View<Msg>, key: str, label: str, spec: myblood.ComponentSpec, dt: myblood.DesignTokens, move msg: Msg, )`
+- `pub fn draw_ds_custom_dial( mut c: ui.canvas.Ctx, size: f32, value: f32, dt: myblood.DesignTokens, )`
+
+### `pkg/myblood/config.blood` (5 functions)
+Structs: `AppPrefs`
+- `pub fn encode_prefs(p: myblood.AppPrefs) -> str`
+- `pub fn AppPrefs.sanitized(p: myblood.AppPrefs) -> myblood.AppPrefs`
+- `pub fn decode_prefs(raw: str) -> myblood.AppPrefs`
+- `pub fn preset_from_id(id: str) -> myblood.M3Preset`
+- `pub fn preset_to_id(preset: myblood.M3Preset) -> str`
+
+### `pkg/myblood/cui_kit.blood` (15 functions)
+- `pub fn password_strength_score(pwd: str) -> u64`
+- `pub fn password_strength_label(score: u64) -> str`
+- `pub fn m3_keycap<Msg>(mut v: ui.View<Msg>, key: str, combo: str, s: myblood.M3Scheme)`
+- `pub fn m3_code_pill<Msg>(mut v: ui.View<Msg>, key: str, snippet: str, s: myblood.M3Scheme)`
+- `pub fn m3_segmented_3<Msg>( mut v: ui.View<Msg>, key: str, label_a: str, label_b: str, label_c: str, selected: u64, s: myblood.M3Scheme, move on_a: Msg, move on_b: Msg, move on_c: Msg, )`
+- `pub fn m3_rating<Msg>( mut v: ui.View<Msg>, key: str, value: u64, s: myblood.M3Scheme, on_rate: |u64| -> Msg, )`
+- `pub fn m3_pagination<Msg>( mut v: ui.View<Msg>, key: str, page: u64, total_pages: u64, s: myblood.M3Scheme, move on_prev: Msg, move on_next: Msg, )`
+- `pub fn m3_meter<Msg>( mut v: ui.View<Msg>, key: str, label: str, ratio: f32, width_pt: f32, s: myblood.M3Scheme, )`
+- `pub fn m3_password_meter<Msg>( mut v: ui.View<Msg>, key: str, password: str, s: myblood.M3Scheme, )`
+- `pub fn m3_otp_display<Msg>(mut v: ui.View<Msg>, key: str, digits: str, s: myblood.M3Scheme)`
+- `pub fn m3_radio_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, subtitle: str, price: str, selected: bool, s: myblood.M3Scheme, move on_select: Msg, )`
+- `pub fn m3_timeline_item<Msg>( mut v: ui.View<Msg>, key: str, title: str, time_label: str, detail: str, accent: bool, s: myblood.M3Scheme, )`
+- `pub fn m3_copy_pill<Msg>( mut v: ui.View<Msg>, key: str, value: str, copied: bool, s: myblood.M3Scheme, move on_copy: Msg, )`
+- `pub fn draw_m3_bar_chart( mut c: ui.canvas.Ctx, w: f32, h: f32, values: Vec<f32>, s: myblood.M3Scheme, )`
+- `pub fn draw_m3_donut_chart( mut c: ui.canvas.Ctx, size: f32, a: f32, b: f32, d: f32, s: myblood.M3Scheme, )`
+
+### `pkg/myblood/date.blood` (77 functions)
+Structs: `CivilDate`, `MonthGrid`, `CalendarState`, `DateRange`, `RangePickerState`, `CivilTime`
+- `pub fn is_leap_year(year: i32) -> bool`
+- `pub fn days_in_month(year: i32, month: u8) -> u64`
+- `pub fn days_in_year(year: i32) -> u64`
+- `pub fn CivilDate.new(year: i32, month: u8, day: u8) -> Option<myblood.CivilDate>`
+- `pub fn CivilDate.to_days(d: myblood.CivilDate) -> i64`
+- `pub fn CivilDate.from_days(z: i64) -> Option<myblood.CivilDate>`
+- `pub fn CivilDate.weekday(d: myblood.CivilDate) -> u64`
+- `pub fn CivilDate.is_weekend(d: myblood.CivilDate) -> bool`
+- `pub fn CivilDate.day_of_year(d: myblood.CivilDate) -> u64`
+- `pub fn CivilDate.quarter(d: myblood.CivilDate) -> u64`
+- `pub fn date_pad(n: u64, width: u64) -> str`
+- `pub fn CivilDate.format_iso(d: myblood.CivilDate) -> str`
+- `pub fn CivilDate.parse_iso(text: str) -> Option<myblood.CivilDate>`
+- `pub fn month_name(month: u8) -> str`
+- `pub fn month_short(month: u8) -> str`
+- `pub fn weekday_name(index: u64) -> str`
+- `pub fn weekday_short(index: u64) -> str`
+- `pub fn CivilDate.label(d: myblood.CivilDate) -> str`
+- `pub fn CivilDate.label_short(d: myblood.CivilDate) -> str`
+- `pub fn month_label(year: i32, month: u8) -> str`
+- `pub fn CivilDate.add_days(d: myblood.CivilDate, delta: i64) -> Option<myblood.CivilDate>`
+- `pub fn CivilDate.add_months(d: myblood.CivilDate, delta: i64) -> Option<myblood.CivilDate>`
+- `pub fn CivilDate.add_years(d: myblood.CivilDate, delta: i64) -> Option<myblood.CivilDate>`
+- `pub fn CivilDate.diff_days(a: myblood.CivilDate, b: myblood.CivilDate) -> i64`
+- `pub fn CivilDate.start_of_week(d: myblood.CivilDate) -> myblood.CivilDate`
+- `pub fn CivilDate.end_of_week(d: myblood.CivilDate) -> myblood.CivilDate`
+- `pub fn CivilDate.end_of_month(d: myblood.CivilDate) -> myblood.CivilDate`
+- `pub fn relative_day_label(target: myblood.CivilDate, today: myblood.CivilDate) -> str`
+- `pub fn MonthGrid.for_month(year: i32, month: u8, monday_first: bool) -> myblood.MonthGrid`
+- `pub fn MonthGrid.len(g: myblood.MonthGrid) -> u64`
+- `pub fn MonthGrid.cell(g: myblood.MonthGrid, index: u64) -> Option<myblood.CivilDate>`
+- `pub fn MonthGrid.in_month(g: myblood.MonthGrid, index: u64) -> bool`
+- `pub fn MonthGrid.index_of(g: myblood.MonthGrid, d: myblood.CivilDate) -> Option<u64>`
+- `pub fn weekday_headers(monday_first: bool) -> Vec<str>`
+- `pub fn CalendarState.new(today: myblood.CivilDate, selected: Option<myblood.CivilDate>) -> myblood.CalendarState`
+- `pub fn CalendarState.grid(s: myblood.CalendarState, monday_first: bool) -> myblood.MonthGrid`
+- `pub fn CalendarState.heading(s: myblood.CalendarState) -> str`
+- `pub fn CalendarState.view_year(s: myblood.CalendarState) -> i32`
+- `pub fn CalendarState.view_month(s: myblood.CalendarState) -> u8`
+- `pub fn CalendarState.focused_date(s: myblood.CalendarState) -> myblood.CivilDate`
+- `pub fn CalendarState.selected_date(s: myblood.CalendarState) -> Option<myblood.CivilDate>`
+- `pub fn CalendarState.is_selected(s: myblood.CalendarState, d: myblood.CivilDate) -> bool`
+- `pub fn CalendarState.step_view(mut s: myblood.CalendarState, delta_months: i64)`
+- `pub fn CalendarState.go_to_month(mut s: myblood.CalendarState, year: i32, month: u8)`
+- `pub fn CalendarState.go_to(mut s: myblood.CalendarState, d: myblood.CivilDate)`
+- `pub fn CalendarState.prev_month(mut s: myblood.CalendarState)`
+- `pub fn CalendarState.next_month(mut s: myblood.CalendarState)`
+- `pub fn CalendarState.prev_year(mut s: myblood.CalendarState)`
+- `pub fn CalendarState.next_year(mut s: myblood.CalendarState)`
+- `pub fn CalendarState.select(mut s: myblood.CalendarState, d: myblood.CivilDate)`
+- `pub fn CalendarState.select_focused(mut s: myblood.CalendarState) -> Option<myblood.CivilDate>`
+- `pub fn CalendarState.move_focus(mut s: myblood.CalendarState, delta_days: i64) -> myblood.CivilDate`
+- `pub fn CalendarState.move_focus_months(mut s: myblood.CalendarState, delta_months: i64) -> myblood.CivilDate`
+- `pub fn CalendarState.home(mut s: myblood.CalendarState) -> myblood.CivilDate`
+- `pub fn CalendarState.end(mut s: myblood.CalendarState) -> myblood.CivilDate`
+- `pub fn CalendarState.clear_selection(mut s: myblood.CalendarState)`
+- `pub fn DateRange.between(a: myblood.CivilDate, b: myblood.CivilDate) -> myblood.DateRange`
+- `pub fn DateRange.start(r: myblood.DateRange) -> myblood.CivilDate`
+- `pub fn DateRange.end(r: myblood.DateRange) -> myblood.CivilDate`
+- `pub fn DateRange.contains(r: myblood.DateRange, d: myblood.CivilDate) -> bool`
+- `pub fn DateRange.days(r: myblood.DateRange) -> u64`
+- `pub fn DateRange.label(r: myblood.DateRange) -> str`
+- `pub fn RangePickerState.new() -> myblood.RangePickerState`
+- `pub fn RangePickerState.pick(mut s: myblood.RangePickerState, d: myblood.CivilDate) -> Option<myblood.DateRange>`
+- `pub fn RangePickerState.hover_to(mut s: myblood.RangePickerState, d: Option<myblood.CivilDate>)`
+- `pub fn RangePickerState.visible_range(s: myblood.RangePickerState) -> Option<myblood.DateRange>`
+- `pub fn RangePickerState.committed(s: myblood.RangePickerState) -> Option<myblood.DateRange>`
+- `pub fn RangePickerState.anchor(s: myblood.RangePickerState) -> Option<myblood.CivilDate>`
+- `pub fn RangePickerState.clear(mut s: myblood.RangePickerState)`
+- `pub fn CivilTime.new(hour: u8, minute: u8, second: u8) -> Option<myblood.CivilTime>`
+- `pub fn CivilTime.to_seconds(t: myblood.CivilTime) -> u64`
+- `pub fn CivilTime.from_seconds(total: i64) -> myblood.CivilTime`
+- `pub fn CivilTime.parse(text: str, with_seconds: bool) -> Option<myblood.CivilTime>`
+- `pub fn CivilTime.format(t: myblood.CivilTime, with_seconds: bool) -> str`
+- `pub fn CivilTime.format_12h(t: myblood.CivilTime) -> str`
+- `pub fn CivilTime.advance(t: myblood.CivilTime, delta_seconds: i64) -> myblood.CivilTime`
+- `pub fn civil_datetime_iso(d: myblood.CivilDate, t: myblood.CivilTime) -> str`
+
+### `pkg/myblood/design_system.blood` (21 functions)
+Structs: `DesignTokens`
+Enums: `DesignStyle`
+- `pub fn DesignStyle.label(ds: myblood.DesignStyle) -> str`
+- `pub fn DesignStyle.next(ds: myblood.DesignStyle) -> myblood.DesignStyle`
+- `pub fn DesignStyle.prev(ds: myblood.DesignStyle) -> myblood.DesignStyle`
+- `pub fn DesignStyle.to_id(ds: myblood.DesignStyle) -> str`
+- `pub fn DesignStyle.from_id(id: str) -> myblood.DesignStyle`
+- `pub fn DesignStyle.id_list() -> Vec<str>`
+- `pub fn DesignTokens.material3(s: myblood.M3Scheme) -> myblood.DesignTokens`
+- `pub fn DesignTokens.glass_dark() -> myblood.DesignTokens`
+- `pub fn DesignTokens.glass_light() -> myblood.DesignTokens`
+- `pub fn DesignTokens.fluent_dark() -> myblood.DesignTokens`
+- `pub fn DesignTokens.fluent_light() -> myblood.DesignTokens`
+- `pub fn DesignTokens.mono_dark() -> myblood.DesignTokens`
+- `pub fn DesignTokens.mono_light() -> myblood.DesignTokens`
+- `pub fn DesignTokens.brutalist() -> myblood.DesignTokens`
+- `pub fn DesignTokens.brutalist_dark() -> myblood.DesignTokens`
+- `pub fn DesignTokens.for_style(ds: myblood.DesignStyle) -> myblood.DesignTokens`
+- `pub fn DesignTokens.for_style_mode(ds: myblood.DesignStyle, dark: bool) -> myblood.DesignTokens`
+- `pub fn ds_root_style(dt: myblood.DesignTokens) -> ui.Style`
+- `pub fn ds_card_style(dt: myblood.DesignTokens) -> ui.Style`
+- `pub fn ds_button<Msg>( mut v: ui.View<Msg>, key: str, label: str, primary: bool, dt: myblood.DesignTokens, move msg: Msg, )`
+- `pub fn ds_badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, dt: myblood.DesignTokens)`
+
+### `pkg/myblood/devtools.blood` (16 functions)
+Structs: `PerfMonitor`, `Knob`, `KnobRegistry`
+- `pub fn PerfMonitor.new(window_size: u64) -> myblood.PerfMonitor`
+- `pub fn PerfMonitor.record_ms(mut pm: myblood.PerfMonitor, ms: f32)`
+- `pub fn PerfMonitor.avg_ms(pm: myblood.PerfMonitor) -> f32`
+- `pub fn PerfMonitor.fps(pm: myblood.PerfMonitor) -> u64`
+- `pub fn PerfMonitor.reset(mut pm: myblood.PerfMonitor)`
+- `pub fn KnobRegistry.new() -> myblood.KnobRegistry`
+- `pub fn KnobRegistry.register( mut kr: myblood.KnobRegistry, name: str, initial: f32, min_val: f32, max_val: f32, step: f32, )`
+- `pub fn KnobRegistry.get(kr: myblood.KnobRegistry, name: str, fallback: f32) -> f32`
+- `pub fn KnobRegistry.len(kr: myblood.KnobRegistry) -> u64`
+- `pub fn KnobRegistry.has(kr: myblood.KnobRegistry, name: str) -> bool`
+- `pub fn KnobRegistry.remove(mut kr: myblood.KnobRegistry, name: str) -> bool`
+- `pub fn KnobRegistry.clear(mut kr: myblood.KnobRegistry)`
+- `pub fn KnobRegistry.names(kr: myblood.KnobRegistry) -> Vec<str>`
+- `pub fn KnobRegistry.set(mut kr: myblood.KnobRegistry, name: str, value: f32) -> bool`
+- `pub fn KnobRegistry.nudge(mut kr: myblood.KnobRegistry, name: str, dir: f32)`
+- `pub fn m3_perf_overlay<Msg>( mut v: ui.View<Msg>, key: str, pm: myblood.PerfMonitor, s: myblood.M3Scheme, )`
+
+### `pkg/myblood/ds_controls.blood` (5 functions)
+- `pub fn ds_icon_button<Msg>( mut v: ui.View<Msg>, key: str, glyph: str, active: bool, dt: myblood.DesignTokens, move msg: Msg, )`
+- `pub fn ds_segmented_3<Msg>( mut v: ui.View<Msg>, key: str, label_a: str, label_b: str, label_c: str, selected: u64, dt: myblood.DesignTokens, move on_a: Msg, move on_b: Msg, move on_c: Msg, )`
+- `pub fn ds_slider_visual<Msg>( mut v: ui.View<Msg>, key: str, ratio: f32, width_pt: f32, dt: myblood.DesignTokens, )`
+- `pub fn ds_interactive_slider<Msg>( mut v: ui.View<Msg>, key: str, label: str, ratio: f32, width_pt: f32, dt: myblood.DesignTokens, move on_dec: Msg, move on_inc: Msg, )`
+- `pub fn ds_otp_display<Msg>(mut v: ui.View<Msg>, key: str, digits: str, dt: myblood.DesignTokens)`
+
+### `pkg/myblood/ds_docs.blood` (11 functions)
+- `pub fn ds_code_pill<Msg>(mut v: ui.View<Msg>, key: str, snippet: str, dt: myblood.DesignTokens)`
+- `pub fn ds_code_block<Msg>( mut v: ui.View<Msg>, key: str, lang: str, code: str, dt: myblood.DesignTokens, )`
+- `pub fn ds_quote_block<Msg>( mut v: ui.View<Msg>, key: str, quote: str, author: str, dt: myblood.DesignTokens, )`
+- `pub fn ds_kbd_hint<Msg>( mut v: ui.View<Msg>, key: str, combo: str, description: str, dt: myblood.DesignTokens, )`
+- `pub fn ds_field_error<Msg>( mut v: ui.View<Msg>, key: str, res: myblood.ValidationResult, dt: myblood.DesignTokens, )`
+- `pub fn ds_labeled_value<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, dt: myblood.DesignTokens, )`
+- `pub fn ds_stat_tile<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, delta: str, dt: myblood.DesignTokens, )`
+- `pub fn ds_pagination<Msg>( mut v: ui.View<Msg>, key: str, page: u64, total_pages: u64, dt: myblood.DesignTokens, move on_prev: Msg, move on_next: Msg, )`
+- `pub fn ds_meter<Msg>( mut v: ui.View<Msg>, key: str, label: str, ratio: f32, width_pt: f32, dt: myblood.DesignTokens, )`
+- `pub fn ds_password_meter<Msg>( mut v: ui.View<Msg>, key: str, password: str, dt: myblood.DesignTokens, )`
+- `pub fn ds_filter_summary<Msg>( mut v: ui.View<Msg>, key: str, shown: u64, total: u64, fb: myblood.FilterBarState, dt: myblood.DesignTokens, move on_reset: Msg, )`
+
+### `pkg/myblood/ds_forms.blood` (4 functions)
+- `pub fn ds_checkbox<Msg>( mut v: ui.View<Msg>, key: str, label: str, checked: bool, dt: myblood.DesignTokens, move on_toggle: Msg, )`
+- `pub fn ds_radio<Msg>( mut v: ui.View<Msg>, key: str, label: str, selected: bool, dt: myblood.DesignTokens, move on_select: Msg, )`
+- `pub fn ds_stepper<Msg>( mut v: ui.View<Msg>, key: str, value_label: str, dt: myblood.DesignTokens, move on_dec: Msg, move on_inc: Msg, )`
+- `pub fn ds_rating<Msg>( mut v: ui.View<Msg>, key: str, value: u64, dt: myblood.DesignTokens, on_rate: |u64| -> Msg, )`
+
+### `pkg/myblood/ds_kit.blood` (7 functions)
+- `pub fn ds_input_style(dt: myblood.DesignTokens) -> ui.Style`
+- `pub fn ds_divider<Msg>(mut v: ui.View<Msg>, key: str, dt: myblood.DesignTokens)`
+- `pub fn ds_switch<Msg>( mut v: ui.View<Msg>, key: str, label: str, checked: bool, dt: myblood.DesignTokens, move on_toggle: Msg, )`
+- `pub fn ds_progress<Msg>( mut v: ui.View<Msg>, key: str, ratio: f32, width_pt: f32, dt: myblood.DesignTokens, )`
+- `pub fn ds_stat<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, dt: myblood.DesignTokens, )`
+- `pub fn ds_alert<Msg>( mut v: ui.View<Msg>, key: str, title: str, message: str, dt: myblood.DesignTokens, )`
+- `pub fn ds_nav_item<Msg>( mut v: ui.View<Msg>, key: str, label: str, selected: bool, dt: myblood.DesignTokens, move msg: Msg, )`
+
+### `pkg/myblood/ds_more.blood` (6 functions)
+- `pub fn ds_breadcrumbs<Msg>( mut v: ui.View<Msg>, key: str, segments: Vec<str>, dt: myblood.DesignTokens, )`
+- `pub fn ds_accordion_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, expanded: bool, dt: myblood.DesignTokens, move on_toggle: Msg, )`
+- `pub fn ds_radio_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, subtitle: str, meta: str, selected: bool, dt: myblood.DesignTokens, move on_select: Msg, )`
+- `pub fn ds_skeleton<Msg>(mut v: ui.View<Msg>, key: str, w_pt: f32, h_pt: f32, dt: myblood.DesignTokens)`
+- `pub fn ds_copy_pill<Msg>( mut v: ui.View<Msg>, key: str, value: str, copied: bool, dt: myblood.DesignTokens, move on_copy: Msg, )`
+- `pub fn ds_status_dot<Msg>( mut v: ui.View<Msg>, key: str, label: str, tone: myblood.StatusTone, dt: myblood.DesignTokens, )`
+
+### `pkg/myblood/ds_overlays.blood` (9 functions)
+- `pub fn ds_chip_style(selected: bool, dt: myblood.DesignTokens) -> ui.Style`
+- `pub fn ds_chip<Msg>( mut v: ui.View<Msg>, key: str, label: str, selected: bool, dt: myblood.DesignTokens, move msg: Msg, )`
+- `pub fn ds_tabs_3<Msg>( mut v: ui.View<Msg>, key: str, label_a: str, label_b: str, label_c: str, selected: u64, dt: myblood.DesignTokens, move on_a: Msg, move on_b: Msg, move on_c: Msg, )`
+- `pub fn ds_dialog<Msg>( mut v: ui.View<Msg>, key: str, title: str, body_text: str, cancel_label: str, confirm_label: str, dt: myblood.DesignTokens, move on_cancel: Msg, move on_confirm: Msg, )`
+- `pub fn ds_empty_state<Msg>( mut v: ui.View<Msg>, key: str, title: str, subtitle: str, action_label: str, dt: myblood.DesignTokens, move on_action: Msg, )`
+- `pub fn ds_toast<Msg>( mut v: ui.View<Msg>, key: str, message: str, dt: myblood.DesignTokens, move on_dismiss: Msg, )`
+- `pub fn ds_snackbar<Msg>( mut v: ui.View<Msg>, key: str, message: str, dt: myblood.DesignTokens, move on_dismiss: Msg, )`
+- `pub fn ds_toast_banner<Msg>( mut v: ui.View<Msg>, key: str, queue: myblood.ToastQueue, dt: myblood.DesignTokens, move on_dismiss: Msg, )`
+- `pub fn ds_search_bar<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, width_pt: f32, dt: myblood.DesignTokens, send: |move str| -> Msg, )`
+
+### `pkg/myblood/ds_workflow.blood` (8 functions)
+- `pub fn ds_kanban_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, count: u64, dt: myblood.DesignTokens, )`
+- `pub fn ds_kanban_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, tag: str, action_label: str, dt: myblood.DesignTokens, move on_action: Msg, )`
+- `pub fn ds_timeline_item<Msg>( mut v: ui.View<Msg>, key: str, title: str, time_label: str, detail: str, accent: bool, dt: myblood.DesignTokens, )`
+- `pub fn ds_callout<Msg>( mut v: ui.View<Msg>, key: str, title: str, message: str, tone: myblood.ToastTone, dt: myblood.DesignTokens, )`
+- `pub fn ds_menu_item<Msg>( mut v: ui.View<Msg>, key: str, label: str, shortcut: str, dt: myblood.DesignTokens, move on_select: Msg, )`
+- `pub fn ds_perf_overlay<Msg>( mut v: ui.View<Msg>, key: str, pm: myblood.PerfMonitor, dt: myblood.DesignTokens, )`
+- `pub fn ds_step_indicator<Msg>( mut v: ui.View<Msg>, key: str, sf: myblood.StepFlow, width_pt: f32, dt: myblood.DesignTokens, )`
+- `pub fn ds_accordion_item<Msg>( mut v: ui.View<Msg>, key: str, title: str, expanded: bool, dt: myblood.DesignTokens, move on_toggle: Msg, body: |mut ui.View<Msg>| -> (), )`
+
+### `pkg/myblood/events.blood` (18 functions)
+Structs: `CommandItem`, `CommandRegistry`, `EventLog`
+- `pub fn CommandRegistry.new() -> myblood.CommandRegistry`
+- `pub fn CommandRegistry.register( mut reg: myblood.CommandRegistry, id: str, title: str, category: str, shortcut: str, )`
+- `pub fn CommandRegistry.has(reg: myblood.CommandRegistry, id: str) -> bool`
+- `pub fn CommandRegistry.remove(mut reg: myblood.CommandRegistry, id: str) -> bool`
+- `pub fn CommandRegistry.clear(mut reg: myblood.CommandRegistry)`
+- `pub fn CommandRegistry.len(reg: myblood.CommandRegistry) -> u64`
+- `pub fn ascii_lower(s: str) -> str`
+- `pub fn CommandRegistry.search(reg: myblood.CommandRegistry, query: str) -> Vec<myblood.CommandItem>`
+- `pub fn CommandRegistry.search_ranked(reg: myblood.CommandRegistry, query: str) -> Vec<myblood.CommandItem>`
+- `pub fn EventLog.new(max_entries: u64) -> myblood.EventLog`
+- `pub fn EventLog.with_max_entries(move log: myblood.EventLog, max_entries: u64) -> myblood.EventLog`
+- `pub fn EventLog.push(mut log: myblood.EventLog, entry: str)`
+- `pub fn EventLog.len(log: myblood.EventLog) -> u64`
+- `pub fn EventLog.is_empty(log: myblood.EventLog) -> bool`
+- `pub fn EventLog.clear(mut log: myblood.EventLog)`
+- `pub fn EventLog.snapshot(log: myblood.EventLog) -> Vec<str>`
+- `pub fn EventLog.last_n(log: myblood.EventLog, count: u64) -> Vec<str>`
+- `pub fn EventLog.latest(log: myblood.EventLog) -> Option<str>`
+
+### `pkg/myblood/file_dialog.blood` (15 functions)
+Structs: `RecentFiles`
+- `pub fn has_extension(path: str, ext: str) -> bool`
+- `pub fn RecentFiles.new(max_items: u64) -> myblood.RecentFiles`
+- `pub fn RecentFiles.len(rf: myblood.RecentFiles) -> u64`
+- `pub fn RecentFiles.contains(rf: myblood.RecentFiles, path: str) -> bool`
+- `pub fn RecentFiles.push(mut rf: myblood.RecentFiles, path: str)`
+- `pub fn has_extension_ci(path: str, ext: str) -> bool`
+- `pub fn path_basename(path: str) -> str`
+- `pub fn path_dirname(path: str) -> str`
+- `pub fn path_stem(path: str) -> str`
+- `pub fn path_extension(path: str) -> str`
+- `pub fn path_join(dir: str, name: str) -> str`
+- `pub fn RecentFiles.remove(mut rf: myblood.RecentFiles, path: str) -> bool`
+- `pub fn RecentFiles.clear(mut rf: myblood.RecentFiles)`
+- `pub fn RecentFiles.snapshot(rf: myblood.RecentFiles) -> Vec<str>`
+- `pub fn RecentFiles.latest(rf: myblood.RecentFiles) -> Option<str>`
+
+### `pkg/myblood/format.blood` (7 functions)
+- `pub fn format_bytes(bytes: u64) -> str`
+- `pub fn format_percent(ratio: f32) -> str`
+- `pub fn format_ms(ms: f32) -> str`
+- `pub fn format_fps(frame_ms: f32) -> str`
+- `pub fn format_signed_delta(delta: i64) -> str`
+- `pub fn format_ratio_pair(done: u64, total: u64) -> str`
+- `pub fn format_padded_u64(n: u64, width: u64) -> str`
+
+### `pkg/myblood/forms.blood` (15 functions)
+Structs: `ValidationResult`
+- `pub fn ValidationResult.pass() -> myblood.ValidationResult`
+- `pub fn ValidationResult.fail(msg: str) -> myblood.ValidationResult`
+- `pub fn is_ascii_ws(b: u8) -> bool`
+- `pub fn validate_required(label: str, value: str) -> myblood.ValidationResult`
+- `pub fn validate_min_len(label: str, value: str, min_len: u64) -> myblood.ValidationResult`
+- `pub fn validate_max_len(label: str, value: str, max_len: u64) -> myblood.ValidationResult`
+- `pub fn validate_matches(label: str, a: str, b: str) -> myblood.ValidationResult`
+- `pub fn all_valid(results: Vec<myblood.ValidationResult>) -> bool`
+- `pub fn first_error(results: Vec<myblood.ValidationResult>) -> Option<str>`
+- `pub fn validate_email(value: str) -> myblood.ValidationResult`
+- `pub fn validate_range_f32(label: str, value: f32, lo: f32, hi: f32) -> myblood.ValidationResult`
+- `pub fn validate_range_u64(label: str, value: u64, lo: u64, hi: u64) -> myblood.ValidationResult`
+- `pub fn validate_password(label: str, value: str, min_score: u64) -> myblood.ValidationResult`
+- `pub fn m3_field_error<Msg>( mut v: ui.View<Msg>, key: str, res: myblood.ValidationResult, s: myblood.M3Scheme, )`
+- `pub fn m3_labeled_value<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, s: myblood.M3Scheme, )`
+
+### `pkg/myblood/fuzzy.blood` (3 functions)
+- `pub fn is_word_sep(b: u8) -> bool`
+- `pub fn fuzzy_match(query: str, candidate: str) -> bool`
+- `pub fn fuzzy_score(query: str, candidate: str) -> u64`
+
+### `pkg/myblood/headless.blood` (23 functions)
+Structs: `Roving`, `Debouncer`, `ZoomPanState`, `TreeState`
+- `pub fn Roving.new(count: u64, wrap: bool) -> myblood.Roving`
+- `pub fn Roving.next(mut r: myblood.Roving) -> u64`
+- `pub fn Roving.prev(mut r: myblood.Roving) -> u64`
+- `pub fn Roving.home(mut r: myblood.Roving) -> u64`
+- `pub fn Roving.end(mut r: myblood.Roving) -> u64`
+- `pub fn Roving.set_count(mut r: myblood.Roving, count: u64)`
+- `pub fn Debouncer.new(delay_sec: f32) -> myblood.Debouncer`
+- `pub fn Debouncer.trigger(mut db: myblood.Debouncer)`
+- `pub fn Debouncer.cancel(mut db: myblood.Debouncer)`
+- `pub fn Debouncer.tick(mut db: myblood.Debouncer, dt: f32) -> bool`
+- `pub fn ZoomPanState.new() -> myblood.ZoomPanState`
+- `pub fn ZoomPanState.zoom_in(mut zp: myblood.ZoomPanState, factor: f32)`
+- `pub fn ZoomPanState.zoom_out(mut zp: myblood.ZoomPanState, factor: f32)`
+- `pub fn ZoomPanState.pan(mut zp: myblood.ZoomPanState, dx: f32, dy: f32)`
+- `pub fn ZoomPanState.reset(mut zp: myblood.ZoomPanState)`
+- `pub fn ZoomPanState.set_bounds(mut zp: myblood.ZoomPanState, min_zoom: f32, max_zoom: f32)`
+- `pub fn TreeState.new() -> myblood.TreeState`
+- `pub fn TreeState.is_open(ts: myblood.TreeState, id: str) -> bool`
+- `pub fn TreeState.open(mut ts: myblood.TreeState, id: str)`
+- `pub fn TreeState.close(mut ts: myblood.TreeState, id: str) -> bool`
+- `pub fn TreeState.open_count(ts: myblood.TreeState) -> u64`
+- `pub fn TreeState.close_all(mut ts: myblood.TreeState)`
+- `pub fn TreeState.toggle(mut ts: myblood.TreeState, id: str)`
+
+### `pkg/myblood/hotkeys.blood` (10 functions)
+Structs: `HotkeyEntry`, `HotkeyMap`
+- `pub fn HotkeyMap.new() -> myblood.HotkeyMap`
+- `pub fn HotkeyMap.bind(mut hm: myblood.HotkeyMap, combo: str, action_id: str, category: str)`
+- `pub fn HotkeyMap.lookup(hm: myblood.HotkeyMap, combo: str) -> Option<str>`
+- `pub fn HotkeyMap.lookup_action(hm: myblood.HotkeyMap, action_id: str) -> Option<str>`
+- `pub fn HotkeyMap.has(hm: myblood.HotkeyMap, combo: str) -> bool`
+- `pub fn HotkeyMap.unbind(mut hm: myblood.HotkeyMap, combo: str) -> bool`
+- `pub fn HotkeyMap.by_category(hm: myblood.HotkeyMap, category: str) -> Vec<myblood.HotkeyEntry>`
+- `pub fn HotkeyMap.len(hm: myblood.HotkeyMap) -> u64`
+- `pub fn HotkeyMap.clear(mut hm: myblood.HotkeyMap)`
+- `pub fn HotkeyMap.snapshot(hm: myblood.HotkeyMap) -> Vec<myblood.HotkeyEntry>`
+
+### `pkg/myblood/i18n.blood` (11 functions)
+Structs: `LocaleEntry`, `MessageCatalog`
+- `pub fn MessageCatalog.new(locale: str) -> myblood.MessageCatalog`
+- `pub fn MessageCatalog.set(mut c: myblood.MessageCatalog, key: str, value: str)`
+- `pub fn MessageCatalog.tr(c: myblood.MessageCatalog, key: str, default_text: str) -> str`
+- `pub fn MessageCatalog.has(c: myblood.MessageCatalog, key: str) -> bool`
+- `pub fn MessageCatalog.remove(mut c: myblood.MessageCatalog, key: str) -> bool`
+- `pub fn MessageCatalog.len(c: myblood.MessageCatalog) -> u64`
+- `pub fn MessageCatalog.clear(mut c: myblood.MessageCatalog)`
+- `pub fn MessageCatalog.keys(c: myblood.MessageCatalog) -> Vec<str>`
+- `pub fn MessageCatalog.tr_plural( c: myblood.MessageCatalog, key_one: str, key_other: str, count: u64, fallback_one: str, fallback_other: str, ) -> str`
+- `pub fn plural_cardinal(count: u64, singular: str, plural: str) -> str`
+- `pub fn format_compact(n: u64) -> str`
+
+### `pkg/myblood/kanban.blood` (8 functions)
+Enums: `TaskStatus`
+- `pub fn TaskStatus.label(st: myblood.TaskStatus) -> str`
+- `pub fn TaskStatus.next(st: myblood.TaskStatus) -> myblood.TaskStatus`
+- `pub fn TaskStatus.prev(st: myblood.TaskStatus) -> myblood.TaskStatus`
+- `pub fn TaskStatus.is_done(st: myblood.TaskStatus) -> bool`
+- `pub fn TaskStatus.to_id(st: myblood.TaskStatus) -> str`
+- `pub fn TaskStatus.from_id(id: str) -> myblood.TaskStatus`
+- `pub fn m3_kanban_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, count: u64, s: myblood.M3Scheme, )`
+- `pub fn m3_kanban_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, tag: str, action_label: str, s: myblood.M3Scheme, move on_action: Msg, )`
+
+### `pkg/myblood/layout.blood` (8 functions)
+- `pub fn m3_scaffold<Msg>( mut v: ui.View<Msg>, key: str, s: myblood.M3Scheme, body: |mut ui.View<Msg>| -> (), )`
+- `pub fn m3_form_row<Msg>( mut v: ui.View<Msg>, key: str, label: str, hint: str, s: myblood.M3Scheme, control: |mut ui.View<Msg>| -> (), )`
+- `pub fn m3_toolbar<Msg>( mut v: ui.View<Msg>, key: str, s: myblood.M3Scheme, body: |mut ui.View<Msg>| -> (), )`
+- `pub fn m3_panel<Msg>( mut v: ui.View<Msg>, key: str, s: myblood.M3Scheme, body: |mut ui.View<Msg>| -> (), )`
+- `pub fn ds_scaffold<Msg>( mut v: ui.View<Msg>, key: str, dt: myblood.DesignTokens, body: |mut ui.View<Msg>| -> (), )`
+- `pub fn ds_form_row<Msg>( mut v: ui.View<Msg>, key: str, label: str, hint: str, dt: myblood.DesignTokens, control: |mut ui.View<Msg>| -> (), )`
+- `pub fn ds_toolbar<Msg>( mut v: ui.View<Msg>, key: str, dt: myblood.DesignTokens, body: |mut ui.View<Msg>| -> (), )`
+- `pub fn ds_panel<Msg>( mut v: ui.View<Msg>, key: str, dt: myblood.DesignTokens, body: |mut ui.View<Msg>| -> (), )`
+
+### `pkg/myblood/layout_math.blood` (18 functions)
+Structs: `Rect`
+Enums: `Breakpoint`
+- `pub fn breakpoint_for_width(width_pt: f32) -> myblood.Breakpoint`
+- `pub fn Breakpoint.columns(bp: myblood.Breakpoint) -> u64`
+- `pub fn Breakpoint.is_compact(bp: myblood.Breakpoint) -> bool`
+- `pub fn Breakpoint.label(bp: myblood.Breakpoint) -> str`
+- `pub fn Breakpoint.to_id(bp: myblood.Breakpoint) -> str`
+- `pub fn Breakpoint.from_id(id: str) -> Option<myblood.Breakpoint>`
+- `pub fn aspect_fit(src_w: f32, src_h: f32, max_w: f32, max_h: f32) -> (f32, f32)`
+- `pub fn Rect.new(x: f32, y: f32, w: f32, h: f32) -> myblood.Rect`
+- `pub fn Rect.contains(r: myblood.Rect, px: f32, py: f32) -> bool`
+- `pub fn Rect.intersects(a: myblood.Rect, b: myblood.Rect) -> bool`
+- `pub fn Rect.center(r: myblood.Rect) -> (f32, f32)`
+- `pub fn Rect.area(r: myblood.Rect) -> f32`
+- `pub fn Rect.inset(r: myblood.Rect, pad: f32) -> myblood.Rect`
+- `pub fn Rect.expand(r: myblood.Rect, pad: f32) -> myblood.Rect`
+- `pub fn Rect.union(a: myblood.Rect, b: myblood.Rect) -> myblood.Rect`
+- `pub fn Rect.is_empty(r: myblood.Rect) -> bool`
+- `pub fn Rect.offset(r: myblood.Rect, dx: f32, dy: f32) -> myblood.Rect`
+- `pub fn Rect.intersect(a: myblood.Rect, b: myblood.Rect) -> Option<myblood.Rect>`
+
+### `pkg/myblood/lib.blood` (1 functions)
+Constants: `VERSION`
+- `pub fn info() -> str`
+
+### `pkg/myblood/list_ops.blood` (4 functions)
+- `pub fn swap_items<T: std.Clone>(mut list: Vec<T>, a: u64, b: u64) -> bool`
+- `pub fn move_item<T: std.Clone>(mut list: Vec<T>, from_idx: u64, to_idx: u64) -> bool`
+- `pub fn reverse_items<T: std.Clone>(mut list: Vec<T>)`
+- `pub fn rotate_left<T: std.Clone>(mut list: Vec<T>, steps: u64)`
+
+### `pkg/myblood/m3.blood` (12 functions)
+Structs: `M3Scheme`
+Enums: `M3Preset`
+- `pub fn M3Scheme.crimson_dark() -> myblood.M3Scheme`
+- `pub fn M3Scheme.venous_dark() -> myblood.M3Scheme`
+- `pub fn M3Scheme.plasma_dark() -> myblood.M3Scheme`
+- `pub fn M3Scheme.rose_light() -> myblood.M3Scheme`
+- `pub fn M3Scheme.for_preset(preset: myblood.M3Preset) -> myblood.M3Scheme`
+- `pub fn M3Scheme.for_mode(mode: myblood.PaletteMode) -> myblood.M3Scheme`
+- `pub fn M3Preset.next(p: myblood.M3Preset) -> myblood.M3Preset`
+- `pub fn M3Preset.prev(p: myblood.M3Preset) -> myblood.M3Preset`
+- `pub fn M3Preset.label(p: myblood.M3Preset) -> str`
+- `pub fn format_duration(total_sec: u64) -> str`
+- `pub fn format_duration_hms(total_sec: u64) -> str`
+- `pub fn format_duration_human(total_sec: u64) -> str`
+
+### `pkg/myblood/m3_extras.blood` (12 functions)
+- `pub fn m3_switch<Msg>( mut v: ui.View<Msg>, key: str, label: str, checked: bool, s: myblood.M3Scheme, move on_toggle: Msg, )`
+- `pub fn m3_checkbox<Msg>( mut v: ui.View<Msg>, key: str, label: str, checked: bool, s: myblood.M3Scheme, move on_toggle: Msg, )`
+- `pub fn m3_radio<Msg>( mut v: ui.View<Msg>, key: str, label: str, selected: bool, s: myblood.M3Scheme, move on_select: Msg, )`
+- `pub fn m3_avatar<Msg>(mut v: ui.View<Msg>, key: str, initials: str, size_pt: f32, s: myblood.M3Scheme)`
+- `pub fn m3_callout<Msg>( mut v: ui.View<Msg>, key: str, title: str, message: str, tone: myblood.ToastTone, s: myblood.M3Scheme, )`
+- `pub fn m3_stat_tile<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, delta: str, s: myblood.M3Scheme, )`
+- `pub fn m3_empty_state<Msg>( mut v: ui.View<Msg>, key: str, title: str, subtitle: str, action_label: str, s: myblood.M3Scheme, move on_action: Msg, )`
+- `pub fn m3_dialog<Msg>( mut v: ui.View<Msg>, key: str, title: str, body_text: str, cancel_label: str, confirm_label: str, s: myblood.M3Scheme, move on_cancel: Msg, move on_confirm: Msg, )`
+- `pub fn m3_menu_item<Msg>( mut v: ui.View<Msg>, key: str, label: str, shortcut: str, s: myblood.M3Scheme, move on_select: Msg, )`
+- `pub fn m3_titlebar<Msg>( mut v: ui.View<Msg>, key: str, badge_text: str, title: str, s: myblood.M3Scheme, move on_theme: Msg, move on_close: Msg, )`
+- `pub fn m3_skeleton<Msg>(mut v: ui.View<Msg>, key: str, w_pt: f32, h_pt: f32, s: myblood.M3Scheme)`
+- `pub fn m3_toast_banner<Msg>( mut v: ui.View<Msg>, key: str, queue: myblood.ToastQueue, s: myblood.M3Scheme, move on_dismiss: Msg, )`
+
+### `pkg/myblood/m3_motion.blood` (8 functions)
+- `pub fn draw_m3_ripple( mut c: ui.canvas.Ctx, cx: f32, cy: f32, max_radius: f32, progress: f32, ink: ui.Color, )`
+- `pub fn draw_m3_spinner( mut c: ui.canvas.Ctx, size: f32, t_sec: f32, s: myblood.M3Scheme, )`
+- `pub fn draw_m3_radar_pulse( mut c: ui.canvas.Ctx, size: f32, t_sec: f32, ink: ui.Color, )`
+- `pub fn draw_m3_aurora( mut c: ui.canvas.Ctx, w: f32, h: f32, t_sec: f32, s: myblood.M3Scheme, )`
+- `pub fn draw_m3_sparkline( mut c: ui.canvas.Ctx, w: f32, h: f32, samples: Vec<f32>, s: myblood.M3Scheme, )`
+- `pub fn m3_interactive_slider<Msg>( mut v: ui.View<Msg>, key: str, label: str, ratio: f32, width_pt: f32, s: myblood.M3Scheme, move on_dec: Msg, move on_inc: Msg, )`
+- `pub fn m3_accordion_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, expanded: bool, s: myblood.M3Scheme, move on_toggle: Msg, )`
+- `pub fn m3_accordion_item<Msg>( mut v: ui.View<Msg>, key: str, title: str, expanded: bool, s: myblood.M3Scheme, move on_toggle: Msg, body: |mut ui.View<Msg>| -> (), )`
+
+### `pkg/myblood/m3_notes.blood` (3 functions)
+- `pub fn m3_quote_block<Msg>( mut v: ui.View<Msg>, key: str, quote: str, author: str, s: myblood.M3Scheme, )`
+- `pub fn m3_code_block<Msg>( mut v: ui.View<Msg>, key: str, lang: str, code: str, s: myblood.M3Scheme, )`
+- `pub fn m3_kbd_hint<Msg>( mut v: ui.View<Msg>, key: str, combo: str, description: str, s: myblood.M3Scheme, )`
+
+### `pkg/myblood/m3_pro.blood` (9 functions)
+Enums: `StatusTone`
+- `pub fn StatusTone.label(t: myblood.StatusTone) -> str`
+- `pub fn StatusTone.to_id(t: myblood.StatusTone) -> str`
+- `pub fn StatusTone.from_id(id: str) -> myblood.StatusTone`
+- `pub fn m3_status_dot<Msg>( mut v: ui.View<Msg>, key: str, label: str, tone: myblood.StatusTone, s: myblood.M3Scheme, )`
+- `pub fn m3_breadcrumbs<Msg>( mut v: ui.View<Msg>, key: str, segments: Vec<str>, s: myblood.M3Scheme, )`
+- `pub fn m3_stepper<Msg>( mut v: ui.View<Msg>, key: str, value_label: str, s: myblood.M3Scheme, move on_dec: Msg, move on_inc: Msg, )`
+- `pub fn m3_table_header<Msg>( mut v: ui.View<Msg>, key: str, col_a: str, col_b: str, col_c: str, s: myblood.M3Scheme, )`
+- `pub fn m3_table_row<Msg>( mut v: ui.View<Msg>, key: str, col_a: str, col_b: str, col_c: str, selected: bool, s: myblood.M3Scheme, )`
+- `pub fn draw_m3_progress_ring( mut c: ui.canvas.Ctx, size: f32, ratio: f32, s: myblood.M3Scheme, )`
+
+### `pkg/myblood/m3_widgets.blood` (21 functions)
+Enums: `M3ButtonKind`
+- `pub fn m3_root_style(s: myblood.M3Scheme) -> ui.Style`
+- `pub fn m3_rail_style(s: myblood.M3Scheme) -> ui.Style`
+- `pub fn m3_card_style(s: myblood.M3Scheme) -> ui.Style`
+- `pub fn m3_card_elevated_style(s: myblood.M3Scheme) -> ui.Style`
+- `pub fn m3_card_outlined_style(s: myblood.M3Scheme) -> ui.Style`
+- `pub fn m3_button_style(kind: myblood.M3ButtonKind, s: myblood.M3Scheme) -> ui.Style`
+- `pub fn m3_button<Msg>( mut v: ui.View<Msg>, key: str, label: str, kind: myblood.M3ButtonKind, s: myblood.M3Scheme, move msg: Msg, )`
+- `pub fn m3_fab<Msg>( mut v: ui.View<Msg>, key: str, label: str, s: myblood.M3Scheme, move msg: Msg, )`
+- `pub fn m3_icon_button<Msg>( mut v: ui.View<Msg>, key: str, glyph: str, active: bool, s: myblood.M3Scheme, move msg: Msg, )`
+- `pub fn m3_chip<Msg>( mut v: ui.View<Msg>, key: str, label: str, selected: bool, s: myblood.M3Scheme, move msg: Msg, )`
+- `pub fn m3_nav_item<Msg>( mut v: ui.View<Msg>, key: str, label: str, selected: bool, s: myblood.M3Scheme, move msg: Msg, )`
+- `pub fn m3_badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, s: myblood.M3Scheme)`
+- `pub fn m3_divider<Msg>(mut v: ui.View<Msg>, key: str, s: myblood.M3Scheme)`
+- `pub fn m3_section_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, meta: str, s: myblood.M3Scheme, )`
+- `pub fn m3_snackbar<Msg>( mut v: ui.View<Msg>, key: str, message: str, s: myblood.M3Scheme, move on_dismiss: Msg, )`
+- `pub fn m3_search_bar<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, width_pt: f32, s: myblood.M3Scheme, send: |move str| -> Msg, )`
+- `pub fn m3_linear_progress<Msg>( mut v: ui.View<Msg>, key: str, ratio: f32, width_pt: f32, s: myblood.M3Scheme, )`
+- `pub fn m3_slider_visual<Msg>( mut v: ui.View<Msg>, key: str, ratio: f32, width_pt: f32, s: myblood.M3Scheme, )`
+- `pub fn draw_m3_artwork( mut c: ui.canvas.Ctx, size: f32, seed: u64, t_sec: f32, playing: bool, s: myblood.M3Scheme, )`
+- `pub fn draw_m3_equalizer( mut c: ui.canvas.Ctx, w: f32, h: f32, t_sec: f32, playing: bool, energy: f32, s: myblood.M3Scheme, )`
+- `pub fn draw_m3_progress_wave( mut c: ui.canvas.Ctx, w: f32, h: f32, progress: f32, seed: u64, s: myblood.M3Scheme, )`
+
+### `pkg/myblood/manifest.blood` (3 functions)
+Structs: `AppManifest`, `ManifestCheck`
+- `pub fn validate_manifest(m: myblood.AppManifest) -> myblood.ManifestCheck`
+- `pub fn encode_manifest(m: myblood.AppManifest) -> str`
+- `pub fn decode_manifest(raw: str) -> myblood.AppManifest fails`
+
+### `pkg/myblood/metrics.blood` (16 functions)
+Structs: `SeriesBuffer`
+- `pub fn SeriesBuffer.new(max_len: u64) -> myblood.SeriesBuffer`
+- `pub fn SeriesBuffer.len(sb: myblood.SeriesBuffer) -> u64`
+- `pub fn SeriesBuffer.is_empty(sb: myblood.SeriesBuffer) -> bool`
+- `pub fn SeriesBuffer.delta(sb: myblood.SeriesBuffer) -> f32`
+- `pub fn SeriesBuffer.with_max_len(move sb: myblood.SeriesBuffer, max_len: u64) -> myblood.SeriesBuffer`
+- `pub fn SeriesBuffer.push(mut sb: myblood.SeriesBuffer, v: f32)`
+- `pub fn SeriesBuffer.latest(sb: myblood.SeriesBuffer) -> Option<f32>`
+- `pub fn SeriesBuffer.snapshot(sb: myblood.SeriesBuffer) -> Vec<f32>`
+- `pub fn SeriesBuffer.last_n(sb: myblood.SeriesBuffer, count: u64) -> Vec<f32>`
+- `pub fn SeriesBuffer.clear(mut sb: myblood.SeriesBuffer)`
+- `pub fn SeriesBuffer.avg(sb: myblood.SeriesBuffer) -> f32`
+- `pub fn SeriesBuffer.min_val(sb: myblood.SeriesBuffer) -> f32`
+- `pub fn SeriesBuffer.max_val(sb: myblood.SeriesBuffer) -> f32`
+- `pub fn SeriesBuffer.sum(sb: myblood.SeriesBuffer) -> f32`
+- `pub fn SeriesBuffer.range(sb: myblood.SeriesBuffer) -> f32`
+- `pub fn SeriesBuffer.normalized(sb: myblood.SeriesBuffer) -> Vec<f32>`
+
+### `pkg/myblood/motion.blood` (19 functions)
+Structs: `Spring`, `BloodDrop`, `Rng`, `BloodPool`
+Constants: `PI`, `TAU`
+- `pub fn clamp_f32(v: f32, lo: f32, hi: f32) -> f32`
+- `pub fn lerp_f32(a: f32, b: f32, t: f32) -> f32`
+- `pub fn sin_approx(rad: f32) -> f32`
+- `pub fn cos_approx(rad: f32) -> f32`
+- `pub fn ease_out_cubic(t: f32) -> f32`
+- `pub fn ecg_sample(phase: f32) -> f32`
+- `pub fn Spring.new(initial: f32, stiffness: f32, damping: f32) -> myblood.Spring`
+- `pub fn Spring.step(mut s: myblood.Spring, target: f32, dt: f32)`
+- `pub fn Rng.next_u64(mut r: myblood.Rng) -> u64`
+- `pub fn Rng.next_f32(mut r: myblood.Rng) -> f32`
+- `pub fn Rng.range_u64(mut r: myblood.Rng, lo: u64, hi: u64) -> u64`
+- `pub fn Rng.range_f32(mut r: myblood.Rng, lo: f32, hi: f32) -> f32`
+- `pub fn BloodPool.new(capacity: u64) -> myblood.BloodPool`
+- `pub fn BloodPool.active_count(p: myblood.BloodPool) -> u64`
+- `pub fn BloodPool.clear(mut p: myblood.BloodPool)`
+- `pub fn BloodPool.spawn_drip(mut p: myblood.BloodPool, width: f32)`
+- `pub fn BloodPool.emit_splat(mut p: myblood.BloodPool, cx: f32, cy: f32, count: u64)`
+- `pub fn BloodPool.seed_curtain(mut p: myblood.BloodPool, width: f32, height: f32, count: u64)`
+- `pub fn BloodPool.step(mut p: myblood.BloodPool, dt: f32, width: f32, height: f32, gravity: f32, viscosity: f32, drip_rate: f32)`
+
+### `pkg/myblood/number_field.blood` (13 functions)
+Structs: `NumberFieldState`
+Enums: `NumberEvent`
+- `pub fn NumberFieldState.new(initial: f32, min: f32, max: f32, step: f32) -> myblood.NumberFieldState`
+- `pub fn NumberFieldState.value(s: myblood.NumberFieldState) -> f32`
+- `pub fn NumberFieldState.min(s: myblood.NumberFieldState) -> f32`
+- `pub fn NumberFieldState.max(s: myblood.NumberFieldState) -> f32`
+- `pub fn NumberFieldState.step(s: myblood.NumberFieldState) -> f32`
+- `pub fn NumberFieldState.draft(s: myblood.NumberFieldState) -> Option<str>`
+- `pub fn NumberFieldState.is_editing(s: myblood.NumberFieldState) -> bool`
+- `pub fn NumberFieldState.at_min(s: myblood.NumberFieldState) -> bool`
+- `pub fn NumberFieldState.at_max(s: myblood.NumberFieldState) -> bool`
+- `pub fn NumberFieldState.display(s: myblood.NumberFieldState) -> str`
+- `pub fn NumberFieldState.commit(mut s: myblood.NumberFieldState) -> bool`
+- `pub fn NumberFieldState.apply(mut s: myblood.NumberFieldState, event: myblood.NumberEvent)`
+- `pub fn NumberFieldState.set_value(mut s: myblood.NumberFieldState, value: f32)`
+
+### `pkg/myblood/package.blood` (0 functions)
+
+### `pkg/myblood/picker.blood` (37 functions)
+Structs: `PickerOption`, `PickerState`
+Enums: `PickerMode`, `PickerEvent`
+- `pub fn PickerOption.new<T: std.Clone>(value: T, label: str) -> myblood.PickerOption<T>`
+- `pub fn PickerOption.with_keywords<T: std.Clone>(o: myblood.PickerOption<T>, keywords: str) -> myblood.PickerOption<T>`
+- `pub fn PickerOption.with_group<T: std.Clone>(o: myblood.PickerOption<T>, group: str) -> myblood.PickerOption<T>`
+- `pub fn PickerOption.with_disabled<T: std.Clone>(o: myblood.PickerOption<T>, disabled: bool) -> myblood.PickerOption<T>`
+- `pub fn PickerState.new<T>(move options: Vec<myblood.PickerOption<T>>, mode: myblood.PickerMode) -> myblood.PickerState<T>`
+- `pub fn PickerState.total_count<T>(s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.visible_count<T>(s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.query<T>(s: myblood.PickerState<T>) -> str`
+- `pub fn PickerState.mode<T>(s: myblood.PickerState<T>) -> myblood.PickerMode`
+- `pub fn PickerState.is_open<T>(s: myblood.PickerState<T>) -> bool`
+- `pub fn PickerState.open<T>(mut s: myblood.PickerState<T>)`
+- `pub fn PickerState.close<T: std.Clone>(mut s: myblood.PickerState<T>)`
+- `pub fn PickerState.toggle<T: std.Clone>(mut s: myblood.PickerState<T>)`
+- `pub fn PickerState.visible_source<T>(s: myblood.PickerState<T>, visible_index: u64) -> Option<u64>`
+- `pub fn PickerState.visible_label<T>(s: myblood.PickerState<T>, visible_index: u64) -> Option<str>`
+- `pub fn PickerState.visible_value<T: std.Clone>(s: myblood.PickerState<T>, visible_index: u64) -> Option<T>`
+- `pub fn PickerState.visible_disabled<T>(s: myblood.PickerState<T>, visible_index: u64) -> bool`
+- `pub fn PickerState.active_visible<T>(s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.active_source<T>(s: myblood.PickerState<T>) -> Option<u64>`
+- `pub fn PickerState.active_value<T: std.Clone>(s: myblood.PickerState<T>) -> Option<T>`
+- `pub fn PickerState.set_query<T: std.Clone>(mut s: myblood.PickerState<T>, text: str)`
+- `pub fn PickerState.clear_query<T: std.Clone>(mut s: myblood.PickerState<T>)`
+- `pub fn PickerState.set_options<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, move options: Vec<myblood.PickerOption<T>>)`
+- `pub fn PickerState.move_next<T>(mut s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.move_prev<T>(mut s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.home<T>(mut s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.end<T>(mut s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.set_active<T>(mut s: myblood.PickerState<T>, visible_index: u64) -> bool`
+- `pub fn PickerState.selected_count<T>(s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.selected_values<T: std.Clone>(s: myblood.PickerState<T>) -> Vec<T>`
+- `pub fn PickerState.is_selected<T: std.Eq>(s: myblood.PickerState<T>, value: T) -> bool`
+- `pub fn PickerState.deselect_value<T: std.Eq>(mut s: myblood.PickerState<T>, value: T) -> bool`
+- `pub fn PickerState.toggle_value<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, value: T) -> bool`
+- `pub fn PickerState.select_only<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, value: T) -> bool`
+- `pub fn PickerState.clear_selection<T>(mut s: myblood.PickerState<T>)`
+- `pub fn PickerState.commit_active<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>) -> Option<T>`
+- `pub fn PickerState.apply<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, event: myblood.PickerEvent) -> Option<T>`
+
+### `pkg/myblood/presets.blood` (5 functions)
+- `pub fn M3Scheme.ocean_dark() -> myblood.M3Scheme`
+- `pub fn M3Scheme.forest_dark() -> myblood.M3Scheme`
+- `pub fn M3Scheme.paper_light() -> myblood.M3Scheme`
+- `pub fn scheme_from_id(id: str) -> myblood.M3Scheme`
+- `pub fn scheme_id_list() -> Vec<str>`
+
+### `pkg/myblood/render_target.blood` (9 functions)
+Structs: `TargetConfig`
+Enums: `RenderBackend`
+- `pub fn RenderBackend.label(b: myblood.RenderBackend) -> str`
+- `pub fn RenderBackend.is_web(b: myblood.RenderBackend) -> bool`
+- `pub fn RenderBackend.supports_shaders(b: myblood.RenderBackend) -> bool`
+- `pub fn RenderBackend.to_id(b: myblood.RenderBackend) -> str`
+- `pub fn RenderBackend.from_id(id: str) -> myblood.RenderBackend`
+- `pub fn TargetConfig.native(title: str) -> myblood.TargetConfig`
+- `pub fn TargetConfig.webgpu(title: str, canvas_id: str) -> myblood.TargetConfig`
+- `pub fn TargetConfig.canvas(title: str, canvas_id: str) -> myblood.TargetConfig`
+- `pub fn TargetConfig.headless(title: str) -> myblood.TargetConfig`
+
+### `pkg/myblood/router.blood` (11 functions)
+Structs: `Router`
+- `pub fn Router.new<R: std.Clone>(move initial: R) -> myblood.Router<R>`
+- `pub fn Router.current<R: std.Clone>(r: myblood.Router<R>) -> R`
+- `pub fn Router.len<R>(r: myblood.Router<R>) -> u64`
+- `pub fn Router.can_back<R>(r: myblood.Router<R>) -> bool`
+- `pub fn Router.can_forward<R>(r: myblood.Router<R>) -> bool`
+- `pub fn Router.push<R: std.Clone>(mut r: myblood.Router<R>, move route: R)`
+- `pub fn Router.replace<R>(mut r: myblood.Router<R>, move route: R)`
+- `pub fn Router.reset<R>(mut r: myblood.Router<R>, move route: R)`
+- `pub fn Router.with_max_history<R>(move r: myblood.Router<R>, max_history: u64) -> myblood.Router<R>`
+- `pub fn Router.back<R>(mut r: myblood.Router<R>) -> bool`
+- `pub fn Router.forward<R>(mut r: myblood.Router<R>) -> bool`
+
+### `pkg/myblood/scaffold.blood` (3 functions)
+- `pub fn generate_starter_package_blood(name: str, myblood_path: str) -> str`
+- `pub fn generate_starter_main_blood(name: str, title: str) -> str`
+- `pub fn generate_starter_ds_main_blood(name: str, title: str) -> str`
+
+### `pkg/myblood/selection.blood` (12 functions)
+Structs: `SelectionSet`
+- `pub fn SelectionSet.new<T>() -> myblood.SelectionSet<T>`
+- `pub fn SelectionSet.len<T>(sel: myblood.SelectionSet<T>) -> u64`
+- `pub fn SelectionSet.is_empty<T>(sel: myblood.SelectionSet<T>) -> bool`
+- `pub fn SelectionSet.contains<T: std.Eq>(sel: myblood.SelectionSet<T>, item: T) -> bool`
+- `pub fn SelectionSet.select<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, item: T) -> bool`
+- `pub fn SelectionSet.deselect<T: std.Eq>(mut sel: myblood.SelectionSet<T>, item: T) -> bool`
+- `pub fn SelectionSet.toggle<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, item: T) -> bool`
+- `pub fn SelectionSet.select_only<T: std.Clone>(mut sel: myblood.SelectionSet<T>, item: T)`
+- `pub fn SelectionSet.select_all<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, items: Vec<T>)`
+- `pub fn SelectionSet.toggle_all<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, items: Vec<T>) -> bool`
+- `pub fn SelectionSet.clear<T>(mut sel: myblood.SelectionSet<T>)`
+- `pub fn SelectionSet.snapshot<T: std.Clone>(sel: myblood.SelectionSet<T>) -> Vec<T>`
+
+### `pkg/myblood/storage.blood` (6 functions)
+- `pub fn load_prefs_file(path: str) -> myblood.AppPrefs needs`
+- `pub fn save_prefs_file(path: str, prefs: myblood.AppPrefs) -> bool needs`
+- `pub fn load_theme_file(path: str) -> myblood.ThemePresetJson needs`
+- `pub fn save_theme_file(path: str, theme: myblood.ThemePresetJson) -> bool needs`
+- `pub fn load_manifest_file(path: str) -> Option<myblood.AppManifest> needs`
+- `pub fn save_manifest_file(path: str, manifest: myblood.AppManifest) -> bool needs`
+
+### `pkg/myblood/store.blood` (27 functions)
+Structs: `Toast`, `ToastQueue`, `History`
+Enums: `ToastTone`
+- `pub fn ToastTone.label(t: myblood.ToastTone) -> str`
+- `pub fn ToastTone.to_id(t: myblood.ToastTone) -> str`
+- `pub fn ToastTone.from_id(id: str) -> myblood.ToastTone`
+- `pub fn ToastQueue.new() -> myblood.ToastQueue`
+- `pub fn ToastQueue.len(q: myblood.ToastQueue) -> u64`
+- `pub fn ToastQueue.is_empty(q: myblood.ToastQueue) -> bool`
+- `pub fn ToastQueue.with_max_items(move q: myblood.ToastQueue, max_items: u64) -> myblood.ToastQueue`
+- `pub fn ToastQueue.push(mut q: myblood.ToastQueue, message: str, tone: myblood.ToastTone, duration_sec: f32)`
+- `pub fn ToastQueue.info(mut q: myblood.ToastQueue, message: str)`
+- `pub fn ToastQueue.success(mut q: myblood.ToastQueue, message: str)`
+- `pub fn ToastQueue.warning(mut q: myblood.ToastQueue, message: str)`
+- `pub fn ToastQueue.error(mut q: myblood.ToastQueue, message: str)`
+- `pub fn ToastQueue.clear(mut q: myblood.ToastQueue)`
+- `pub fn ToastQueue.remove_tone(mut q: myblood.ToastQueue, tone: myblood.ToastTone) -> u64`
+- `pub fn ToastQueue.dismiss(mut q: myblood.ToastQueue, id: u64)`
+- `pub fn ToastQueue.tick(mut q: myblood.ToastQueue, dt: f32)`
+- `pub fn ToastQueue.latest(q: myblood.ToastQueue) -> Option<myblood.Toast>`
+- `pub fn ToastQueue.snapshot(q: myblood.ToastQueue) -> Vec<myblood.Toast>`
+- `pub fn History.new<T>(max_steps: u64) -> myblood.History<T>`
+- `pub fn History.can_undo<T>(h: myblood.History<T>) -> bool`
+- `pub fn History.can_redo<T>(h: myblood.History<T>) -> bool`
+- `pub fn History.undo_len<T>(h: myblood.History<T>) -> u64`
+- `pub fn History.redo_len<T>(h: myblood.History<T>) -> u64`
+- `pub fn History.clear<T>(mut h: myblood.History<T>)`
+- `pub fn History.record<T>(mut h: myblood.History<T>, move snapshot: T)`
+- `pub fn History.undo<T>(mut h: myblood.History<T>, move current: T) -> Option<T>`
+- `pub fn History.redo<T>(mut h: myblood.History<T>, move current: T) -> Option<T>`
+
+### `pkg/myblood/table.blood` (14 functions)
+Structs: `TableState`
+Enums: `SortDir`
+- `pub fn SortDir.toggle(dir: myblood.SortDir) -> myblood.SortDir`
+- `pub fn SortDir.label(dir: myblood.SortDir) -> str`
+- `pub fn TableState.new(page_size: u64) -> myblood.TableState`
+- `pub fn TableState.toggle_sort(mut ts: myblood.TableState, column: str)`
+- `pub fn TableState.set_filter(mut ts: myblood.TableState, query: str)`
+- `pub fn TableState.matches(ts: myblood.TableState, haystack: str) -> bool`
+- `pub fn TableState.page_count(ts: myblood.TableState, total_items: u64) -> u64`
+- `pub fn TableState.clamp_page(mut ts: myblood.TableState, total_items: u64)`
+- `pub fn TableState.next_page(mut ts: myblood.TableState, total_items: u64) -> bool`
+- `pub fn TableState.prev_page(mut ts: myblood.TableState) -> bool`
+- `pub fn TableState.page_bounds(ts: myblood.TableState, total_items: u64) -> (u64, u64)`
+- `pub fn TableState.select_row(mut ts: myblood.TableState, row_idx: u64)`
+- `pub fn TableState.clear_selection(mut ts: myblood.TableState)`
+- `pub fn TableState.reset(mut ts: myblood.TableState)`
+
+### `pkg/myblood/text_utils.blood` (7 functions)
+- `pub fn trim_ascii(s: str) -> str`
+- `pub fn truncate_text(s: str, max_bytes: u64) -> str`
+- `pub fn initials_from_name(name: str) -> str`
+- `pub fn slugify_ascii(s: str) -> str`
+- `pub fn word_count_ascii(s: str) -> u64`
+- `pub fn is_blank(s: str) -> bool`
+- `pub fn capitalize_ascii(s: str) -> str`
+
+### `pkg/myblood/theme.blood` (9 functions)
+Structs: `Theme`
+Enums: `PaletteMode`
+- `pub fn Theme.crimson() -> myblood.Theme`
+- `pub fn Theme.venous() -> myblood.Theme`
+- `pub fn Theme.plasma() -> myblood.Theme`
+- `pub fn Theme.for_mode(mode: myblood.PaletteMode) -> myblood.Theme`
+- `pub fn PaletteMode.next(m: myblood.PaletteMode) -> myblood.PaletteMode`
+- `pub fn PaletteMode.prev(m: myblood.PaletteMode) -> myblood.PaletteMode`
+- `pub fn PaletteMode.label(m: myblood.PaletteMode) -> str`
+- `pub fn PaletteMode.to_id(m: myblood.PaletteMode) -> str`
+- `pub fn PaletteMode.from_id(id: str) -> myblood.PaletteMode`
+
+### `pkg/myblood/theme_json.blood` (4 functions)
+Structs: `ThemePresetJson`
+- `pub fn encode_theme_json(tp: myblood.ThemePresetJson) -> str`
+- `pub fn decode_theme_json(raw: str) -> myblood.ThemePresetJson fails`
+- `pub fn decode_theme_json_or_default(raw: str) -> myblood.ThemePresetJson`
+- `pub fn ThemePresetJson.to_tokens(tp: myblood.ThemePresetJson) -> myblood.DesignTokens`
+
+### `pkg/myblood/web.blood` (2 functions)
+- `pub fn generate_wgsl_aurora_shader() -> str`
+- `pub fn generate_web_html(cfg: myblood.TargetConfig) -> str`
+
+### `pkg/myblood/widgets.blood` (15 functions)
+Enums: `ButtonVariant`
+- `pub fn font_display(size_pt: f32) -> ui.Font`
+- `pub fn font_heading(size_pt: f32) -> ui.Font`
+- `pub fn font_body(size_pt: f32) -> ui.Font`
+- `pub fn font_mono(size_pt: f32) -> ui.Font`
+- `pub fn root_style(t: myblood.Theme) -> ui.Style`
+- `pub fn card_style(t: myblood.Theme) -> ui.Style`
+- `pub fn card_hot_style(t: myblood.Theme) -> ui.Style`
+- `pub fn button_style(variant: myblood.ButtonVariant, t: myblood.Theme) -> ui.Style`
+- `pub fn button<Msg>( mut v: ui.View<Msg>, key: str, label: str, variant: myblood.ButtonVariant, t: myblood.Theme, move msg: Msg, )`
+- `pub fn badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, accent: ui.Color, t: myblood.Theme)`
+- `pub fn stat_card<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, accent: ui.Color, t: myblood.Theme, )`
+- `pub fn pulse_bar<Msg>(mut v: ui.View<Msg>, key: str, ratio: f32, accent: ui.Color, t: myblood.Theme)`
+- `pub fn draw_blood_curtain(mut c: ui.canvas.Ctx, w: f32, t_sec: f32, t: myblood.Theme, count: u64)`
+- `pub fn draw_ecg_wave( mut c: ui.canvas.Ctx, x0: f32, y_mid: f32, w: f32, amp: f32, phase: f32, t: myblood.Theme, )`
+- `pub fn draw_blood_drops(mut c: ui.canvas.Ctx, pool: myblood.BloodPool, t: myblood.Theme, max_draw: u64)`
+
+### `pkg/myblood/workspace_state.blood` (49 functions)
+Structs: `TabBarState`, `ModalStack`, `StepFlow`, `AccordionState`, `FilterBarState`
+- `pub fn TabBarState.new() -> myblood.TabBarState`
+- `pub fn TabBarState.len(tb: myblood.TabBarState) -> u64`
+- `pub fn TabBarState.is_empty(tb: myblood.TabBarState) -> bool`
+- `pub fn TabBarState.active_index(tb: myblood.TabBarState) -> u64`
+- `pub fn TabBarState.active_id(tb: myblood.TabBarState) -> Option<str>`
+- `pub fn TabBarState.contains(tb: myblood.TabBarState, id: str) -> bool`
+- `pub fn TabBarState.add(mut tb: myblood.TabBarState, id: str, activate: bool)`
+- `pub fn TabBarState.select_index(mut tb: myblood.TabBarState, idx: u64) -> bool`
+- `pub fn TabBarState.select_id(mut tb: myblood.TabBarState, id: str) -> bool`
+- `pub fn TabBarState.next(mut tb: myblood.TabBarState) -> u64`
+- `pub fn TabBarState.prev(mut tb: myblood.TabBarState) -> u64`
+- `pub fn TabBarState.close_id(mut tb: myblood.TabBarState, id: str) -> bool`
+- `pub fn TabBarState.close_active(mut tb: myblood.TabBarState) -> Option<str>`
+- `pub fn TabBarState.move_tab(mut tb: myblood.TabBarState, from_idx: u64, to_idx: u64) -> bool`
+- `pub fn TabBarState.clear(mut tb: myblood.TabBarState)`
+- `pub fn TabBarState.snapshot(tb: myblood.TabBarState) -> Vec<str>`
+- `pub fn ModalStack.new() -> myblood.ModalStack`
+- `pub fn ModalStack.len(ms: myblood.ModalStack) -> u64`
+- `pub fn ModalStack.is_empty(ms: myblood.ModalStack) -> bool`
+- `pub fn ModalStack.top(ms: myblood.ModalStack) -> Option<str>`
+- `pub fn ModalStack.contains(ms: myblood.ModalStack, id: str) -> bool`
+- `pub fn ModalStack.push(mut ms: myblood.ModalStack, id: str)`
+- `pub fn ModalStack.pop(mut ms: myblood.ModalStack) -> Option<str>`
+- `pub fn ModalStack.dismiss(mut ms: myblood.ModalStack, id: str) -> bool`
+- `pub fn ModalStack.clear(mut ms: myblood.ModalStack)`
+- `pub fn ModalStack.snapshot(ms: myblood.ModalStack) -> Vec<str>`
+- `pub fn StepFlow.new(total: u64) -> myblood.StepFlow`
+- `pub fn StepFlow.is_first(sf: myblood.StepFlow) -> bool`
+- `pub fn StepFlow.is_last(sf: myblood.StepFlow) -> bool`
+- `pub fn StepFlow.progress(sf: myblood.StepFlow) -> f32`
+- `pub fn StepFlow.next(mut sf: myblood.StepFlow) -> bool`
+- `pub fn StepFlow.prev(mut sf: myblood.StepFlow) -> bool`
+- `pub fn StepFlow.go_to(mut sf: myblood.StepFlow, idx: u64)`
+- `pub fn StepFlow.complete_all(mut sf: myblood.StepFlow)`
+- `pub fn StepFlow.reset(mut sf: myblood.StepFlow)`
+- `pub fn AccordionState.new(allow_multiple: bool) -> myblood.AccordionState`
+- `pub fn AccordionState.is_open(ac: myblood.AccordionState, id: str) -> bool`
+- `pub fn AccordionState.open_count(ac: myblood.AccordionState) -> u64`
+- `pub fn AccordionState.open(mut ac: myblood.AccordionState, id: str)`
+- `pub fn AccordionState.close(mut ac: myblood.AccordionState, id: str) -> bool`
+- `pub fn AccordionState.toggle(mut ac: myblood.AccordionState, id: str)`
+- `pub fn AccordionState.close_all(mut ac: myblood.AccordionState)`
+- `pub fn FilterBarState.new() -> myblood.FilterBarState`
+- `pub fn FilterBarState.set_query(mut fb: myblood.FilterBarState, query: str)`
+- `pub fn FilterBarState.clear_query(mut fb: myblood.FilterBarState)`
+- `pub fn FilterBarState.set_tag(mut fb: myblood.FilterBarState, tag: str)`
+- `pub fn FilterBarState.reset(mut fb: myblood.FilterBarState)`
+- `pub fn FilterBarState.is_active(fb: myblood.FilterBarState) -> bool`
+- `pub fn FilterBarState.matches(fb: myblood.FilterBarState, haystack: str, row_tag: str) -> bool`

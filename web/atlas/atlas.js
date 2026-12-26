@@ -1,0 +1,2224 @@
+/* MyBlood — Component Atlas
+   Vanilla JS, no dependencies. Every workbench mirrors the transitions of its
+   Blood module (date.blood, picker.blood + fuzzy.blood, color_picker.blood,
+   number_field.blood) so the browser and the native UI agree. */
+(() => {
+  'use strict';
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const DS = ['material3', 'glass', 'fluent', 'monochrome', 'brutalist'];
+  const MODES = ['dark', 'light'];
+  const DS_LABEL = { material3: 'Material 3', glass: 'Liquid Glass', fluent: 'Fluent', monochrome: 'Monochrome', brutalist: 'Brutalist' };
+  const MODE_LABEL = { dark: 'Dark', light: 'Light' };
+
+  /* ---------- shared toast + clipboard ---------- */
+  const pageToast = $('#at-page-toast');
+  let pageToastTimer = 0;
+  function showToast(message) {
+    if (!pageToast) return;
+    pageToast.textContent = message;
+    pageToast.classList.add('is-on');
+    clearTimeout(pageToastTimer);
+    pageToastTimer = setTimeout(() => pageToast.classList.remove('is-on'), 1900);
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (_) { /* fall through to execCommand */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function flashCopied(btn) {
+    if (!btn) return;
+    btn.classList.add('is-copied');
+    const use = $('use', btn);
+    if (use) use.setAttribute('href', '#i-check');
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => {
+      btn.classList.remove('is-copied');
+      if (use) use.setAttribute('href', '#i-copy');
+    }, 1500);
+  }
+
+  /* ---------- mobile menu ---------- */
+  const burger = $('#nav-burger');
+  const mobileMenu = $('#mobile-menu');
+  let menuOpen = false;
+  let menuReturnFocus = null;
+
+  function menuFocusables() {
+    if (!mobileMenu) return [];
+    return $$('a[href], button:not([disabled])', mobileMenu).filter((el) => el.offsetParent !== null || el === document.activeElement);
+  }
+  function setMenu(open) {
+    if (!burger || !mobileMenu) return;
+    menuOpen = open;
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    mobileMenu.classList.toggle('is-open', open);
+    mobileMenu.setAttribute('aria-hidden', String(!open));
+    document.body.classList.toggle('menu-open', open);
+    if (open) {
+      menuReturnFocus = document.activeElement;
+      const first = menuFocusables()[0];
+      if (first) first.focus({ preventScroll: true });
+    } else {
+      if (menuReturnFocus && typeof menuReturnFocus.focus === 'function') menuReturnFocus.focus({ preventScroll: true });
+      menuReturnFocus = null;
+    }
+  }
+  if (burger && mobileMenu) {
+    burger.addEventListener('click', () => setMenu(!menuOpen));
+    $$('a', mobileMenu).forEach((a) => a.addEventListener('click', () => setMenu(false)));
+    document.addEventListener('keydown', (event) => {
+      if (!menuOpen) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMenu(false);
+        return;
+      }
+      if (event.key === 'Tab') {
+        const items = menuFocusables();
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    });
+  }
+
+  /* ---------- nav scroll state + active chapter ---------- */
+  const nav = $('#nav');
+  const navLinks = $$('.nav-links a[href^="#"]');
+  const chapterIds = ['gallery', 'workbenches', 'matrix', 'a11y', 'api'];
+  let navRaf = 0;
+  function updateNav() {
+    navRaf = 0;
+    if (nav) nav.classList.toggle('is-scrolled', window.scrollY > 12);
+    const probe = window.scrollY + (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--nav-h'), 10) || 78) + 130;
+    let current = '';
+    for (const id of chapterIds) {
+      const el = document.getElementById(id);
+      if (el && el.offsetTop <= probe) current = id;
+    }
+    navLinks.forEach((a) => a.classList.toggle('is-active', a.getAttribute('href') === `#${current}`));
+  }
+  function requestNavUpdate() {
+    if (!navRaf) navRaf = requestAnimationFrame(updateNav);
+  }
+  window.addEventListener('scroll', requestNavUpdate, { passive: true });
+  window.addEventListener('resize', () => {
+    if (menuOpen && window.innerWidth > 980) setMenu(false);
+    requestNavUpdate();
+  }, { passive: true });
+
+  /* ---------- copy buttons ---------- */
+  $$('[data-copy-target]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const target = document.getElementById(btn.getAttribute('data-copy-target'));
+      if (!target) return;
+      const ok = await copyText(target.textContent || '');
+      if (ok) {
+        flashCopied(btn);
+        const id = target.id.replace(/^snip-/, '');
+        showToast(`Copied ${id} snippet`);
+      } else {
+        showToast('Copy unavailable — select the code manually');
+      }
+    });
+  });
+
+  /* ==========================================================================
+     SKIN SWITCHER — every gallery stage + workbench follows one DS × mode
+     ========================================================================== */
+  const skin = { ds: 'material3', mode: 'dark' };
+  const galleryState = { query: '', cat: 'all' };
+
+  function skinTargets() {
+    return $$('.at-stage[data-ds][data-mode], .at-bench[data-ds][data-mode]');
+  }
+  function applySkin() {
+    skinTargets().forEach((el) => {
+      el.dataset.ds = skin.ds;
+      el.dataset.mode = skin.mode;
+      const tag = $('[data-stage-tag]', el);
+      if (tag) tag.textContent = `${DS_LABEL[skin.ds]} · ${MODE_LABEL[skin.mode]}`;
+    });
+    $$('[data-dsf]').forEach((b) => {
+      const on = b.dataset.dsf === skin.ds;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    $$('[data-modef]').forEach((b) => {
+      const on = b.dataset.modef === skin.mode;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+  $$('[data-dsf]').forEach((b) => b.addEventListener('click', () => {
+    if (DS.includes(b.dataset.dsf)) {
+      skin.ds = b.dataset.dsf;
+      applySkin();
+    }
+  }));
+  $$('[data-modef]').forEach((b) => b.addEventListener('click', () => {
+    if (MODES.includes(b.dataset.modef)) {
+      skin.mode = b.dataset.modef;
+      applySkin();
+    }
+  }));
+
+  /* ==========================================================================
+     GALLERY — filter, code toggles, specimen interactions
+     ========================================================================== */
+  const cards = $$('.at-card');
+  const atlasSearch = $('#atlas-search');
+  const atlasClear = $('#atlas-search-clear');
+  const atlasCount = $('#atlas-count');
+  const atlasEmpty = $('#atlas-empty');
+  const atlasReset = $('#atlas-reset');
+
+  function filterGallery() {
+    const tokens = galleryState.query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    cards.forEach((card) => {
+      const haystack = `${card.dataset.keywords || ''} ${card.textContent || ''}`.toLowerCase();
+      const catOk = galleryState.cat === 'all' || card.dataset.cat === galleryState.cat;
+      const queryOk = tokens.every((t) => haystack.includes(t));
+      const visible = catOk && queryOk;
+      card.hidden = !visible;
+      if (visible) shown += 1;
+    });
+    if (atlasCount) atlasCount.textContent = `Showing ${shown} of ${cards.length} specimens`;
+    if (atlasEmpty) atlasEmpty.hidden = shown !== 0;
+    if (atlasClear) atlasClear.hidden = galleryState.query.length === 0;
+    $$('.at-cat').forEach((b) => {
+      const on = b.dataset.catf === galleryState.cat;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+  if (atlasSearch) {
+    atlasSearch.addEventListener('input', () => {
+      galleryState.query = atlasSearch.value;
+      filterGallery();
+    });
+    atlasSearch.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && atlasSearch.value) {
+        e.preventDefault();
+        atlasSearch.value = '';
+        galleryState.query = '';
+        filterGallery();
+      }
+    });
+  }
+  if (atlasClear) atlasClear.addEventListener('click', () => {
+    if (atlasSearch) atlasSearch.value = '';
+    galleryState.query = '';
+    filterGallery();
+    if (atlasSearch) atlasSearch.focus();
+  });
+  $$('.at-cat').forEach((b) => b.addEventListener('click', () => {
+    galleryState.cat = b.dataset.catf || 'all';
+    filterGallery();
+  }));
+  if (atlasReset) atlasReset.addEventListener('click', () => {
+    galleryState.query = '';
+    galleryState.cat = 'all';
+    if (atlasSearch) atlasSearch.value = '';
+    filterGallery();
+    if (atlasSearch) atlasSearch.focus();
+  });
+
+  $$('.at-code-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.getAttribute('aria-controls') || '');
+      if (!target) return;
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(open));
+      target.hidden = !open;
+    });
+  });
+
+  /* Data-say buttons and demo actions */
+  $$('[data-say]').forEach((btn) => btn.addEventListener('click', () => {
+    const stage = btn.closest('.at-stage');
+    const status = stage && $('.at-inline-status', stage);
+    if (status) status.textContent = btn.dataset.say;
+  }));
+
+  /* Chips */
+  $$('[data-chip-group]').forEach((group) => {
+    const stage = group.closest('.at-stage');
+    const status = stage && $('.at-inline-status', stage);
+    group.addEventListener('click', (event) => {
+      const chip = event.target.closest('.chip');
+      if (!chip || !group.contains(chip)) return;
+      $$('.chip', group).forEach((c) => {
+        const on = c === chip;
+        c.classList.toggle('is-on', on);
+        c.setAttribute('aria-pressed', String(on));
+      });
+      if (status) status.textContent = `${group.dataset.label || 'Selected'} · ${chip.dataset.label || chip.textContent.trim()}`;
+    });
+  });
+
+  /* Switches */
+  function syncSwitchStatus(stage) {
+    if (!stage) return;
+    const switches = $$('.switch[role="switch"]', stage);
+    if (!switches.length) return;
+    const status = $('.at-inline-status', stage);
+    if (!status) return;
+    const parts = switches.map((sw) => {
+      const row = sw.closest('.at-switch-row');
+      const label = row && $('b', row) ? $('b', row).textContent.trim() : (sw.getAttribute('aria-label') || 'Switch');
+      return `${label} ${sw.getAttribute('aria-checked') === 'true' ? 'on' : 'off'}`;
+    });
+    status.textContent = parts.join(' · ');
+  }
+  $$('.at-stage .switch[role="switch"]').forEach((sw) => {
+    sw.addEventListener('click', () => {
+      const on = sw.getAttribute('aria-checked') !== 'true';
+      sw.setAttribute('aria-checked', String(on));
+      sw.classList.toggle('is-on', on);
+      syncSwitchStatus(sw.closest('.at-stage'));
+    });
+  });
+
+  /* Checkboxes & radios */
+  function syncChoiceStatus(stage) {
+    if (!stage) return;
+    const status = $('.at-inline-status', stage);
+    if (!status) return;
+    const checks = $$('[data-check]', stage).filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.label || b.textContent.trim());
+    const radioGroup = $('[data-radio-group]', stage);
+    const radio = radioGroup && $('[data-radio][aria-checked="true"]', radioGroup);
+    const parts = [];
+    parts.push(checks.length ? checks.join(', ') : 'No alerts');
+    if (radioGroup) parts.push(`${radioGroup.dataset.label || 'Route'} ${radio ? (radio.dataset.label || radio.textContent.trim()) : 'None'}`);
+    status.textContent = parts.join(' · ');
+  }
+  $$('[data-check]').forEach((btn) => btn.addEventListener('click', () => {
+    const on = btn.getAttribute('aria-checked') !== 'true';
+    btn.setAttribute('aria-checked', String(on));
+    const box = $('.check', btn);
+    if (box) box.classList.toggle('is-on', on);
+    syncChoiceStatus(btn.closest('.at-stage'));
+  }));
+
+  function selectRadio(btn, focus) {
+    const group = btn.closest('[data-radio-group]');
+    if (!group) return;
+    $$('[data-radio]', group).forEach((r) => {
+      const on = r === btn;
+      r.setAttribute('aria-checked', String(on));
+      r.setAttribute('tabindex', on ? '0' : '-1');
+      const dot = $('.radio', r);
+      if (dot) dot.classList.toggle('is-on', on);
+    });
+    if (focus) btn.focus();
+    syncChoiceStatus(group.closest('.at-stage'));
+  }
+  $$('[data-radio-group]').forEach((group) => {
+    const radios = $$('[data-radio]', group);
+    radios.forEach((r, i) => {
+      r.setAttribute('tabindex', r.getAttribute('aria-checked') === 'true' ? '0' : '-1');
+      r.addEventListener('click', () => selectRadio(r, false));
+    });
+    group.addEventListener('keydown', (event) => {
+      const key = event.key;
+      if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'].includes(key)) return;
+      event.preventDefault();
+      let idx = radios.indexOf(document.activeElement);
+      if (idx < 0) idx = radios.findIndex((r) => r.getAttribute('aria-checked') === 'true');
+      if (key === 'Home') idx = 0;
+      else if (key === 'End') idx = radios.length - 1;
+      else if (key === 'ArrowDown' || key === 'ArrowRight') idx = (idx + 1 + radios.length) % radios.length;
+      else idx = (idx - 1 + radios.length) % radios.length;
+      selectRadio(radios[idx], true);
+    });
+  });
+
+  /* Segmented controls inside gallery (data-seg) */
+  $$('[data-seg]').forEach((group) => {
+    const stage = group.closest('.at-stage');
+    const status = stage && $('.at-inline-status', stage);
+    group.addEventListener('click', (event) => {
+      const btn = event.target.closest('button');
+      if (!btn || !group.contains(btn)) return;
+      $$('button', group).forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      if (status) status.textContent = `${group.dataset.label || 'Selected'} · ${btn.dataset.label || btn.textContent.trim()}`;
+    });
+  });
+
+  /* Native range specimen */
+  function paintRange(input) {
+    const min = Number(input.min || 0), max = Number(input.max || 100), val = Number(input.value || 0);
+    const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+    input.style.setProperty('--fill', `${clamp(pct, 0, 100)}%`);
+    const outId = input.dataset.rangeOut;
+    if (outId) {
+      const out = document.getElementById(outId);
+      if (out) out.textContent = `${Math.round(val)}%`;
+      const stage = input.closest('.at-stage');
+      const status = stage && $('.at-inline-status', stage);
+      if (status) status.textContent = `Flow rate set to ${Math.round(val)}% · drag or use arrow keys`;
+    }
+  }
+  $$('input.range').forEach((input) => {
+    if (input.closest('#cp-channels')) return;
+    paintRange(input);
+    input.addEventListener('input', () => paintRange(input));
+  });
+
+  /* Sample text fields */
+  const sampleName = $('#at-sample-name');
+  if (sampleName) sampleName.addEventListener('input', () => {
+    const stage = sampleName.closest('.at-stage');
+    const status = stage && $('.at-inline-status', stage);
+    if (status) status.textContent = sampleName.value.trim() ? `Study name · ${sampleName.value.trim()}` : 'Study name is empty';
+  });
+  const sampleSearch = $('#at-sample-search');
+  if (sampleSearch) sampleSearch.addEventListener('input', () => {
+    const stage = sampleSearch.closest('.at-stage');
+    const status = stage && $('.at-inline-status', stage);
+    const q = sampleSearch.value.trim();
+    if (status) status.textContent = q ? `Searching archive for “${q}”` : 'Type to edit — values stay local to this specimen';
+  });
+
+  /* Rating */
+  const RATING_WORDS = { 0: 'Unrated', 1: 'Needs review', 2: 'Warming', 3: 'Steady', 4: 'A cut above', 5: 'Transfusion-grade' };
+  $$('[data-rating]').forEach((group) => {
+    const buttons = $$('button', group);
+    const stage = group.closest('.at-stage');
+    const status = stage && $('.at-inline-status', stage);
+    function paint(value) {
+      group.dataset.rating = String(value);
+      buttons.forEach((b, i) => {
+        const n = i + 1;
+        b.classList.toggle('is-on', n <= value);
+        b.setAttribute('aria-pressed', String(n === value));
+      });
+      if (status) status.textContent = `${value} of 5 · ${RATING_WORDS[value] || 'Unrated'}`;
+    }
+    buttons.forEach((b, i) => b.addEventListener('click', () => paint(i + 1)));
+    paint(Number(group.dataset.rating) || 0);
+  });
+
+  /* Password strength — exact password_strength_score from cui_kit.blood */
+  const passInput = $('#at-pass');
+  function passwordScore(pwd) {
+    if (!pwd.length) return 0;
+    let upper = false, lower = false, digit = false, sym = false;
+    for (let i = 0; i < pwd.length; i++) {
+      const code = pwd.charCodeAt(i);
+      if (code >= 65 && code <= 90) upper = true;
+      else if (code >= 97 && code <= 122) lower = true;
+      else if (code >= 48 && code <= 57) digit = true;
+      else if (!/\s/.test(pwd[i])) sym = true;
+    }
+    let score = 0;
+    if (pwd.length >= 8) score += 1;
+    if (upper && lower) score += 1;
+    if (digit) score += 1;
+    if (sym || pwd.length >= 12) score += 1;
+    return score;
+  }
+  function passwordLabel(score) { return ['Empty', 'Weak', 'Fair', 'Good', 'Strong'][score] || 'Strong'; }
+  function paintPassword() {
+    if (!passInput) return;
+    const score = passwordScore(passInput.value);
+    const bars = $$('#pass-bars i');
+    bars.forEach((bar, i) => bar.classList.toggle('is-on', i < score));
+    const label = $('#pass-strength-label');
+    if (label) label.textContent = `Strength · ${passwordLabel(score)} (${score}/4)`;
+  }
+  if (passInput) {
+    passInput.addEventListener('input', paintPassword);
+    paintPassword();
+  }
+
+  /* Progress demo */
+  let progressValue = 64;
+  const progBtn = $('#at-prog-btn');
+  function paintProgress() {
+    const bar = $('#at-prog');
+    const val = $('#at-prog-val');
+    if (bar) {
+      const fill = $('i', bar);
+      if (fill) fill.style.setProperty('--val', `${progressValue}%`);
+      bar.setAttribute('aria-valuenow', String(progressValue));
+    }
+    if (val) val.textContent = `${progressValue}%`;
+  }
+  if (progBtn) progBtn.addEventListener('click', () => {
+    progressValue = progressValue >= 100 ? 8 : Math.min(100, progressValue + 8);
+    paintProgress();
+  });
+
+  /* Toast specimen */
+  const toastDemo = $('#at-toast-demo');
+  const toastText = $('#at-toast-text');
+  let toastDemoTimer = 0;
+  function fireDemoToast(message) {
+    if (!toastDemo || !toastText) return;
+    toastText.textContent = message;
+    toastDemo.classList.add('is-on');
+    clearTimeout(toastDemoTimer);
+    toastDemoTimer = setTimeout(() => toastDemo.classList.remove('is-on'), 2600);
+  }
+  const toastBtn = $('#at-toast-btn');
+  if (toastBtn) toastBtn.addEventListener('click', () => fireDemoToast('Pulse committed to the log'));
+  const snackBtn = $('#at-snack-btn');
+  if (snackBtn) snackBtn.addEventListener('click', () => fireDemoToast('Snackbar queued · export ready'));
+
+  /* Menu item specimen */
+  $$('[data-menu]').forEach((menu) => {
+    const stage = menu.closest('.at-stage');
+    const status = stage && $('.at-inline-status', stage);
+    menu.addEventListener('click', (event) => {
+      const item = event.target.closest('.at-menu-item');
+      if (!item || !menu.contains(item) || item.disabled) return;
+      $$('.at-menu-item', menu).forEach((m) => {
+        const on = m === item;
+        m.classList.toggle('is-on', on);
+        m.setAttribute('aria-pressed', String(on));
+      });
+      if (status) status.textContent = `Action · ${item.dataset.label || item.textContent.trim()}`;
+    });
+  });
+
+  /* Pagination specimen */
+  const pager = { page: 1, total: 5 };
+  function paintPager() {
+    const pages = $('#at-pages');
+    const prev = $('#at-page-prev');
+    const next = $('#at-page-next');
+    const status = $('#at-page-status');
+    if (pages) {
+      $$('.at-page', pages).forEach((b, i) => {
+        const on = i + 1 === pager.page;
+        b.classList.toggle('is-on', on);
+        if (on) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
+    }
+    if (prev) prev.disabled = pager.page <= 1;
+    if (next) next.disabled = pager.page >= pager.total;
+    if (status) status.textContent = `Page ${pager.page} of ${pager.total}`;
+  }
+  const pagePrev = $('#at-page-prev');
+  const pageNext = $('#at-page-next');
+  if (pagePrev) pagePrev.addEventListener('click', () => { if (pager.page > 1) { pager.page -= 1; paintPager(); } });
+  if (pageNext) pageNext.addEventListener('click', () => { if (pager.page < pager.total) { pager.page += 1; paintPager(); } });
+  const atPages = $('#at-pages');
+  if (atPages) atPages.addEventListener('click', (event) => {
+    const btn = event.target.closest('.at-page');
+    if (!btn) return;
+    const idx = $$('.at-page', atPages).indexOf(btn);
+    if (idx >= 0) { pager.page = idx + 1; paintPager(); }
+  });
+  paintPager();
+
+  /* ==========================================================================
+     WORKBENCH B.01 — Civil calendar (date.blood)
+     ========================================================================== */
+  function isLeapYear(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+  function daysInMonth(y, m) {
+    if (m === 2) return isLeapYear(y) ? 29 : 28;
+    return (m === 4 || m === 6 || m === 9 || m === 11) ? 30 : 31;
+  }
+  const floorDiv = (a, b) => Math.floor(a / b);
+  const floorMod = (a, b) => a - floorDiv(a, b) * b;
+  function toDays(d) {
+    const yy = d.m <= 2 ? d.y - 1 : d.y;
+    const era = floorDiv(yy, 400);
+    const yoe = yy - era * 400;
+    const mp = d.m > 2 ? d.m - 3 : d.m + 9;
+    const doy = Math.floor((153 * mp + 2) / 5) + d.d - 1;
+    const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+    return era * 146097 + doe - 719468;
+  }
+  function fromDays(z) {
+    const zz = z + 719468;
+    const era = floorDiv(zz, 146097);
+    const doe = zz - era * 146097;
+    const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+    const y = yoe + era * 400;
+    const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+    const mp = Math.floor((5 * doy + 2) / 153);
+    const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
+    const m = mp < 10 ? mp + 3 : mp - 9;
+    const year = m <= 2 ? y + 1 : y;
+    if (year < 1 || year > 9999) return null;
+    return { y: year, m, d };
+  }
+  const addDays = (d, n) => fromDays(toDays(d) + n);
+  function addMonths(d, delta) {
+    const total = d.y * 12 + d.m - 1 + delta;
+    const y = floorDiv(total, 12);
+    const m = total - y * 12 + 1;
+    if (y < 1 || y > 9999) return null;
+    const maxDay = daysInMonth(y, m);
+    return { y, m, d: Math.min(d.d, maxDay) };
+  }
+  const weekdayIndex = (d) => floorMod(toDays(d) + 3, 7);
+  const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const sameDate = (a, b) => !!a && !!b && a.y === b.y && a.m === b.m && a.d === b.d;
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const isoDate = (d) => `${String(d.y).padStart(4, '0')}-${pad2(d.m)}-${pad2(d.d)}`;
+  function parseIsoDate(text) {
+    const p = String(text).split('-').map(Number);
+    return p.length === 3 ? { y: p[0], m: p[1], d: p[2] } : null;
+  }
+  function dayOfYear(d) { return toDays(d) - toDays({ y: d.y, m: 1, d: 1 }) + 1; }
+  function rangeBetween(a, b) { return toDays(a) <= toDays(b) ? { first: a, last: b } : { first: b, last: a }; }
+  function inRange(d, r) { return !!r && toDays(d) >= toDays(r.first) && toDays(d) <= toDays(r.last); }
+  const rangeDays = (r) => toDays(r.last) - toDays(r.first) + 1;
+
+  const calGrid = $('#cal-grid');
+  const calState = (() => {
+    const now = new Date();
+    const today = { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
+    if (today.y < 1) today.y = 1;
+    if (today.y > 9999) today.y = 9999;
+    return { mode: 'single', viewYear: today.y, viewMonth: today.m, focused: today, selected: today, anchor: null, hover: null, range: null, today };
+  })();
+
+  function calVisibleRange() {
+    if (calState.mode !== 'range') return null;
+    if (calState.anchor) {
+      const end = calState.hover || calState.anchor;
+      return rangeBetween(calState.anchor, end);
+    }
+    return calState.range;
+  }
+  function paintCalendarReadout() {
+    const st = calState;
+    const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+    const heading = $('#cal-month');
+    if (heading) heading.textContent = `${MONTHS[st.viewMonth - 1]} ${st.viewYear}`;
+    let selection = '—';
+    if (st.mode === 'single') {
+      selection = st.selected ? isoDate(st.selected) : '—';
+    } else if (st.range) {
+      selection = `${isoDate(st.range.first)} → ${isoDate(st.range.last)}`;
+    } else if (st.anchor) {
+      selection = `${isoDate(st.anchor)} → pick end`;
+    }
+    set('cal-selection', selection);
+    const vr = calVisibleRange();
+    let span = '—';
+    if (st.mode === 'single') {
+      if (st.selected) span = '1 day';
+    } else if (vr) {
+      const n = rangeDays(vr);
+      span = `${n} ${n === 1 ? 'day' : 'days'}${st.anchor ? ' preview' : ''}`;
+    }
+    set('cal-span', span);
+    set('cal-weekday', WEEKDAYS[weekdayIndex(st.focused)]);
+    set('cal-doy', `${dayOfYear(st.focused)} / ${isLeapYear(st.focused.y) ? 366 : 365}`);
+    set('cal-quarter', `Q${Math.floor((st.focused.m - 1) / 3) + 1}`);
+    set('cal-anchor', st.anchor ? isoDate(st.anchor) : 'none');
+    $$('#cal-mode button').forEach((b) => {
+      const on = b.dataset.calMode === st.mode;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+  function focusCalendarCell() {
+    if (!calGrid) return;
+    const target = $('[data-focus="true"]', calGrid);
+    if (target) target.focus({ preventScroll: true });
+  }
+  function renderCalendar() {
+    if (!calGrid) return;
+    const st = calState;
+    const first = { y: st.viewYear, m: st.viewMonth, d: 1 };
+    const lead = weekdayIndex(first);
+    const start = addDays(first, -lead);
+    const vr = calVisibleRange();
+    const focusDate = (() => {
+      // Keep the roving tab stop inside the displayed six-week window.
+      for (let i = 0; i < 42; i++) {
+        const d = addDays(start, i);
+        if (d && sameDate(d, st.focused)) return st.focused;
+      }
+      return first;
+    })();
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 42; i++) {
+      const d = addDays(start, i);
+      if (!d) continue;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'at-cal-day';
+      btn.dataset.date = isoDate(d);
+      btn.textContent = String(d.d);
+      if (d.m !== st.viewMonth) btn.classList.add('is-out');
+      if (sameDate(d, st.today)) btn.classList.add('is-today');
+      let pressed = false;
+      if (st.mode === 'single') {
+        if (sameDate(d, st.selected)) { btn.classList.add('is-sel'); pressed = true; }
+      } else if (vr && inRange(d, vr)) {
+        const isFirst = sameDate(d, vr.first);
+        const isLast = sameDate(d, vr.last);
+        if (isFirst || isLast) {
+          btn.classList.add('is-edge');
+          pressed = true;
+        } else {
+          btn.classList.add('is-in-range');
+        }
+        if (st.anchor && sameDate(d, st.anchor)) btn.classList.add('is-anchor');
+        if (st.anchor && !sameDate(d, st.anchor) && isLast) btn.classList.add('is-hover');
+      }
+      if (sameDate(d, focusDate)) {
+        btn.dataset.focus = 'true';
+        btn.tabIndex = 0;
+      } else {
+        btn.tabIndex = -1;
+      }
+      btn.setAttribute('aria-pressed', String(pressed));
+      btn.setAttribute('aria-label', `${MONTHS[d.m - 1]} ${d.d}, ${d.y}${sameDate(d, st.today) ? ' (today)' : ''}`);
+      frag.appendChild(btn);
+    }
+    calGrid.replaceChildren(frag);
+    paintCalendarReadout();
+  }
+  function chooseCalendarDate(d, focusAfter = true) {
+    const st = calState;
+    st.focused = d;
+    st.viewYear = d.y;
+    st.viewMonth = d.m;
+    if (st.mode === 'single') {
+      st.selected = d;
+    } else if (st.anchor) {
+      st.range = rangeBetween(st.anchor, d);
+      st.anchor = null;
+      st.hover = null;
+    } else {
+      st.anchor = d;
+      st.range = null;
+      st.hover = null;
+    }
+    renderCalendar();
+    if (focusAfter) focusCalendarCell();
+  }
+  if (calGrid) {
+    calGrid.addEventListener('click', (event) => {
+      const btn = event.target.closest('.at-cal-day');
+      if (!btn) return;
+      const d = parseIsoDate(btn.dataset.date);
+      if (d) chooseCalendarDate(d, true);
+    });
+    calGrid.addEventListener('pointerover', (event) => {
+      if (calState.mode !== 'range' || !calState.anchor) return;
+      const btn = event.target.closest('.at-cal-day');
+      if (!btn) return;
+      const d = parseIsoDate(btn.dataset.date);
+      if (!d || sameDate(d, calState.hover)) return;
+      calState.hover = d;
+      renderCalendar();
+    });
+    calGrid.addEventListener('pointerleave', () => {
+      if (calState.mode === 'range' && calState.anchor && calState.hover) {
+        calState.hover = null;
+        renderCalendar();
+      }
+    });
+    calGrid.addEventListener('keydown', (event) => {
+      const btn = event.target.closest('.at-cal-day');
+      if (!btn) return;
+      let d = parseIsoDate(btn.dataset.date);
+      if (!d) return;
+      let handled = true;
+      switch (event.key) {
+        case 'ArrowLeft': d = addDays(d, -1) || d; break;
+        case 'ArrowRight': d = addDays(d, 1) || d; break;
+        case 'ArrowUp': d = addDays(d, -7) || d; break;
+        case 'ArrowDown': d = addDays(d, 7) || d; break;
+        case 'Home': d = addDays(d, -weekdayIndex(d)) || d; break;
+        case 'End': d = addDays(d, 6 - weekdayIndex(d)) || d; break;
+        case 'PageUp': d = addMonths(d, -1) || d; break;
+        case 'PageDown': d = addMonths(d, 1) || d; break;
+        default: handled = false;
+      }
+      if (!handled) return;
+      event.preventDefault();
+      calState.focused = d;
+      calState.viewYear = d.y;
+      calState.viewMonth = d.m;
+      renderCalendar();
+      focusCalendarCell();
+    });
+  }
+  const calModeGroup = $('#cal-mode');
+  if (calModeGroup) calModeGroup.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-cal-mode]');
+    if (!btn) return;
+    const nextMode = btn.dataset.calMode;
+    if (nextMode === calState.mode) return;
+    calState.mode = nextMode;
+    if (nextMode === 'single') {
+      calState.anchor = null;
+      calState.hover = null;
+      calState.range = null;
+      if (!calState.selected) calState.selected = calState.focused;
+    } else {
+      calState.selected = null;
+      calState.anchor = null;
+      calState.hover = null;
+      calState.range = null;
+    }
+    renderCalendar();
+  });
+  const calPrev = $('#cal-prev');
+  if (calPrev) calPrev.addEventListener('click', () => {
+    const moved = addMonths({ y: calState.viewYear, m: calState.viewMonth, d: 1 }, -1);
+    if (moved) { calState.viewYear = moved.y; calState.viewMonth = moved.m; renderCalendar(); }
+  });
+  const calNext = $('#cal-next');
+  if (calNext) calNext.addEventListener('click', () => {
+    const moved = addMonths({ y: calState.viewYear, m: calState.viewMonth, d: 1 }, 1);
+    if (moved) { calState.viewYear = moved.y; calState.viewMonth = moved.m; renderCalendar(); }
+  });
+  const calToday = $('#cal-today');
+  if (calToday) calToday.addEventListener('click', () => {
+    const t = calState.today;
+    calState.focused = t;
+    calState.viewYear = t.y;
+    calState.viewMonth = t.m;
+    if (calState.mode === 'single') {
+      calState.selected = t;
+    } else {
+      calState.anchor = null;
+      calState.range = null;
+      calState.hover = null;
+    }
+    renderCalendar();
+    focusCalendarCell();
+  });
+  const calClear = $('#cal-clear');
+  if (calClear) calClear.addEventListener('click', () => {
+    calState.selected = null;
+    calState.anchor = null;
+    calState.range = null;
+    calState.hover = null;
+    renderCalendar();
+  });
+  renderCalendar();
+
+  /* ==========================================================================
+     WORKBENCH B.02 — Searchable picker (picker.blood + fuzzy.blood)
+     ========================================================================== */
+  const PICKER_OPTIONS = [
+    { value: 'crimson', label: 'Crimson', keywords: 'artery blood red primary #C8102E', group: 'Brand' },
+    { value: 'venous', label: 'Venous', keywords: 'deep wine burgundy #8E0C22', group: 'Brand' },
+    { value: 'plasma', label: 'Plasma', keywords: 'yellow acid electric #FFE500', group: 'Brand' },
+    { value: 'arterial', label: 'Arterial', keywords: 'bright pulse scarlet #FF3B52', group: 'Brand' },
+    { value: 'ember', label: 'Ember', keywords: 'warm coral orange #FF8A68', group: 'Brand' },
+    { value: 'bone', label: 'Bone', keywords: 'warm paper light text #F3E9E2', group: 'Neutral' },
+    { value: 'ink', label: 'Ink', keywords: 'dark black background #070203', group: 'Neutral' },
+    { value: 'muted', label: 'Muted', keywords: 'taupe gray secondary #A48C89', group: 'Neutral' },
+    { value: 'surface', label: 'Surface', keywords: 'card elevated container panel', group: 'Token' },
+    { value: 'outline', label: 'Outline', keywords: 'border hairline stroke edge', group: 'Token' },
+    { value: 'pill', label: 'Pill', keywords: 'rounded capsule badge radius', group: 'Token' },
+    { value: 'focus', label: 'Focus', keywords: 'ring accessibility keyboard outline', group: 'Token' },
+    { value: 'radius', label: 'Radius', keywords: 'corner rounding curve', group: 'Token' },
+    { value: 'density', label: 'Density', keywords: 'compact spacing layout rhythm', group: 'Token' },
+    { value: 'legacy-wine', label: 'Legacy Wine', keywords: 'deprecated old wine', group: 'Archive', disabled: true },
+  ];
+
+  function fuzzyScore(query, candidate) {
+    const q = String(query).toLowerCase();
+    const c = String(candidate).toLowerCase();
+    if (q.length === 0) return 1;
+    if (q.length > c.length) return 0;
+    let score = 0;
+    let qi = 0;
+    let streak = 0;
+    for (let ci = 0; ci < c.length; ci++) {
+      if (qi >= q.length) break;
+      if (c[ci] === q[qi]) {
+        score += 4;
+        if (streak > 0) score += 8;
+        if (ci === 0 || /[\s_\-\/\.:]/.test(c[ci - 1])) score += 12;
+        streak += 1;
+        qi += 1;
+      } else {
+        streak = 0;
+      }
+    }
+    if (qi < q.length) return 0;
+    if (c === q) score += 100;
+    else if (c.startsWith(q)) score += 40;
+    return score;
+  }
+
+  const picker = {
+    options: PICKER_OPTIONS,
+    selected: ['crimson'],
+    query: '',
+    visible: [],
+    active: 0,
+    open: false,
+    mode: 'single',
+  };
+  const combo = $('#combo');
+  const comboTrigger = $('#combo-trigger');
+  const comboVal = $('#combo-val');
+  const comboPop = $('#combo-pop');
+  const comboInput = $('#combo-input');
+  const comboList = $('#combo-list');
+  const comboOpen = $('#pk-open');
+  const comboQuery = $('#pk-query');
+  const comboActive = $('#pk-active');
+  const comboSelected = $('#pk-selected');
+  const comboVisible = $('#pk-visible');
+  const comboClear = $('#combo-clear');
+  const comboMode = $('#pk-mode');
+  const comboOptionByValue = new Map(PICKER_OPTIONS.map((o) => [o.value, o]));
+
+  function pickerFirstEnabledFrom(start) {
+    const n = picker.visible.length;
+    if (!n) return 0;
+    const begin = start < n ? start : 0;
+    for (let step = 0; step < n; step++) {
+      const i = (begin + step) % n;
+      if (!picker.options[picker.visible[i]].disabled) return i;
+    }
+    return begin;
+  }
+  function pickerLastEnabled() {
+    const n = picker.visible.length;
+    if (!n) return 0;
+    for (let i = n - 1; i >= 0; i--) {
+      if (!picker.options[picker.visible[i]].disabled) return i;
+    }
+    return 0;
+  }
+  function rebuildPickerVisible() {
+    const idxs = [];
+    const scores = [];
+    const searching = picker.query.length > 0;
+    for (let i = 0; i < picker.options.length; i++) {
+      const opt = picker.options[i];
+      const score = !searching ? 1 : Math.max(fuzzyScore(picker.query, opt.label), fuzzyScore(picker.query, opt.keywords || ''));
+      if (score > 0) {
+        idxs.push(i);
+        scores.push(score);
+        let j = idxs.length - 1;
+        while (j > 0 && scores[j - 1] < scores[j]) {
+          [idxs[j - 1], idxs[j]] = [idxs[j], idxs[j - 1]];
+          [scores[j - 1], scores[j]] = [scores[j], scores[j - 1]];
+          j -= 1;
+        }
+      }
+    }
+    picker.visible = idxs;
+  }
+  function pickerMoveNext() {
+    const n = picker.visible.length;
+    if (!n) { picker.active = 0; return 0; }
+    const base = picker.active < n ? picker.active : 0;
+    for (let step = 1; step <= n; step++) {
+      const i = (base + step) % n;
+      if (!picker.options[picker.visible[i]].disabled) { picker.active = i; return i; }
+    }
+    picker.active = base;
+    return base;
+  }
+  function pickerMovePrev() {
+    const n = picker.visible.length;
+    if (!n) { picker.active = 0; return 0; }
+    const base = picker.active < n ? picker.active : 0;
+    for (let step = 1; step <= n; step++) {
+      const i = (base + n - (step % n)) % n;
+      if (!picker.options[picker.visible[i]].disabled) { picker.active = i; return i; }
+    }
+    picker.active = base;
+    return base;
+  }
+  function pickerSetQuery(text) {
+    picker.query = String(text);
+    rebuildPickerVisible();
+    picker.active = pickerFirstEnabledFrom(0);
+  }
+  function pickerClose(returnFocus) {
+    picker.open = false;
+    picker.query = '';
+    if (comboInput) comboInput.value = '';
+    rebuildPickerVisible();
+    picker.active = pickerFirstEnabledFrom(0);
+    renderPicker();
+    if (returnFocus && comboTrigger) comboTrigger.focus();
+  }
+  function pickerOpen() {
+    picker.open = true;
+    renderPicker();
+    if (comboInput) comboInput.focus();
+  }
+  function pickerCommitActive() {
+    if (!picker.open) return false;
+    if (picker.active >= picker.visible.length) return false;
+    const opt = picker.options[picker.visible[picker.active]];
+    if (!opt || opt.disabled) return false;
+    if (picker.mode === 'multiple') {
+      const at = picker.selected.indexOf(opt.value);
+      if (at >= 0) picker.selected.splice(at, 1);
+      else picker.selected.push(opt.value);
+      return true;
+    }
+    picker.selected = [opt.value];
+    pickerClose(true);
+    return false; // already rendered
+  }
+  function pickerSelectValue(value) {
+    const allowed = picker.options.some((o) => o.value === value && !o.disabled);
+    if (!allowed) return;
+    picker.selected = [value];
+    renderPicker();
+  }
+  function renderPicker() {
+    if (!combo || !comboTrigger || !comboPop || !comboInput || !comboList) return;
+    comboPop.hidden = !picker.open;
+    comboTrigger.setAttribute('aria-expanded', String(picker.open));
+    comboInput.setAttribute('aria-expanded', String(picker.open));
+    comboInput.setAttribute('aria-multiselectable', String(picker.mode === 'multiple'));
+    comboList.setAttribute('aria-multiselectable', String(picker.mode === 'multiple'));
+    if (document.activeElement !== comboInput || comboInput.value !== picker.query) comboInput.value = picker.query;
+
+    // Trigger text
+    if (comboVal) {
+      if (!picker.selected.length) {
+        comboVal.textContent = 'Select a token…';
+        comboVal.classList.add('is-placeholder');
+      } else if (picker.mode === 'single') {
+        const opt = comboOptionByValue.get(picker.selected[0]);
+        comboVal.textContent = opt ? opt.label : picker.selected[0];
+        comboVal.classList.remove('is-placeholder');
+      } else {
+        comboVal.textContent = `${picker.selected.length} selected`;
+        comboVal.classList.remove('is-placeholder');
+      }
+    }
+    // Removable chips in multiple mode
+    const chipsEl = $('#combo-chips');
+    if (chipsEl) {
+      if (picker.mode === 'multiple' && picker.selected.length) {
+        chipsEl.innerHTML = picker.selected.map((v) => {
+          const opt = comboOptionByValue.get(v);
+          const label = opt ? opt.label : v;
+          return `<span class="at-combo-chip"><span>${esc(label)}</span><button type="button" data-remove-value="${esc(v)}" aria-label="Remove ${esc(label)}"><svg aria-hidden="true"><use href="#i-x"/></svg></button></span>`;
+        }).join('');
+      } else {
+        chipsEl.replaceChildren();
+      }
+    }
+    // Listbox options
+    if (!picker.open) {
+      comboList.replaceChildren();
+      comboInput.removeAttribute('aria-activedescendant');
+    } else {
+      if (picker.active >= picker.visible.length) picker.active = pickerFirstEnabledFrom(0);
+      const html = picker.visible.map((src, vi) => {
+        const opt = picker.options[src];
+        const isActive = vi === picker.active;
+        const isSelected = picker.selected.includes(opt.value);
+        const cls = `at-combo-opt${isActive ? ' is-active' : ''}${isSelected ? ' is-selected' : ''}${opt.disabled ? ' is-disabled' : ''}`;
+        return `<li role="option" id="combo-opt-${src}" class="${cls}" data-vi="${vi}" data-value="${esc(opt.value)}" aria-selected="${isSelected}" aria-disabled="${!!opt.disabled}">` +
+          `<span class="at-combo-opt-mark" aria-hidden="true">${isSelected ? '<svg><use href="#i-check"/></svg>' : ''}</span>` +
+          `<span class="at-combo-opt-label">${esc(opt.label)}</span>` +
+          (opt.group ? `<span class="at-combo-group">${esc(opt.group)}</span>` : '') +
+          '</li>';
+      }).join('');
+      comboList.innerHTML = html || `<li class="at-combo-empty" role="presentation">No tokens match “${esc(picker.query)}”</li>`;
+      const activeIdx = picker.visible[picker.active];
+      const activeOption = activeIdx !== undefined ? picker.options[activeIdx] : null;
+      if (activeOption && !activeOption.disabled) comboInput.setAttribute('aria-activedescendant', `combo-opt-${activeIdx}`);
+      else comboInput.removeAttribute('aria-activedescendant');
+      if (picker.active < picker.visible.length) {
+        const activeEl = comboList.querySelector('.at-combo-opt.is-active');
+        if (activeEl) {
+          const lr = comboList.getBoundingClientRect(), ar = activeEl.getBoundingClientRect();
+          if (ar.top < lr.top) comboList.scrollTop -= (lr.top - ar.top);
+          else if (ar.bottom > lr.bottom) comboList.scrollTop += (ar.bottom - lr.bottom);
+        }
+      }
+    }
+    // Readouts
+    if (comboOpen) comboOpen.textContent = String(picker.open);
+    if (comboQuery) comboQuery.textContent = JSON.stringify(picker.query);
+    if (comboVisible) comboVisible.textContent = `${picker.visible.length} / ${picker.options.length}`;
+    if (comboActive) {
+      const activeOpt = picker.visible[picker.active] !== undefined ? picker.options[picker.visible[picker.active]] : null;
+      comboActive.textContent = activeOpt ? activeOpt.label : 'none';
+    }
+    if (comboSelected) comboSelected.textContent = `[${picker.selected.join(', ')}]`;
+    if (comboMode) {
+      $$('button', comboMode).forEach((b) => {
+        const on = b.dataset.pkMode === picker.mode;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+    }
+  }
+  if (comboTrigger) comboTrigger.addEventListener('click', () => {
+    if (picker.open) pickerClose(true);
+    else pickerOpen();
+  });
+  if (comboInput) {
+    comboInput.addEventListener('input', () => {
+      if (!picker.open) picker.open = true;
+      pickerSetQuery(comboInput.value);
+      renderPicker();
+    });
+    comboInput.addEventListener('keydown', (event) => {
+      const key = event.key;
+      if (key === 'ArrowDown') {
+        event.preventDefault();
+        if (!picker.open) pickerOpen(); else { pickerMoveNext(); renderPicker(); }
+      } else if (key === 'ArrowUp') {
+        event.preventDefault();
+        if (!picker.open) pickerOpen(); else { pickerMovePrev(); renderPicker(); }
+      } else if (key === 'Home' && picker.open) {
+        event.preventDefault();
+        picker.active = pickerFirstEnabledFrom(0);
+        renderPicker();
+      } else if (key === 'End' && picker.open) {
+        event.preventDefault();
+        picker.active = pickerLastEnabled();
+        renderPicker();
+      } else if (key === 'Enter') {
+        event.preventDefault();
+        if (!picker.open) pickerOpen();
+        else {
+          const keepOpen = picker.mode === 'multiple';
+          const changed = pickerCommitActive();
+          if (keepOpen) {
+            if (changed) renderPicker();
+            comboInput.focus();
+          }
+        }
+      } else if (key === 'Escape' && picker.open) {
+        event.preventDefault();
+        event.stopPropagation();
+        pickerClose(true);
+      } else if (key === 'Tab' && picker.open) {
+        pickerClose(false);
+      }
+    });
+  }
+  if (comboList) {
+    comboList.addEventListener('click', (event) => {
+      const opt = event.target.closest('.at-combo-opt');
+      if (!opt || opt.classList.contains('is-disabled')) return;
+      const vi = Number(opt.dataset.vi);
+      if (!Number.isInteger(vi) || vi < 0 || vi >= picker.visible.length) return;
+      const source = picker.visible[vi];
+      if (picker.options[source].disabled) return;
+      picker.active = vi;
+      if (picker.mode === 'multiple') {
+        pickerCommitActive();
+        renderPicker();
+        if (comboInput) comboInput.focus();
+      } else {
+        pickerCommitActive();
+      }
+    });
+  }
+  const comboChips = $('#combo-chips');
+  if (comboChips) comboChips.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-remove-value]');
+    if (!btn) return;
+    const value = btn.dataset.removeValue;
+    picker.selected = picker.selected.filter((v) => v !== value);
+    renderPicker();
+    if (picker.open && comboInput) comboInput.focus();
+    else if (comboTrigger) comboTrigger.focus();
+  });
+  if (comboClear) comboClear.addEventListener('click', () => {
+    picker.selected = [];
+    renderPicker();
+    if (picker.open && comboInput) comboInput.focus();
+    else if (comboTrigger) comboTrigger.focus();
+  });
+  if (comboMode) comboMode.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-pk-mode]');
+    if (!btn) return;
+    const mode = btn.dataset.pkMode;
+    if (mode !== 'single' && mode !== 'multiple') return;
+    if (mode === 'single' && picker.selected.length > 1) picker.selected = [picker.selected[0]];
+    picker.mode = mode;
+    renderPicker();
+    if (picker.open && comboInput) comboInput.focus();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (picker.open && combo && !combo.contains(event.target)) pickerClose(false);
+  }, true);
+  rebuildPickerVisible();
+  picker.active = pickerFirstEnabledFrom(0);
+  renderPicker();
+
+  /* ==========================================================================
+     COLOUR MATHS — shared by Color Studio, WCAG table and Matrix
+     Mirrors color.blood and color_picker.blood so the browser agrees with Blood.
+     ========================================================================== */
+  const clampUnit = (v) => (Number.isFinite(v) ? clamp(v, 0, 1) : 0);
+  const remEuclid = (v, m) => ((v % m) + m) % m;
+  const normalizeHue = (v) => (Number.isFinite(v) ? remEuclid(v, 360) : 0);
+
+  function hsvToRgbColor(h, s, v, a) {
+    const hh = normalizeHue(h);
+    const ss = clampUnit(s);
+    const vv = clampUnit(v);
+    const chroma = vv * ss;
+    const hp = hh / 60;
+    const x = chroma * (1 - Math.abs(remEuclid(hp, 2) - 1));
+    const m = vv - chroma;
+    let r = 0, g = 0, b = 0;
+    if (hp < 1) { r = chroma; g = x; }
+    else if (hp < 2) { r = x; g = chroma; }
+    else if (hp < 3) { g = chroma; b = x; }
+    else if (hp < 4) { g = x; b = chroma; }
+    else if (hp < 5) { r = x; b = chroma; }
+    else { r = chroma; b = x; }
+    return { r: clampUnit(r + m), g: clampUnit(g + m), b: clampUnit(b + m), a: clampUnit(a) };
+  }
+
+  function rgbToHsvColor(c) {
+    const r = clampUnit(c.r), g = clampUnit(c.g), b = clampUnit(c.b);
+    const maxC = Math.max(r, g, b);
+    const minC = Math.min(r, g, b);
+    const d = maxC - minC;
+    let h = 0;
+    if (d > 0.000001) {
+      if (maxC === r) h = 60 * remEuclid((g - b) / d, 6);
+      else if (maxC === g) h = 60 * ((b - r) / d + 2);
+      else h = 60 * ((r - g) / d + 4);
+    }
+    const s = maxC <= 0 ? 0 : d / maxC;
+    return { h: normalizeHue(h), s: clampUnit(s), v: clampUnit(maxC), a: clampUnit(c.a) };
+  }
+
+  function rgbToHslColor(c) {
+    const hsv = rgbToHsvColor(c);
+    const l = hsv.v * (1 - hsv.s * 0.5);
+    const denom = Math.min(l, 1 - l);
+    const s = denom > 0.000001 ? (hsv.v - l) / denom : 0;
+    return { h: hsv.h, s: clampUnit(s), l: clampUnit(l), a: hsv.a };
+  }
+
+  function stateFromHsb(h, s, b, a) {
+    const ss = clampUnit(s);
+    const vv = clampUnit(b);
+    const l = vv * (1 - ss * 0.5);
+    const denom = Math.min(l, 1 - l);
+    const hslS = denom > 0.000001 ? clampUnit((vv - l) / denom) : ss;
+    return { h: normalizeHue(h), s: ss, b: vv, hslS, hslL: clampUnit(l), a: clampUnit(a == null ? 1 : a) };
+  }
+
+  function stateFromHsl(h, s, l, a) {
+    const ss = clampUnit(s);
+    const ll = clampUnit(l);
+    const vv = clampUnit(ll + ss * Math.min(ll, 1 - ll));
+    const sat = vv > 0.000001 ? clampUnit(2 * (vv - ll) / vv) : ss;
+    return { h: normalizeHue(h), s: sat, b: vv, hslS: ss, hslL: ll, a: clampUnit(a == null ? 1 : a) };
+  }
+
+  function stateFromRgb(r, g, b, a) {
+    const c = { r: clampUnit(r), g: clampUnit(g), b: clampUnit(b), a: clampUnit(a == null ? 1 : a) };
+    const hsv = rgbToHsvColor(c);
+    const hsl = rgbToHslColor(c);
+    return { h: hsv.h, s: hsv.s, b: hsv.v, hslS: hsl.s, hslL: hsl.l, a: c.a };
+  }
+
+  function colorStateToRgb(st) {
+    return hsvToRgbColor(st.h, st.s, st.b, st.a);
+  }
+
+  function stateWithAlpha(st, a) {
+    return { h: st.h, s: st.s, b: st.b, hslS: st.hslS, hslL: st.hslL, a: clampUnit(a) };
+  }
+
+  function hexNibble(code) {
+    if (code >= 48 && code <= 57) return code - 48;
+    if (code >= 65 && code <= 70) return code - 55;
+    if (code >= 97 && code <= 102) return code - 87;
+    return -1;
+  }
+
+  function parseHexColor(text) {
+    const raw = String(text == null ? '' : text).trim();
+    const start = raw.startsWith('#') ? 1 : 0;
+    const body = raw.slice(start);
+    const count = body.length;
+    if (count !== 3 && count !== 4 && count !== 6 && count !== 8) return null;
+    const digits = [];
+    for (let i = 0; i < count; i++) {
+      const n = hexNibble(body.charCodeAt(i));
+      if (n < 0) return null;
+      digits.push(n);
+    }
+    let r = 0, g = 0, b = 0, a = 255;
+    if (count === 3 || count === 4) {
+      r = digits[0] * 17; g = digits[1] * 17; b = digits[2] * 17;
+      if (count === 4) a = digits[3] * 17;
+    } else {
+      r = digits[0] * 16 + digits[1];
+      g = digits[2] * 16 + digits[3];
+      b = digits[4] * 16 + digits[5];
+      if (count === 8) a = digits[6] * 16 + digits[7];
+    }
+    return stateFromRgb(r / 255, g / 255, b / 255, a / 255);
+  }
+
+  function colorStateToHex(st) {
+    const c = colorStateToRgb(st);
+    const byte = (v) => clamp(Math.floor(clampUnit(v) * 255 + 0.5), 0, 255);
+    const hx = (n) => n.toString(16).padStart(2, '0').toUpperCase();
+    const ab = byte(c.a);
+    return `#${hx(byte(c.r))}${hx(byte(c.g))}${hx(byte(c.b))}${ab < 255 ? hx(ab) : ''}`;
+  }
+
+  function colorStateBytes(st) {
+    const c = colorStateToRgb(st);
+    const byte = (v) => clamp(Math.floor(clampUnit(v) * 255 + 0.5), 0, 255);
+    return { r: byte(c.r), g: byte(c.g), b: byte(c.b), a: byte(c.a) };
+  }
+
+  /* ---------- WCAG 2.1 contrast (gamma-corrected sRGB luminance) ---------- */
+  function compositeOver(fg, bg) {
+    const a = clampUnit(fg.a);
+    const inv = 1 - a;
+    return {
+      r: clampUnit(clampUnit(fg.r) * a + clampUnit(bg.r) * inv),
+      g: clampUnit(clampUnit(fg.g) * a + clampUnit(bg.g) * inv),
+      b: clampUnit(clampUnit(fg.b) * a + clampUnit(bg.b) * inv),
+      a: 1,
+    };
+  }
+
+  function wcagLuminance(c) {
+    const lin = (v) => {
+      const x = clampUnit(v);
+      return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+  }
+
+  function wcagContrast(fg, bg) {
+    if (!fg || !bg) return 0;
+    let base = bg;
+    if (base.a < 1) base = compositeOver(base, { r: 1, g: 1, b: 1, a: 1 });
+    let top = fg;
+    if (top.a < 1) top = compositeOver(top, base);
+    const l1 = wcagLuminance(top);
+    const l2 = wcagLuminance(base);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+
+  function gradeForRatio(ratio) {
+    if (!Number.isFinite(ratio)) return { label: '—', cls: 'is-fail' };
+    if (ratio >= 7) return { label: 'AAA', cls: 'is-aaa' };
+    if (ratio >= 4.5) return { label: 'AA', cls: 'is-aa' };
+    return { label: 'Below', cls: 'is-fail' };
+  }
+
+  function parseCssToken(raw) {
+    const text = String(raw == null ? '' : raw).trim();
+    if (!text) return null;
+    if (text.startsWith('#')) {
+      const st = parseHexColor(text);
+      return st ? colorStateToRgb(st) : null;
+    }
+    const m = text.match(/^rgba?\(([^)]+)\)$/i);
+    if (!m) return null;
+    const body = m[1].trim();
+    let parts;
+    let alphaText = null;
+    if (body.includes(',')) {
+      const chunks = body.split(',').map((p) => p.trim());
+      parts = chunks.slice(0, 3);
+      if (chunks.length > 3) alphaText = chunks[3];
+    } else {
+      const split = body.split('/');
+      parts = split[0].trim().split(/\s+/);
+      if (split.length > 1) alphaText = split[1].trim();
+    }
+    if (parts.length < 3) return null;
+    const collect = [];
+    for (let i = 0; i < 3; i++) {
+      const p = parts[i];
+      const pct = p.endsWith('%');
+      const n = parseFloat(p);
+      if (!Number.isFinite(n)) return null;
+      collect.push(pct ? n / 100 : n / 255);
+    }
+    let a = 1;
+    if (alphaText != null) {
+      const pct = alphaText.endsWith('%');
+      const n = parseFloat(alphaText);
+      if (Number.isFinite(n)) a = pct ? n / 100 : n;
+    }
+    return { r: clampUnit(collect[0]), g: clampUnit(collect[1]), b: clampUnit(collect[2]), a: clampUnit(a) };
+  }
+
+  function cssColor(c) {
+    const b = (v) => Math.round(clampUnit(v) * 255);
+    return `rgb(${b(c.r)}, ${b(c.g)}, ${b(c.b)})`;
+  }
+
+  function setText(target, text) {
+    const el = typeof target === 'string' ? document.getElementById(target) : target;
+    if (el) el.textContent = text;
+  }
+
+  const prefersReducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* ==========================================================================
+     WORKBENCH B.03 — Color Studio (color_picker.blood)
+     ========================================================================== */
+  const COLOR_CHANNELS = {
+    hsb: [
+      { kind: 'hue', label: 'H', name: 'Hue', max: 360 },
+      { kind: 'hsb_s', label: 'S', name: 'Saturation', max: 100 },
+      { kind: 'hsb_b', label: 'B', name: 'Brightness', max: 100 },
+    ],
+    hsl: [
+      { kind: 'hue', label: 'H', name: 'Hue', max: 360 },
+      { kind: 'hsl_s', label: 'S', name: 'Saturation', max: 100 },
+      { kind: 'hsl_l', label: 'L', name: 'Lightness', max: 100 },
+    ],
+    rgb: [
+      { kind: 'red', label: 'R', name: 'Red', max: 255 },
+      { kind: 'green', label: 'G', name: 'Green', max: 255 },
+      { kind: 'blue', label: 'B', name: 'Blue', max: 255 },
+    ],
+  };
+  const COLOR_SPACE_LABEL = { hsb: 'HSB', hsl: 'HSL', rgb: 'RGB' };
+  const COLOR_SPACE_ENUM = { hsb: '.Hsb', hsl: '.Hsl', rgb: '.Rgb' };
+  const COLOR_SWATCHES = ['#C8102E', '#FF3B52', '#FF8A68', '#8E0C22', '#3A0913', '#F3E9E2', '#A48C89', '#FFE500'];
+
+  const colorBench = $('#bench-color');
+  if (colorBench) {
+    let colorSpace = 'hsb';
+    let colorState = parseHexColor('#C8102E') || stateFromHsb(350, 1, 0.784, 1);
+    const cpPad = $('#cp-pad');
+    const cpHue = $('#cp-hue');
+    const cpHex = $('#cp-hex');
+    const cpHexMsg = $('#cp-msg');
+    const cpSwatches = $('#cp-swatches');
+    const cpCopy = $('#cp-copy');
+    const cpSpaceGroup = $('#cp-space');
+    const cpPreview = $('#cp-preview');
+    const INK = { r: 7 / 255, g: 2 / 255, b: 3 / 255, a: 1 };
+    const BONE = { r: 243 / 255, g: 233 / 255, b: 226 / 255, a: 1 };
+    const WHITE = { r: 1, g: 1, b: 1, a: 1 };
+
+    function colorChannelUi(st, space, kind) {
+      switch (kind) {
+        case 'hue': return st.h;
+        case 'hsb_s': return st.s * 100;
+        case 'hsb_b': return st.b * 100;
+        case 'hsl_s': return st.hslS * 100;
+        case 'hsl_l': return st.hslL * 100;
+        case 'red': return clampUnit(colorStateToRgb(st).r) * 255;
+        case 'green': return clampUnit(colorStateToRgb(st).g) * 255;
+        case 'blue': return clampUnit(colorStateToRgb(st).b) * 255;
+        default: return 0;
+      }
+    }
+
+    function setColorChannel(space, kind, rawValue) {
+      const st = colorState;
+      const x = Number.isFinite(rawValue) ? rawValue : 0;
+      switch (kind) {
+        case 'hue':
+          colorState = { h: normalizeHue(x), s: st.s, b: st.b, hslS: st.hslS, hslL: st.hslL, a: st.a };
+          break;
+        case 'hsb_s':
+          colorState = stateFromHsb(st.h, x / 100, st.b, st.a);
+          break;
+        case 'hsb_b':
+          colorState = stateFromHsb(st.h, st.s, x / 100, st.a);
+          break;
+        case 'hsl_s':
+          colorState = stateFromHsl(st.h, x / 100, st.hslL, st.a);
+          break;
+        case 'hsl_l':
+          colorState = stateFromHsl(st.h, st.hslS, x / 100, st.a);
+          break;
+        case 'red':
+        case 'green':
+        case 'blue': {
+          const base = colorStateToRgb(st);
+          const target = clamp(x, 0, 255) / 255;
+          const next = {
+            r: kind === 'red' ? target : clampUnit(base.r),
+            g: kind === 'green' ? target : clampUnit(base.g),
+            b: kind === 'blue' ? target : clampUnit(base.b),
+            a: 1,
+          };
+          const updated = stateFromRgb(next.r, next.g, next.b, 1);
+          const kept = updated.s < 0.000001 ? stateFromHsb(st.h, 0, updated.b, 1) : updated;
+          colorState = stateWithAlpha(kept, st.a);
+          break;
+        }
+        default: break;
+      }
+    }
+
+    function setColorMessage(text, isError) {
+      if (cpHexMsg) {
+        cpHexMsg.textContent = text;
+        cpHexMsg.classList.toggle('is-error', !!isError);
+      }
+    }
+
+    function setContrastReadout(ratioId, badgeId, ratio) {
+      const rEl = document.getElementById(ratioId);
+      const bEl = document.getElementById(badgeId);
+      const g = gradeForRatio(ratio);
+      if (rEl) {
+        rEl.textContent = `${ratio.toFixed(2)}:1`;
+        rEl.title = `WCAG contrast ${ratio.toFixed(2)}:1 (${g.label})`;
+      }
+      if (bEl) {
+        bEl.textContent = g.label;
+        bEl.className = `at-badge ${g.cls}`;
+        bEl.title = `WCAG ${ratio.toFixed(2)}:1 · ${g.label}`;
+      }
+    }
+
+    function paintColor(message, isError) {
+      const rgb = colorStateToRgb(colorState);
+      const bytes = colorStateBytes(colorState);
+      const hex = colorStateToHex(colorState);
+      const accent = { r: clampUnit(rgb.r), g: clampUnit(rgb.g), b: clampUnit(rgb.b), a: clampUnit(rgb.a) };
+      const accentOnInk = accent.a < 1 ? compositeOver(accent, INK) : accent;
+      const accentOnBone = accent.a < 1 ? compositeOver(accent, BONE) : accent;
+      const rInk = wcagContrast(accentOnInk, INK);
+      const rBone = wcagContrast(accentOnBone, BONE);
+      const rWhite = wcagContrast(WHITE, accentOnBone);
+      const rDark = wcagContrast(INK, accentOnBone);
+      const bestText = rWhite >= rDark ? WHITE : INK;
+      const bestTextHex = rWhite >= rDark ? '#FFFFFF' : '#070203';
+      const rOn = Math.max(rWhite, rDark);
+
+      // Expose the colour to the preview card and pad via custom properties.
+      colorBench.style.setProperty('--cp-accent', hex);
+      colorBench.style.setProperty('--cp-on-accent', bestTextHex);
+      if (cpPad) {
+        cpPad.style.setProperty('--cp-hue', String(colorState.h));
+        cpPad.style.setProperty('--cp-s', String(clampUnit(colorState.s) * 100));
+        cpPad.style.setProperty('--cp-b', String(clampUnit(colorState.b) * 100));
+        cpPad.style.setProperty('--cp-now', hex);
+      }
+      if (cpHue) cpHue.style.setProperty('--cp-hue', String(colorState.h));
+      if (cpHex) {
+        cpHex.value = hex;
+        cpHex.classList.remove('is-invalid');
+        cpHex.removeAttribute('aria-invalid');
+      }
+      if (cpSwatches) {
+        $$('.at-cp-brand', cpSwatches).forEach((b) => {
+          b.setAttribute('aria-pressed', String((b.dataset.hex || '').toUpperCase() === hex));
+        });
+      }
+
+      // Segmented space switch
+      if (cpSpaceGroup) {
+        $$('button[data-space]', cpSpaceGroup).forEach((b) => {
+          const on = b.dataset.space === colorSpace;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+      }
+
+      // Channel labels, sliders and numeric inputs
+      const defs = COLOR_CHANNELS[colorSpace] || COLOR_CHANNELS.hsb;
+      for (let i = 0; i < 3; i++) {
+        const def = defs[i];
+        const val = colorChannelUi(colorState, colorSpace, def.kind);
+        const label = document.getElementById(`cp-l${i}`);
+        const rng = document.getElementById(`cp-c${i}`);
+        const num = document.getElementById(`cp-n${i}`);
+        if (label) label.textContent = def.label;
+        if (rng) {
+          rng.min = '0';
+          rng.max = String(def.max);
+          rng.step = '1';
+          rng.value = String(Math.round(val));
+          rng.setAttribute('aria-label', `${def.name} slider`);
+          rng.style.setProperty('--fill', `${clamp((val / def.max) * 100, 0, 100)}%`);
+        }
+        if (num) {
+          num.min = '0';
+          num.max = String(def.max);
+          num.step = '1';
+          num.value = String(Math.round(val));
+          num.setAttribute('aria-label', `${def.name} value, 0 to ${def.max}`);
+        }
+      }
+      if (cpHue) {
+        const hv = normalizeHue(colorState.h);
+        cpHue.value = String(Math.min(359, Math.round(hv) % 360));
+      }
+
+      // Readouts
+      setText('cp-space-out', COLOR_SPACE_ENUM[colorSpace] || '.Hsb');
+      setText('cp-rgb', `rgb(${bytes.r}, ${bytes.g}, ${bytes.b})`);
+      setText('cp-hsb', `H ${Math.round(colorState.h)}° · S ${Math.round(clampUnit(colorState.s) * 100)}% · B ${Math.round(clampUnit(colorState.b) * 100)}%`);
+      setText('cp-hsl', `H ${Math.round(colorState.h)}° · S ${Math.round(clampUnit(colorState.hslS) * 100)}% · L ${Math.round(clampUnit(colorState.hslL) * 100)}%`);
+
+      // Contrast rows
+      setContrastReadout('cp-cr-ink', 'cp-cb-ink', rInk);
+      setContrastReadout('cp-cr-bone', 'cp-cb-bone', rBone);
+      setContrastReadout('cp-cr-on', 'cp-cb-on', rOn);
+      const onRow = document.getElementById('cp-cr-on');
+      if (onRow) onRow.title = `Best text on accent: ${bestTextHex} (${rOn.toFixed(2)}:1)`;
+      void bestText;
+
+      setColorMessage(message || `Editing in ${COLOR_SPACE_LABEL[colorSpace]} · ${hex}`, isError);
+    }
+
+    // Swatches
+    if (cpSwatches) {
+      cpSwatches.innerHTML = COLOR_SWATCHES.map((h) =>
+        `<button type="button" class="at-cp-brand" data-hex="${h}" style="--sw:${h}" aria-label="Use ${h}" aria-pressed="false" title="${h}"></button>`
+      ).join('');
+      cpSwatches.addEventListener('click', (event) => {
+        const btn = event.target.closest('.at-cp-brand');
+        if (!btn) return;
+        const parsed = parseHexColor(btn.dataset.hex);
+        if (!parsed) return;
+        colorState = parsed;
+        paintColor(`Swatch applied · ${COLOR_SWATCHES.includes(btn.dataset.hex) ? btn.dataset.hex : colorStateToHex(parsed)}`);
+      });
+    }
+
+    // Space switch
+    if (cpSpaceGroup) cpSpaceGroup.addEventListener('click', (event) => {
+      const btn = event.target.closest('button[data-space]');
+      if (!btn) return;
+      const next = btn.dataset.space;
+      if (!COLOR_SPACE_LABEL[next] || next === colorSpace) return;
+      colorSpace = next;
+      paintColor(`Editing in ${COLOR_SPACE_LABEL[colorSpace]} · ${colorStateToHex(colorState)}`);
+    });
+
+    // Hue slider
+    if (cpHue) cpHue.addEventListener('input', () => {
+      const v = Number(cpHue.value);
+      if (!Number.isFinite(v)) return;
+      setColorChannel(colorSpace, 'hue', v);
+      paintColor(`Hue ${Math.round(normalizeHue(v))}° · ${colorStateToHex(colorState)}`);
+    });
+
+    // Channel sliders and numeric inputs
+    for (let i = 0; i < 3; i++) {
+      const rng = document.getElementById(`cp-c${i}`);
+      const num = document.getElementById(`cp-n${i}`);
+      if (rng) rng.addEventListener('input', () => {
+        const def = (COLOR_CHANNELS[colorSpace] || [])[i];
+        if (!def) return;
+        const v = Number(rng.value);
+        if (!Number.isFinite(v)) return;
+        setColorChannel(colorSpace, def.kind, v);
+        paintColor(`Editing in ${COLOR_SPACE_LABEL[colorSpace]} · ${colorStateToHex(colorState)}`);
+      });
+      if (num) {
+        const commitChannelNumber = () => {
+          const def = (COLOR_CHANNELS[colorSpace] || [])[i];
+          if (!def) return;
+          const raw = num.value.trim();
+          const v = raw === '' ? NaN : Number(raw);
+          if (!Number.isFinite(v)) {
+            paintColor(`${def.name} needs a number from 0 to ${def.max}`, true);
+            return;
+          }
+          setColorChannel(colorSpace, def.kind, v);
+          paintColor(`Editing in ${COLOR_SPACE_LABEL[colorSpace]} · ${colorStateToHex(colorState)}`);
+        };
+        num.addEventListener('change', commitChannelNumber);
+        num.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') { event.preventDefault(); commitChannelNumber(); }
+        });
+      }
+    }
+
+    // Hex field
+    if (cpHex) {
+      cpHex.addEventListener('input', () => {
+        cpHex.classList.remove('is-invalid');
+        cpHex.removeAttribute('aria-invalid');
+        setColorMessage('Press Enter to commit hex — #RGB, #RRGGBB or #RRGGBBAA', false);
+      });
+      cpHex.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          const parsed = parseHexColor(cpHex.value);
+          if (parsed) {
+            colorState = parsed;
+            paintColor(`Hex committed · ${colorStateToHex(colorState)}`);
+          } else {
+            cpHex.classList.add('is-invalid');
+            cpHex.setAttribute('aria-invalid', 'true');
+            setColorMessage(`Invalid hex — keeping ${colorStateToHex(colorState)}`, true);
+          }
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          paintColor(`Hex edit cancelled · ${colorStateToHex(colorState)}`);
+          cpHex.focus({ preventScroll: true });
+        }
+      });
+      const commitHexOnBlur = () => {
+        if (cpHex.value.trim().toUpperCase() === colorStateToHex(colorState)) {
+          if (cpHex.classList.contains('is-invalid')) paintColor(`Hex reverted · ${colorStateToHex(colorState)}`, true);
+          return;
+        }
+        const parsed = parseHexColor(cpHex.value);
+        if (parsed) {
+          colorState = parsed;
+          paintColor(`Hex committed · ${colorStateToHex(colorState)}`);
+        } else {
+          paintColor(`Invalid hex — reverted to ${colorStateToHex(colorState)}`, true);
+          if (cpHex) { cpHex.classList.remove('is-invalid'); cpHex.removeAttribute('aria-invalid'); }
+        }
+      };
+      cpHex.addEventListener('change', commitHexOnBlur);
+      cpHex.addEventListener('blur', commitHexOnBlur);
+    }
+
+    // Copy hex
+    if (cpCopy) cpCopy.addEventListener('click', async () => {
+      const hex = colorStateToHex(colorState);
+      const ok = await copyText(hex);
+      if (ok) {
+        flashCopied(cpCopy);
+        showToast(`Copied ${hex}`);
+      } else {
+        showToast('Copy unavailable — select the hex field');
+      }
+    });
+
+    // 2D pad (always edits HSB saturation/brightness, hue retained at neutrals)
+    if (cpPad) {
+      let padPointer = null;
+      const paintPadPoint = (clientX, clientY) => {
+        const rect = cpPad.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const x = clamp((clientX - rect.left) / rect.width, 0, 1);
+        const y = clamp((clientY - rect.top) / rect.height, 0, 1);
+        colorState = stateFromHsb(colorState.h, x, 1 - y, colorState.a);
+        paintColor(`Pad · S ${Math.round(x * 100)}% · B ${Math.round((1 - y) * 100)}% · ${colorStateToHex(colorState)}`);
+      };
+      cpPad.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 && event.pointerType === 'mouse') return;
+        event.preventDefault();
+        padPointer = event.pointerId;
+        try { cpPad.setPointerCapture(event.pointerId); } catch (_) { /* ignore */ }
+        cpPad.focus({ preventScroll: true });
+        paintPadPoint(event.clientX, event.clientY);
+      });
+      cpPad.addEventListener('pointermove', (event) => {
+        if (padPointer !== event.pointerId) return;
+        event.preventDefault();
+        paintPadPoint(event.clientX, event.clientY);
+      });
+      const endPad = (event) => {
+        if (padPointer !== event.pointerId) return;
+        padPointer = null;
+        try { cpPad.releasePointerCapture(event.pointerId); } catch (_) { /* ignore */ }
+      };
+      cpPad.addEventListener('pointerup', endPad);
+      cpPad.addEventListener('pointercancel', endPad);
+      cpPad.addEventListener('keydown', (event) => {
+        const step = event.shiftKey ? 0.05 : 0.01;
+        let ds = 0, db = 0;
+        if (event.key === 'ArrowLeft') ds = -step;
+        else if (event.key === 'ArrowRight') ds = step;
+        else if (event.key === 'ArrowUp') db = step;
+        else if (event.key === 'ArrowDown') db = -step;
+        else return;
+        event.preventDefault();
+        const ns = clamp(clampUnit(colorState.s) + ds, 0, 1);
+        const nb = clamp(clampUnit(colorState.b) + db, 0, 1);
+        colorState = stateFromHsb(colorState.h, ns, nb, colorState.a);
+        paintColor(`Pad · S ${Math.round(ns * 100)}% · B ${Math.round(nb * 100)}% · ${colorStateToHex(colorState)}`);
+      });
+    }
+
+    paintColor('Editing in HSB · press Enter to commit hex');
+  }
+
+  /* ==========================================================================
+     WORKBENCH B.04 — Number field (number_field.blood)
+     ========================================================================== */
+  const numInput = $('#num-input');
+  const numBox = $('.at-num-box');
+  if (numInput && numBox) {
+    const numDec = $('#num-dec');
+    const numInc = $('#num-inc');
+    const numMinEl = $('#num-min');
+    const numMaxEl = $('#num-max');
+    const numStepEl = $('#num-step');
+    const numMsgEl = $('#num-msg');
+    const num = { value: 60, draft: null, min: 0, max: 250, step: 5, last: '.Step { amount: 0 }', msg: 'Press Enter or blur to commit · Esc cancels', err: false };
+    let numInvalid = false;
+    let numShakeTimer = 0;
+
+    function formatNum3(n) {
+      if (!Number.isFinite(n)) return '0';
+      const rounded = Math.round(n * 1000) / 1000;
+      let s;
+      if (Math.abs(rounded) >= 1e21) s = String(rounded);
+      else s = rounded.toFixed(3).replace(/\.?0+$/, '');
+      if (s === '' || s === '-' || s === '-0') s = '0';
+      return s;
+    }
+
+    function isBloodFloat(text) {
+      return /^[+-]?(?:(?:\d+(?:\.\d*)?)|(?:\.\d+))(?:[eE][+-]?\d+)?$/.test(text);
+    }
+
+    function snapNumber(raw) {
+      if (!Number.isFinite(raw)) return raw > 0 ? num.max : num.min;
+      const clamped = clamp(raw, num.min, num.max);
+      const steps = Math.round((clamped - num.min) / num.step);
+      return clamp(num.min + steps * num.step, num.min, num.max);
+    }
+
+    function numberDisplay() {
+      return num.draft !== null ? String(num.draft) : formatNum3(num.value);
+    }
+
+    function shakeNumberBox() {
+      numBox.classList.remove('is-shake');
+      void numBox.offsetWidth;
+      numBox.classList.add('is-shake');
+      clearTimeout(numShakeTimer);
+      numShakeTimer = setTimeout(() => numBox.classList.remove('is-shake'), 340);
+    }
+
+    function paintNumber(keepInput) {
+      const display = numberDisplay();
+      if (!keepInput || document.activeElement !== numInput) numInput.value = display;
+      numInput.setAttribute('aria-valuenow', formatNum3(num.value));
+      numInput.setAttribute('aria-valuemin', formatNum3(num.min));
+      numInput.setAttribute('aria-valuemax', formatNum3(num.max));
+      numInput.setAttribute('aria-valuetext', `${formatNum3(num.value)} millilitres per hour`);
+      if (numInvalid) numInput.setAttribute('aria-invalid', 'true');
+      else numInput.removeAttribute('aria-invalid');
+      setText('num-value', formatNum3(num.value));
+      setText('num-draft', num.draft !== null ? `"${num.draft}"` : '—');
+      setText('num-editing', String(num.draft !== null));
+      setText('num-edge', `${num.value <= num.min} / ${num.value >= num.max}`);
+      setText('num-bounds', `${formatNum3(num.min)} – ${formatNum3(num.max)} · step ${formatNum3(num.step)}`);
+      setText('num-last', num.last);
+      if (numMsgEl) {
+        numMsgEl.textContent = num.msg;
+        numMsgEl.classList.toggle('is-error', !!num.err);
+      }
+    }
+
+    function commitNumberDraft() {
+      const had = num.draft !== null;
+      let applied = true;
+      if (had) {
+        const raw = String(num.draft).trim();
+        if (isBloodFloat(raw)) {
+          const parsed = Number(raw);
+          if (Number.isFinite(parsed)) num.value = snapNumber(parsed);
+          else applied = false;
+        } else {
+          applied = false;
+        }
+        num.draft = null;
+      }
+      num.last = '.Commit';
+      if (had) {
+        num.msg = applied ? `Committed · value ${formatNum3(num.value)}` : `Could not parse draft — restored ${formatNum3(num.value)}`;
+        num.err = !applied;
+        numInvalid = !applied;
+        if (!applied) shakeNumberBox();
+      } else {
+        num.msg = `Nothing to commit · value ${formatNum3(num.value)}`;
+        num.err = false;
+      }
+      return applied;
+    }
+
+    function stepNumber(amount) {
+      if (num.draft !== null) {
+        const raw = String(num.draft).trim();
+        if (isBloodFloat(raw)) {
+          const parsed = Number(raw);
+          if (Number.isFinite(parsed)) num.value = snapNumber(parsed);
+        }
+        num.draft = null;
+      }
+      num.value = snapNumber(num.value + num.step * amount);
+      num.last = `.Step { amount: ${amount} }`;
+      num.msg = `Step ${amount > 0 ? '+' : ''}${amount} × ${formatNum3(num.step)} → ${formatNum3(num.value)}`;
+      num.err = false;
+      numInvalid = false;
+    }
+
+    function applyNumBounds() {
+      const readBound = (el, fallback) => {
+        if (!el) return fallback;
+        const raw = el.value.trim();
+        if (raw === '') return fallback;
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) ? parsed : fallback;
+      };
+      let lo = readBound(numMinEl, 0);
+      let hi = readBound(numMaxEl, 1000000);
+      if (lo > hi) { const t = lo; lo = hi; hi = t; }
+      let step = readBound(numStepEl, 1);
+      if (!Number.isFinite(step) || !(step > 0)) step = 1;
+      num.min = lo;
+      num.max = hi;
+      num.step = step;
+      num.draft = null;
+      num.value = snapNumber(num.value);
+      numInvalid = false;
+      num.err = false;
+      num.msg = `Bounds ${formatNum3(lo)} – ${formatNum3(hi)} · step ${formatNum3(step)} · value ${formatNum3(num.value)}`;
+      if (numMinEl) numMinEl.value = formatNum3(lo);
+      if (numMaxEl) numMaxEl.value = formatNum3(hi);
+      if (numStepEl) numStepEl.value = formatNum3(step);
+    }
+
+    numInput.addEventListener('input', () => {
+      num.draft = numInput.value;
+      num.last = `.Edit { text: ${JSON.stringify(numInput.value)} }`;
+      num.msg = 'Editing draft — Enter commits, Esc cancels';
+      num.err = false;
+      numInvalid = false;
+      paintNumber(true);
+    });
+    numInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        commitNumberDraft();
+        paintNumber(false);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        num.draft = null;
+        num.last = '.Cancel';
+        num.msg = `Edit cancelled — kept ${formatNum3(num.value)}`;
+        num.err = false;
+        numInvalid = false;
+        paintNumber(false);
+      } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        const amount = (event.shiftKey ? 5 : 1) * (event.key === 'ArrowUp' ? 1 : -1);
+        stepNumber(amount);
+        paintNumber(false);
+      }
+    });
+    numInput.addEventListener('blur', () => {
+      if (num.draft !== null) commitNumberDraft();
+      paintNumber(false);
+    });
+    if (numDec) numDec.addEventListener('click', () => { stepNumber(-1); paintNumber(false); });
+    if (numInc) numInc.addEventListener('click', () => { stepNumber(1); paintNumber(false); });
+    [numMinEl, numMaxEl, numStepEl].forEach((el) => {
+      if (el) el.addEventListener('change', () => { applyNumBounds(); paintNumber(false); });
+    });
+
+    paintNumber(false);
+  }
+
+  /* ==========================================================================
+     MATRIX + ACCESSIBILITY — measured from live CSS tokens
+     ========================================================================== */
+  const contrastSystems = [];
+  $$('.at-mx-cell').forEach((cell) => {
+    const cs = getComputedStyle(cell);
+    const rawBg = cs.getPropertyValue('--ds-bg').trim();
+    const rawText = cs.getPropertyValue('--ds-text').trim();
+    const rawMuted = cs.getPropertyValue('--ds-muted').trim();
+    const rawAccent = cs.getPropertyValue('--ds-accent').trim();
+    const rawOnAccent = cs.getPropertyValue('--ds-on-accent').trim();
+    const rawSurface = cs.getPropertyValue('--ds-surface').trim();
+    let bg = parseCssToken(rawBg);
+    const text = parseCssToken(rawText);
+    const muted = parseCssToken(rawMuted);
+    const accent = parseCssToken(rawAccent);
+    const onAccent = parseCssToken(rawOnAccent);
+    const surfaceRaw = parseCssToken(rawSurface);
+    if (!bg || !text || !muted || !accent || !onAccent || !surfaceRaw) return;
+    if (bg.a < 1) bg = compositeOver(bg, { r: 1, g: 1, b: 1, a: 1 });
+    const surface = surfaceRaw.a < 1 ? compositeOver(surfaceRaw, bg) : surfaceRaw;
+    const ratioText = wcagContrast(text, bg);
+    contrastSystems.push({
+      ds: cell.dataset.ds,
+      mode: cell.dataset.mode,
+      bg, text, muted, accent, onAccent, surface,
+      rawBg, rawText,
+      ratioText,
+    });
+    const ratioEl = $('[data-mx-ratio]', cell);
+    if (ratioEl) {
+      ratioEl.textContent = `Text ${ratioText.toFixed(2)}:1 · ${gradeForRatio(ratioText).label}`;
+      ratioEl.title = `Body text ${rawText} on ${rawBg} = ${ratioText.toFixed(2)}:1`;
+    }
+  });
+
+  const a11yBody = $('#a11y-body');
+  if (a11yBody && contrastSystems.length) {
+    let rows = '';
+    let total = 0, passAA = 0, passAAA = 0;
+    const cellHtml = (ratio) => {
+      const g = gradeForRatio(ratio);
+      total += 1;
+      if (ratio >= 4.5) passAA += 1;
+      if (ratio >= 7) passAAA += 1;
+      return `<td><span class="at-num-cell"><b>${ratio.toFixed(2)}:1</b><span class="at-badge ${g.cls}">${g.label}</span></span></td>`;
+    };
+    contrastSystems.forEach((entry) => {
+      const ds = entry.ds;
+      const mode = entry.mode;
+      const rText = entry.ratioText;
+      const rMuted = wcagContrast(entry.muted, entry.bg);
+      const rAccent = wcagContrast(entry.accent, entry.surface);
+      const rOn = wcagContrast(entry.onAccent, entry.accent);
+      const swatch = `linear-gradient(135deg, ${cssColor(entry.bg)} 0 50%, ${cssColor(entry.accent)} 50% 100%)`;
+      rows += `<tr>` +
+        `<th scope="row"><span class="at-sys"><i style="background:${swatch}" aria-hidden="true"></i>${esc(DS_LABEL[ds] || ds)}</span></th>` +
+        `<td><span class="at-mode-pill">${esc(MODE_LABEL[mode] || mode)}</span></td>` +
+        cellHtml(rText) + cellHtml(rMuted) + cellHtml(rAccent) + cellHtml(rOn) +
+        `</tr>`;
+    });
+    a11yBody.innerHTML = rows;
+    setText('a11y-summary', `${total} pairs measured · ${passAA} meet AA · ${passAAA} reach AAA · ${total - passAA} below 4.5:1`);
+  }
+
+  /* ==========================================================================
+     API EXPLORER — generated api.json
+     ========================================================================== */
+  const apiModsEl = $('#api-mods');
+  const apiDetailEl = $('#api-detail');
+  const apiStatsEl = $('#api-stats');
+  const apiFilterEl = $('#api-filter');
+  const apiFeaturedEl = $('#api-featured');
+  if (apiModsEl && apiDetailEl && apiStatsEl) {
+    let apiData = null;
+    let apiSelected = null;
+    let apiFiltered = [];
+    let apiQuery = '';
+    const FEATURED_NOTES = {
+      date: 'Gregorian civil dates, month grids, calendar state and range picking.',
+      picker: 'Generic fuzzy-searchable combobox state for single and multiple selection.',
+      color_picker: 'HSB/HSL/RGB picker math, hex validation and brand swatches.',
+      number_field: 'Numeric drafts, snapping, clamping, step events and cancel semantics.',
+      color: 'sRGB colour maths, HSV/HSL/hex conversions, luminance and alpha helpers.',
+    };
+
+    const highlightSignature = (sig) => {
+      const safe = esc(String(sig || ''));
+      return safe.replace(/\b(pub|fn|mut|move|struct|enum|const|let)\b/g, '<span class="at-fn-kw">$1</span>');
+    };
+
+    const moduleMatches = (mod, q) => {
+      const tokens = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      if (!tokens.length) return true;
+      const parts = [mod.name || '', mod.path || ''];
+      (mod.functions || []).forEach((f) => parts.push(f.name || '', f.signature || ''));
+      (mod.structs || []).forEach((s) => parts.push(s.name || ''));
+      (mod.enums || []).forEach((e) => parts.push(e.name || ''));
+      (mod.constants || []).forEach((c) => parts.push(typeof c === 'string' ? c : (c.name || '')));
+      const hay = parts.join(' ').toLowerCase();
+      return tokens.every((t) => hay.includes(t));
+    };
+
+    const renderApiList = () => {
+      if (!apiData) return;
+      if (!apiFiltered.length) {
+        apiModsEl.innerHTML = '<li class="at-api-none">No modules match this filter.</li>';
+        return;
+      }
+      apiModsEl.innerHTML = apiFiltered.map((mod) => {
+        const on = mod.name === apiSelected;
+        const count = (mod.functions || []).length;
+        return `<li><button type="button" class="at-api-mod${on ? ' is-on' : ''}" data-module="${esc(mod.name)}" aria-pressed="${on}">` +
+          `<span>${esc(mod.name)}</span><em>${count}</em></button></li>`;
+      }).join('');
+    };
+
+    const renderApiDetail = (mod) => {
+      const fns = Array.isArray(mod.functions) ? mod.functions : [];
+      const structs = Array.isArray(mod.structs) ? mod.structs : [];
+      const enums = Array.isArray(mod.enums) ? mod.enums : [];
+      const consts = Array.isArray(mod.constants) ? mod.constants : [];
+      const testMap = (apiData && apiData.testsByFile) || {};
+      const tests = Number(testMap[`${mod.name}_tests.blood`] || 0);
+      const tags = [`${fns.length} function${fns.length === 1 ? '' : 's'}`];
+      if (structs.length) tags.push(`${structs.length} struct${structs.length === 1 ? '' : 's'}`);
+      if (enums.length) tags.push(`${enums.length} enum${enums.length === 1 ? '' : 's'}`);
+      if (consts.length) tags.push(`${consts.length} constant${consts.length === 1 ? '' : 's'}`);
+      if (tests) tags.push(`${tests} tests`);
+      const symbols = [];
+      if (structs.length) symbols.push(`<span><b>Structs</b> ${structs.map((s) => esc(s.name)).join(' · ')}</span>`);
+      if (enums.length) symbols.push(`<span><b>Enums</b> ${enums.map((e) => esc(e.name)).join(' · ')}</span>`);
+      if (consts.length) symbols.push(`<span><b>Constants</b> ${consts.map((c) => esc(typeof c === 'string' ? c : (c && c.name) || '')).join(' · ')}</span>`);
+      const fnHtml = fns.length
+        ? fns.map((f, i) => `<div class="at-fn"><span class="at-fn-no">${String(f.line == null ? i + 1 : f.line).padStart(3, '0')}</span><div><code class="at-fn-code">${highlightSignature(f.signature)}</code></div></div>`).join('')
+        : '<p class="at-api-note">No public functions are documented for this module.</p>';
+      apiDetailEl.innerHTML = `<div class="at-mod-detail">` +
+        `<div class="at-mod-head"><div><h3>${esc(mod.name)}</h3><span class="at-mod-path">${esc(mod.path || `pkg/myblood/${mod.name}.blood`)}</span></div>` +
+        `<div class="at-mod-tags">${tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div></div>` +
+        (symbols.length ? `<div class="at-mod-symbols">${symbols.join('')}</div>` : '') +
+        `<div class="at-fn-list" aria-label="Public functions">${fnHtml}</div>` +
+        `<p class="at-api-note">Generated from source line numbers by <code>scripts/gen-docs.mjs</code>. See <code>llms.txt</code> for usage rules and <code>llms-full.txt</code> for the full reference.</p>` +
+        `</div>`;
+    };
+
+    const renderApiFeatured = () => {
+      if (!apiFeaturedEl || !apiData) return;
+      const mods = apiData.modules || [];
+      const byName = new Map(mods.map((m) => [m.name, m]));
+      const ordered = (Array.isArray(apiData.featured) ? apiData.featured : []).map((n) => byName.get(n)).filter(Boolean);
+      if (!ordered.length) {
+        ordered.push.apply(ordered, mods.slice(0, 5));
+      }
+      apiFeaturedEl.innerHTML = ordered.map((mod, i) => {
+        const fns = (mod.functions || []).length;
+        const structs = (mod.structs || []).length;
+        const enums = (mod.enums || []).length;
+        const note = FEATURED_NOTES[mod.name] || 'Public module compiled straight from the package source.';
+        return `<button type="button" class="at-feat-card" data-feat-module="${esc(mod.name)}">` +
+          `<div class="at-feat-top"><span class="at-doc-k">Featured ${String(i + 1).padStart(2, '0')}</span><span class="at-feat-fns">${fns} fns</span></div>` +
+          `<b>${esc(mod.name)}.blood</b><p>${esc(note)}</p>` +
+          `<span class="at-feat-fns">${structs} structs · ${enums} enums · open in explorer →</span>` +
+          `</button>`;
+      }).join('');
+    };
+
+    const selectApiModule = (name, opts) => {
+      if (!apiData) return;
+      const mod = (apiData.modules || []).find((m) => m.name === name);
+      if (!mod) return;
+      const options = opts || {};
+      if (options.clearFilter) {
+        apiQuery = '';
+        apiFiltered = apiData.modules.slice();
+        if (apiFilterEl) apiFilterEl.value = '';
+      }
+      apiSelected = name;
+      renderApiList();
+      renderApiDetail(mod);
+      if (options.reveal) {
+        const explorer = $('.at-api');
+        if (explorer) explorer.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+        const activeBtn = $('.at-api-mod.is-on', apiModsEl);
+        if (activeBtn) activeBtn.focus({ preventScroll: true });
+      }
+    };
+
+    const showApiUnavailable = (message) => {
+      apiStatsEl.textContent = 'api.json unavailable';
+      apiModsEl.replaceChildren();
+      if (apiFeaturedEl) apiFeaturedEl.replaceChildren();
+      apiDetailEl.innerHTML = `<div class="at-api-empty"><svg aria-hidden="true"><use href="#i-layers"/></svg>` +
+        `<b>Catalog unavailable</b><span class="at-api-error">${esc(message)}</span></div>`;
+    };
+
+    if (apiFilterEl) {
+      apiFilterEl.addEventListener('input', () => {
+        apiQuery = apiFilterEl.value;
+        if (!apiData) return;
+        apiFiltered = apiData.modules.filter((m) => moduleMatches(m, apiQuery));
+        renderApiList();
+      });
+      apiFilterEl.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && apiFilterEl.value) {
+          event.preventDefault();
+          apiFilterEl.value = '';
+          apiQuery = '';
+          if (apiData) {
+            apiFiltered = apiData.modules.slice();
+            renderApiList();
+          }
+        }
+      });
+    }
+
+    apiModsEl.addEventListener('click', (event) => {
+      const btn = event.target.closest('.at-api-mod[data-module]');
+      if (!btn) return;
+      selectApiModule(btn.dataset.module);
+    });
+    if (apiFeaturedEl) apiFeaturedEl.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-feat-module]');
+      if (!btn || !apiData) return;
+      selectApiModule(btn.dataset.featModule, { reveal: true, clearFilter: true });
+    });
+
+    if (location.protocol === 'file:') {
+      showApiUnavailable('Open this page through the assembled site (./scripts/assemble-site.sh) so api.json can be fetched.');
+    } else {
+      fetch('../api.json', { cache: 'no-store' })
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then((data) => {
+          if (!data || !Array.isArray(data.modules)) throw new Error('Malformed api.json');
+          apiData = data;
+          const counts = data.counts || {};
+          const moduleCount = counts.modules != null ? counts.modules : data.modules.length;
+          const fnCount = counts.publicFunctions != null ? counts.publicFunctions : data.modules.reduce((sum, m) => sum + ((m.functions || []).length), 0);
+          const testCount = counts.tests != null ? counts.tests : 0;
+          apiStatsEl.textContent = `${moduleCount} modules · ${fnCount} public functions · ${testCount} tests`;
+          apiFiltered = data.modules.slice();
+          renderApiFeatured();
+          const initial = data.modules.some((m) => m.name === 'date') ? 'date' : (data.modules[0] && data.modules[0].name);
+          if (initial) selectApiModule(initial);
+          else {
+            renderApiList();
+            apiDetailEl.innerHTML = '<div class="at-api-empty"><svg aria-hidden="true"><use href="#i-layers"/></svg><b>No modules indexed</b><span>api.json contained no modules.</span></div>';
+          }
+        })
+        .catch(() => {
+          showApiUnavailable('Could not load api.json. Serve the assembled site so the generated catalog sits next to the atlas, or use the static links above.');
+        });
+    }
+  }
+})();

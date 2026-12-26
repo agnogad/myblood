@@ -6,6 +6,12 @@ on:
     paths:
       - "web/landing/**"
       - "web/demo/**"
+      - "web/atlas/**"
+      - "pkg/myblood/**"
+      - "scripts/gen-docs.mjs"
+      - "api.json"
+      - "llms.txt"
+      - "llms-full.txt"
       - "assets/**"
       - "scripts/assemble-site.sh"
       - ".github/workflows/pages.yml"

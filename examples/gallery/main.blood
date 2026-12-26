@@ -420,7 +420,7 @@ fn draw(s: demo_gallery.GalleryState, mut v: ui.View<demo_gallery.Msg>) {
                                     myblood.m3_meter(mut v, "mt_ram", "Memory", 0.74, 250.0, m3)
                                     myblood.m3_meter(mut v, "mt_dsk", "Storage", 0.91, 250.0, m3)
                                     myblood.m3_divider(mut v, "tl_div", m3)
-                                    myblood.m3_timeline_item(mut v, "tl1", "v${myblood.VERSION} Verified", "Now", "CUI-inspired kit + cross-style parity verified (240/240 tests).", true, m3)
+                                    myblood.m3_timeline_item(mut v, "tl1", "v${myblood.VERSION} Verified", "Now", "CUI-inspired kit + cross-style parity verified (269/269 tests).", true, m3)
                                     myblood.m3_timeline_item(mut v, "tl2", "NixOS Wayland Build", "2m ago", "Linked natively via build-nixos.sh.", false, m3)
                                 }
                             }
@@ -502,7 +502,7 @@ fn draw(s: demo_gallery.GalleryState, mut v: ui.View<demo_gallery.Msg>) {
                                     v.row("dsp_stats", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
                                         myblood.ds_stat(mut v, "dss1", "DESIGN STYLES", "5", dt)
                                         myblood.ds_stat(mut v, "dss2", "M3 SCHEMES", "7", dt)
-                                        myblood.ds_stat(mut v, "dss3", "VM TESTS", "240", dt)
+                                        myblood.ds_stat(mut v, "dss3", "VM TESTS", "269", dt)
                                     }
                                     v.row("dsp_sd", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
                                         myblood.ds_status_dot(mut v, "dss_on", "Online", .Online, dt)

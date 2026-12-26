@@ -1,0 +1,262 @@
+namespace myblood
+
+test "civil date validates real Gregorian dates and leap years" {
+    assert myblood.is_leap_year(2024i32)
+    assert myblood.is_leap_year(2000i32)
+    assert !myblood.is_leap_year(1900i32)
+    assert !myblood.is_leap_year(2026i32)
+    assert myblood.days_in_month(2024i32, 2u8) == 29u64
+    assert myblood.days_in_month(2026i32, 2u8) == 28u64
+    assert myblood.days_in_month(2026i32, 4u8) == 30u64
+    assert myblood.days_in_month(2026i32, 12u8) == 31u64
+    assert myblood.days_in_month(2026i32, 0u8) == 0u64
+    assert myblood.days_in_month(2026i32, 13u8) == 0u64
+    assert myblood.days_in_year(2024i32) == 366u64
+    assert myblood.days_in_year(2026i32) == 365u64
+
+    assert myblood.CivilDate.new(2026i32, 2u8, 29u8) == .None
+    assert myblood.CivilDate.new(2024i32, 2u8, 29u8) == .Some(myblood.CivilDate { year: 2024i32, month: 2u8, day: 29u8 })
+    assert myblood.CivilDate.new(2026i32, 12u8, 32u8) == .None
+    assert myblood.CivilDate.new(2026i32, 0u8, 1u8) == .None
+    assert myblood.CivilDate.new(0i32, 1u8, 1u8) == .None
+    assert myblood.CivilDate.new(10000i32, 1u8, 1u8) == .None
+}
+
+test "civil date epoch offsets and weekdays match known dates" {
+    let epoch = myblood.CivilDate { year: 1970i32, month: 1u8, day: 1u8 }
+    assert epoch.to_days() == 0i64
+    assert epoch.weekday() == 3u64
+    assert myblood.weekday_name(epoch.weekday()) == "Thursday"
+    assert !epoch.is_weekend()
+
+    let sat = myblood.CivilDate { year: 2026i32, month: 12u8, day: 26u8 }
+    assert sat.weekday() == 5u64
+    assert sat.is_weekend()
+    assert myblood.weekday_name(sat.weekday()) == "Saturday"
+    assert myblood.weekday_short(sat.weekday()) == "Sat"
+    let sun = sat.add_days(1i64) ?? sat
+    assert sun.weekday() == 6u64
+    assert sun.day == 27u8
+
+    assert myblood.CivilDate.from_days(sat.to_days()) == .Some(sat)
+    assert myblood.CivilDate.from_days(-800000i64) == .None
+    assert myblood.CivilDate.from_days(4000000i64) == .None
+    assert myblood.CivilDate.from_days(0i64) == .Some(epoch)
+
+    assert sat.day_of_year() == 360u64
+    assert sat.quarter() == 4u64
+    let end_2024 = myblood.CivilDate.new(2024i32, 12u8, 31u8) ?? sat
+    assert end_2024.day_of_year() == 366u64
+    let q1 = myblood.CivilDate.new(2026i32, 3u8, 31u8) ?? sat
+    assert q1.quarter() == 1u64
+    let q2 = myblood.CivilDate.new(2026i32, 4u8, 1u8) ?? sat
+    assert q2.quarter() == 2u64
+    let q3 = myblood.CivilDate.new(2026i32, 7u8, 1u8) ?? sat
+    assert q3.quarter() == 3u64
+}
+
+test "civil date formats and strictly parses ISO strings" {
+    let d = myblood.CivilDate { year: 2026i32, month: 3u8, day: 14u8 }
+    assert d.format_iso() == "2026-03-14"
+    assert d.label() == "March 14, 2026"
+    assert d.label_short() == "Mar 14, 2026"
+    assert myblood.month_name(12u8) == "December"
+    assert myblood.month_short(1u8) == "Jan"
+    assert myblood.month_name(13u8) == ""
+    assert myblood.weekday_headers(true)[0u64] == "Mon"
+    assert myblood.weekday_headers(false)[0u64] == "Sun"
+
+    assert myblood.CivilDate.parse_iso("  2026-03-14 ") == .Some(d)
+    assert myblood.CivilDate.parse_iso("2026-02-30") == .None
+    assert myblood.CivilDate.parse_iso("2026-3-14") == .None
+    assert myblood.CivilDate.parse_iso("2026/03/14") == .None
+    assert myblood.CivilDate.parse_iso("abcd-ef-gh") == .None
+    assert myblood.CivilDate.parse_iso("") == .None
+    assert myblood.date_pad(7u64, 3u64) == "007"
+    assert myblood.date_pad(1234u64, 2u64) == "1234"
+}
+
+test "civil date arithmetic clamps months and handles leap years" {
+    let jan31 = myblood.CivilDate { year: 2026i32, month: 1u8, day: 31u8 }
+    let feb28 = jan31.add_months(1i64) ?? jan31
+    assert feb28.format_iso() == "2026-02-28"
+    let leap_jan31 = myblood.CivilDate { year: 2024i32, month: 1u8, day: 31u8 }
+    assert (leap_jan31.add_months(1i64) ?? leap_jan31).format_iso() == "2024-02-29"
+    let dec31 = myblood.CivilDate { year: 2026i32, month: 12u8, day: 31u8 }
+    assert (dec31.add_months(1i64) ?? dec31).format_iso() == "2027-01-31"
+    assert (dec31.add_months(2i64) ?? dec31).format_iso() == "2027-02-28"
+    assert (myblood.CivilDate.new(2024i32, 2u8, 29u8) ?? dec31).add_years(1i64) == .Some(myblood.CivilDate { year: 2025i32, month: 2u8, day: 28u8 })
+    assert dec31.add_months(100000i64) == .None
+    assert dec31.add_days(100000000i64) == .None
+
+    assert jan31.start_of_week().format_iso() == "2026-01-26"
+    assert jan31.end_of_week().format_iso() == "2026-02-01"
+    assert jan31.end_of_month().format_iso() == "2026-01-31"
+    assert (myblood.CivilDate.new(2024i32, 2u8, 10u8) ?? jan31).end_of_month().format_iso() == "2024-02-29"
+    assert myblood.CivilDate.diff_days(feb28, jan31) == 28i64
+    assert myblood.CivilDate.diff_days(jan31, feb28) == -28i64
+}
+
+test "relative day labels compare against today" {
+    let today = myblood.CivilDate { year: 2026i32, month: 12u8, day: 26u8 }
+    let yday = today.add_days(-1i64) ?? today
+    let tomorrow = today.add_days(1i64) ?? today
+    let later = today.add_days(10i64) ?? today
+    assert myblood.relative_day_label(today, today) == "Today"
+    assert myblood.relative_day_label(tomorrow, today) == "Tomorrow"
+    assert myblood.relative_day_label(yday, today) == "Yesterday"
+    assert myblood.relative_day_label(later, today) == "January 5, 2027"
+}
+
+test "month grid builds stable six-week Monday and Sunday calendars" {
+    let g = myblood.MonthGrid.for_month(2026i32, 12u8, true)
+    assert g.len() == 42u64
+    assert g.lead == 1u64
+    assert (g.cell(0u64) ?? myblood.CivilDate { year: 2026i32, month: 12u8, day: 1u8 }).format_iso() == "2026-11-30"
+    assert (g.cell(1u64) ?? myblood.CivilDate { year: 2026i32, month: 12u8, day: 1u8 }).format_iso() == "2026-12-01"
+    assert (g.cell(31u64) ?? myblood.CivilDate { year: 2026i32, month: 12u8, day: 1u8 }).format_iso() == "2026-12-31"
+    assert (g.cell(32u64) ?? myblood.CivilDate { year: 2026i32, month: 12u8, day: 1u8 }).format_iso() == "2027-01-01"
+    assert g.in_month(0u64) == false
+    assert g.in_month(1u64) == true
+    assert g.in_month(31u64) == true
+    assert g.in_month(32u64) == false
+    assert g.index_of(myblood.CivilDate { year: 2026i32, month: 12u8, day: 26u8 }) == .Some(26u64)
+    assert g.index_of(myblood.CivilDate { year: 2026i32, month: 11u8, day: 30u8 }) == .None
+    assert g.cell(42u64) == .None
+
+    let gs = myblood.MonthGrid.for_month(2026i32, 12u8, false)
+    assert gs.lead == 0u64
+    assert (gs.cell(0u64) ?? myblood.CivilDate { year: 2026i32, month: 12u8, day: 1u8 }).format_iso() == "2026-12-01"
+    assert (myblood.MonthGrid.for_month(2026i32, 0u8, true)).cell(0u64) == .None
+}
+
+test "calendar state moves focus and month view like a date picker" {
+    let today = myblood.CivilDate { year: 2026i32, month: 12u8, day: 26u8 }
+    let cal = myblood.CalendarState.new(today, .None)
+    assert cal.heading() == "December 2026"
+    assert cal.view_year() == 2026i32
+    assert cal.view_month() == 12u8
+    assert cal.focused_date() == today
+    assert cal.selected_date() == .None
+    assert !cal.is_selected(today)
+
+    cal.next_month()
+    assert cal.heading() == "January 2027"
+    assert cal.focused_date() == today
+    cal.prev_year()
+    assert cal.heading() == "January 2026"
+    cal.step_view(11i64)
+    assert cal.heading() == "December 2026"
+    cal.go_to(today)
+    assert cal.heading() == "December 2026"
+
+    assert cal.move_focus(-1i64) == myblood.CivilDate { year: 2026i32, month: 12u8, day: 25u8 }
+    assert cal.move_focus(7i64) == myblood.CivilDate { year: 2027i32, month: 1u8, day: 1u8 }
+    assert cal.view_year() == 2027i32
+    assert cal.view_month() == 1u8
+    assert cal.home() == myblood.CivilDate { year: 2026i32, month: 12u8, day: 28u8 }
+    assert cal.end() == myblood.CivilDate { year: 2027i32, month: 1u8, day: 3u8 }
+
+    let jan31 = myblood.CivilDate { year: 2026i32, month: 1u8, day: 31u8 }
+    let c2 = myblood.CalendarState.new(jan31, .Some(jan31))
+    assert c2.is_selected(jan31)
+    let c3 = c2
+    assert c3.move_focus_months(1i64) == myblood.CivilDate { year: 2026i32, month: 2u8, day: 28u8 }
+    assert c3.view_month() == 2u8
+    let picked = c3.select_focused() ?? jan31
+    assert picked == myblood.CivilDate { year: 2026i32, month: 2u8, day: 28u8 }
+    assert c3.selected_date() == .Some(picked)
+    c3.clear_selection()
+    assert c3.selected_date() == .None
+    assert !c3.is_selected(picked)
+    c3.go_to_month(2026i32, 13u8)
+    assert c3.view_month() == 2u8
+}
+
+test "date range normalizes endpoints, counts days and formats labels" {
+    let a = myblood.CivilDate { year: 2026i32, month: 3u8, day: 9u8 }
+    let b = myblood.CivilDate { year: 2026i32, month: 3u8, day: 3u8 }
+    let r = myblood.DateRange.between(a, b)
+    assert r.start() == b
+    assert r.end() == a
+    assert r.days() == 7u64
+    assert r.contains(b)
+    assert r.contains(a)
+    assert r.contains(myblood.CivilDate { year: 2026i32, month: 3u8, day: 6u8 })
+    assert !r.contains(myblood.CivilDate { year: 2026i32, month: 3u8, day: 10u8 })
+    assert r.label() == "Mar 3 – 9, 2026"
+
+    let cross = myblood.DateRange.between(
+        myblood.CivilDate { year: 2026i32, month: 3u8, day: 30u8 },
+        myblood.CivilDate { year: 2026i32, month: 4u8, day: 2u8 },
+    )
+    assert cross.label() == "Mar 30 – Apr 2, 2026"
+    assert cross.days() == 4u64
+
+    let years = myblood.DateRange.between(
+        myblood.CivilDate { year: 2026i32, month: 12u8, day: 30u8 },
+        myblood.CivilDate { year: 2027i32, month: 1u8, day: 2u8 },
+    )
+    assert years.label() == "Dec 30, 2026 – Jan 2, 2027"
+    assert years.days() == 4u64
+    let single = myblood.DateRange.between(a, a)
+    assert single.label() == "Mar 9, 2026"
+    assert single.days() == 1u64
+}
+
+test "range picker state anchors, previews and commits a date range" {
+    let p = myblood.RangePickerState.new()
+    let d3 = myblood.CivilDate { year: 2026i32, month: 3u8, day: 3u8 }
+    let d7 = myblood.CivilDate { year: 2026i32, month: 3u8, day: 7u8 }
+    let d9 = myblood.CivilDate { year: 2026i32, month: 3u8, day: 9u8 }
+    assert p.committed() == .None
+    assert p.pick(d7) == .None
+    assert p.anchor() == .Some(d7)
+    p.hover_to(.Some(d3))
+    let preview = p.visible_range() ?? myblood.DateRange.between(d3, d3)
+    assert preview.start() == d3
+    assert preview.end() == d7
+    let done = p.pick(d9) ?? myblood.DateRange.between(d9, d9)
+    assert done.start() == d7
+    assert done.end() == d9
+    assert p.anchor() == .None
+    assert p.committed() == .Some(done)
+    assert p.visible_range() == .Some(done)
+    p.clear()
+    assert p.committed() == .None
+    assert p.visible_range() == .None
+}
+
+test "civil time validates, formats 12-hour labels and wraps across midnight" {
+    assert myblood.CivilTime.new(24u8, 0u8, 0u8) == .None
+    assert myblood.CivilTime.new(23u8, 60u8, 0u8) == .None
+    assert myblood.CivilTime.new(23u8, 59u8, 60u8) == .None
+    let t = myblood.CivilTime.new(13u8, 5u8, 9u8) ?? myblood.CivilTime { hour: 0u8, minute: 0u8, second: 0u8 }
+    assert t.to_seconds() == 47109u64
+    assert t.format(true) == "13:05:09"
+    assert t.format(false) == "13:05"
+    assert t.format_12h() == "1:05 PM"
+
+    let midnight = myblood.CivilTime { hour: 0u8, minute: 0u8, second: 0u8 }
+    assert midnight.format_12h() == "12:00 AM"
+    let noon = myblood.CivilTime { hour: 12u8, minute: 30u8, second: 0u8 }
+    assert noon.format_12h() == "12:30 PM"
+
+    assert myblood.CivilTime.parse("13:05", false) == .Some(myblood.CivilTime { hour: 13u8, minute: 5u8, second: 0u8 })
+    assert myblood.CivilTime.parse(" 07:08:09 ", true) == .Some(myblood.CivilTime { hour: 7u8, minute: 8u8, second: 9u8 })
+    assert myblood.CivilTime.parse("13:05:09", false) == .None
+    assert myblood.CivilTime.parse("25:00", false) == .None
+    assert myblood.CivilTime.parse("12-00", false) == .None
+    assert myblood.CivilTime.parse("aa:bb", false) == .None
+
+    assert myblood.CivilTime.from_seconds(86400i64 + 60i64).format(false) == "00:01"
+    assert myblood.CivilTime.from_seconds(-60i64).format(false) == "23:59"
+    assert (myblood.CivilTime.new(23u8, 59u8, 30u8) ?? midnight).advance(45i64).format(true) == "00:00:15"
+    assert (midnight.advance(-1i64)).format(true) == "23:59:59"
+}
+
+test "civil datetime ISO combines date and time" {
+    let d = myblood.CivilDate { year: 2026i32, month: 12u8, day: 26u8 }
+    let t = myblood.CivilTime { hour: 9u8, minute: 4u8, second: 5u8 }
+    assert myblood.civil_datetime_iso(d, t) == "2026-12-26T09:04:05"
+}

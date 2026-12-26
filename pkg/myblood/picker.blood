@@ -1,0 +1,466 @@
+namespace myblood
+
+/// A selectable option for comboboxes, selects, autocomplete and command menus.
+pub struct PickerOption<T> {
+    pub value: T
+    pub label: str
+    pub keywords: str = ""
+    pub group: str = ""
+    pub disabled: bool = false
+}
+
+/// Create an enabled option with just a value and a label.
+pub fn PickerOption.new<T: std.Clone>(value: T, label: str) -> myblood.PickerOption<T> {
+    myblood.PickerOption { value: value.clone(), label: label.clone(), keywords: "", group: "", disabled: false }
+}
+
+/// Attach extra search keywords (for example an ID or synonyms) to an option.
+pub fn PickerOption.with_keywords<T: std.Clone>(o: myblood.PickerOption<T>, keywords: str) -> myblood.PickerOption<T> {
+    myblood.PickerOption {
+        value: o.value.clone()
+        label: o.label.clone()
+        keywords: keywords.clone()
+        group: o.group.clone()
+        disabled: o.disabled
+    }
+}
+
+/// Place an option in a named group.
+pub fn PickerOption.with_group<T: std.Clone>(o: myblood.PickerOption<T>, group: str) -> myblood.PickerOption<T> {
+    myblood.PickerOption {
+        value: o.value.clone()
+        label: o.label.clone()
+        keywords: o.keywords.clone()
+        group: group.clone()
+        disabled: o.disabled
+    }
+}
+
+/// Mark an option as disabled (visible but not selectable).
+pub fn PickerOption.with_disabled<T: std.Clone>(o: myblood.PickerOption<T>, disabled: bool) -> myblood.PickerOption<T> {
+    myblood.PickerOption {
+        value: o.value.clone()
+        label: o.label.clone()
+        keywords: o.keywords.clone()
+        group: o.group.clone()
+        disabled
+    }
+}
+
+/// Selection behavior of a `PickerState`.
+@derive(Copy, Eq, Show)
+pub enum PickerMode {
+    Single
+    Multiple
+}
+
+/// Events accepted by `PickerState.apply`.
+pub enum PickerEvent {
+    Open
+    Close
+    Toggle
+    Query { text: str }
+    MoveNext
+    MovePrev
+    Home
+    End
+    Commit
+    Clear
+}
+
+/// Headless searchable picker state: options, fuzzy query, roving active row and selection.
+/// Generic over the value type so it can drive native Blood UI, tests and docs alike.
+pub struct PickerState<T> {
+    options: Vec<myblood.PickerOption<T>>
+    selected: Vec<T>
+    visible: Vec<u64>
+    query: str = ""
+    active: u64 = 0u64
+    open: bool = false
+    mode: myblood.PickerMode
+}
+
+/// Start with options, full (unfiltered) visibility, no query and nothing selected.
+pub fn PickerState.new<T>(move options: Vec<myblood.PickerOption<T>>, mode: myblood.PickerMode) -> myblood.PickerState<T> {
+    let s = myblood.PickerState<T> {
+        options
+        selected: Vec.with_capacity(4u64)
+        visible: Vec.with_capacity(8u64)
+        query: ""
+        active: 0u64
+        open: false
+        mode
+    }
+    s.rebuild_visible()
+    s
+}
+
+priv fn PickerState.rebuild_visible<T>(mut s: myblood.PickerState<T>) {
+    let n: u64 = s.options.len()
+    let idxs: Vec<u64> = Vec.with_capacity(n)
+    let scores: Vec<u64> = Vec.with_capacity(n)
+    let searching: bool = s.query.len() > 0u64
+    for i in 0..n {
+        let score: u64 = if !searching {
+            1u64
+        } else {
+            let by_label: u64 = myblood.fuzzy_score(s.query.clone(), s.options[i].label.clone())
+            let by_keywords: u64 = myblood.fuzzy_score(s.query.clone(), s.options[i].keywords.clone())
+            if by_label > by_keywords { by_label } else { by_keywords }
+        }
+        if score > 0u64 {
+            idxs.push(i)
+            scores.push(score)
+            let j: u64 = idxs.len() - 1u64
+            while j > 0u64 && scores[j - 1u64] < scores[j] {
+                let ti: u64 = idxs[j - 1u64]
+                idxs[j - 1u64] = idxs[j]
+                idxs[j] = ti
+                let ts: u64 = scores[j - 1u64]
+                scores[j - 1u64] = scores[j]
+                scores[j] = ts
+                j -= 1u64
+            }
+        }
+    }
+    s.visible.clear()
+    for i in idxs {
+        s.visible.push(i)
+    }
+}
+
+priv fn PickerState.first_enabled_from<T>(s: myblood.PickerState<T>, start: u64) -> u64 {
+    let n: u64 = s.visible.len()
+    if n == 0u64 { return 0u64 }
+    let begin: u64 = if start < n { start } else { 0u64 }
+    for step in 0..n {
+        let i: u64 = (begin + step) % n
+        if !s.options[s.visible[i]].disabled {
+            return i
+        }
+    }
+    begin
+}
+
+priv fn PickerState.last_enabled<T>(s: myblood.PickerState<T>) -> u64 {
+    let n: u64 = s.visible.len()
+    if n == 0u64 { return 0u64 }
+    let i: u64 = n
+    while i > 0u64 {
+        i -= 1u64
+        if !s.options[s.visible[i]].disabled {
+            return i
+        }
+    }
+    0u64
+}
+
+/// Total number of source options (visible or filtered out).
+pub fn PickerState.total_count<T>(s: myblood.PickerState<T>) -> u64 {
+    s.options.len()
+}
+
+/// Number of options matching the current query.
+pub fn PickerState.visible_count<T>(s: myblood.PickerState<T>) -> u64 {
+    s.visible.len()
+}
+
+/// Current search text.
+pub fn PickerState.query<T>(s: myblood.PickerState<T>) -> str {
+    s.query.clone()
+}
+
+/// Selection mode.
+pub fn PickerState.mode<T>(s: myblood.PickerState<T>) -> myblood.PickerMode {
+    s.mode
+}
+
+/// Return `true` while the picker panel is open.
+pub fn PickerState.is_open<T>(s: myblood.PickerState<T>) -> bool {
+    s.open
+}
+
+/// Open the panel.
+pub fn PickerState.open<T>(mut s: myblood.PickerState<T>) {
+    s.open = true
+}
+
+/// Close the panel, clear the search query and reset active focus to the first enabled row.
+pub fn PickerState.close<T: std.Clone>(mut s: myblood.PickerState<T>) {
+    s.open = false
+    s.query = ""
+    s.rebuild_visible()
+    s.active = s.first_enabled_from(0u64)
+}
+
+/// Toggle the panel open or closed.
+pub fn PickerState.toggle<T: std.Clone>(mut s: myblood.PickerState<T>) {
+    if s.open {
+        s.close()
+    } else {
+        s.open()
+    }
+}
+
+/// Map a visible row index to its source option index.
+pub fn PickerState.visible_source<T>(s: myblood.PickerState<T>, visible_index: u64) -> Option<u64> {
+    if visible_index >= s.visible.len() { return .None }
+    .Some(s.visible[visible_index])
+}
+
+/// Label of a visible row.
+pub fn PickerState.visible_label<T>(s: myblood.PickerState<T>, visible_index: u64) -> Option<str> {
+    if visible_index >= s.visible.len() { return .None }
+    .Some(s.options[s.visible[visible_index]].label.clone())
+}
+
+/// Cloned value of a visible row.
+pub fn PickerState.visible_value<T: std.Clone>(s: myblood.PickerState<T>, visible_index: u64) -> Option<T> {
+    if visible_index >= s.visible.len() { return .None }
+    .Some(s.options[s.visible[visible_index]].value.clone())
+}
+
+/// Return `true` when the visible row is disabled.
+pub fn PickerState.visible_disabled<T>(s: myblood.PickerState<T>, visible_index: u64) -> bool {
+    if visible_index >= s.visible.len() { return true }
+    s.options[s.visible[visible_index]].disabled
+}
+
+/// Current active (highlighted) visible row index.
+pub fn PickerState.active_visible<T>(s: myblood.PickerState<T>) -> u64 {
+    s.active
+}
+
+/// Source index of the active row, if any visible row matches.
+pub fn PickerState.active_source<T>(s: myblood.PickerState<T>) -> Option<u64> {
+    s.visible_source(s.active)
+}
+
+/// Cloned value of the active row when it is enabled.
+pub fn PickerState.active_value<T: std.Clone>(s: myblood.PickerState<T>) -> Option<T> {
+    if s.active >= s.visible.len() { return .None }
+    let opt = s.options[s.visible[s.active]]
+    if opt.disabled { return .None }
+    .Some(opt.value.clone())
+}
+
+/// Replace the search text, rank matching options by fuzzy score and focus the first enabled row.
+pub fn PickerState.set_query<T: std.Clone>(mut s: myblood.PickerState<T>, text: str) {
+    s.query = text.clone()
+    s.rebuild_visible()
+    s.active = s.first_enabled_from(0u64)
+}
+
+/// Clear the search text and restore the full option list.
+pub fn PickerState.clear_query<T: std.Clone>(mut s: myblood.PickerState<T>) {
+    s.set_query("")
+}
+
+/// Replace the option list, pruning selections whose values no longer exist.
+pub fn PickerState.set_options<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, move options: Vec<myblood.PickerOption<T>>) {
+    s.options = options
+    let kept: Vec<T> = Vec.with_capacity(s.selected.len())
+    for v in s.selected {
+        let found: bool = false
+        for o in s.options {
+            if o.value == v {
+                found = true
+                break
+            }
+        }
+        if found { kept.push(v.clone()) }
+    }
+    s.selected = kept
+    s.rebuild_visible()
+    s.active = s.first_enabled_from(0u64)
+}
+
+/// Move the active row to the next enabled option, wrapping around.
+pub fn PickerState.move_next<T>(mut s: myblood.PickerState<T>) -> u64 {
+    let n: u64 = s.visible.len()
+    if n == 0u64 {
+        s.active = 0u64
+        return 0u64
+    }
+    let base: u64 = if s.active < n { s.active } else { 0u64 }
+    for step0 in 0..n {
+        let step: u64 = step0 + 1u64
+        let i: u64 = (base + step) % n
+        if !s.options[s.visible[i]].disabled {
+            s.active = i
+            return i
+        }
+    }
+    s.active = base
+    base
+}
+
+/// Move the active row to the previous enabled option, wrapping around.
+pub fn PickerState.move_prev<T>(mut s: myblood.PickerState<T>) -> u64 {
+    let n: u64 = s.visible.len()
+    if n == 0u64 {
+        s.active = 0u64
+        return 0u64
+    }
+    let base: u64 = if s.active < n { s.active } else { 0u64 }
+    for step0 in 0..n {
+        let step: u64 = step0 + 1u64
+        let i: u64 = (base + n - (step % n)) % n
+        if !s.options[s.visible[i]].disabled {
+            s.active = i
+            return i
+        }
+    }
+    s.active = base
+    base
+}
+
+/// Move the active row to the first enabled option.
+pub fn PickerState.home<T>(mut s: myblood.PickerState<T>) -> u64 {
+    s.active = s.first_enabled_from(0u64)
+    s.active
+}
+
+/// Move the active row to the last enabled option.
+pub fn PickerState.end<T>(mut s: myblood.PickerState<T>) -> u64 {
+    s.active = s.last_enabled()
+    s.active
+}
+
+/// Highlight a visible row when in range and enabled. Returns `true` when applied.
+pub fn PickerState.set_active<T>(mut s: myblood.PickerState<T>, visible_index: u64) -> bool {
+    if visible_index >= s.visible.len() { return false }
+    if s.options[s.visible[visible_index]].disabled { return false }
+    s.active = visible_index
+    true
+}
+
+/// Number of selected values.
+pub fn PickerState.selected_count<T>(s: myblood.PickerState<T>) -> u64 {
+    s.selected.len()
+}
+
+/// Cloned snapshot of selected values in selection order.
+pub fn PickerState.selected_values<T: std.Clone>(s: myblood.PickerState<T>) -> Vec<T> {
+    let out: Vec<T> = Vec.with_capacity(s.selected.len())
+    for v in s.selected {
+        out.push(v.clone())
+    }
+    out
+}
+
+/// Return `true` when `value` is selected.
+pub fn PickerState.is_selected<T: std.Eq>(s: myblood.PickerState<T>, value: T) -> bool {
+    for v in s.selected {
+        if v == value { return true }
+    }
+    false
+}
+
+/// Remove `value` from the selection. Returns `true` when it was selected.
+pub fn PickerState.deselect_value<T: std.Eq>(mut s: myblood.PickerState<T>, value: T) -> bool {
+    let i: u64 = 0u64
+    while i < s.selected.len() {
+        if s.selected[i] == value {
+            try { let _ = s.selected.remove(i)? } catch { std.NotFound { .. } => () }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Toggle `value` in the selection. Returns `true` when it is selected afterward.
+pub fn PickerState.toggle_value<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, value: T) -> bool {
+    if s.deselect_value(value.clone()) {
+        false
+    } else {
+        s.selected.push(value.clone())
+        true
+    }
+}
+
+/// Replace the selection with a single enabled option matching `value`. Returns `true` on success.
+pub fn PickerState.select_only<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, value: T) -> bool {
+    let allowed: bool = false
+    for o in s.options {
+        if o.value == value {
+            allowed = !o.disabled
+            break
+        }
+    }
+    if !allowed { return false }
+    s.selected.clear()
+    s.selected.push(value.clone())
+    true
+}
+
+/// Clear the entire selection.
+pub fn PickerState.clear_selection<T>(mut s: myblood.PickerState<T>) {
+    s.selected.clear()
+}
+
+/// Commit the active row. Single mode replaces the selection, closes and returns the value;
+/// multiple mode toggles the row without closing and returns the value only when added.
+pub fn PickerState.commit_active<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>) -> Option<T> {
+    if s.active >= s.visible.len() { return .None }
+    let opt = s.options[s.visible[s.active]]
+    if opt.disabled { return .None }
+    let value: T = opt.value.clone()
+    if s.mode == .Multiple {
+        if s.toggle_value(value.clone()) {
+            .Some(value)
+        } else {
+            .None
+        }
+    } else {
+        s.selected.clear()
+        s.selected.push(value.clone())
+        s.close()
+        .Some(value)
+    }
+}
+
+/// Apply a high-level picker event. Returns a committed value when `.Commit` selects one.
+pub fn PickerState.apply<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, event: myblood.PickerEvent) -> Option<T> {
+    match event {
+        .Open => {
+            s.open()
+            .None
+        }
+        .Close => {
+            s.close()
+            .None
+        }
+        .Toggle => {
+            s.toggle()
+            .None
+        }
+        .Query { text } => {
+            s.open = true
+            s.set_query(text)
+            .None
+        }
+        .MoveNext => {
+            let _ = s.move_next()
+            .None
+        }
+        .MovePrev => {
+            let _ = s.move_prev()
+            .None
+        }
+        .Home => {
+            let _ = s.home()
+            .None
+        }
+        .End => {
+            let _ = s.end()
+            .None
+        }
+        .Commit => s.commit_active()
+        .Clear => {
+            s.clear_selection()
+            .None
+        }
+    }
+}

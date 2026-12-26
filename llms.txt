@@ -1,0 +1,322 @@
+# MyBlood
+
+> MyBlood is a multi-design-system desktop & WebGPU UI framework written in pure Blood (0.0.20). Write a view once, then switch the whole app live across Material 3, Liquid Glass, Fluent, Monochrome and Brutalist in dark and light mode — with headless state machines, canvas charts, typed IPC bridges and a browser showcase.
+
+Version 2.3.0 · 64 modules · 826 public functions · 269 tests · 68 structs · 17 enums
+
+## Links
+
+- [Manifesto](https://agnogad.github.io/myblood/): design systems, circulation identity, interactive specimens
+- [Live Lab](https://agnogad.github.io/myblood/demo/): WebGPU/WGSL domain-warped fluid with Canvas 2D fallback
+- [Component Atlas](https://agnogad.github.io/myblood/atlas/): every control across 5 systems × 2 modes, live Calendar, Picker, Color Studio and Number Field workbenches
+- [Full API catalog](https://agnogad.github.io/myblood/api.json): machine-readable list of every module and public signature
+- [Full agent reference](https://agnogad.github.io/myblood/llms-full.txt): every public signature in the package
+- [Source](https://github.com/agnogad/myblood)
+
+## Quick start
+
+Scaffold a runnable app (add `--ds` for the multi-design-system starter):
+
+```bash
+./scripts/new-app.sh --ds my_app "My App"
+blood check
+blood test pkg/myblood --engine vm
+```
+
+```blood
+namespace hello
+
+@derive(Copy, Eq)
+pub enum Msg { Cycle Toggle }
+
+pub struct State {
+    ds: myblood.DesignStyle = .Glass
+    on: bool = true
+}
+
+fn draw(s: hello.State, mut v: ui.View<hello.Msg>) {
+    let dt = myblood.DesignTokens.for_style(s.ds)
+    v.col("root", ui.Box { style: v.style(myblood.ds_root_style(dt)), w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        myblood.ds_switch(mut v, "sw", "Notifications", s.on, dt, .Toggle)
+        myblood.ds_button(mut v, "go", s.ds.label(), true, dt, .Cycle)
+    }
+}
+```
+
+## Design systems & themes
+
+- Five live styles: `.Material3`, `.Glass`, `.Fluent`, `.Monochrome`, `.Brutalist` — `DesignStyle.label/next/prev/to_id/from_id`.
+- Tokens: `DesignTokens.for_style(ds)` / `for_style_mode(ds, dark)` (second argument is a bool, `true` = dark); persistence via `AppPrefs`, `ThemePresetJson`, `save_prefs_file`, `save_theme_file`.
+- Material 3 schemes: `M3Preset` (CrimsonDark, VenousDark, PlasmaDark, RoseLight, Environment dark/light presets) in `m3.blood`.
+- Accessibility: `contrast_ratio`, `meets_wcag_aa`, `meets_wcag_aaa`, plus a11y state helpers.
+
+## Featured modules (new in 2.3.0)
+
+### `pkg/myblood/date.blood` (77 functions)
+Structs: `CivilDate`, `MonthGrid`, `CalendarState`, `DateRange`, `RangePickerState`, `CivilTime`
+- `pub fn is_leap_year(year: i32) -> bool`
+- `pub fn days_in_month(year: i32, month: u8) -> u64`
+- `pub fn days_in_year(year: i32) -> u64`
+- `pub fn CivilDate.new(year: i32, month: u8, day: u8) -> Option<myblood.CivilDate>`
+- `pub fn CivilDate.to_days(d: myblood.CivilDate) -> i64`
+- `pub fn CivilDate.from_days(z: i64) -> Option<myblood.CivilDate>`
+- `pub fn CivilDate.weekday(d: myblood.CivilDate) -> u64`
+- `pub fn CivilDate.is_weekend(d: myblood.CivilDate) -> bool`
+- `pub fn CivilDate.day_of_year(d: myblood.CivilDate) -> u64`
+- `pub fn CivilDate.quarter(d: myblood.CivilDate) -> u64`
+- `pub fn date_pad(n: u64, width: u64) -> str`
+- `pub fn CivilDate.format_iso(d: myblood.CivilDate) -> str`
+- `pub fn CivilDate.parse_iso(text: str) -> Option<myblood.CivilDate>`
+- `pub fn month_name(month: u8) -> str`
+- `pub fn month_short(month: u8) -> str`
+- `pub fn weekday_name(index: u64) -> str`
+- `pub fn weekday_short(index: u64) -> str`
+- `pub fn CivilDate.label(d: myblood.CivilDate) -> str`
+- `pub fn CivilDate.label_short(d: myblood.CivilDate) -> str`
+- `pub fn month_label(year: i32, month: u8) -> str`
+- `pub fn CivilDate.add_days(d: myblood.CivilDate, delta: i64) -> Option<myblood.CivilDate>`
+- `pub fn CivilDate.add_months(d: myblood.CivilDate, delta: i64) -> Option<myblood.CivilDate>`
+- `pub fn CivilDate.add_years(d: myblood.CivilDate, delta: i64) -> Option<myblood.CivilDate>`
+- `pub fn CivilDate.diff_days(a: myblood.CivilDate, b: myblood.CivilDate) -> i64`
+- `pub fn CivilDate.start_of_week(d: myblood.CivilDate) -> myblood.CivilDate`
+- `pub fn CivilDate.end_of_week(d: myblood.CivilDate) -> myblood.CivilDate`
+- `pub fn CivilDate.end_of_month(d: myblood.CivilDate) -> myblood.CivilDate`
+- `pub fn relative_day_label(target: myblood.CivilDate, today: myblood.CivilDate) -> str`
+- `pub fn MonthGrid.for_month(year: i32, month: u8, monday_first: bool) -> myblood.MonthGrid`
+- `pub fn MonthGrid.len(g: myblood.MonthGrid) -> u64`
+- `pub fn MonthGrid.cell(g: myblood.MonthGrid, index: u64) -> Option<myblood.CivilDate>`
+- `pub fn MonthGrid.in_month(g: myblood.MonthGrid, index: u64) -> bool`
+- `pub fn MonthGrid.index_of(g: myblood.MonthGrid, d: myblood.CivilDate) -> Option<u64>`
+- `pub fn weekday_headers(monday_first: bool) -> Vec<str>`
+- `pub fn CalendarState.new(today: myblood.CivilDate, selected: Option<myblood.CivilDate>) -> myblood.CalendarState`
+- `pub fn CalendarState.grid(s: myblood.CalendarState, monday_first: bool) -> myblood.MonthGrid`
+- `pub fn CalendarState.heading(s: myblood.CalendarState) -> str`
+- `pub fn CalendarState.view_year(s: myblood.CalendarState) -> i32`
+- `pub fn CalendarState.view_month(s: myblood.CalendarState) -> u8`
+- `pub fn CalendarState.focused_date(s: myblood.CalendarState) -> myblood.CivilDate`
+- `pub fn CalendarState.selected_date(s: myblood.CalendarState) -> Option<myblood.CivilDate>`
+- `pub fn CalendarState.is_selected(s: myblood.CalendarState, d: myblood.CivilDate) -> bool`
+- `pub fn CalendarState.step_view(mut s: myblood.CalendarState, delta_months: i64)`
+- `pub fn CalendarState.go_to_month(mut s: myblood.CalendarState, year: i32, month: u8)`
+- `pub fn CalendarState.go_to(mut s: myblood.CalendarState, d: myblood.CivilDate)`
+- `pub fn CalendarState.prev_month(mut s: myblood.CalendarState)`
+- `pub fn CalendarState.next_month(mut s: myblood.CalendarState)`
+- `pub fn CalendarState.prev_year(mut s: myblood.CalendarState)`
+- `pub fn CalendarState.next_year(mut s: myblood.CalendarState)`
+- `pub fn CalendarState.select(mut s: myblood.CalendarState, d: myblood.CivilDate)`
+- `pub fn CalendarState.select_focused(mut s: myblood.CalendarState) -> Option<myblood.CivilDate>`
+- `pub fn CalendarState.move_focus(mut s: myblood.CalendarState, delta_days: i64) -> myblood.CivilDate`
+- `pub fn CalendarState.move_focus_months(mut s: myblood.CalendarState, delta_months: i64) -> myblood.CivilDate`
+- `pub fn CalendarState.home(mut s: myblood.CalendarState) -> myblood.CivilDate`
+- `pub fn CalendarState.end(mut s: myblood.CalendarState) -> myblood.CivilDate`
+- `pub fn CalendarState.clear_selection(mut s: myblood.CalendarState)`
+- `pub fn DateRange.between(a: myblood.CivilDate, b: myblood.CivilDate) -> myblood.DateRange`
+- `pub fn DateRange.start(r: myblood.DateRange) -> myblood.CivilDate`
+- `pub fn DateRange.end(r: myblood.DateRange) -> myblood.CivilDate`
+- `pub fn DateRange.contains(r: myblood.DateRange, d: myblood.CivilDate) -> bool`
+- `pub fn DateRange.days(r: myblood.DateRange) -> u64`
+- `pub fn DateRange.label(r: myblood.DateRange) -> str`
+- `pub fn RangePickerState.new() -> myblood.RangePickerState`
+- `pub fn RangePickerState.pick(mut s: myblood.RangePickerState, d: myblood.CivilDate) -> Option<myblood.DateRange>`
+- `pub fn RangePickerState.hover_to(mut s: myblood.RangePickerState, d: Option<myblood.CivilDate>)`
+- `pub fn RangePickerState.visible_range(s: myblood.RangePickerState) -> Option<myblood.DateRange>`
+- `pub fn RangePickerState.committed(s: myblood.RangePickerState) -> Option<myblood.DateRange>`
+- `pub fn RangePickerState.anchor(s: myblood.RangePickerState) -> Option<myblood.CivilDate>`
+- `pub fn RangePickerState.clear(mut s: myblood.RangePickerState)`
+- `pub fn CivilTime.new(hour: u8, minute: u8, second: u8) -> Option<myblood.CivilTime>`
+- `pub fn CivilTime.to_seconds(t: myblood.CivilTime) -> u64`
+- `pub fn CivilTime.from_seconds(total: i64) -> myblood.CivilTime`
+- `pub fn CivilTime.parse(text: str, with_seconds: bool) -> Option<myblood.CivilTime>`
+- `pub fn CivilTime.format(t: myblood.CivilTime, with_seconds: bool) -> str`
+- `pub fn CivilTime.format_12h(t: myblood.CivilTime) -> str`
+- `pub fn CivilTime.advance(t: myblood.CivilTime, delta_seconds: i64) -> myblood.CivilTime`
+- `pub fn civil_datetime_iso(d: myblood.CivilDate, t: myblood.CivilTime) -> str`
+
+### `pkg/myblood/picker.blood` (37 functions)
+Structs: `PickerOption`, `PickerState`
+Enums: `PickerMode`, `PickerEvent`
+- `pub fn PickerOption.new<T: std.Clone>(value: T, label: str) -> myblood.PickerOption<T>`
+- `pub fn PickerOption.with_keywords<T: std.Clone>(o: myblood.PickerOption<T>, keywords: str) -> myblood.PickerOption<T>`
+- `pub fn PickerOption.with_group<T: std.Clone>(o: myblood.PickerOption<T>, group: str) -> myblood.PickerOption<T>`
+- `pub fn PickerOption.with_disabled<T: std.Clone>(o: myblood.PickerOption<T>, disabled: bool) -> myblood.PickerOption<T>`
+- `pub fn PickerState.new<T>(move options: Vec<myblood.PickerOption<T>>, mode: myblood.PickerMode) -> myblood.PickerState<T>`
+- `pub fn PickerState.total_count<T>(s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.visible_count<T>(s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.query<T>(s: myblood.PickerState<T>) -> str`
+- `pub fn PickerState.mode<T>(s: myblood.PickerState<T>) -> myblood.PickerMode`
+- `pub fn PickerState.is_open<T>(s: myblood.PickerState<T>) -> bool`
+- `pub fn PickerState.open<T>(mut s: myblood.PickerState<T>)`
+- `pub fn PickerState.close<T: std.Clone>(mut s: myblood.PickerState<T>)`
+- `pub fn PickerState.toggle<T: std.Clone>(mut s: myblood.PickerState<T>)`
+- `pub fn PickerState.visible_source<T>(s: myblood.PickerState<T>, visible_index: u64) -> Option<u64>`
+- `pub fn PickerState.visible_label<T>(s: myblood.PickerState<T>, visible_index: u64) -> Option<str>`
+- `pub fn PickerState.visible_value<T: std.Clone>(s: myblood.PickerState<T>, visible_index: u64) -> Option<T>`
+- `pub fn PickerState.visible_disabled<T>(s: myblood.PickerState<T>, visible_index: u64) -> bool`
+- `pub fn PickerState.active_visible<T>(s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.active_source<T>(s: myblood.PickerState<T>) -> Option<u64>`
+- `pub fn PickerState.active_value<T: std.Clone>(s: myblood.PickerState<T>) -> Option<T>`
+- `pub fn PickerState.set_query<T: std.Clone>(mut s: myblood.PickerState<T>, text: str)`
+- `pub fn PickerState.clear_query<T: std.Clone>(mut s: myblood.PickerState<T>)`
+- `pub fn PickerState.set_options<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, move options: Vec<myblood.PickerOption<T>>)`
+- `pub fn PickerState.move_next<T>(mut s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.move_prev<T>(mut s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.home<T>(mut s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.end<T>(mut s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.set_active<T>(mut s: myblood.PickerState<T>, visible_index: u64) -> bool`
+- `pub fn PickerState.selected_count<T>(s: myblood.PickerState<T>) -> u64`
+- `pub fn PickerState.selected_values<T: std.Clone>(s: myblood.PickerState<T>) -> Vec<T>`
+- `pub fn PickerState.is_selected<T: std.Eq>(s: myblood.PickerState<T>, value: T) -> bool`
+- `pub fn PickerState.deselect_value<T: std.Eq>(mut s: myblood.PickerState<T>, value: T) -> bool`
+- `pub fn PickerState.toggle_value<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, value: T) -> bool`
+- `pub fn PickerState.select_only<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, value: T) -> bool`
+- `pub fn PickerState.clear_selection<T>(mut s: myblood.PickerState<T>)`
+- `pub fn PickerState.commit_active<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>) -> Option<T>`
+- `pub fn PickerState.apply<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, event: myblood.PickerEvent) -> Option<T>`
+
+### `pkg/myblood/color_picker.blood` (34 functions)
+Structs: `PickerColor`, `ColorPickerState`
+Enums: `PickerSpace`, `PickerChannel`
+- `pub fn PickerSpace.label(space: myblood.PickerSpace) -> str`
+- `pub fn PickerSpace.to_id(space: myblood.PickerSpace) -> str`
+- `pub fn PickerSpace.from_id(id: str) -> myblood.PickerSpace`
+- `pub fn PickerChannel.maximum(channel: myblood.PickerChannel) -> f32`
+- `pub fn PickerChannel.label(channel: myblood.PickerChannel) -> str`
+- `pub fn PickerSpace.channels(space: myblood.PickerSpace) -> Vec<myblood.PickerChannel>`
+- `pub fn PickerColor.hsb(hue: f32, saturation: f32, brightness: f32) -> myblood.PickerColor`
+- `pub fn PickerColor.hsl(hue: f32, saturation: f32, lightness: f32) -> myblood.PickerColor`
+- `pub fn PickerColor.from_color(c: ui.Color) -> myblood.PickerColor`
+- `pub fn PickerColor.from_hex(text: str) -> Option<myblood.PickerColor>`
+- `pub fn PickerColor.to_color(p: myblood.PickerColor) -> ui.Color`
+- `pub fn PickerColor.to_hsv(p: myblood.PickerColor) -> myblood.ColorHsv`
+- `pub fn PickerColor.to_hex(p: myblood.PickerColor) -> str`
+- `pub fn PickerColor.with_alpha(p: myblood.PickerColor, value: f32) -> myblood.PickerColor`
+- `pub fn PickerColor.channel(p: myblood.PickerColor, channel: myblood.PickerChannel, space: myblood.PickerSpace) -> f32`
+- `pub fn PickerColor.with_channel( p: myblood.PickerColor, channel: myblood.PickerChannel, space: myblood.PickerSpace, value: f32, ) -> myblood.PickerColor`
+- `pub fn format_channel_value(p: myblood.PickerColor, channel: myblood.PickerChannel, space: myblood.PickerSpace) -> str`
+- `pub fn parse_color_input( base: myblood.PickerColor, channel: Option<myblood.PickerChannel>, space: myblood.PickerSpace, input: str, ) -> Option<myblood.PickerColor>`
+- `pub fn picker_brand_swatches() -> Vec<myblood.PickerColor>`
+- `pub fn ColorPickerState.new(color: myblood.PickerColor) -> myblood.ColorPickerState`
+- `pub fn ColorPickerState.from_hex(text: str) -> Option<myblood.ColorPickerState>`
+- `pub fn ColorPickerState.color(s: myblood.ColorPickerState) -> myblood.PickerColor`
+- `pub fn ColorPickerState.space(s: myblood.ColorPickerState) -> myblood.PickerSpace`
+- `pub fn ColorPickerState.set_space(mut s: myblood.ColorPickerState, space: myblood.PickerSpace)`
+- `pub fn ColorPickerState.set_color(mut s: myblood.ColorPickerState, color: myblood.PickerColor)`
+- `pub fn ColorPickerState.set_hex(mut s: myblood.ColorPickerState, text: str) -> bool`
+- `pub fn ColorPickerState.set_channel(mut s: myblood.ColorPickerState, channel: myblood.PickerChannel, value: f32)`
+- `pub fn ColorPickerState.set_channel_text(mut s: myblood.ColorPickerState, channel: myblood.PickerChannel, text: str) -> bool`
+- `pub fn ColorPickerState.step_channel(mut s: myblood.ColorPickerState, channel: myblood.PickerChannel, steps: i64)`
+- `pub fn ColorPickerState.hex(s: myblood.ColorPickerState) -> str`
+- `pub fn ColorPickerState.open(mut s: myblood.ColorPickerState)`
+- `pub fn ColorPickerState.close(mut s: myblood.ColorPickerState)`
+- `pub fn ColorPickerState.toggle(mut s: myblood.ColorPickerState)`
+- `pub fn ColorPickerState.is_open(s: myblood.ColorPickerState) -> bool`
+
+### `pkg/myblood/number_field.blood` (13 functions)
+Structs: `NumberFieldState`
+Enums: `NumberEvent`
+- `pub fn NumberFieldState.new(initial: f32, min: f32, max: f32, step: f32) -> myblood.NumberFieldState`
+- `pub fn NumberFieldState.value(s: myblood.NumberFieldState) -> f32`
+- `pub fn NumberFieldState.min(s: myblood.NumberFieldState) -> f32`
+- `pub fn NumberFieldState.max(s: myblood.NumberFieldState) -> f32`
+- `pub fn NumberFieldState.step(s: myblood.NumberFieldState) -> f32`
+- `pub fn NumberFieldState.draft(s: myblood.NumberFieldState) -> Option<str>`
+- `pub fn NumberFieldState.is_editing(s: myblood.NumberFieldState) -> bool`
+- `pub fn NumberFieldState.at_min(s: myblood.NumberFieldState) -> bool`
+- `pub fn NumberFieldState.at_max(s: myblood.NumberFieldState) -> bool`
+- `pub fn NumberFieldState.display(s: myblood.NumberFieldState) -> str`
+- `pub fn NumberFieldState.commit(mut s: myblood.NumberFieldState) -> bool`
+- `pub fn NumberFieldState.apply(mut s: myblood.NumberFieldState, event: myblood.NumberEvent)`
+- `pub fn NumberFieldState.set_value(mut s: myblood.NumberFieldState, value: f32)`
+
+### `pkg/myblood/color.blood` (15 functions)
+Structs: `ColorHsv`, `ColorHsl`
+Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2XL`
+- `pub fn color_mix(a: ui.Color, b: ui.Color, t: f32) -> ui.Color`
+- `pub fn color_lighten(c: ui.Color, amount: f32) -> ui.Color`
+- `pub fn color_darken(c: ui.Color, amount: f32) -> ui.Color`
+- `pub fn color_luminance(c: ui.Color) -> f32`
+- `pub fn color_with_alpha(c: ui.Color, alpha: f32) -> ui.Color`
+- `pub fn color_alpha_scale(c: ui.Color, factor: f32) -> ui.Color`
+- `pub fn color_is_dark(c: ui.Color) -> bool`
+- `pub fn color_invert(c: ui.Color) -> ui.Color`
+- `pub fn color_on(bg: ui.Color, light: ui.Color, dark: ui.Color) -> ui.Color`
+- `pub fn color_to_hsv(c: ui.Color) -> myblood.ColorHsv`
+- `pub fn color_from_hsv(hsv: myblood.ColorHsv) -> ui.Color`
+- `pub fn color_to_hsl(c: ui.Color) -> myblood.ColorHsl`
+- `pub fn color_from_hsl(hsl: myblood.ColorHsl) -> ui.Color`
+- `pub fn color_to_hex(c: ui.Color) -> str`
+- `pub fn color_from_hex(text: str) -> Option<ui.Color>`
+
+## Module index
+
+- `a11y` — 7 fns — `pkg/myblood/a11y.blood`
+- `animate` — 23 fns, 2 structs — `pkg/myblood/animate.blood`
+- `app` — 17 fns, 5 structs — `pkg/myblood/app.blood`
+- `app_shell` — 8 fns — `pkg/myblood/app_shell.blood`
+- `bridge` — 18 fns, 5 structs — `pkg/myblood/bridge.blood`
+- `canvas_fx` — 12 fns — `pkg/myblood/canvas_fx.blood`
+- `canvas_icons` — 13 fns — `pkg/myblood/canvas_icons.blood`
+- `charts` — 3 fns — `pkg/myblood/charts.blood`
+- `clipboard` — 8 fns, 1 struct — `pkg/myblood/clipboard.blood`
+- `color` — 15 fns, 2 structs — `pkg/myblood/color.blood`
+- `color_picker` — 34 fns, 2 structs — `pkg/myblood/color_picker.blood`
+- `command_center` — 2 fns — `pkg/myblood/command_center.blood`
+- `component` — 15 fns, 1 struct — `pkg/myblood/component.blood`
+- `config` — 5 fns, 1 struct — `pkg/myblood/config.blood`
+- `cui_kit` — 15 fns — `pkg/myblood/cui_kit.blood`
+- `date` — 77 fns, 6 structs — `pkg/myblood/date.blood`
+- `design_system` — 21 fns, 1 struct — `pkg/myblood/design_system.blood`
+- `devtools` — 16 fns, 3 structs — `pkg/myblood/devtools.blood`
+- `ds_controls` — 5 fns — `pkg/myblood/ds_controls.blood`
+- `ds_docs` — 11 fns — `pkg/myblood/ds_docs.blood`
+- `ds_forms` — 4 fns — `pkg/myblood/ds_forms.blood`
+- `ds_kit` — 7 fns — `pkg/myblood/ds_kit.blood`
+- `ds_more` — 6 fns — `pkg/myblood/ds_more.blood`
+- `ds_overlays` — 9 fns — `pkg/myblood/ds_overlays.blood`
+- `ds_workflow` — 8 fns — `pkg/myblood/ds_workflow.blood`
+- `events` — 18 fns, 3 structs — `pkg/myblood/events.blood`
+- `file_dialog` — 15 fns, 1 struct — `pkg/myblood/file_dialog.blood`
+- `format` — 7 fns — `pkg/myblood/format.blood`
+- `forms` — 15 fns, 1 struct — `pkg/myblood/forms.blood`
+- `fuzzy` — 3 fns — `pkg/myblood/fuzzy.blood`
+- `headless` — 23 fns, 4 structs — `pkg/myblood/headless.blood`
+- `hotkeys` — 10 fns, 2 structs — `pkg/myblood/hotkeys.blood`
+- `i18n` — 11 fns, 2 structs — `pkg/myblood/i18n.blood`
+- `kanban` — 8 fns — `pkg/myblood/kanban.blood`
+- `layout` — 8 fns — `pkg/myblood/layout.blood`
+- `layout_math` — 18 fns, 1 struct — `pkg/myblood/layout_math.blood`
+- `lib` — 1 fn — `pkg/myblood/lib.blood`
+- `list_ops` — 4 fns — `pkg/myblood/list_ops.blood`
+- `m3` — 12 fns, 1 struct — `pkg/myblood/m3.blood`
+- `m3_extras` — 12 fns — `pkg/myblood/m3_extras.blood`
+- `m3_motion` — 8 fns — `pkg/myblood/m3_motion.blood`
+- `m3_notes` — 3 fns — `pkg/myblood/m3_notes.blood`
+- `m3_pro` — 9 fns — `pkg/myblood/m3_pro.blood`
+- `m3_widgets` — 21 fns — `pkg/myblood/m3_widgets.blood`
+- `manifest` — 3 fns, 2 structs — `pkg/myblood/manifest.blood`
+- `metrics` — 16 fns, 1 struct — `pkg/myblood/metrics.blood`
+- `motion` — 19 fns, 4 structs — `pkg/myblood/motion.blood`
+- `number_field` — 13 fns, 1 struct — `pkg/myblood/number_field.blood`
+- `package` — 0 fns — `pkg/myblood/package.blood`
+- `picker` — 37 fns, 2 structs — `pkg/myblood/picker.blood`
+- `presets` — 5 fns — `pkg/myblood/presets.blood`
+- `render_target` — 9 fns, 1 struct — `pkg/myblood/render_target.blood`
+- `router` — 11 fns, 1 struct — `pkg/myblood/router.blood`
+- `scaffold` — 3 fns — `pkg/myblood/scaffold.blood`
+- `selection` — 12 fns, 1 struct — `pkg/myblood/selection.blood`
+- `storage` — 6 fns — `pkg/myblood/storage.blood`
+- `store` — 27 fns, 3 structs — `pkg/myblood/store.blood`
+- `table` — 14 fns, 1 struct — `pkg/myblood/table.blood`
+- `text_utils` — 7 fns — `pkg/myblood/text_utils.blood`
+- `theme` — 9 fns, 1 struct — `pkg/myblood/theme.blood`
+- `theme_json` — 4 fns, 1 struct — `pkg/myblood/theme_json.blood`
+- `web` — 2 fns — `pkg/myblood/web.blood`
+- `widgets` — 15 fns — `pkg/myblood/widgets.blood`
+- `workspace_state` — 49 fns, 5 structs — `pkg/myblood/workspace_state.blood`
+
+## Agent rules
+
+- Blood 0.0.20 syntax: `let` is mutable by default (no `let mut`), use `.len()`, pattern matching with `if x is .Some(v)` or `match`, failures through `fails / ? / ?? / try-catch`, attributes use `@derive(...)`.
+- `std.time` is not available in the 0.0.20 toolchain: use `date.blood` (`CivilDate`, `CivilTime`, `MonthGrid`, `CalendarState`, `DateRange`, `RangePickerState`) for calendar math.
+- After changing Blood files run `blood check` and `blood test pkg/myblood --engine vm`.
+- After changing public APIs run `node scripts/gen-docs.mjs` to refresh `api.json`, `llms.txt` and `llms-full.txt`.

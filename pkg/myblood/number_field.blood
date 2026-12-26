@@ -1,0 +1,146 @@
+namespace myblood
+
+/// Numeric editing intent for a `NumberFieldState`.
+pub enum NumberEvent {
+    /// Replace the in-progress draft text (which may be incomplete or invalid).
+    Edit { text: str }
+    /// Commit the draft, restoring the last valid value when parsing fails.
+    Commit
+    /// Commit any draft, then increment or decrement by a number of steps.
+    Step { amount: i64 }
+    /// Discard the draft without changing the value.
+    Cancel
+}
+
+/// Last committed value, editable draft and step bounds for a numeric input.
+pub struct NumberFieldState {
+    value: f32 = 0.0
+    draft: Option<str> = .None
+    min: f32 = 0.0
+    max: f32 = 1000000.0
+    step: f32 = 1.0
+}
+
+/// Start a number field, sanitizing bounds (swapping inverted limits) and snapping `initial`.
+pub fn NumberFieldState.new(initial: f32, min: f32, max: f32, step: f32) -> myblood.NumberFieldState {
+    let raw_lo: f32 = if min.is_finite() { min } else { 0.0 }
+    let raw_hi: f32 = if max.is_finite() { max } else { 1000000.0 }
+    let lo: f32 = if raw_lo <= raw_hi { raw_lo } else { raw_hi }
+    let hi: f32 = if raw_lo <= raw_hi { raw_hi } else { raw_lo }
+    let st: f32 = if step.is_finite() && step > 0.0 { step } else { 1.0 }
+    let s = myblood.NumberFieldState { value: lo, draft: .None, min: lo, max: hi, step: st }
+    s.set_value(initial)
+    s
+}
+
+priv fn NumberFieldState.snap(s: myblood.NumberFieldState, raw: f32) -> f32 {
+    if !raw.is_finite() {
+        if raw > 0.0 { return s.max }
+        return s.min
+    }
+    let clamped: f32 = myblood.clamp_f32(raw, s.min, s.max)
+    let steps: f32 = std.f32.round((clamped - s.min) / s.step)
+    myblood.clamp_f32(s.min + steps * s.step, s.min, s.max)
+}
+
+/// Last committed numeric value.
+pub fn NumberFieldState.value(s: myblood.NumberFieldState) -> f32 { s.value }
+
+/// Inclusive lower bound.
+pub fn NumberFieldState.min(s: myblood.NumberFieldState) -> f32 { s.min }
+
+/// Inclusive upper bound.
+pub fn NumberFieldState.max(s: myblood.NumberFieldState) -> f32 { s.max }
+
+/// Step increment (always strictly positive).
+pub fn NumberFieldState.step(s: myblood.NumberFieldState) -> f32 { s.step }
+
+/// Current uncommitted draft text, if the user is editing.
+pub fn NumberFieldState.draft(s: myblood.NumberFieldState) -> Option<str> {
+    match s.draft {
+        .Some(raw) => .Some(raw.clone())
+        .None => .None
+    }
+}
+
+/// Return `true` while an uncommitted draft is present.
+pub fn NumberFieldState.is_editing(s: myblood.NumberFieldState) -> bool {
+    match s.draft {
+        .Some(_) => true
+        .None => false
+    }
+}
+
+/// Return `true` when the committed value is at the lower bound.
+pub fn NumberFieldState.at_min(s: myblood.NumberFieldState) -> bool {
+    s.value <= s.min
+}
+
+/// Return `true` when the committed value is at the upper bound.
+pub fn NumberFieldState.at_max(s: myblood.NumberFieldState) -> bool {
+    s.value >= s.max
+}
+
+/// Format the committed value (trimmed to at most three fractional digits).
+pub fn NumberFieldState.display(s: myblood.NumberFieldState) -> str {
+    match s.draft {
+        .Some(raw) => raw.clone()
+        .None => {
+            let out = ""
+            out.push_f64_trimmed(s.value.to_f64(), 3u8)
+            out
+        }
+    }
+}
+
+/// Parse the draft, snap it into bounds and clear editing. Invalid text keeps the old value.
+pub fn NumberFieldState.commit(mut s: myblood.NumberFieldState) -> bool {
+    let applied: bool = true
+    match s.draft {
+        .Some(raw) => {
+            let parsed: Option<f32> = myblood.parse_f32_opt(std.text.trim(raw))
+            match parsed {
+                .Some(v) => s.value = s.snap(v)
+                .None => applied = false
+            }
+            s.draft = .None
+        }
+        .None => {}
+    }
+    applied
+}
+
+priv fn parse_f32_opt(text: str) -> Option<f32> {
+    try {
+        let v: f32 = std.num.parse_f32(text)?
+        if v.is_finite() { .Some(v) } else { .None }
+    } catch {
+        std.Malformed { .. } => .None
+    }
+}
+
+/// Apply an editing event. `.Step` commits any draft first, then steps and clamps.
+pub fn NumberFieldState.apply(mut s: myblood.NumberFieldState, event: myblood.NumberEvent) {
+    match event {
+        .Edit { text } => {
+            s.draft = .Some(text.clone())
+        }
+        .Cancel => {
+            s.draft = .None
+        }
+        .Commit => {
+            let _ = s.commit()
+        }
+        .Step { amount } => {
+            let _ = s.commit()
+            let target: f32 = s.value + s.step * amount.to_f32()
+            s.value = s.snap(target)
+        }
+    }
+}
+
+/// Programmatically snap and set the value, clearing any draft.
+pub fn NumberFieldState.set_value(mut s: myblood.NumberFieldState, value: f32) {
+    s.value = s.snap(value)
+    s.draft = .None
+}

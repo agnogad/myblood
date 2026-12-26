@@ -1,6 +1,6 @@
 Package {
     name: "demo_studio"
-    version: "2.2.0"
+    version: "2.3.0"
     entry: "demo_studio.main"
     deps: [
         Dep { name: "myblood", source: .Path { path: "../../pkg/myblood" } }

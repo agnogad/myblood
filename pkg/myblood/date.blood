@@ -1,0 +1,698 @@
+namespace myblood
+
+/// Checked Gregorian calendar date, restricted to years 1 through 9999.
+/// Time-zone independent: a date is a civil label, not an instant.
+@derive(Copy, Eq, Show)
+pub struct CivilDate {
+    year: i32
+    month: u8
+    day: u8
+}
+
+/// Return `true` for Gregorian leap years (divisible by 4, except centuries not divisible by 400).
+pub fn is_leap_year(year: i32) -> bool {
+    (year % 4i32 == 0i32 && year % 100i32 != 0i32) || year % 400i32 == 0i32
+}
+
+/// Number of days in `month` (`1..=12`) of `year`; returns `0` for invalid months.
+pub fn days_in_month(year: i32, month: u8) -> u64 {
+    if month == 2u8 {
+        if myblood.is_leap_year(year) { 29u64 } else { 28u64 }
+    } else if month == 4u8 || month == 6u8 || month == 9u8 || month == 11u8 {
+        30u64
+    } else if month >= 1u8 && month <= 12u8 {
+        31u64
+    } else {
+        0u64
+    }
+}
+
+/// Number of days in a full Gregorian year (`365` or `366`).
+pub fn days_in_year(year: i32) -> u64 {
+    if myblood.is_leap_year(year) { 366u64 } else { 365u64 }
+}
+
+priv fn floor_div(a: i64, b: i64) -> i64 {
+    let q: i64 = a / b
+    let r: i64 = a % b
+    if r != 0i64 && ((r < 0i64 && b > 0i64) || (r > 0i64 && b < 0i64)) {
+        q - 1i64
+    } else {
+        q
+    }
+}
+
+priv fn floor_mod(a: i64, b: i64) -> i64 {
+    a - myblood.floor_div(a, b) * b
+}
+
+/// Construct and validate a civil date. Rejects impossible dates such as February 30.
+pub fn CivilDate.new(year: i32, month: u8, day: u8) -> Option<myblood.CivilDate> {
+    if year < 1i32 || year > 9999i32 || month < 1u8 || month > 12u8 || day < 1u8 {
+        return .None
+    }
+    if day.to_u64() > myblood.days_in_month(year, month) {
+        return .None
+    }
+    .Some(myblood.CivilDate { year, month, day })
+}
+
+/// Day offset relative to 1970-01-01 (Howard Hinnant's civil calendar algorithm).
+pub fn CivilDate.to_days(d: myblood.CivilDate) -> i64 {
+    let y: i64 = d.year.to_i64()
+    let m: i64 = d.month.to_u64().to_i64()
+    let day: i64 = d.day.to_u64().to_i64()
+    let yy: i64 = if m <= 2i64 { y - 1i64 } else { y }
+    let era: i64 = myblood.floor_div(yy, 400i64)
+    let yoe: i64 = yy - era * 400i64
+    let mp: i64 = if m > 2i64 { m - 3i64 } else { m + 9i64 }
+    let doy: i64 = (153i64 * mp + 2i64) / 5i64 + day - 1i64
+    let doe: i64 = yoe * 365i64 + yoe / 4i64 - yoe / 100i64 + doy
+    era * 146097i64 + doe - 719468i64
+}
+
+/// Convert a day offset relative to 1970-01-01 back into a valid civil date.
+pub fn CivilDate.from_days(z: i64) -> Option<myblood.CivilDate> {
+    let zz: i64 = z + 719468i64
+    let era: i64 = myblood.floor_div(zz, 146097i64)
+    let doe: i64 = zz - era * 146097i64
+    let yoe: i64 = (doe - doe / 1460i64 + doe / 36524i64 - doe / 146096i64) / 365i64
+    let y: i64 = yoe + era * 400i64
+    let doy: i64 = doe - (365i64 * yoe + yoe / 4i64 - yoe / 100i64)
+    let mp: i64 = (5i64 * doy + 2i64) / 153i64
+    let day: i64 = doy - (153i64 * mp + 2i64) / 5i64 + 1i64
+    let month: i64 = if mp < 10i64 { mp + 3i64 } else { mp - 9i64 }
+    let year: i64 = if month <= 2i64 { y + 1i64 } else { y }
+    if year < 1i64 || year > 9999i64 {
+        return .None
+    }
+    .Some(myblood.CivilDate { year: year.to_i32(), month: month.to_u8(), day: day.to_u8() })
+}
+
+/// ISO weekday index with Monday = `0` through Sunday = `6`.
+pub fn CivilDate.weekday(d: myblood.CivilDate) -> u64 {
+    (myblood.floor_mod(d.to_days() + 3i64, 7i64)).to_u64()
+}
+
+/// Return `true` for Saturdays and Sundays.
+pub fn CivilDate.is_weekend(d: myblood.CivilDate) -> bool {
+    let wd: u64 = d.weekday()
+    wd == 5u64 || wd == 6u64
+}
+
+/// 1-based position of the date within its year (`1..=366`).
+pub fn CivilDate.day_of_year(d: myblood.CivilDate) -> u64 {
+    let jan1: i64 = myblood.CivilDate { year: d.year, month: 1u8, day: 1u8 }.to_days()
+    (d.to_days() - jan1 + 1i64).to_u64()
+}
+
+/// Quarter of the year (`1..=4`).
+pub fn CivilDate.quarter(d: myblood.CivilDate) -> u64 {
+    (d.month.to_u64() - 1u64) / 3u64 + 1u64
+}
+
+/// Left-pad a whole number to `width` decimal digits with leading zeroes.
+pub fn date_pad(n: u64, width: u64) -> str {
+    let s: str = "$n"
+    let len: u64 = s.len()
+    if len >= width { return s }
+    let out = ""
+    for _ in 0..(width - len) {
+        out.push("0")
+    }
+    out.push(s)
+    move out
+}
+
+/// ISO 8601 calendar date (`YYYY-MM-DD`).
+pub fn CivilDate.format_iso(d: myblood.CivilDate) -> str {
+    "${myblood.date_pad(d.year.to_u64(), 4u64)}-${myblood.date_pad(d.month.to_u64(), 2u64)}-${myblood.date_pad(d.day.to_u64(), 2u64)}"
+}
+
+priv fn parse_two(text: str, at: u64) -> Option<u64> {
+    let a: u8 = text.byte(at)
+    let b: u8 = text.byte(at + 1u64)
+    if a < 48u8 || a > 57u8 || b < 48u8 || b > 57u8 { return .None }
+    .Some((a - 48u8).to_u64() * 10u64 + (b - 48u8).to_u64())
+}
+
+/// Strictly parse `YYYY-MM-DD`; invalid separators, lengths, or dates return `None`.
+pub fn CivilDate.parse_iso(text: str) -> Option<myblood.CivilDate> {
+    let raw: str = myblood.trim_ascii(text)
+    if raw.len() != 10u64 || raw.byte(4u64) != 45u8 || raw.byte(7u64) != 45u8 {
+        return .None
+    }
+    let y_hi: Option<u64> = myblood.parse_two(raw, 0u64)
+    let y_lo: Option<u64> = myblood.parse_two(raw, 2u64)
+    let mo: Option<u64> = myblood.parse_two(raw, 5u64)
+    let da: Option<u64> = myblood.parse_two(raw, 8u64)
+    let yh = match y_hi { .Some(v) => v, .None => return .None }
+    let yl = match y_lo { .Some(v) => v, .None => return .None }
+    let m = match mo { .Some(v) => v, .None => return .None }
+    let d = match da { .Some(v) => v, .None => return .None }
+    myblood.CivilDate.new((yh * 100u64 + yl).to_i32(), m.to_u8(), d.to_u8())
+}
+
+/// Full English month name (`"January"` … `"December"`).
+pub fn month_name(month: u8) -> str {
+    match month {
+        1u8 => "January"
+        2u8 => "February"
+        3u8 => "March"
+        4u8 => "April"
+        5u8 => "May"
+        6u8 => "June"
+        7u8 => "July"
+        8u8 => "August"
+        9u8 => "September"
+        10u8 => "October"
+        11u8 => "November"
+        12u8 => "December"
+        _ => ""
+    }
+}
+
+/// Three-letter English month abbreviation (`"Jan"` … `"Dec"`).
+pub fn month_short(month: u8) -> str {
+    match month {
+        1u8 => "Jan"
+        2u8 => "Feb"
+        3u8 => "Mar"
+        4u8 => "Apr"
+        5u8 => "May"
+        6u8 => "Jun"
+        7u8 => "Jul"
+        8u8 => "Aug"
+        9u8 => "Sep"
+        10u8 => "Oct"
+        11u8 => "Nov"
+        12u8 => "Dec"
+        _ => ""
+    }
+}
+
+/// English weekday name for a Monday-based index (`0` = `"Monday"`).
+pub fn weekday_name(index: u64) -> str {
+    match index {
+        0u64 => "Monday"
+        1u64 => "Tuesday"
+        2u64 => "Wednesday"
+        3u64 => "Thursday"
+        4u64 => "Friday"
+        5u64 => "Saturday"
+        6u64 => "Sunday"
+        _ => ""
+    }
+}
+
+/// Three-letter weekday abbreviation for a Monday-based index (`0` = `"Mon"`).
+pub fn weekday_short(index: u64) -> str {
+    match index {
+        0u64 => "Mon"
+        1u64 => "Tue"
+        2u64 => "Wed"
+        3u64 => "Thu"
+        4u64 => "Fri"
+        5u64 => "Sat"
+        6u64 => "Sun"
+        _ => ""
+    }
+}
+
+/// English long date label, e.g. `"March 14, 2026"`.
+pub fn CivilDate.label(d: myblood.CivilDate) -> str {
+    "${myblood.month_name(d.month)} ${d.day.to_u64()}, ${d.year}"
+}
+
+/// Compact English date label, e.g. `"Mar 14, 2026"`.
+pub fn CivilDate.label_short(d: myblood.CivilDate) -> str {
+    "${myblood.month_short(d.month)} ${d.day.to_u64()}, ${d.year}"
+}
+
+/// Month heading for a calendar, e.g. `"December 2026"`.
+pub fn month_label(year: i32, month: u8) -> str {
+    "${myblood.month_name(month)} ${year}"
+}
+
+/// Shift by a signed number of days; out-of-range results return `None`.
+pub fn CivilDate.add_days(d: myblood.CivilDate, delta: i64) -> Option<myblood.CivilDate> {
+    myblood.CivilDate.from_days(d.to_days() + delta)
+}
+
+/// Shift by a signed number of months, clamping the day to the target month's length.
+/// January 31 + 1 month becomes February 28 (or 29 in leap years).
+pub fn CivilDate.add_months(d: myblood.CivilDate, delta: i64) -> Option<myblood.CivilDate> {
+    let total: i64 = d.year.to_i64() * 12i64 + d.month.to_u64().to_i64() - 1i64 + delta
+    let y: i64 = myblood.floor_div(total, 12i64)
+    let m: i64 = total - y * 12i64 + 1i64
+    if y < 1i64 || y > 9999i64 { return .None }
+    let year: i32 = y.to_i32()
+    let month: u8 = m.to_u8()
+    let max_day: u64 = myblood.days_in_month(year, month)
+    let day: u8 = if d.day.to_u64() > max_day { max_day.to_u8() } else { d.day }
+    myblood.CivilDate.new(year, month, day)
+}
+
+/// Shift by signed years, clamping February 29 to February 28 in common years.
+pub fn CivilDate.add_years(d: myblood.CivilDate, delta: i64) -> Option<myblood.CivilDate> {
+    d.add_months(delta * 12i64)
+}
+
+/// Signed day difference `a - b` (positive when `a` is later).
+pub fn CivilDate.diff_days(a: myblood.CivilDate, b: myblood.CivilDate) -> i64 {
+    a.to_days() - b.to_days()
+}
+
+/// Monday of the week containing `d`.
+pub fn CivilDate.start_of_week(d: myblood.CivilDate) -> myblood.CivilDate {
+    d.add_days(-(d.weekday().to_i64())) ?? d
+}
+
+/// Sunday of the week containing `d`.
+pub fn CivilDate.end_of_week(d: myblood.CivilDate) -> myblood.CivilDate {
+    d.add_days((6u64 - d.weekday()).to_i64()) ?? d
+}
+
+/// Last day of the month containing `d`.
+pub fn CivilDate.end_of_month(d: myblood.CivilDate) -> myblood.CivilDate {
+    let last: u8 = myblood.days_in_month(d.year, d.month).to_u8()
+    myblood.CivilDate { year: d.year, month: d.month, day: last }
+}
+
+/// Human relative label against `today`: `"Today"`, `"Tomorrow"`, `"Yesterday"`, or the long date.
+pub fn relative_day_label(target: myblood.CivilDate, today: myblood.CivilDate) -> str {
+    let delta: i64 = target.diff_days(today)
+    if delta == 0i64 {
+        "Today"
+    } else if delta == 1i64 {
+        "Tomorrow"
+    } else if delta == -1i64 {
+        "Yesterday"
+    } else {
+        target.label()
+    }
+}
+
+/// Six-week month layout for a calendar grid (42 stable cells, Monday-first by default).
+@derive(Copy, Eq)
+pub struct MonthGrid {
+    year: i32
+    month: u8
+    lead: u64
+    days: u64
+}
+
+/// Build the 6×7 grid for a month. `monday_first` chooses Monday or Sunday as column 0.
+pub fn MonthGrid.for_month(year: i32, month: u8, monday_first: bool) -> myblood.MonthGrid {
+    let lookup = myblood.CivilDate.new(year, month, 1u8)
+    let lead: u64 = match lookup {
+        .Some(first) => {
+            let wd: u64 = first.weekday()
+            if monday_first { wd } else { (wd + 6u64) % 7u64 }
+        }
+        .None => 0u64
+    }
+    myblood.MonthGrid { year, month, lead, days: myblood.days_in_month(year, month) }
+}
+
+/// Number of cells in a month grid (always 42 for a stable six-row calendar).
+pub fn MonthGrid.len(g: myblood.MonthGrid) -> u64 {
+    42u64
+}
+
+/// Resolve a grid cell (`0..41`) to a civil date, including leading/trailing adjacent-month days.
+pub fn MonthGrid.cell(g: myblood.MonthGrid, index: u64) -> Option<myblood.CivilDate> {
+    if index >= 42u64 || g.days == 0u64 { return .None }
+    let first = myblood.CivilDate.new(g.year, g.month, 1u8)?
+    let offset: i64 = index.to_i64() - g.lead.to_i64()
+    first.add_days(offset)
+}
+
+/// Return `true` when a grid cell belongs to the displayed month.
+pub fn MonthGrid.in_month(g: myblood.MonthGrid, index: u64) -> bool {
+    index >= g.lead && index < g.lead + g.days
+}
+
+/// Find the grid cell for a date within the displayed month, if present.
+pub fn MonthGrid.index_of(g: myblood.MonthGrid, d: myblood.CivilDate) -> Option<u64> {
+    if d.year != g.year || d.month != g.month || d.day < 1u8 || d.day.to_u64() > g.days { return .None }
+    .Some(g.lead + d.day.to_u64() - 1u64)
+}
+
+/// Seven weekday column headers in the grid's order.
+pub fn weekday_headers(monday_first: bool) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(7u64)
+    for i in 0..7u64 {
+        let idx: u64 = if monday_first { i } else { (i + 6u64) % 7u64 }
+        out.push(myblood.weekday_short(idx))
+    }
+    out
+}
+
+/// Keyboard-navigable month state: what is shown, what is focused and what is selected.
+@derive(Copy)
+pub struct CalendarState {
+    view_year: i32
+    view_month: u8
+    focused: myblood.CivilDate
+    selected: Option<myblood.CivilDate> = .None
+}
+
+/// Start a calendar on the selected date's month, or on `today`'s month when nothing is selected.
+pub fn CalendarState.new(today: myblood.CivilDate, selected: Option<myblood.CivilDate>) -> myblood.CalendarState {
+    let focus: myblood.CivilDate = match selected {
+        .Some(d) => d
+        .None => today
+    }
+    myblood.CalendarState {
+        view_year: focus.year
+        view_month: focus.month
+        focused: focus
+        selected
+    }
+}
+
+/// Grid for the currently displayed month.
+pub fn CalendarState.grid(s: myblood.CalendarState, monday_first: bool) -> myblood.MonthGrid {
+    myblood.MonthGrid.for_month(s.view_year, s.view_month, monday_first)
+}
+
+/// Heading label for the displayed month ("December 2026").
+pub fn CalendarState.heading(s: myblood.CalendarState) -> str {
+    myblood.month_label(s.view_year, s.view_month)
+}
+
+/// Year and month currently displayed.
+pub fn CalendarState.view_year(s: myblood.CalendarState) -> i32 { s.view_year }
+pub fn CalendarState.view_month(s: myblood.CalendarState) -> u8 { s.view_month }
+
+/// The roving-focus date.
+pub fn CalendarState.focused_date(s: myblood.CalendarState) -> myblood.CivilDate { s.focused }
+
+/// The selected date, if any.
+pub fn CalendarState.selected_date(s: myblood.CalendarState) -> Option<myblood.CivilDate> { s.selected }
+
+/// Return `true` when `d` is the selected date.
+pub fn CalendarState.is_selected(s: myblood.CalendarState, d: myblood.CivilDate) -> bool {
+    match s.selected {
+        .Some(sel) => sel == d
+        .None => false
+    }
+}
+
+/// Move the view by `delta_months` without changing the focused date.
+pub fn CalendarState.step_view(mut s: myblood.CalendarState, delta_months: i64) {
+    let first = myblood.CivilDate.new(s.view_year, s.view_month, 1u8) ?? myblood.CivilDate { year: 2026i32, month: 1u8, day: 1u8 }
+    let moved = first.add_months(delta_months) ?? first
+    s.view_year = moved.year
+    s.view_month = moved.month
+}
+
+/// Move the view to an arbitrary month.
+pub fn CalendarState.go_to_month(mut s: myblood.CalendarState, year: i32, month: u8) {
+    match myblood.CivilDate.new(year, month, 1u8) {
+        .Some(d) => {
+            s.view_year = d.year
+            s.view_month = d.month
+        }
+        .None => ()
+    }
+}
+
+/// Move the view to the month containing `d`.
+pub fn CalendarState.go_to(mut s: myblood.CalendarState, d: myblood.CivilDate) {
+    s.view_year = d.year
+    s.view_month = d.month
+}
+
+/// Move the view one month back.
+pub fn CalendarState.prev_month(mut s: myblood.CalendarState) {
+    s.step_view(-1i64)
+}
+
+/// Move the view one month forward.
+pub fn CalendarState.next_month(mut s: myblood.CalendarState) {
+    s.step_view(1i64)
+}
+
+/// Move the view one year back.
+pub fn CalendarState.prev_year(mut s: myblood.CalendarState) {
+    s.step_view(-12i64)
+}
+
+/// Move the view one year forward.
+pub fn CalendarState.next_year(mut s: myblood.CalendarState) {
+    s.step_view(12i64)
+}
+
+/// Select a date, move the roving focus to it, and reveal its month.
+pub fn CalendarState.select(mut s: myblood.CalendarState, d: myblood.CivilDate) {
+    s.selected = .Some(d)
+    s.focused = d
+    s.go_to(d)
+}
+
+/// Select the currently focused date and return it.
+pub fn CalendarState.select_focused(mut s: myblood.CalendarState) -> Option<myblood.CivilDate> {
+    let d = s.focused
+    s.select(d)
+    .Some(d)
+}
+
+/// Move the roving focus by signed days, revealing the focus month when it changes.
+pub fn CalendarState.move_focus(mut s: myblood.CalendarState, delta_days: i64) -> myblood.CivilDate {
+    match s.focused.add_days(delta_days) {
+        .Some(d) => {
+            s.focused = d
+            s.go_to(d)
+        }
+        .None => ()
+    }
+    s.focused
+}
+
+/// Move the roving focus by signed months, clamping the day when needed.
+pub fn CalendarState.move_focus_months(mut s: myblood.CalendarState, delta_months: i64) -> myblood.CivilDate {
+    match s.focused.add_months(delta_months) {
+        .Some(d) => {
+            s.focused = d
+            s.go_to(d)
+        }
+        .None => ()
+    }
+    s.focused
+}
+
+/// Move focus to the first day (Monday) of the focused week.
+pub fn CalendarState.home(mut s: myblood.CalendarState) -> myblood.CivilDate {
+    let d = s.focused.start_of_week()
+    s.focused = d
+    s.go_to(d)
+    d
+}
+
+/// Move focus to the last day (Sunday) of the focused week.
+pub fn CalendarState.end(mut s: myblood.CalendarState) -> myblood.CivilDate {
+    let d = s.focused.end_of_week()
+    s.focused = d
+    s.go_to(d)
+    d
+}
+
+/// Clear the selection while keeping focus and view in place.
+pub fn CalendarState.clear_selection(mut s: myblood.CalendarState) {
+    s.selected = .None
+}
+
+/// Inclusive date range with normalized start and end.
+@derive(Copy, Eq)
+pub struct DateRange {
+    first: myblood.CivilDate
+    last: myblood.CivilDate
+}
+
+/// Build a range from any two dates, sorting the endpoints chronologically.
+pub fn DateRange.between(a: myblood.CivilDate, b: myblood.CivilDate) -> myblood.DateRange {
+    if a.to_days() <= b.to_days() {
+        myblood.DateRange { first: a, last: b }
+    } else {
+        myblood.DateRange { first: b, last: a }
+    }
+}
+
+/// First (earlier) date in the range.
+pub fn DateRange.start(r: myblood.DateRange) -> myblood.CivilDate { r.first }
+
+/// Last (later) date in the range.
+pub fn DateRange.end(r: myblood.DateRange) -> myblood.CivilDate { r.last }
+
+/// Return `true` when `d` falls inside the inclusive range.
+pub fn DateRange.contains(r: myblood.DateRange, d: myblood.CivilDate) -> bool {
+    d.to_days() >= r.first.to_days() && d.to_days() <= r.last.to_days()
+}
+
+/// Number of calendar days covered by the range (inclusive; minimum `1`).
+pub fn DateRange.days(r: myblood.DateRange) -> u64 {
+    (r.last.to_days() - r.first.to_days() + 1i64).to_u64()
+}
+
+/// Compact English range label ("Mar 3 – 9, 2026", "Mar 30 – Apr 2, 2026").
+pub fn DateRange.label(r: myblood.DateRange) -> str {
+    let a = r.first
+    let b = r.last
+    if a.year == b.year && a.month == b.month {
+        if a.day == b.day {
+            a.label_short()
+        } else {
+            "${myblood.month_short(a.month)} ${a.day.to_u64()} – ${b.day.to_u64()}, ${b.year}"
+        }
+    } else if a.year == b.year {
+        "${myblood.month_short(a.month)} ${a.day.to_u64()} – ${myblood.month_short(b.month)} ${b.day.to_u64()}, ${b.year}"
+    } else {
+        "${a.label_short()} – ${b.label_short()}"
+    }
+}
+
+/// Two-click range picker: the first click sets an anchor, the second commits the range.
+@derive(Copy)
+pub struct RangePickerState {
+    range: Option<myblood.DateRange> = .None
+    anchor: Option<myblood.CivilDate> = .None
+    hover: Option<myblood.CivilDate> = .None
+}
+
+/// Start an empty range picker.
+pub fn RangePickerState.new() -> myblood.RangePickerState {
+    myblood.RangePickerState {}
+}
+
+/// Apply a click. Returns the committed range on the second click, `None` while anchoring.
+pub fn RangePickerState.pick(mut s: myblood.RangePickerState, d: myblood.CivilDate) -> Option<myblood.DateRange> {
+    match s.anchor {
+        .Some(a) => {
+            let r = myblood.DateRange.between(a, d)
+            s.range = .Some(r)
+            s.anchor = .None
+            s.hover = .None
+            .Some(r)
+        }
+        .None => {
+            s.anchor = .Some(d)
+            s.range = .None
+            .None
+        }
+    }
+}
+
+/// Update the hover target used to preview the pending range.
+pub fn RangePickerState.hover_to(mut s: myblood.RangePickerState, d: Option<myblood.CivilDate>) {
+    s.hover = d
+}
+
+/// The range to paint right now: the live preview while anchoring, otherwise the committed range.
+pub fn RangePickerState.visible_range(s: myblood.RangePickerState) -> Option<myblood.DateRange> {
+    match s.anchor {
+        .Some(a) => {
+            let end: myblood.CivilDate = match s.hover {
+                .Some(h) => h
+                .None => a
+            }
+            .Some(myblood.DateRange.between(a, end))
+        }
+        .None => s.range
+    }
+}
+
+/// Committed range, if complete.
+pub fn RangePickerState.committed(s: myblood.RangePickerState) -> Option<myblood.DateRange> {
+    s.range
+}
+
+/// Pending anchor date, if waiting for the second click.
+pub fn RangePickerState.anchor(s: myblood.RangePickerState) -> Option<myblood.CivilDate> {
+    s.anchor
+}
+
+/// Reset anchor, hover and committed range.
+pub fn RangePickerState.clear(mut s: myblood.RangePickerState) {
+    s.range = .None
+    s.anchor = .None
+    s.hover = .None
+}
+
+/// Wall-clock time with second precision (no time zone, no date).
+@derive(Copy, Eq, Show)
+pub struct CivilTime {
+    hour: u8
+    minute: u8
+    second: u8
+}
+
+/// Construct and validate a 24-hour wall-clock time.
+pub fn CivilTime.new(hour: u8, minute: u8, second: u8) -> Option<myblood.CivilTime> {
+    if hour >= 24u8 || minute >= 60u8 || second >= 60u8 { return .None }
+    .Some(myblood.CivilTime { hour, minute, second })
+}
+
+/// Seconds elapsed since midnight.
+pub fn CivilTime.to_seconds(t: myblood.CivilTime) -> u64 {
+    t.hour.to_u64() * 3600u64 + t.minute.to_u64() * 60u64 + t.second.to_u64()
+}
+
+/// Build a time from seconds since midnight (wraps across days).
+pub fn CivilTime.from_seconds(total: i64) -> myblood.CivilTime {
+    let n: i64 = myblood.floor_mod(total, 86400i64)
+    let s: u64 = n.to_u64()
+    myblood.CivilTime {
+        hour: (s / 3600u64).to_u8()
+        minute: ((s / 60u64) % 60u64).to_u8()
+        second: (s % 60u64).to_u8()
+    }
+}
+
+/// Parse `HH:MM` (or `HH:MM:SS` when `with_seconds` is true). Strict 24-hour validation.
+pub fn CivilTime.parse(text: str, with_seconds: bool) -> Option<myblood.CivilTime> {
+    let raw: str = myblood.trim_ascii(text)
+    let want_len: u64 = if with_seconds { 8u64 } else { 5u64 }
+    if raw.len() != want_len || raw.byte(2u64) != 58u8 { return .None }
+    if with_seconds && raw.byte(5u64) != 58u8 { return .None }
+    let hh: Option<u64> = myblood.parse_two(raw, 0u64)
+    let mm: Option<u64> = myblood.parse_two(raw, 3u64)
+    let h = match hh { .Some(v) => v, .None => return .None }
+    let m = match mm { .Some(v) => v, .None => return .None }
+    let sec: u64 = if with_seconds {
+        let ss: Option<u64> = myblood.parse_two(raw, 6u64)
+        match ss { .Some(v) => v, .None => return .None }
+    } else {
+        0u64
+    }
+    myblood.CivilTime.new(h.to_u8(), m.to_u8(), sec.to_u8())
+}
+
+/// Format as 24-hour `HH:MM` or `HH:MM:SS`.
+pub fn CivilTime.format(t: myblood.CivilTime, with_seconds: bool) -> str {
+    let out = "${myblood.date_pad(t.hour.to_u64(), 2u64)}:${myblood.date_pad(t.minute.to_u64(), 2u64)}"
+    if with_seconds {
+        out.push(":")
+        out.push(myblood.date_pad(t.second.to_u64(), 2u64))
+    }
+    move out
+}
+
+/// Format as a 12-hour clock label ("2:05 PM", "12:00 AM").
+pub fn CivilTime.format_12h(t: myblood.CivilTime) -> str {
+    let suffix: str = if t.hour < 12u8 { "AM" } else { "PM" }
+    let h24: u64 = t.hour.to_u64()
+    let h12: u64 = if h24 % 12u64 == 0u64 { 12u64 } else { h24 % 12u64 }
+    "${h12}:${myblood.date_pad(t.minute.to_u64(), 2u64)} $suffix"
+}
+
+/// Advance a wall-clock time by signed seconds, wrapping across midnight.
+pub fn CivilTime.advance(t: myblood.CivilTime, delta_seconds: i64) -> myblood.CivilTime {
+    myblood.CivilTime.from_seconds(t.to_seconds().to_i64() + delta_seconds)
+}
+
+/// Text-free civil timestamp helpers for tests and adapters.
+pub fn civil_datetime_iso(d: myblood.CivilDate, t: myblood.CivilTime) -> str {
+    "${d.format_iso()}T${t.format(true)}"
+}

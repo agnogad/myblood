@@ -1,0 +1,432 @@
+namespace myblood
+
+/// Color model edited by a color picker.
+@derive(Copy, Eq, Show)
+pub enum PickerSpace {
+    Hsb
+    Hsl
+    Rgb
+}
+
+/// Human label for a picker color model.
+pub fn PickerSpace.label(space: myblood.PickerSpace) -> str {
+    match space {
+        .Hsb => "HSB"
+        .Hsl => "HSL"
+        .Rgb => "RGB"
+    }
+}
+
+/// Stable persisted ID for a picker color model.
+pub fn PickerSpace.to_id(space: myblood.PickerSpace) -> str {
+    match space {
+        .Hsb => "hsb"
+        .Hsl => "hsl"
+        .Rgb => "rgb"
+    }
+}
+
+/// Restore a picker color model from its persisted ID.
+pub fn PickerSpace.from_id(id: str) -> myblood.PickerSpace {
+    if id == "hsl" {
+        .Hsl
+    } else if id == "rgb" {
+        .Rgb
+    } else {
+        .Hsb
+    }
+}
+
+/// Editable channel of a `PickerColor`.
+@derive(Copy, Eq, Show)
+pub enum PickerChannel {
+    Hue
+    Saturation
+    Brightness
+    Lightness
+    Alpha
+    Red
+    Green
+    Blue
+}
+
+/// Upper bound for a channel value: hue `360`, RGB `255`, unit channels `1`.
+pub fn PickerChannel.maximum(channel: myblood.PickerChannel) -> f32 {
+    match channel {
+        .Hue => 360.0
+        .Red => 255.0
+        .Green => 255.0
+        .Blue => 255.0
+        _ => 1.0
+    }
+}
+
+/// Human label for a channel.
+pub fn PickerChannel.label(channel: myblood.PickerChannel) -> str {
+    match channel {
+        .Hue => "Hue"
+        .Saturation => "Saturation"
+        .Brightness => "Brightness"
+        .Lightness => "Lightness"
+        .Alpha => "Alpha"
+        .Red => "Red"
+        .Green => "Green"
+        .Blue => "Blue"
+    }
+}
+
+/// The channels offered by each color model, in slider order.
+pub fn PickerSpace.channels(space: myblood.PickerSpace) -> Vec<myblood.PickerChannel> {
+    let out: Vec<myblood.PickerChannel> = Vec.with_capacity(4u64)
+    match space {
+        .Hsb => {
+            out.push(.Hue)
+            out.push(.Saturation)
+            out.push(.Brightness)
+        }
+        .Hsl => {
+            out.push(.Hue)
+            out.push(.Saturation)
+            out.push(.Lightness)
+        }
+        .Rgb => {
+            out.push(.Red)
+            out.push(.Green)
+            out.push(.Blue)
+        }
+    }
+    out.push(.Alpha)
+    out
+}
+
+priv fn picker_unit(v: f32) -> f32 {
+    if v.is_finite() { myblood.clamp_f32(v, 0.0, 1.0) } else { 0.0 }
+}
+
+priv fn picker_hue(v: f32) -> f32 {
+    if v.is_finite() { std.f32.rem_euclid(v, 360.0) } else { 0.0 }
+}
+
+priv fn picker_hex_to_f64(text: str) -> Option<f64> {
+    try {
+        let v: f64 = std.num.parse_f64(text)?
+        if v.is_finite() { .Some(v) } else { .None }
+    } catch {
+        std.Malformed { .. } => .None
+    }
+}
+
+/// HSB/HSL color with retained hue at neutral colors and straight alpha.
+@derive(Copy, Show)
+pub struct PickerColor {
+    hue: f32 = 0.0
+    saturation: f32 = 0.0
+    brightness: f32 = 0.0
+    hsl_saturation: f32 = 0.0
+    hsl_lightness: f32 = 0.0
+    alpha: f32 = 1.0
+}
+
+/// Construct from hue (degrees), saturation and brightness, deriving HSL coordinates.
+pub fn PickerColor.hsb(hue: f32, saturation: f32, brightness: f32) -> myblood.PickerColor {
+    let s: f32 = myblood.picker_unit(saturation)
+    let v: f32 = myblood.picker_unit(brightness)
+    let l: f32 = v * (1.0 - s * 0.5)
+    let denom: f32 = std.f32.min(l, 1.0 - l)
+    let hsl_s: f32 = if denom > 0.000001 { myblood.picker_unit((v - l) / denom) } else { s }
+    myblood.PickerColor {
+        hue: myblood.picker_hue(hue)
+        saturation: s
+        brightness: v
+        hsl_saturation: hsl_s
+        hsl_lightness: myblood.picker_unit(l)
+        alpha: 1.0
+    }
+}
+
+/// Construct from hue (degrees), saturation and lightness, deriving HSB coordinates.
+pub fn PickerColor.hsl(hue: f32, saturation: f32, lightness: f32) -> myblood.PickerColor {
+    let s: f32 = myblood.picker_unit(saturation)
+    let l: f32 = myblood.picker_unit(lightness)
+    let v: f32 = myblood.picker_unit(l + s * std.f32.min(l, 1.0 - l))
+    let sat: f32 = if v > 0.000001 { myblood.picker_unit(2.0 * (v - l) / v) } else { s }
+    myblood.PickerColor {
+        hue: myblood.picker_hue(hue)
+        saturation: sat
+        brightness: v
+        hsl_saturation: s
+        hsl_lightness: l
+        alpha: 1.0
+    }
+}
+
+/// Convert an sRGB `ui.Color` into picker state.
+pub fn PickerColor.from_color(c: ui.Color) -> myblood.PickerColor {
+    let hsv = myblood.color_to_hsv(c)
+    let hsl = myblood.color_to_hsl(c)
+    myblood.PickerColor {
+        hue: hsv.h
+        saturation: hsv.s
+        brightness: hsv.v
+        hsl_saturation: hsl.s
+        hsl_lightness: hsl.l
+        alpha: myblood.picker_unit(c.a)
+    }
+}
+
+/// Parse a CSS hex color into picker state.
+pub fn PickerColor.from_hex(text: str) -> Option<myblood.PickerColor> {
+    match myblood.color_from_hex(text) {
+        .Some(c) => .Some(myblood.PickerColor.from_color(c))
+        .None => .None
+    }
+}
+
+/// Convert picker state to an sRGB `ui.Color`.
+pub fn PickerColor.to_color(p: myblood.PickerColor) -> ui.Color {
+    myblood.color_from_hsv(myblood.ColorHsv { h: p.hue, s: p.saturation, v: p.brightness, a: p.alpha })
+}
+
+/// Current HSB coordinates including alpha.
+pub fn PickerColor.to_hsv(p: myblood.PickerColor) -> myblood.ColorHsv {
+    myblood.ColorHsv { h: p.hue, s: p.saturation, v: p.brightness, a: p.alpha }
+}
+
+/// Uppercase CSS hex for the current color.
+pub fn PickerColor.to_hex(p: myblood.PickerColor) -> str {
+    myblood.color_to_hex(p.to_color())
+}
+
+/// Copy with a clamped straight alpha channel.
+pub fn PickerColor.with_alpha(p: myblood.PickerColor, value: f32) -> myblood.PickerColor {
+    myblood.PickerColor {
+        hue: p.hue
+        saturation: p.saturation
+        brightness: p.brightness
+        hsl_saturation: p.hsl_saturation
+        hsl_lightness: p.hsl_lightness
+        alpha: myblood.picker_unit(value)
+    }
+}
+
+/// Read a channel in its native units (hue degrees, RGB bytes, unit channels `0..1`).
+pub fn PickerColor.channel(p: myblood.PickerColor, channel: myblood.PickerChannel, space: myblood.PickerSpace) -> f32 {
+    match channel {
+        .Hue => p.hue
+        .Saturation => if space == .Hsl { p.hsl_saturation } else { p.saturation }
+        .Brightness => p.brightness
+        .Lightness => p.hsl_lightness
+        .Alpha => p.alpha
+        .Red => myblood.picker_unit(p.to_color().r) * 255.0
+        .Green => myblood.picker_unit(p.to_color().g) * 255.0
+        .Blue => myblood.picker_unit(p.to_color().b) * 255.0
+    }
+}
+
+/// Edit one channel, clamping into bounds and retaining hue when editing neutral colors.
+pub fn PickerColor.with_channel(
+    p: myblood.PickerColor,
+    channel: myblood.PickerChannel,
+    space: myblood.PickerSpace,
+    value: f32,
+) -> myblood.PickerColor {
+    if !value.is_finite() { return p }
+    let x: f32 = myblood.clamp_f32(value, 0.0, channel.maximum())
+    match channel {
+        .Alpha => p.with_alpha(x)
+        .Hue => {
+            let n = myblood.PickerColor {
+                hue: myblood.picker_hue(x)
+                saturation: p.saturation
+                brightness: p.brightness
+                hsl_saturation: p.hsl_saturation
+                hsl_lightness: p.hsl_lightness
+                alpha: p.alpha
+            }
+            n
+        }
+        .Saturation => {
+            if space == .Hsl {
+                myblood.PickerColor.hsl(p.hue, x, p.hsl_lightness).with_alpha(p.alpha)
+            } else {
+                myblood.PickerColor.hsb(p.hue, x, p.brightness).with_alpha(p.alpha)
+            }
+        }
+        .Brightness => myblood.PickerColor.hsb(p.hue, p.saturation, x).with_alpha(p.alpha),
+        .Lightness => myblood.PickerColor.hsl(p.hue, p.hsl_saturation, x).with_alpha(p.alpha),
+        _ => {
+            let base = p.to_color()
+            let y: f32 = x / 255.0
+            let r: f32 = if channel == .Red { y } else { myblood.picker_unit(base.r) }
+            let g: f32 = if channel == .Green { y } else { myblood.picker_unit(base.g) }
+            let b: f32 = if channel == .Blue { y } else { myblood.picker_unit(base.b) }
+            let updated = myblood.PickerColor.from_color(ui.Color { r, g, b, a: 1.0 })
+            let kept: myblood.PickerColor = if updated.saturation < 0.000001 {
+                myblood.PickerColor.hsb(p.hue, 0.0, updated.brightness)
+            } else {
+                updated
+            }
+            kept.with_alpha(p.alpha)
+        }
+    }
+}
+
+/// Format a channel for a readout (`"210°"`, `"45%"`, `"128"`).
+pub fn format_channel_value(p: myblood.PickerColor, channel: myblood.PickerChannel, space: myblood.PickerSpace) -> str {
+    let value: f32 = p.channel(channel, space)
+    if channel == .Hue {
+        return "${std.f32.round(value).to_u64()}°"
+    }
+    if channel.maximum() == 1.0 {
+        return "${std.f32.round(value * 100.0).to_u64()}%"
+    }
+    "${std.f32.round(value).to_u64()}"
+}
+
+/// Parse a whole hex color or one channel value (accepting `%` or `°` suffixes).
+pub fn parse_color_input(
+    base: myblood.PickerColor,
+    channel: Option<myblood.PickerChannel>,
+    space: myblood.PickerSpace,
+    input: str,
+) -> Option<myblood.PickerColor> {
+    let text: str = std.text.trim(input)
+    match channel {
+        .None => {
+            match myblood.color_from_hex(text) {
+                .Some(c) => .Some(myblood.PickerColor.from_color(c))
+                .None => .None
+            }
+        }
+        .Some(ch) => {
+            let percent: bool = ch.maximum() == 1.0
+            let raw: str = if ch == .Hue {
+                text.strip_suffix("°") ?? text.clone()
+            } else if percent {
+                text.strip_suffix("%") ?? text.clone()
+            } else {
+                text.clone()
+            }
+            let trimmed: str = std.text.trim(raw)
+            let value: f64 = myblood.picker_hex_to_f64(trimmed) ?? return .None
+            let scaled: f32 = if percent { (value / 100.0).to_f32() } else { value.to_f32() }
+            .Some(base.with_channel(ch, space, scaled))
+        }
+    }
+}
+
+/// Built-in MyBlood swatches for color pickers and the theme studio.
+pub fn picker_brand_swatches() -> Vec<myblood.PickerColor> {
+    let hexes: Vec<str> = Vec.with_capacity(8u64)
+    hexes.push("#C8102E")
+    hexes.push("#FF3B52")
+    hexes.push("#FF8A68")
+    hexes.push("#8E0C22")
+    hexes.push("#3A0913")
+    hexes.push("#F3E9E2")
+    hexes.push("#A48C89")
+    hexes.push("#FFE500")
+    let out: Vec<myblood.PickerColor> = Vec.with_capacity(8u64)
+    for h in hexes {
+        if myblood.PickerColor.from_hex(h) is .Some(c) {
+            out.push(c)
+        }
+    }
+    out
+}
+
+/// Persistent color-picker state shared by the picker UI and tests.
+@derive(Copy)
+pub struct ColorPickerState {
+    color: myblood.PickerColor = myblood.PickerColor {}
+    space: myblood.PickerSpace = .Hsb
+    open: bool = false
+}
+
+/// Start a picker on a color, closed by default.
+pub fn ColorPickerState.new(color: myblood.PickerColor) -> myblood.ColorPickerState {
+    myblood.ColorPickerState { color, space: .Hsb, open: false }
+}
+
+/// Start an HSB picker from CSS hex; returns `None` for invalid hex.
+pub fn ColorPickerState.from_hex(text: str) -> Option<myblood.ColorPickerState> {
+    match myblood.PickerColor.from_hex(text) {
+        .Some(c) => .Some(myblood.ColorPickerState.new(c))
+        .None => .None
+    }
+}
+
+/// Current picked color.
+pub fn ColorPickerState.color(s: myblood.ColorPickerState) -> myblood.PickerColor { s.color }
+
+/// Active color model.
+pub fn ColorPickerState.space(s: myblood.ColorPickerState) -> myblood.PickerSpace { s.space }
+
+/// Switch the color model without changing the picked color.
+pub fn ColorPickerState.set_space(mut s: myblood.ColorPickerState, space: myblood.PickerSpace) {
+    s.space = space
+}
+
+/// Replace the picked color.
+pub fn ColorPickerState.set_color(mut s: myblood.ColorPickerState, color: myblood.PickerColor) {
+    s.color = color
+}
+
+/// Replace the picked color from CSS hex. Returns `false` and keeps the old color on failure.
+pub fn ColorPickerState.set_hex(mut s: myblood.ColorPickerState, text: str) -> bool {
+    match myblood.PickerColor.from_hex(text) {
+        .Some(c) => {
+            s.color = c
+            true
+        }
+        .None => false
+    }
+}
+
+/// Set a channel directly using its native units.
+pub fn ColorPickerState.set_channel(mut s: myblood.ColorPickerState, channel: myblood.PickerChannel, value: f32) {
+    s.color = s.color.with_channel(channel, s.space, value)
+}
+
+/// Set a channel from user text, accepting `%` and `°` suffixes.
+pub fn ColorPickerState.set_channel_text(mut s: myblood.ColorPickerState, channel: myblood.PickerChannel, text: str) -> bool {
+    match myblood.parse_color_input(s.color, .Some(channel), s.space, text) {
+        .Some(c) => {
+            s.color = c
+            true
+        }
+        .None => false
+    }
+}
+
+/// Nudge a channel by a number of steps (1° hue, 1 RGB byte, 1% unit channels).
+pub fn ColorPickerState.step_channel(mut s: myblood.ColorPickerState, channel: myblood.PickerChannel, steps: i64) {
+    let step: f32 = if channel == .Hue { 1.0 } else if channel.maximum() == 1.0 { 0.01 } else { 1.0 }
+    let current: f32 = s.color.channel(channel, s.space)
+    s.color = s.color.with_channel(channel, s.space, current + step * steps.to_f32())
+}
+
+/// Uppercase CSS hex for the picked color.
+pub fn ColorPickerState.hex(s: myblood.ColorPickerState) -> str {
+    s.color.to_hex()
+}
+
+/// Open the picker panel.
+pub fn ColorPickerState.open(mut s: myblood.ColorPickerState) {
+    s.open = true
+}
+
+/// Close the picker panel.
+pub fn ColorPickerState.close(mut s: myblood.ColorPickerState) {
+    s.open = false
+}
+
+/// Toggle the picker panel.
+pub fn ColorPickerState.toggle(mut s: myblood.ColorPickerState) {
+    s.open = !s.open
+}
+
+/// Return `true` while the picker panel is open.
+pub fn ColorPickerState.is_open(s: myblood.ColorPickerState) -> bool {
+    s.open
+}

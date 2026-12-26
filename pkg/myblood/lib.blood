@@ -1,7 +1,7 @@
 namespace myblood
 
 /// Current MyBlood framework version.
-pub const VERSION: str = "2.2.0"
+pub const VERSION: str = "2.3.0"
 
 /// Human-readable framework banner.
 pub fn info() -> str {

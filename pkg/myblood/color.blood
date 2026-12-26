@@ -66,3 +66,162 @@ pub fn color_invert(c: ui.Color) -> ui.Color {
 pub fn color_on(bg: ui.Color, light: ui.Color, dark: ui.Color) -> ui.Color {
     if myblood.color_luminance(bg) > 0.52 { dark } else { light }
 }
+
+/// Hue-saturation-value color with straight alpha; `h` is degrees `[0, 360)`, others `[0, 1]`.
+@derive(Copy, Show)
+pub struct ColorHsv {
+    pub h: f32 = 0.0
+    pub s: f32 = 0.0
+    pub v: f32 = 0.0
+    pub a: f32 = 1.0
+}
+
+/// Hue-saturation-lightness color with straight alpha; `h` is degrees `[0, 360)`, others `[0, 1]`.
+@derive(Copy, Show)
+pub struct ColorHsl {
+    pub h: f32 = 0.0
+    pub s: f32 = 0.0
+    pub l: f32 = 0.0
+    pub a: f32 = 1.0
+}
+
+priv fn color_unit(v: f32) -> f32 {
+    if v.is_finite() { myblood.clamp_f32(v, 0.0, 1.0) } else { 0.0 }
+}
+
+priv fn color_hue(v: f32) -> f32 {
+    if v.is_finite() { std.f32.rem_euclid(v, 360.0) } else { 0.0 }
+}
+
+/// Convert a color to HSV (hue in degrees, saturation and value in `[0, 1]`).
+pub fn color_to_hsv(c: ui.Color) -> myblood.ColorHsv {
+    let r: f32 = myblood.color_unit(c.r)
+    let g: f32 = myblood.color_unit(c.g)
+    let b: f32 = myblood.color_unit(c.b)
+    let max_c: f32 = std.f32.max(r, std.f32.max(g, b))
+    let min_c: f32 = std.f32.min(r, std.f32.min(g, b))
+    let d: f32 = max_c - min_c
+    let h: f32 = if d <= 0.000001 {
+        0.0
+    } else if max_c == r {
+        60.0 * std.f32.rem_euclid((g - b) / d, 6.0)
+    } else if max_c == g {
+        60.0 * ((b - r) / d + 2.0)
+    } else {
+        60.0 * ((r - g) / d + 4.0)
+    }
+    let s: f32 = if max_c <= 0.0 { 0.0 } else { d / max_c }
+    myblood.ColorHsv { h: myblood.color_hue(h), s: myblood.color_unit(s), v: myblood.color_unit(max_c), a: myblood.color_unit(c.a) }
+}
+
+/// Build an sRGB color from HSV (hue in degrees, saturation and value in `[0, 1]`).
+pub fn color_from_hsv(hsv: myblood.ColorHsv) -> ui.Color {
+    let h: f32 = myblood.color_hue(hsv.h)
+    let s: f32 = myblood.color_unit(hsv.s)
+    let v: f32 = myblood.color_unit(hsv.v)
+    let chroma: f32 = v * s
+    let hp: f32 = h / 60.0
+    let x: f32 = chroma * (1.0 - ((std.f32.rem_euclid(hp, 2.0)) - 1.0).abs())
+    let m: f32 = v - chroma
+    let r: f32 = 0.0
+    let g: f32 = 0.0
+    let b: f32 = 0.0
+    if hp < 1.0 {
+        r = chroma
+        g = x
+    } else if hp < 2.0 {
+        r = x
+        g = chroma
+    } else if hp < 3.0 {
+        g = chroma
+        b = x
+    } else if hp < 4.0 {
+        g = x
+        b = chroma
+    } else if hp < 5.0 {
+        r = x
+        b = chroma
+    } else {
+        r = chroma
+        b = x
+    }
+    ui.Color { r: myblood.color_unit(r + m), g: myblood.color_unit(g + m), b: myblood.color_unit(b + m), a: myblood.color_unit(hsv.a) }
+}
+
+/// Convert a color to HSL (hue in degrees, saturation and lightness in `[0, 1]`).
+pub fn color_to_hsl(c: ui.Color) -> myblood.ColorHsl {
+    let hsv = myblood.color_to_hsv(c)
+    let l: f32 = hsv.v * (1.0 - hsv.s * 0.5)
+    let denom: f32 = std.f32.min(l, 1.0 - l)
+    let s: f32 = if denom > 0.000001 { (hsv.v - l) / denom } else { 0.0 }
+    myblood.ColorHsl { h: hsv.h, s: myblood.color_unit(s), l: myblood.color_unit(l), a: hsv.a }
+}
+
+/// Build an sRGB color from HSL (hue in degrees, saturation and lightness in `[0, 1]`).
+pub fn color_from_hsl(hsl: myblood.ColorHsl) -> ui.Color {
+    let l: f32 = myblood.color_unit(hsl.l)
+    let s: f32 = myblood.color_unit(hsl.s)
+    let v: f32 = l + s * std.f32.min(l, 1.0 - l)
+    let sv: f32 = if v > 0.000001 { 2.0 * (v - l) / v } else { 0.0 }
+    myblood.color_from_hsv(myblood.ColorHsv { h: myblood.color_hue(hsl.h), s: myblood.color_unit(sv), v: myblood.color_unit(v), a: hsl.a })
+}
+
+/// Uppercase CSS hex (`#RRGGBB`, or `#RRGGBBAA` when alpha is below 1).
+pub fn color_to_hex(c: ui.Color) -> str {
+    let rb: u64 = (myblood.color_unit(c.r) * 255.0 + 0.5).to_u64()
+    let gb: u64 = (myblood.color_unit(c.g) * 255.0 + 0.5).to_u64()
+    let bb: u64 = (myblood.color_unit(c.b) * 255.0 + 0.5).to_u64()
+    let ab: u64 = (myblood.color_unit(c.a) * 255.0 + 0.5).to_u64()
+    let bits: u64 = (rb << 24u64) | (gb << 16u64) | (bb << 8u64) | ab
+    let out = std.text.Builder.new()
+    out.push_byte(35u8)
+    if ab < 255u64 {
+        out.push_hex(bits, 8u64, .Upper)
+    } else {
+        out.push_hex(bits >> 8u64, 6u64, .Upper)
+    }
+    out.finish()
+}
+
+priv fn color_hex_nibble(b: u8) -> Option<u64> {
+    if b >= 48u8 && b <= 57u8 {
+        .Some((b - 48u8).to_u64())
+    } else if b >= 65u8 && b <= 70u8 {
+        .Some((b - 55u8).to_u64())
+    } else if b >= 97u8 && b <= 102u8 {
+        .Some((b - 87u8).to_u64())
+    } else {
+        .None
+    }
+}
+
+/// Parse `#RGB`, `#RGBA`, `#RRGGBB`, or `#RRGGBBAA` (the `#` is optional).
+pub fn color_from_hex(text: str) -> Option<ui.Color> {
+    let raw: str = myblood.trim_ascii(text)
+    let start: u64 = if raw.starts_with("#") { 1u64 } else { 0u64 }
+    let count: u64 = raw.len() - start
+    if count != 3u64 && count != 4u64 && count != 6u64 && count != 8u64 { return .None }
+    let digits: Vec<u64> = Vec.with_capacity(count)
+    for i in start..raw.len() {
+        match myblood.color_hex_nibble(raw.byte(i)) {
+            .Some(n) => digits.push(n)
+            .None => return .None
+        }
+    }
+    let r: u64 = 0u64
+    let g: u64 = 0u64
+    let b: u64 = 0u64
+    let a: u64 = 255u64
+    if count == 3u64 || count == 4u64 {
+        r = digits[0u64] * 17u64
+        g = digits[1u64] * 17u64
+        b = digits[2u64] * 17u64
+        if count == 4u64 { a = digits[3u64] * 17u64 }
+    } else {
+        r = digits[0u64] * 16u64 + digits[1u64]
+        g = digits[2u64] * 16u64 + digits[3u64]
+        b = digits[4u64] * 16u64 + digits[5u64]
+        if count == 8u64 { a = digits[6u64] * 16u64 + digits[7u64] }
+    }
+    .Some(ui.Color { r: r.to_f32() / 255.0, g: g.to_f32() / 255.0, b: b.to_f32() / 255.0, a: a.to_f32() / 255.0 })
+}

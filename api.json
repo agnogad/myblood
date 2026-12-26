@@ -1,0 +1,5170 @@
+{
+  "package": "myblood",
+  "version": "2.3.0",
+  "blood": "0.0.20",
+  "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
+  "generatedBy": "scripts/gen-docs.mjs",
+  "counts": {
+    "modules": 64,
+    "sourceFiles": 75,
+    "testFiles": 11,
+    "publicFunctions": 826,
+    "structs": 68,
+    "enums": 17,
+    "constants": 9,
+    "tests": 269
+  },
+  "featured": [
+    "date",
+    "picker",
+    "color_picker",
+    "number_field",
+    "color"
+  ],
+  "modules": [
+    {
+      "name": "a11y",
+      "path": "pkg/myblood/a11y.blood",
+      "functions": [
+        {
+          "name": "contrast_ratio",
+          "signature": "pub fn contrast_ratio(fg: ui.Color, bg: ui.Color) -> f32",
+          "line": 4
+        },
+        {
+          "name": "meets_wcag_aa",
+          "signature": "pub fn meets_wcag_aa(fg: ui.Color, bg: ui.Color) -> bool",
+          "line": 13
+        },
+        {
+          "name": "meets_wcag_aa_large",
+          "signature": "pub fn meets_wcag_aa_large(fg: ui.Color, bg: ui.Color) -> bool",
+          "line": 18
+        },
+        {
+          "name": "meets_wcag_aaa",
+          "signature": "pub fn meets_wcag_aaa(fg: ui.Color, bg: ui.Color) -> bool",
+          "line": 23
+        },
+        {
+          "name": "wcag_grade",
+          "signature": "pub fn wcag_grade(fg: ui.Color, bg: ui.Color) -> str",
+          "line": 28
+        },
+        {
+          "name": "alpha_composite",
+          "signature": "pub fn alpha_composite(fg: ui.Color, bg: ui.Color) -> ui.Color",
+          "line": 42
+        },
+        {
+          "name": "pick_accessible_fg",
+          "signature": "pub fn pick_accessible_fg(bg: ui.Color, light: ui.Color, dark: ui.Color) -> ui.Color",
+          "line": 54
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "animate",
+      "path": "pkg/myblood/animate.blood",
+      "functions": [
+        {
+          "name": "ease_in_quad",
+          "signature": "pub fn ease_in_quad(t: f32) -> f32",
+          "line": 4
+        },
+        {
+          "name": "ease_out_quad",
+          "signature": "pub fn ease_out_quad(t: f32) -> f32",
+          "line": 10
+        },
+        {
+          "name": "ease_in_out_quad",
+          "signature": "pub fn ease_in_out_quad(t: f32) -> f32",
+          "line": 16
+        },
+        {
+          "name": "ease_in_cubic",
+          "signature": "pub fn ease_in_cubic(t: f32) -> f32",
+          "line": 27
+        },
+        {
+          "name": "ping_pong",
+          "signature": "pub fn ping_pong(t: f32) -> f32",
+          "line": 33
+        },
+        {
+          "name": "ease_in_out_cubic",
+          "signature": "pub fn ease_in_out_cubic(t: f32) -> f32",
+          "line": 39
+        },
+        {
+          "name": "ease_out_back",
+          "signature": "pub fn ease_out_back(t: f32) -> f32",
+          "line": 50
+        },
+        {
+          "name": "ease_out_bounce",
+          "signature": "pub fn ease_out_bounce(t: f32) -> f32",
+          "line": 59
+        },
+        {
+          "name": "pulse_wave",
+          "signature": "pub fn pulse_wave(t_sec: f32, hz: f32) -> f32",
+          "line": 78
+        },
+        {
+          "name": "stagger_progress",
+          "signature": "pub fn stagger_progress(elapsed: f32, index: u64, step_delay: f32, item_duration: f32) -> f32",
+          "line": 83
+        },
+        {
+          "name": "Tween.new",
+          "signature": "pub fn Tween.new(from: f32, to: f32, duration: f32) -> myblood.Tween",
+          "line": 98
+        },
+        {
+          "name": "Tween.progress",
+          "signature": "pub fn Tween.progress(tw: myblood.Tween) -> f32",
+          "line": 103
+        },
+        {
+          "name": "Tween.is_done",
+          "signature": "pub fn Tween.is_done(tw: myblood.Tween) -> bool",
+          "line": 107
+        },
+        {
+          "name": "Tween.value",
+          "signature": "pub fn Tween.value(tw: myblood.Tween) -> f32",
+          "line": 111
+        },
+        {
+          "name": "Tween.step",
+          "signature": "pub fn Tween.step(mut tw: myblood.Tween, dt: f32)",
+          "line": 115
+        },
+        {
+          "name": "Tween.reset",
+          "signature": "pub fn Tween.reset(mut tw: myblood.Tween)",
+          "line": 120
+        },
+        {
+          "name": "Tween.set_duration",
+          "signature": "pub fn Tween.set_duration(mut tw: myblood.Tween, duration: f32)",
+          "line": 125
+        },
+        {
+          "name": "Tween.retarget",
+          "signature": "pub fn Tween.retarget(mut tw: myblood.Tween, new_to: f32)",
+          "line": 131
+        },
+        {
+          "name": "SmoothValue.new",
+          "signature": "pub fn SmoothValue.new(initial: f32) -> myblood.SmoothValue",
+          "line": 144
+        },
+        {
+          "name": "SmoothValue.set_target",
+          "signature": "pub fn SmoothValue.set_target(mut sv: myblood.SmoothValue, target: f32)",
+          "line": 151
+        },
+        {
+          "name": "SmoothValue.snap",
+          "signature": "pub fn SmoothValue.snap(mut sv: myblood.SmoothValue, value: f32)",
+          "line": 156
+        },
+        {
+          "name": "SmoothValue.step",
+          "signature": "pub fn SmoothValue.step(mut sv: myblood.SmoothValue, dt: f32)",
+          "line": 162
+        },
+        {
+          "name": "SmoothValue.get",
+          "signature": "pub fn SmoothValue.get(sv: myblood.SmoothValue) -> f32",
+          "line": 166
+        }
+      ],
+      "structs": [
+        {
+          "name": "Tween",
+          "line": 91
+        },
+        {
+          "name": "SmoothValue",
+          "line": 139
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "app",
+      "path": "pkg/myblood/app.blood",
+      "functions": [
+        {
+          "name": "AppBuilder.new",
+          "signature": "pub fn AppBuilder.new(title: str) -> myblood.AppBuilder",
+          "line": 46
+        },
+        {
+          "name": "AppBuilder.size",
+          "signature": "pub fn AppBuilder.size(move b: myblood.AppBuilder, width: f32, height: f32) -> myblood.AppBuilder",
+          "line": 53
+        },
+        {
+          "name": "AppBuilder.min_size",
+          "signature": "pub fn AppBuilder.min_size(move b: myblood.AppBuilder, min_w: f32, min_h: f32) -> myblood.AppBuilder",
+          "line": 60
+        },
+        {
+          "name": "AppBuilder.frameless",
+          "signature": "pub fn AppBuilder.frameless(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder",
+          "line": 69
+        },
+        {
+          "name": "AppBuilder.resizable",
+          "signature": "pub fn AppBuilder.resizable(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder",
+          "line": 74
+        },
+        {
+          "name": "AppBuilder.theme",
+          "signature": "pub fn AppBuilder.theme(move b: myblood.AppBuilder, mode: myblood.PaletteMode) -> myblood.AppBuilder",
+          "line": 79
+        },
+        {
+          "name": "AppBuilder.with_tray",
+          "signature": "pub fn AppBuilder.with_tray(move b: myblood.AppBuilder, tooltip: str) -> myblood.AppBuilder",
+          "line": 84
+        },
+        {
+          "name": "AppBuilder.add_menu",
+          "signature": "pub fn AppBuilder.add_menu(move b: myblood.AppBuilder, id: str, label: str, shortcut: str) -> myblood.AppBuilder",
+          "line": 92
+        },
+        {
+          "name": "AppBuilder.has_menu",
+          "signature": "pub fn AppBuilder.has_menu(b: myblood.AppBuilder, id: str) -> bool",
+          "line": 106
+        },
+        {
+          "name": "AppBuilder.remove_menu",
+          "signature": "pub fn AppBuilder.remove_menu(move b: myblood.AppBuilder, id: str) -> myblood.AppBuilder",
+          "line": 114
+        },
+        {
+          "name": "AppBuilder.with_shortcut",
+          "signature": "pub fn AppBuilder.with_shortcut(move b: myblood.AppBuilder, combo: str, action_id: str, description: str) -> myblood.AppBuilder",
+          "line": 128
+        },
+        {
+          "name": "AppBuilder.has_shortcut",
+          "signature": "pub fn AppBuilder.has_shortcut(b: myblood.AppBuilder, combo: str) -> bool",
+          "line": 148
+        },
+        {
+          "name": "AppBuilder.remove_shortcut",
+          "signature": "pub fn AppBuilder.remove_shortcut(move b: myblood.AppBuilder, combo: str) -> myblood.AppBuilder",
+          "line": 158
+        },
+        {
+          "name": "AppBuilder.single_instance",
+          "signature": "pub fn AppBuilder.single_instance(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder",
+          "line": 176
+        },
+        {
+          "name": "AppBuilder.remember_bounds",
+          "signature": "pub fn AppBuilder.remember_bounds(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder",
+          "line": 181
+        },
+        {
+          "name": "run",
+          "signature": "pub fn run<S, Msg: std.Clone + std.Storable>( config: myblood.WindowConfig, move state: S, draw: |S, mut ui.View<Msg>| -> (), on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (), ) -> u8 needs",
+          "line": 186
+        },
+        {
+          "name": "AppBuilder.run",
+          "signature": "pub fn AppBuilder.run<S, Msg: std.Clone + std.Storable>( move b: myblood.AppBuilder, move state: S, draw: |S, mut ui.View<Msg>| -> (), on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (), ) -> u8 needs",
+          "line": 196
+        }
+      ],
+      "structs": [
+        {
+          "name": "WindowConfig",
+          "line": 4
+        },
+        {
+          "name": "TrayConfig",
+          "line": 16
+        },
+        {
+          "name": "MenuItem",
+          "line": 23
+        },
+        {
+          "name": "Shortcut",
+          "line": 30
+        },
+        {
+          "name": "AppBuilder",
+          "line": 37
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "app_shell",
+      "path": "pkg/myblood/app_shell.blood",
+      "functions": [
+        {
+          "name": "ds_sidebar_style",
+          "signature": "pub fn ds_sidebar_style(dt: myblood.DesignTokens) -> ui.Style",
+          "line": 4
+        },
+        {
+          "name": "ds_toolbar_style",
+          "signature": "pub fn ds_toolbar_style(dt: myblood.DesignTokens) -> ui.Style",
+          "line": 15
+        },
+        {
+          "name": "ds_titlebar",
+          "signature": "pub fn ds_titlebar<Msg>( mut v: ui.View<Msg>, key: str, badge_text: str, title: str, dt: myblood.DesignTokens, move on_style_next: Msg, move on_close: Msg, )",
+          "line": 26
+        },
+        {
+          "name": "ds_section_header",
+          "signature": "pub fn ds_section_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, meta: str, dt: myblood.DesignTokens, )",
+          "line": 57
+        },
+        {
+          "name": "ds_keycap",
+          "signature": "pub fn ds_keycap<Msg>(mut v: ui.View<Msg>, key: str, combo: str, dt: myblood.DesignTokens)",
+          "line": 73
+        },
+        {
+          "name": "ds_avatar",
+          "signature": "pub fn ds_avatar<Msg>(mut v: ui.View<Msg>, key: str, initials: str, size_pt: f32, dt: myblood.DesignTokens)",
+          "line": 88
+        },
+        {
+          "name": "ds_table_header",
+          "signature": "pub fn ds_table_header<Msg>( mut v: ui.View<Msg>, key: str, a: str, b: str, c: str, dt: myblood.DesignTokens, )",
+          "line": 107
+        },
+        {
+          "name": "ds_table_row",
+          "signature": "pub fn ds_table_row<Msg>( mut v: ui.View<Msg>, key: str, a: str, b: str, c: str, selected: bool, dt: myblood.DesignTokens, )",
+          "line": 131
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "bridge",
+      "path": "pkg/myblood/bridge.blood",
+      "functions": [
+        {
+          "name": "Bridge.new",
+          "signature": "pub fn Bridge.new(namespace_name: str) -> myblood.Bridge",
+          "line": 43
+        },
+        {
+          "name": "Bridge.register",
+          "signature": "pub fn Bridge.register(mut b: myblood.Bridge, name: str, params_ts: str, returns_ts: str, summary: str)",
+          "line": 51
+        },
+        {
+          "name": "Bridge.register_event",
+          "signature": "pub fn Bridge.register_event(mut b: myblood.Bridge, name: str, payload_ts: str, summary: str)",
+          "line": 69
+        },
+        {
+          "name": "Bridge.has_event",
+          "signature": "pub fn Bridge.has_event(b: myblood.Bridge, name: str) -> bool",
+          "line": 84
+        },
+        {
+          "name": "Bridge.is_empty",
+          "signature": "pub fn Bridge.is_empty(b: myblood.Bridge) -> bool",
+          "line": 93
+        },
+        {
+          "name": "Bridge.method_names",
+          "signature": "pub fn Bridge.method_names(b: myblood.Bridge) -> Vec<str>",
+          "line": 97
+        },
+        {
+          "name": "Bridge.event_names",
+          "signature": "pub fn Bridge.event_names(b: myblood.Bridge) -> Vec<str>",
+          "line": 105
+        },
+        {
+          "name": "Bridge.remove_method",
+          "signature": "pub fn Bridge.remove_method(mut b: myblood.Bridge, name: str) -> bool",
+          "line": 114
+        },
+        {
+          "name": "Bridge.remove_event",
+          "signature": "pub fn Bridge.remove_event(mut b: myblood.Bridge, name: str) -> bool",
+          "line": 127
+        },
+        {
+          "name": "Bridge.clear",
+          "signature": "pub fn Bridge.clear(mut b: myblood.Bridge)",
+          "line": 140
+        },
+        {
+          "name": "Bridge.event_count",
+          "signature": "pub fn Bridge.event_count(b: myblood.Bridge) -> u64",
+          "line": 145
+        },
+        {
+          "name": "Bridge.ok",
+          "signature": "pub fn Bridge.ok(id: u64, result: str) -> myblood.RpcResponse",
+          "line": 150
+        },
+        {
+          "name": "Bridge.err",
+          "signature": "pub fn Bridge.err(id: u64, message: str) -> myblood.RpcResponse",
+          "line": 155
+        },
+        {
+          "name": "Bridge.len",
+          "signature": "pub fn Bridge.len(b: myblood.Bridge) -> u64",
+          "line": 159
+        },
+        {
+          "name": "Bridge.has_method",
+          "signature": "pub fn Bridge.has_method(b: myblood.Bridge, name: str) -> bool",
+          "line": 163
+        },
+        {
+          "name": "encode_response",
+          "signature": "pub fn encode_response(resp: myblood.RpcResponse) -> str",
+          "line": 173
+        },
+        {
+          "name": "decode_request",
+          "signature": "pub fn decode_request(raw: str) -> myblood.RpcRequest fails",
+          "line": 178
+        },
+        {
+          "name": "Bridge.generate_ts_client",
+          "signature": "pub fn Bridge.generate_ts_client(b: myblood.Bridge) -> str",
+          "line": 235
+        }
+      ],
+      "structs": [
+        {
+          "name": "RpcMethod",
+          "line": 4
+        },
+        {
+          "name": "RpcRequest",
+          "line": 13
+        },
+        {
+          "name": "RpcResponse",
+          "line": 21
+        },
+        {
+          "name": "RpcEvent",
+          "line": 29
+        },
+        {
+          "name": "Bridge",
+          "line": 37
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "canvas_fx",
+      "path": "pkg/myblood/canvas_fx.blood",
+      "functions": [
+        {
+          "name": "draw_ds_dot_grid",
+          "signature": "pub fn draw_ds_dot_grid( mut c: ui.canvas.Ctx, w: f32, h: f32, spacing: f32, dt: myblood.DesignTokens, )",
+          "line": 4
+        },
+        {
+          "name": "draw_ds_aurora",
+          "signature": "pub fn draw_ds_aurora( mut c: ui.canvas.Ctx, w: f32, h: f32, t_sec: f32, dt: myblood.DesignTokens, )",
+          "line": 32
+        },
+        {
+          "name": "draw_ds_bar_chart",
+          "signature": "pub fn draw_ds_bar_chart( mut c: ui.canvas.Ctx, w: f32, h: f32, values: Vec<f32>, dt: myblood.DesignTokens, )",
+          "line": 64
+        },
+        {
+          "name": "draw_ds_sparkline",
+          "signature": "pub fn draw_ds_sparkline( mut c: ui.canvas.Ctx, w: f32, h: f32, samples: Vec<f32>, dt: myblood.DesignTokens, )",
+          "line": 100
+        },
+        {
+          "name": "draw_ds_progress_ring",
+          "signature": "pub fn draw_ds_progress_ring( mut c: ui.canvas.Ctx, size: f32, ratio: f32, dt: myblood.DesignTokens, )",
+          "line": 136
+        },
+        {
+          "name": "draw_ds_area_chart",
+          "signature": "pub fn draw_ds_area_chart( mut c: ui.canvas.Ctx, w: f32, h: f32, samples: Vec<f32>, dt: myblood.DesignTokens, )",
+          "line": 169
+        },
+        {
+          "name": "draw_ds_gauge_semi",
+          "signature": "pub fn draw_ds_gauge_semi( mut c: ui.canvas.Ctx, w: f32, h: f32, ratio: f32, dt: myblood.DesignTokens, )",
+          "line": 209
+        },
+        {
+          "name": "draw_ds_heatmap_row",
+          "signature": "pub fn draw_ds_heatmap_row( mut c: ui.canvas.Ctx, w: f32, h: f32, levels: Vec<f32>, dt: myblood.DesignTokens, )",
+          "line": 240
+        },
+        {
+          "name": "draw_ds_donut_chart",
+          "signature": "pub fn draw_ds_donut_chart( mut c: ui.canvas.Ctx, size: f32, a: f32, b: f32, d: f32, dt: myblood.DesignTokens, )",
+          "line": 270
+        },
+        {
+          "name": "draw_ds_ripple",
+          "signature": "pub fn draw_ds_ripple( mut c: ui.canvas.Ctx, cx: f32, cy: f32, max_radius: f32, progress: f32, dt: myblood.DesignTokens, )",
+          "line": 305
+        },
+        {
+          "name": "draw_ds_spinner",
+          "signature": "pub fn draw_ds_spinner( mut c: ui.canvas.Ctx, size: f32, t_sec: f32, dt: myblood.DesignTokens, )",
+          "line": 329
+        },
+        {
+          "name": "draw_ds_radar_pulse",
+          "signature": "pub fn draw_ds_radar_pulse( mut c: ui.canvas.Ctx, size: f32, t_sec: f32, dt: myblood.DesignTokens, )",
+          "line": 360
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "canvas_icons",
+      "path": "pkg/myblood/canvas_icons.blood",
+      "functions": [
+        {
+          "name": "draw_icon_play",
+          "signature": "pub fn draw_icon_play(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 4
+        },
+        {
+          "name": "draw_icon_pause",
+          "signature": "pub fn draw_icon_pause(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 18
+        },
+        {
+          "name": "draw_icon_next",
+          "signature": "pub fn draw_icon_next(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 29
+        },
+        {
+          "name": "draw_icon_prev",
+          "signature": "pub fn draw_icon_prev(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 45
+        },
+        {
+          "name": "draw_icon_check",
+          "signature": "pub fn draw_icon_check(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 61
+        },
+        {
+          "name": "draw_icon_search",
+          "signature": "pub fn draw_icon_search(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 76
+        },
+        {
+          "name": "draw_icon_disc",
+          "signature": "pub fn draw_icon_disc(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 87
+        },
+        {
+          "name": "draw_icon_plus",
+          "signature": "pub fn draw_icon_plus(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 96
+        },
+        {
+          "name": "draw_icon_close",
+          "signature": "pub fn draw_icon_close(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 106
+        },
+        {
+          "name": "draw_icon_refresh",
+          "signature": "pub fn draw_icon_refresh(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 116
+        },
+        {
+          "name": "draw_icon_minus",
+          "signature": "pub fn draw_icon_minus(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 135
+        },
+        {
+          "name": "draw_icon_chevron_right",
+          "signature": "pub fn draw_icon_chevron_right(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 144
+        },
+        {
+          "name": "draw_icon_chevron_down",
+          "signature": "pub fn draw_icon_chevron_down(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)",
+          "line": 159
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "charts",
+      "path": "pkg/myblood/charts.blood",
+      "functions": [
+        {
+          "name": "draw_m3_area_chart",
+          "signature": "pub fn draw_m3_area_chart( mut c: ui.canvas.Ctx, w: f32, h: f32, samples: Vec<f32>, s: myblood.M3Scheme, )",
+          "line": 4
+        },
+        {
+          "name": "draw_m3_heatmap_row",
+          "signature": "pub fn draw_m3_heatmap_row( mut c: ui.canvas.Ctx, w: f32, h: f32, levels: Vec<f32>, s: myblood.M3Scheme, )",
+          "line": 61
+        },
+        {
+          "name": "draw_m3_gauge_semi",
+          "signature": "pub fn draw_m3_gauge_semi( mut c: ui.canvas.Ctx, w: f32, h: f32, ratio: f32, s: myblood.M3Scheme, )",
+          "line": 94
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "clipboard",
+      "path": "pkg/myblood/clipboard.blood",
+      "functions": [
+        {
+          "name": "ClipboardState.new",
+          "signature": "pub fn ClipboardState.new() -> myblood.ClipboardState",
+          "line": 9
+        },
+        {
+          "name": "ClipboardState.set_text",
+          "signature": "pub fn ClipboardState.set_text(mut cb: myblood.ClipboardState, value: str)",
+          "line": 13
+        },
+        {
+          "name": "ClipboardState.paste",
+          "signature": "pub fn ClipboardState.paste(cb: myblood.ClipboardState) -> str",
+          "line": 18
+        },
+        {
+          "name": "ClipboardState.has_text",
+          "signature": "pub fn ClipboardState.has_text(cb: myblood.ClipboardState) -> bool",
+          "line": 22
+        },
+        {
+          "name": "ClipboardState.is_empty",
+          "signature": "pub fn ClipboardState.is_empty(cb: myblood.ClipboardState) -> bool",
+          "line": 26
+        },
+        {
+          "name": "ClipboardState.take",
+          "signature": "pub fn ClipboardState.take(mut cb: myblood.ClipboardState) -> str",
+          "line": 31
+        },
+        {
+          "name": "ClipboardState.clear",
+          "signature": "pub fn ClipboardState.clear(mut cb: myblood.ClipboardState)",
+          "line": 37
+        },
+        {
+          "name": "ClipboardState.reset",
+          "signature": "pub fn ClipboardState.reset(mut cb: myblood.ClipboardState)",
+          "line": 42
+        }
+      ],
+      "structs": [
+        {
+          "name": "ClipboardState",
+          "line": 4
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "color",
+      "path": "pkg/myblood/color.blood",
+      "functions": [
+        {
+          "name": "color_mix",
+          "signature": "pub fn color_mix(a: ui.Color, b: ui.Color, t: f32) -> ui.Color",
+          "line": 12
+        },
+        {
+          "name": "color_lighten",
+          "signature": "pub fn color_lighten(c: ui.Color, amount: f32) -> ui.Color",
+          "line": 23
+        },
+        {
+          "name": "color_darken",
+          "signature": "pub fn color_darken(c: ui.Color, amount: f32) -> ui.Color",
+          "line": 29
+        },
+        {
+          "name": "color_luminance",
+          "signature": "pub fn color_luminance(c: ui.Color) -> f32",
+          "line": 35
+        },
+        {
+          "name": "color_with_alpha",
+          "signature": "pub fn color_with_alpha(c: ui.Color, alpha: f32) -> ui.Color",
+          "line": 40
+        },
+        {
+          "name": "color_alpha_scale",
+          "signature": "pub fn color_alpha_scale(c: ui.Color, factor: f32) -> ui.Color",
+          "line": 45
+        },
+        {
+          "name": "color_is_dark",
+          "signature": "pub fn color_is_dark(c: ui.Color) -> bool",
+          "line": 51
+        },
+        {
+          "name": "color_invert",
+          "signature": "pub fn color_invert(c: ui.Color) -> ui.Color",
+          "line": 56
+        },
+        {
+          "name": "color_on",
+          "signature": "pub fn color_on(bg: ui.Color, light: ui.Color, dark: ui.Color) -> ui.Color",
+          "line": 66
+        },
+        {
+          "name": "color_to_hsv",
+          "signature": "pub fn color_to_hsv(c: ui.Color) -> myblood.ColorHsv",
+          "line": 97
+        },
+        {
+          "name": "color_from_hsv",
+          "signature": "pub fn color_from_hsv(hsv: myblood.ColorHsv) -> ui.Color",
+          "line": 118
+        },
+        {
+          "name": "color_to_hsl",
+          "signature": "pub fn color_to_hsl(c: ui.Color) -> myblood.ColorHsl",
+          "line": 152
+        },
+        {
+          "name": "color_from_hsl",
+          "signature": "pub fn color_from_hsl(hsl: myblood.ColorHsl) -> ui.Color",
+          "line": 161
+        },
+        {
+          "name": "color_to_hex",
+          "signature": "pub fn color_to_hex(c: ui.Color) -> str",
+          "line": 170
+        },
+        {
+          "name": "color_from_hex",
+          "signature": "pub fn color_from_hex(text: str) -> Option<ui.Color>",
+          "line": 199
+        }
+      ],
+      "structs": [
+        {
+          "name": "ColorHsv",
+          "line": 72
+        },
+        {
+          "name": "ColorHsl",
+          "line": 81
+        }
+      ],
+      "enums": [],
+      "constants": [
+        {
+          "name": "SPACE_XS",
+          "line": 4
+        },
+        {
+          "name": "SPACE_SM",
+          "line": 5
+        },
+        {
+          "name": "SPACE_MD",
+          "line": 6
+        },
+        {
+          "name": "SPACE_LG",
+          "line": 7
+        },
+        {
+          "name": "SPACE_XL",
+          "line": 8
+        },
+        {
+          "name": "SPACE_2XL",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "name": "color_picker",
+      "path": "pkg/myblood/color_picker.blood",
+      "functions": [
+        {
+          "name": "PickerSpace.label",
+          "signature": "pub fn PickerSpace.label(space: myblood.PickerSpace) -> str",
+          "line": 12
+        },
+        {
+          "name": "PickerSpace.to_id",
+          "signature": "pub fn PickerSpace.to_id(space: myblood.PickerSpace) -> str",
+          "line": 21
+        },
+        {
+          "name": "PickerSpace.from_id",
+          "signature": "pub fn PickerSpace.from_id(id: str) -> myblood.PickerSpace",
+          "line": 30
+        },
+        {
+          "name": "PickerChannel.maximum",
+          "signature": "pub fn PickerChannel.maximum(channel: myblood.PickerChannel) -> f32",
+          "line": 54
+        },
+        {
+          "name": "PickerChannel.label",
+          "signature": "pub fn PickerChannel.label(channel: myblood.PickerChannel) -> str",
+          "line": 65
+        },
+        {
+          "name": "PickerSpace.channels",
+          "signature": "pub fn PickerSpace.channels(space: myblood.PickerSpace) -> Vec<myblood.PickerChannel>",
+          "line": 79
+        },
+        {
+          "name": "PickerColor.hsb",
+          "signature": "pub fn PickerColor.hsb(hue: f32, saturation: f32, brightness: f32) -> myblood.PickerColor",
+          "line": 131
+        },
+        {
+          "name": "PickerColor.hsl",
+          "signature": "pub fn PickerColor.hsl(hue: f32, saturation: f32, lightness: f32) -> myblood.PickerColor",
+          "line": 148
+        },
+        {
+          "name": "PickerColor.from_color",
+          "signature": "pub fn PickerColor.from_color(c: ui.Color) -> myblood.PickerColor",
+          "line": 164
+        },
+        {
+          "name": "PickerColor.from_hex",
+          "signature": "pub fn PickerColor.from_hex(text: str) -> Option<myblood.PickerColor>",
+          "line": 178
+        },
+        {
+          "name": "PickerColor.to_color",
+          "signature": "pub fn PickerColor.to_color(p: myblood.PickerColor) -> ui.Color",
+          "line": 186
+        },
+        {
+          "name": "PickerColor.to_hsv",
+          "signature": "pub fn PickerColor.to_hsv(p: myblood.PickerColor) -> myblood.ColorHsv",
+          "line": 191
+        },
+        {
+          "name": "PickerColor.to_hex",
+          "signature": "pub fn PickerColor.to_hex(p: myblood.PickerColor) -> str",
+          "line": 196
+        },
+        {
+          "name": "PickerColor.with_alpha",
+          "signature": "pub fn PickerColor.with_alpha(p: myblood.PickerColor, value: f32) -> myblood.PickerColor",
+          "line": 201
+        },
+        {
+          "name": "PickerColor.channel",
+          "signature": "pub fn PickerColor.channel(p: myblood.PickerColor, channel: myblood.PickerChannel, space: myblood.PickerSpace) -> f32",
+          "line": 213
+        },
+        {
+          "name": "PickerColor.with_channel",
+          "signature": "pub fn PickerColor.with_channel( p: myblood.PickerColor, channel: myblood.PickerChannel, space: myblood.PickerSpace, value: f32, ) -> myblood.PickerColor",
+          "line": 227
+        },
+        {
+          "name": "format_channel_value",
+          "signature": "pub fn format_channel_value(p: myblood.PickerColor, channel: myblood.PickerChannel, space: myblood.PickerSpace) -> str",
+          "line": 275
+        },
+        {
+          "name": "parse_color_input",
+          "signature": "pub fn parse_color_input( base: myblood.PickerColor, channel: Option<myblood.PickerChannel>, space: myblood.PickerSpace, input: str, ) -> Option<myblood.PickerColor>",
+          "line": 287
+        },
+        {
+          "name": "picker_brand_swatches",
+          "signature": "pub fn picker_brand_swatches() -> Vec<myblood.PickerColor>",
+          "line": 319
+        },
+        {
+          "name": "ColorPickerState.new",
+          "signature": "pub fn ColorPickerState.new(color: myblood.PickerColor) -> myblood.ColorPickerState",
+          "line": 347
+        },
+        {
+          "name": "ColorPickerState.from_hex",
+          "signature": "pub fn ColorPickerState.from_hex(text: str) -> Option<myblood.ColorPickerState>",
+          "line": 352
+        },
+        {
+          "name": "ColorPickerState.color",
+          "signature": "pub fn ColorPickerState.color(s: myblood.ColorPickerState) -> myblood.PickerColor",
+          "line": 360
+        },
+        {
+          "name": "ColorPickerState.space",
+          "signature": "pub fn ColorPickerState.space(s: myblood.ColorPickerState) -> myblood.PickerSpace",
+          "line": 363
+        },
+        {
+          "name": "ColorPickerState.set_space",
+          "signature": "pub fn ColorPickerState.set_space(mut s: myblood.ColorPickerState, space: myblood.PickerSpace)",
+          "line": 366
+        },
+        {
+          "name": "ColorPickerState.set_color",
+          "signature": "pub fn ColorPickerState.set_color(mut s: myblood.ColorPickerState, color: myblood.PickerColor)",
+          "line": 371
+        },
+        {
+          "name": "ColorPickerState.set_hex",
+          "signature": "pub fn ColorPickerState.set_hex(mut s: myblood.ColorPickerState, text: str) -> bool",
+          "line": 376
+        },
+        {
+          "name": "ColorPickerState.set_channel",
+          "signature": "pub fn ColorPickerState.set_channel(mut s: myblood.ColorPickerState, channel: myblood.PickerChannel, value: f32)",
+          "line": 387
+        },
+        {
+          "name": "ColorPickerState.set_channel_text",
+          "signature": "pub fn ColorPickerState.set_channel_text(mut s: myblood.ColorPickerState, channel: myblood.PickerChannel, text: str) -> bool",
+          "line": 392
+        },
+        {
+          "name": "ColorPickerState.step_channel",
+          "signature": "pub fn ColorPickerState.step_channel(mut s: myblood.ColorPickerState, channel: myblood.PickerChannel, steps: i64)",
+          "line": 403
+        },
+        {
+          "name": "ColorPickerState.hex",
+          "signature": "pub fn ColorPickerState.hex(s: myblood.ColorPickerState) -> str",
+          "line": 410
+        },
+        {
+          "name": "ColorPickerState.open",
+          "signature": "pub fn ColorPickerState.open(mut s: myblood.ColorPickerState)",
+          "line": 415
+        },
+        {
+          "name": "ColorPickerState.close",
+          "signature": "pub fn ColorPickerState.close(mut s: myblood.ColorPickerState)",
+          "line": 420
+        },
+        {
+          "name": "ColorPickerState.toggle",
+          "signature": "pub fn ColorPickerState.toggle(mut s: myblood.ColorPickerState)",
+          "line": 425
+        },
+        {
+          "name": "ColorPickerState.is_open",
+          "signature": "pub fn ColorPickerState.is_open(s: myblood.ColorPickerState) -> bool",
+          "line": 430
+        }
+      ],
+      "structs": [
+        {
+          "name": "PickerColor",
+          "line": 121
+        },
+        {
+          "name": "ColorPickerState",
+          "line": 340
+        }
+      ],
+      "enums": [
+        {
+          "name": "PickerSpace",
+          "line": 5
+        },
+        {
+          "name": "PickerChannel",
+          "line": 42
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "command_center",
+      "path": "pkg/myblood/command_center.blood",
+      "functions": [
+        {
+          "name": "ds_notification_item",
+          "signature": "pub fn ds_notification_item<Msg>( mut v: ui.View<Msg>, key: str, title: str, time_label: str, detail: str, dt: myblood.DesignTokens, )",
+          "line": 4
+        },
+        {
+          "name": "ds_command_palette",
+          "signature": "pub fn ds_command_palette<Msg>( mut v: ui.View<Msg>, key: str, query: str, reg: myblood.CommandRegistry, dt: myblood.DesignTokens, on_query: |move str| -> Msg, move on_close: Msg, )",
+          "line": 40
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "component",
+      "path": "pkg/myblood/component.blood",
+      "functions": [
+        {
+          "name": "ComponentSpec.new",
+          "signature": "pub fn ComponentSpec.new() -> myblood.ComponentSpec",
+          "line": 27
+        },
+        {
+          "name": "ComponentSpec.pad",
+          "signature": "pub fn ComponentSpec.pad(c: myblood.ComponentSpec, x: f32, y: f32) -> myblood.ComponentSpec",
+          "line": 31
+        },
+        {
+          "name": "ComponentSpec.round",
+          "signature": "pub fn ComponentSpec.round(c: myblood.ComponentSpec, radius: f32) -> myblood.ComponentSpec",
+          "line": 37
+        },
+        {
+          "name": "ComponentSpec.as_pill",
+          "signature": "pub fn ComponentSpec.as_pill(c: myblood.ComponentSpec) -> myblood.ComponentSpec",
+          "line": 42
+        },
+        {
+          "name": "ComponentSpec.as_elevated",
+          "signature": "pub fn ComponentSpec.as_elevated(c: myblood.ComponentSpec) -> myblood.ComponentSpec",
+          "line": 46
+        },
+        {
+          "name": "ComponentSpec.as_outlined",
+          "signature": "pub fn ComponentSpec.as_outlined(c: myblood.ComponentSpec) -> myblood.ComponentSpec",
+          "line": 50
+        },
+        {
+          "name": "ComponentSpec.with_border_w",
+          "signature": "pub fn ComponentSpec.with_border_w(c: myblood.ComponentSpec, width: f32) -> myblood.ComponentSpec",
+          "line": 55
+        },
+        {
+          "name": "ComponentSpec.as_flat",
+          "signature": "pub fn ComponentSpec.as_flat(c: myblood.ComponentSpec) -> myblood.ComponentSpec",
+          "line": 61
+        },
+        {
+          "name": "ComponentSpec.as_accent",
+          "signature": "pub fn ComponentSpec.as_accent(c: myblood.ComponentSpec) -> myblood.ComponentSpec",
+          "line": 65
+        },
+        {
+          "name": "resolve_component_style",
+          "signature": "pub fn resolve_component_style(spec: myblood.ComponentSpec, s: myblood.M3Scheme) -> ui.Style",
+          "line": 70
+        },
+        {
+          "name": "custom_button",
+          "signature": "pub fn custom_button<Msg>( mut v: ui.View<Msg>, key: str, label: str, spec: myblood.ComponentSpec, s: myblood.M3Scheme, move msg: Msg, )",
+          "line": 112
+        },
+        {
+          "name": "draw_custom_dial",
+          "signature": "pub fn draw_custom_dial( mut c: ui.canvas.Ctx, size: f32, value: f32, s: myblood.M3Scheme, )",
+          "line": 125
+        },
+        {
+          "name": "resolve_ds_component_style",
+          "signature": "pub fn resolve_ds_component_style(spec: myblood.ComponentSpec, dt: myblood.DesignTokens) -> ui.Style",
+          "line": 166
+        },
+        {
+          "name": "ds_custom_button",
+          "signature": "pub fn ds_custom_button<Msg>( mut v: ui.View<Msg>, key: str, label: str, spec: myblood.ComponentSpec, dt: myblood.DesignTokens, move msg: Msg, )",
+          "line": 218
+        },
+        {
+          "name": "draw_ds_custom_dial",
+          "signature": "pub fn draw_ds_custom_dial( mut c: ui.canvas.Ctx, size: f32, value: f32, dt: myblood.DesignTokens, )",
+          "line": 231
+        }
+      ],
+      "structs": [
+        {
+          "name": "ComponentSpec",
+          "line": 16
+        }
+      ],
+      "enums": [
+        {
+          "name": "ComponentState",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "config",
+      "path": "pkg/myblood/config.blood",
+      "functions": [
+        {
+          "name": "encode_prefs",
+          "signature": "pub fn encode_prefs(p: myblood.AppPrefs) -> str",
+          "line": 17
+        },
+        {
+          "name": "AppPrefs.sanitized",
+          "signature": "pub fn AppPrefs.sanitized(p: myblood.AppPrefs) -> myblood.AppPrefs",
+          "line": 22
+        },
+        {
+          "name": "decode_prefs",
+          "signature": "pub fn decode_prefs(raw: str) -> myblood.AppPrefs",
+          "line": 35
+        },
+        {
+          "name": "preset_from_id",
+          "signature": "pub fn preset_from_id(id: str) -> myblood.M3Preset",
+          "line": 45
+        },
+        {
+          "name": "preset_to_id",
+          "signature": "pub fn preset_to_id(preset: myblood.M3Preset) -> str",
+          "line": 59
+        }
+      ],
+      "structs": [
+        {
+          "name": "AppPrefs",
+          "line": 6
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "cui_kit",
+      "path": "pkg/myblood/cui_kit.blood",
+      "functions": [
+        {
+          "name": "password_strength_score",
+          "signature": "pub fn password_strength_score(pwd: str) -> u64",
+          "line": 4
+        },
+        {
+          "name": "password_strength_label",
+          "signature": "pub fn password_strength_label(score: u64) -> str",
+          "line": 31
+        },
+        {
+          "name": "m3_keycap",
+          "signature": "pub fn m3_keycap<Msg>(mut v: ui.View<Msg>, key: str, combo: str, s: myblood.M3Scheme)",
+          "line": 42
+        },
+        {
+          "name": "m3_code_pill",
+          "signature": "pub fn m3_code_pill<Msg>(mut v: ui.View<Msg>, key: str, snippet: str, s: myblood.M3Scheme)",
+          "line": 57
+        },
+        {
+          "name": "m3_segmented_3",
+          "signature": "pub fn m3_segmented_3<Msg>( mut v: ui.View<Msg>, key: str, label_a: str, label_b: str, label_c: str, selected: u64, s: myblood.M3Scheme, move on_a: Msg, move on_b: Msg, move on_c: Msg, )",
+          "line": 72
+        },
+        {
+          "name": "m3_rating",
+          "signature": "pub fn m3_rating<Msg>( mut v: ui.View<Msg>, key: str, value: u64, s: myblood.M3Scheme, on_rate: |u64| -> Msg, )",
+          "line": 117
+        },
+        {
+          "name": "m3_pagination",
+          "signature": "pub fn m3_pagination<Msg>( mut v: ui.View<Msg>, key: str, page: u64, total_pages: u64, s: myblood.M3Scheme, move on_prev: Msg, move on_next: Msg, )",
+          "line": 149
+        },
+        {
+          "name": "m3_meter",
+          "signature": "pub fn m3_meter<Msg>( mut v: ui.View<Msg>, key: str, label: str, ratio: f32, width_pt: f32, s: myblood.M3Scheme, )",
+          "line": 169
+        },
+        {
+          "name": "m3_password_meter",
+          "signature": "pub fn m3_password_meter<Msg>( mut v: ui.View<Msg>, key: str, password: str, s: myblood.M3Scheme, )",
+          "line": 206
+        },
+        {
+          "name": "m3_otp_display",
+          "signature": "pub fn m3_otp_display<Msg>(mut v: ui.View<Msg>, key: str, digits: str, s: myblood.M3Scheme)",
+          "line": 235
+        },
+        {
+          "name": "m3_radio_card",
+          "signature": "pub fn m3_radio_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, subtitle: str, price: str, selected: bool, s: myblood.M3Scheme, move on_select: Msg, )",
+          "line": 261
+        },
+        {
+          "name": "m3_timeline_item",
+          "signature": "pub fn m3_timeline_item<Msg>( mut v: ui.View<Msg>, key: str, title: str, time_label: str, detail: str, accent: bool, s: myblood.M3Scheme, )",
+          "line": 295
+        },
+        {
+          "name": "m3_copy_pill",
+          "signature": "pub fn m3_copy_pill<Msg>( mut v: ui.View<Msg>, key: str, value: str, copied: bool, s: myblood.M3Scheme, move on_copy: Msg, )",
+          "line": 325
+        },
+        {
+          "name": "draw_m3_bar_chart",
+          "signature": "pub fn draw_m3_bar_chart( mut c: ui.canvas.Ctx, w: f32, h: f32, values: Vec<f32>, s: myblood.M3Scheme, )",
+          "line": 348
+        },
+        {
+          "name": "draw_m3_donut_chart",
+          "signature": "pub fn draw_m3_donut_chart( mut c: ui.canvas.Ctx, size: f32, a: f32, b: f32, d: f32, s: myblood.M3Scheme, )",
+          "line": 383
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "date",
+      "path": "pkg/myblood/date.blood",
+      "functions": [
+        {
+          "name": "is_leap_year",
+          "signature": "pub fn is_leap_year(year: i32) -> bool",
+          "line": 13
+        },
+        {
+          "name": "days_in_month",
+          "signature": "pub fn days_in_month(year: i32, month: u8) -> u64",
+          "line": 18
+        },
+        {
+          "name": "days_in_year",
+          "signature": "pub fn days_in_year(year: i32) -> u64",
+          "line": 31
+        },
+        {
+          "name": "CivilDate.new",
+          "signature": "pub fn CivilDate.new(year: i32, month: u8, day: u8) -> Option<myblood.CivilDate>",
+          "line": 50
+        },
+        {
+          "name": "CivilDate.to_days",
+          "signature": "pub fn CivilDate.to_days(d: myblood.CivilDate) -> i64",
+          "line": 61
+        },
+        {
+          "name": "CivilDate.from_days",
+          "signature": "pub fn CivilDate.from_days(z: i64) -> Option<myblood.CivilDate>",
+          "line": 75
+        },
+        {
+          "name": "CivilDate.weekday",
+          "signature": "pub fn CivilDate.weekday(d: myblood.CivilDate) -> u64",
+          "line": 93
+        },
+        {
+          "name": "CivilDate.is_weekend",
+          "signature": "pub fn CivilDate.is_weekend(d: myblood.CivilDate) -> bool",
+          "line": 98
+        },
+        {
+          "name": "CivilDate.day_of_year",
+          "signature": "pub fn CivilDate.day_of_year(d: myblood.CivilDate) -> u64",
+          "line": 104
+        },
+        {
+          "name": "CivilDate.quarter",
+          "signature": "pub fn CivilDate.quarter(d: myblood.CivilDate) -> u64",
+          "line": 110
+        },
+        {
+          "name": "date_pad",
+          "signature": "pub fn date_pad(n: u64, width: u64) -> str",
+          "line": 115
+        },
+        {
+          "name": "CivilDate.format_iso",
+          "signature": "pub fn CivilDate.format_iso(d: myblood.CivilDate) -> str",
+          "line": 128
+        },
+        {
+          "name": "CivilDate.parse_iso",
+          "signature": "pub fn CivilDate.parse_iso(text: str) -> Option<myblood.CivilDate>",
+          "line": 140
+        },
+        {
+          "name": "month_name",
+          "signature": "pub fn month_name(month: u8) -> str",
+          "line": 157
+        },
+        {
+          "name": "month_short",
+          "signature": "pub fn month_short(month: u8) -> str",
+          "line": 176
+        },
+        {
+          "name": "weekday_name",
+          "signature": "pub fn weekday_name(index: u64) -> str",
+          "line": 195
+        },
+        {
+          "name": "weekday_short",
+          "signature": "pub fn weekday_short(index: u64) -> str",
+          "line": 209
+        },
+        {
+          "name": "CivilDate.label",
+          "signature": "pub fn CivilDate.label(d: myblood.CivilDate) -> str",
+          "line": 223
+        },
+        {
+          "name": "CivilDate.label_short",
+          "signature": "pub fn CivilDate.label_short(d: myblood.CivilDate) -> str",
+          "line": 228
+        },
+        {
+          "name": "month_label",
+          "signature": "pub fn month_label(year: i32, month: u8) -> str",
+          "line": 233
+        },
+        {
+          "name": "CivilDate.add_days",
+          "signature": "pub fn CivilDate.add_days(d: myblood.CivilDate, delta: i64) -> Option<myblood.CivilDate>",
+          "line": 238
+        },
+        {
+          "name": "CivilDate.add_months",
+          "signature": "pub fn CivilDate.add_months(d: myblood.CivilDate, delta: i64) -> Option<myblood.CivilDate>",
+          "line": 244
+        },
+        {
+          "name": "CivilDate.add_years",
+          "signature": "pub fn CivilDate.add_years(d: myblood.CivilDate, delta: i64) -> Option<myblood.CivilDate>",
+          "line": 257
+        },
+        {
+          "name": "CivilDate.diff_days",
+          "signature": "pub fn CivilDate.diff_days(a: myblood.CivilDate, b: myblood.CivilDate) -> i64",
+          "line": 262
+        },
+        {
+          "name": "CivilDate.start_of_week",
+          "signature": "pub fn CivilDate.start_of_week(d: myblood.CivilDate) -> myblood.CivilDate",
+          "line": 267
+        },
+        {
+          "name": "CivilDate.end_of_week",
+          "signature": "pub fn CivilDate.end_of_week(d: myblood.CivilDate) -> myblood.CivilDate",
+          "line": 272
+        },
+        {
+          "name": "CivilDate.end_of_month",
+          "signature": "pub fn CivilDate.end_of_month(d: myblood.CivilDate) -> myblood.CivilDate",
+          "line": 277
+        },
+        {
+          "name": "relative_day_label",
+          "signature": "pub fn relative_day_label(target: myblood.CivilDate, today: myblood.CivilDate) -> str",
+          "line": 283
+        },
+        {
+          "name": "MonthGrid.for_month",
+          "signature": "pub fn MonthGrid.for_month(year: i32, month: u8, monday_first: bool) -> myblood.MonthGrid",
+          "line": 306
+        },
+        {
+          "name": "MonthGrid.len",
+          "signature": "pub fn MonthGrid.len(g: myblood.MonthGrid) -> u64",
+          "line": 319
+        },
+        {
+          "name": "MonthGrid.cell",
+          "signature": "pub fn MonthGrid.cell(g: myblood.MonthGrid, index: u64) -> Option<myblood.CivilDate>",
+          "line": 324
+        },
+        {
+          "name": "MonthGrid.in_month",
+          "signature": "pub fn MonthGrid.in_month(g: myblood.MonthGrid, index: u64) -> bool",
+          "line": 332
+        },
+        {
+          "name": "MonthGrid.index_of",
+          "signature": "pub fn MonthGrid.index_of(g: myblood.MonthGrid, d: myblood.CivilDate) -> Option<u64>",
+          "line": 337
+        },
+        {
+          "name": "weekday_headers",
+          "signature": "pub fn weekday_headers(monday_first: bool) -> Vec<str>",
+          "line": 343
+        },
+        {
+          "name": "CalendarState.new",
+          "signature": "pub fn CalendarState.new(today: myblood.CivilDate, selected: Option<myblood.CivilDate>) -> myblood.CalendarState",
+          "line": 362
+        },
+        {
+          "name": "CalendarState.grid",
+          "signature": "pub fn CalendarState.grid(s: myblood.CalendarState, monday_first: bool) -> myblood.MonthGrid",
+          "line": 376
+        },
+        {
+          "name": "CalendarState.heading",
+          "signature": "pub fn CalendarState.heading(s: myblood.CalendarState) -> str",
+          "line": 381
+        },
+        {
+          "name": "CalendarState.view_year",
+          "signature": "pub fn CalendarState.view_year(s: myblood.CalendarState) -> i32",
+          "line": 386
+        },
+        {
+          "name": "CalendarState.view_month",
+          "signature": "pub fn CalendarState.view_month(s: myblood.CalendarState) -> u8",
+          "line": 387
+        },
+        {
+          "name": "CalendarState.focused_date",
+          "signature": "pub fn CalendarState.focused_date(s: myblood.CalendarState) -> myblood.CivilDate",
+          "line": 390
+        },
+        {
+          "name": "CalendarState.selected_date",
+          "signature": "pub fn CalendarState.selected_date(s: myblood.CalendarState) -> Option<myblood.CivilDate>",
+          "line": 393
+        },
+        {
+          "name": "CalendarState.is_selected",
+          "signature": "pub fn CalendarState.is_selected(s: myblood.CalendarState, d: myblood.CivilDate) -> bool",
+          "line": 396
+        },
+        {
+          "name": "CalendarState.step_view",
+          "signature": "pub fn CalendarState.step_view(mut s: myblood.CalendarState, delta_months: i64)",
+          "line": 404
+        },
+        {
+          "name": "CalendarState.go_to_month",
+          "signature": "pub fn CalendarState.go_to_month(mut s: myblood.CalendarState, year: i32, month: u8)",
+          "line": 412
+        },
+        {
+          "name": "CalendarState.go_to",
+          "signature": "pub fn CalendarState.go_to(mut s: myblood.CalendarState, d: myblood.CivilDate)",
+          "line": 423
+        },
+        {
+          "name": "CalendarState.prev_month",
+          "signature": "pub fn CalendarState.prev_month(mut s: myblood.CalendarState)",
+          "line": 429
+        },
+        {
+          "name": "CalendarState.next_month",
+          "signature": "pub fn CalendarState.next_month(mut s: myblood.CalendarState)",
+          "line": 434
+        },
+        {
+          "name": "CalendarState.prev_year",
+          "signature": "pub fn CalendarState.prev_year(mut s: myblood.CalendarState)",
+          "line": 439
+        },
+        {
+          "name": "CalendarState.next_year",
+          "signature": "pub fn CalendarState.next_year(mut s: myblood.CalendarState)",
+          "line": 444
+        },
+        {
+          "name": "CalendarState.select",
+          "signature": "pub fn CalendarState.select(mut s: myblood.CalendarState, d: myblood.CivilDate)",
+          "line": 449
+        },
+        {
+          "name": "CalendarState.select_focused",
+          "signature": "pub fn CalendarState.select_focused(mut s: myblood.CalendarState) -> Option<myblood.CivilDate>",
+          "line": 456
+        },
+        {
+          "name": "CalendarState.move_focus",
+          "signature": "pub fn CalendarState.move_focus(mut s: myblood.CalendarState, delta_days: i64) -> myblood.CivilDate",
+          "line": 463
+        },
+        {
+          "name": "CalendarState.move_focus_months",
+          "signature": "pub fn CalendarState.move_focus_months(mut s: myblood.CalendarState, delta_months: i64) -> myblood.CivilDate",
+          "line": 475
+        },
+        {
+          "name": "CalendarState.home",
+          "signature": "pub fn CalendarState.home(mut s: myblood.CalendarState) -> myblood.CivilDate",
+          "line": 487
+        },
+        {
+          "name": "CalendarState.end",
+          "signature": "pub fn CalendarState.end(mut s: myblood.CalendarState) -> myblood.CivilDate",
+          "line": 495
+        },
+        {
+          "name": "CalendarState.clear_selection",
+          "signature": "pub fn CalendarState.clear_selection(mut s: myblood.CalendarState)",
+          "line": 503
+        },
+        {
+          "name": "DateRange.between",
+          "signature": "pub fn DateRange.between(a: myblood.CivilDate, b: myblood.CivilDate) -> myblood.DateRange",
+          "line": 515
+        },
+        {
+          "name": "DateRange.start",
+          "signature": "pub fn DateRange.start(r: myblood.DateRange) -> myblood.CivilDate",
+          "line": 524
+        },
+        {
+          "name": "DateRange.end",
+          "signature": "pub fn DateRange.end(r: myblood.DateRange) -> myblood.CivilDate",
+          "line": 527
+        },
+        {
+          "name": "DateRange.contains",
+          "signature": "pub fn DateRange.contains(r: myblood.DateRange, d: myblood.CivilDate) -> bool",
+          "line": 530
+        },
+        {
+          "name": "DateRange.days",
+          "signature": "pub fn DateRange.days(r: myblood.DateRange) -> u64",
+          "line": 535
+        },
+        {
+          "name": "DateRange.label",
+          "signature": "pub fn DateRange.label(r: myblood.DateRange) -> str",
+          "line": 540
+        },
+        {
+          "name": "RangePickerState.new",
+          "signature": "pub fn RangePickerState.new() -> myblood.RangePickerState",
+          "line": 565
+        },
+        {
+          "name": "RangePickerState.pick",
+          "signature": "pub fn RangePickerState.pick(mut s: myblood.RangePickerState, d: myblood.CivilDate) -> Option<myblood.DateRange>",
+          "line": 570
+        },
+        {
+          "name": "RangePickerState.hover_to",
+          "signature": "pub fn RangePickerState.hover_to(mut s: myblood.RangePickerState, d: Option<myblood.CivilDate>)",
+          "line": 588
+        },
+        {
+          "name": "RangePickerState.visible_range",
+          "signature": "pub fn RangePickerState.visible_range(s: myblood.RangePickerState) -> Option<myblood.DateRange>",
+          "line": 593
+        },
+        {
+          "name": "RangePickerState.committed",
+          "signature": "pub fn RangePickerState.committed(s: myblood.RangePickerState) -> Option<myblood.DateRange>",
+          "line": 607
+        },
+        {
+          "name": "RangePickerState.anchor",
+          "signature": "pub fn RangePickerState.anchor(s: myblood.RangePickerState) -> Option<myblood.CivilDate>",
+          "line": 612
+        },
+        {
+          "name": "RangePickerState.clear",
+          "signature": "pub fn RangePickerState.clear(mut s: myblood.RangePickerState)",
+          "line": 617
+        },
+        {
+          "name": "CivilTime.new",
+          "signature": "pub fn CivilTime.new(hour: u8, minute: u8, second: u8) -> Option<myblood.CivilTime>",
+          "line": 632
+        },
+        {
+          "name": "CivilTime.to_seconds",
+          "signature": "pub fn CivilTime.to_seconds(t: myblood.CivilTime) -> u64",
+          "line": 638
+        },
+        {
+          "name": "CivilTime.from_seconds",
+          "signature": "pub fn CivilTime.from_seconds(total: i64) -> myblood.CivilTime",
+          "line": 643
+        },
+        {
+          "name": "CivilTime.parse",
+          "signature": "pub fn CivilTime.parse(text: str, with_seconds: bool) -> Option<myblood.CivilTime>",
+          "line": 654
+        },
+        {
+          "name": "CivilTime.format",
+          "signature": "pub fn CivilTime.format(t: myblood.CivilTime, with_seconds: bool) -> str",
+          "line": 673
+        },
+        {
+          "name": "CivilTime.format_12h",
+          "signature": "pub fn CivilTime.format_12h(t: myblood.CivilTime) -> str",
+          "line": 683
+        },
+        {
+          "name": "CivilTime.advance",
+          "signature": "pub fn CivilTime.advance(t: myblood.CivilTime, delta_seconds: i64) -> myblood.CivilTime",
+          "line": 691
+        },
+        {
+          "name": "civil_datetime_iso",
+          "signature": "pub fn civil_datetime_iso(d: myblood.CivilDate, t: myblood.CivilTime) -> str",
+          "line": 696
+        }
+      ],
+      "structs": [
+        {
+          "name": "CivilDate",
+          "line": 6
+        },
+        {
+          "name": "MonthGrid",
+          "line": 298
+        },
+        {
+          "name": "CalendarState",
+          "line": 354
+        },
+        {
+          "name": "DateRange",
+          "line": 509
+        },
+        {
+          "name": "RangePickerState",
+          "line": 558
+        },
+        {
+          "name": "CivilTime",
+          "line": 625
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "design_system",
+      "path": "pkg/myblood/design_system.blood",
+      "functions": [
+        {
+          "name": "DesignStyle.label",
+          "signature": "pub fn DesignStyle.label(ds: myblood.DesignStyle) -> str",
+          "line": 14
+        },
+        {
+          "name": "DesignStyle.next",
+          "signature": "pub fn DesignStyle.next(ds: myblood.DesignStyle) -> myblood.DesignStyle",
+          "line": 24
+        },
+        {
+          "name": "DesignStyle.prev",
+          "signature": "pub fn DesignStyle.prev(ds: myblood.DesignStyle) -> myblood.DesignStyle",
+          "line": 34
+        },
+        {
+          "name": "DesignStyle.to_id",
+          "signature": "pub fn DesignStyle.to_id(ds: myblood.DesignStyle) -> str",
+          "line": 45
+        },
+        {
+          "name": "DesignStyle.from_id",
+          "signature": "pub fn DesignStyle.from_id(id: str) -> myblood.DesignStyle",
+          "line": 56
+        },
+        {
+          "name": "DesignStyle.id_list",
+          "signature": "pub fn DesignStyle.id_list() -> Vec<str>",
+          "line": 72
+        },
+        {
+          "name": "DesignTokens.material3",
+          "signature": "pub fn DesignTokens.material3(s: myblood.M3Scheme) -> myblood.DesignTokens",
+          "line": 103
+        },
+        {
+          "name": "DesignTokens.glass_dark",
+          "signature": "pub fn DesignTokens.glass_dark() -> myblood.DesignTokens",
+          "line": 124
+        },
+        {
+          "name": "DesignTokens.glass_light",
+          "signature": "pub fn DesignTokens.glass_light() -> myblood.DesignTokens",
+          "line": 145
+        },
+        {
+          "name": "DesignTokens.fluent_dark",
+          "signature": "pub fn DesignTokens.fluent_dark() -> myblood.DesignTokens",
+          "line": 166
+        },
+        {
+          "name": "DesignTokens.fluent_light",
+          "signature": "pub fn DesignTokens.fluent_light() -> myblood.DesignTokens",
+          "line": 187
+        },
+        {
+          "name": "DesignTokens.mono_dark",
+          "signature": "pub fn DesignTokens.mono_dark() -> myblood.DesignTokens",
+          "line": 208
+        },
+        {
+          "name": "DesignTokens.mono_light",
+          "signature": "pub fn DesignTokens.mono_light() -> myblood.DesignTokens",
+          "line": 229
+        },
+        {
+          "name": "DesignTokens.brutalist",
+          "signature": "pub fn DesignTokens.brutalist() -> myblood.DesignTokens",
+          "line": 250
+        },
+        {
+          "name": "DesignTokens.brutalist_dark",
+          "signature": "pub fn DesignTokens.brutalist_dark() -> myblood.DesignTokens",
+          "line": 271
+        },
+        {
+          "name": "DesignTokens.for_style",
+          "signature": "pub fn DesignTokens.for_style(ds: myblood.DesignStyle) -> myblood.DesignTokens",
+          "line": 292
+        },
+        {
+          "name": "DesignTokens.for_style_mode",
+          "signature": "pub fn DesignTokens.for_style_mode(ds: myblood.DesignStyle, dark: bool) -> myblood.DesignTokens",
+          "line": 297
+        },
+        {
+          "name": "ds_root_style",
+          "signature": "pub fn ds_root_style(dt: myblood.DesignTokens) -> ui.Style",
+          "line": 308
+        },
+        {
+          "name": "ds_card_style",
+          "signature": "pub fn ds_card_style(dt: myblood.DesignTokens) -> ui.Style",
+          "line": 313
+        },
+        {
+          "name": "ds_button",
+          "signature": "pub fn ds_button<Msg>( mut v: ui.View<Msg>, key: str, label: str, primary: bool, dt: myblood.DesignTokens, move msg: Msg, )",
+          "line": 324
+        },
+        {
+          "name": "ds_badge",
+          "signature": "pub fn ds_badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, dt: myblood.DesignTokens)",
+          "line": 348
+        }
+      ],
+      "structs": [
+        {
+          "name": "DesignTokens",
+          "line": 84
+        }
+      ],
+      "enums": [
+        {
+          "name": "DesignStyle",
+          "line": 6
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "devtools",
+      "path": "pkg/myblood/devtools.blood",
+      "functions": [
+        {
+          "name": "PerfMonitor.new",
+          "signature": "pub fn PerfMonitor.new(window_size: u64) -> myblood.PerfMonitor",
+          "line": 11
+        },
+        {
+          "name": "PerfMonitor.record_ms",
+          "signature": "pub fn PerfMonitor.record_ms(mut pm: myblood.PerfMonitor, ms: f32)",
+          "line": 21
+        },
+        {
+          "name": "PerfMonitor.avg_ms",
+          "signature": "pub fn PerfMonitor.avg_ms(pm: myblood.PerfMonitor) -> f32",
+          "line": 31
+        },
+        {
+          "name": "PerfMonitor.fps",
+          "signature": "pub fn PerfMonitor.fps(pm: myblood.PerfMonitor) -> u64",
+          "line": 41
+        },
+        {
+          "name": "PerfMonitor.reset",
+          "signature": "pub fn PerfMonitor.reset(mut pm: myblood.PerfMonitor)",
+          "line": 48
+        },
+        {
+          "name": "KnobRegistry.new",
+          "signature": "pub fn KnobRegistry.new() -> myblood.KnobRegistry",
+          "line": 68
+        },
+        {
+          "name": "KnobRegistry.register",
+          "signature": "pub fn KnobRegistry.register( mut kr: myblood.KnobRegistry, name: str, initial: f32, min_val: f32, max_val: f32, step: f32, )",
+          "line": 72
+        },
+        {
+          "name": "KnobRegistry.get",
+          "signature": "pub fn KnobRegistry.get(kr: myblood.KnobRegistry, name: str, fallback: f32) -> f32",
+          "line": 101
+        },
+        {
+          "name": "KnobRegistry.len",
+          "signature": "pub fn KnobRegistry.len(kr: myblood.KnobRegistry) -> u64",
+          "line": 108
+        },
+        {
+          "name": "KnobRegistry.has",
+          "signature": "pub fn KnobRegistry.has(kr: myblood.KnobRegistry, name: str) -> bool",
+          "line": 112
+        },
+        {
+          "name": "KnobRegistry.remove",
+          "signature": "pub fn KnobRegistry.remove(mut kr: myblood.KnobRegistry, name: str) -> bool",
+          "line": 119
+        },
+        {
+          "name": "KnobRegistry.clear",
+          "signature": "pub fn KnobRegistry.clear(mut kr: myblood.KnobRegistry)",
+          "line": 131
+        },
+        {
+          "name": "KnobRegistry.names",
+          "signature": "pub fn KnobRegistry.names(kr: myblood.KnobRegistry) -> Vec<str>",
+          "line": 136
+        },
+        {
+          "name": "KnobRegistry.set",
+          "signature": "pub fn KnobRegistry.set(mut kr: myblood.KnobRegistry, name: str, value: f32) -> bool",
+          "line": 145
+        },
+        {
+          "name": "KnobRegistry.nudge",
+          "signature": "pub fn KnobRegistry.nudge(mut kr: myblood.KnobRegistry, name: str, dir: f32)",
+          "line": 155
+        },
+        {
+          "name": "m3_perf_overlay",
+          "signature": "pub fn m3_perf_overlay<Msg>( mut v: ui.View<Msg>, key: str, pm: myblood.PerfMonitor, s: myblood.M3Scheme, )",
+          "line": 165
+        }
+      ],
+      "structs": [
+        {
+          "name": "PerfMonitor",
+          "line": 4
+        },
+        {
+          "name": "Knob",
+          "line": 55
+        },
+        {
+          "name": "KnobRegistry",
+          "line": 64
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "ds_controls",
+      "path": "pkg/myblood/ds_controls.blood",
+      "functions": [
+        {
+          "name": "ds_icon_button",
+          "signature": "pub fn ds_icon_button<Msg>( mut v: ui.View<Msg>, key: str, glyph: str, active: bool, dt: myblood.DesignTokens, move msg: Msg, )",
+          "line": 4
+        },
+        {
+          "name": "ds_segmented_3",
+          "signature": "pub fn ds_segmented_3<Msg>( mut v: ui.View<Msg>, key: str, label_a: str, label_b: str, label_c: str, selected: u64, dt: myblood.DesignTokens, move on_a: Msg, move on_b: Msg, move on_c: Msg, )",
+          "line": 29
+        },
+        {
+          "name": "ds_slider_visual",
+          "signature": "pub fn ds_slider_visual<Msg>( mut v: ui.View<Msg>, key: str, ratio: f32, width_pt: f32, dt: myblood.DesignTokens, )",
+          "line": 74
+        },
+        {
+          "name": "ds_interactive_slider",
+          "signature": "pub fn ds_interactive_slider<Msg>( mut v: ui.View<Msg>, key: str, label: str, ratio: f32, width_pt: f32, dt: myblood.DesignTokens, move on_dec: Msg, move on_inc: Msg, )",
+          "line": 115
+        },
+        {
+          "name": "ds_otp_display",
+          "signature": "pub fn ds_otp_display<Msg>(mut v: ui.View<Msg>, key: str, digits: str, dt: myblood.DesignTokens)",
+          "line": 140
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "ds_docs",
+      "path": "pkg/myblood/ds_docs.blood",
+      "functions": [
+        {
+          "name": "ds_code_pill",
+          "signature": "pub fn ds_code_pill<Msg>(mut v: ui.View<Msg>, key: str, snippet: str, dt: myblood.DesignTokens)",
+          "line": 4
+        },
+        {
+          "name": "ds_code_block",
+          "signature": "pub fn ds_code_block<Msg>( mut v: ui.View<Msg>, key: str, lang: str, code: str, dt: myblood.DesignTokens, )",
+          "line": 19
+        },
+        {
+          "name": "ds_quote_block",
+          "signature": "pub fn ds_quote_block<Msg>( mut v: ui.View<Msg>, key: str, quote: str, author: str, dt: myblood.DesignTokens, )",
+          "line": 41
+        },
+        {
+          "name": "ds_kbd_hint",
+          "signature": "pub fn ds_kbd_hint<Msg>( mut v: ui.View<Msg>, key: str, combo: str, description: str, dt: myblood.DesignTokens, )",
+          "line": 74
+        },
+        {
+          "name": "ds_field_error",
+          "signature": "pub fn ds_field_error<Msg>( mut v: ui.View<Msg>, key: str, res: myblood.ValidationResult, dt: myblood.DesignTokens, )",
+          "line": 89
+        },
+        {
+          "name": "ds_labeled_value",
+          "signature": "pub fn ds_labeled_value<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, dt: myblood.DesignTokens, )",
+          "line": 102
+        },
+        {
+          "name": "ds_stat_tile",
+          "signature": "pub fn ds_stat_tile<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, delta: str, dt: myblood.DesignTokens, )",
+          "line": 118
+        },
+        {
+          "name": "ds_pagination",
+          "signature": "pub fn ds_pagination<Msg>( mut v: ui.View<Msg>, key: str, page: u64, total_pages: u64, dt: myblood.DesignTokens, move on_prev: Msg, move on_next: Msg, )",
+          "line": 140
+        },
+        {
+          "name": "ds_meter",
+          "signature": "pub fn ds_meter<Msg>( mut v: ui.View<Msg>, key: str, label: str, ratio: f32, width_pt: f32, dt: myblood.DesignTokens, )",
+          "line": 160
+        },
+        {
+          "name": "ds_password_meter",
+          "signature": "pub fn ds_password_meter<Msg>( mut v: ui.View<Msg>, key: str, password: str, dt: myblood.DesignTokens, )",
+          "line": 205
+        },
+        {
+          "name": "ds_filter_summary",
+          "signature": "pub fn ds_filter_summary<Msg>( mut v: ui.View<Msg>, key: str, shown: u64, total: u64, fb: myblood.FilterBarState, dt: myblood.DesignTokens, move on_reset: Msg, )",
+          "line": 234
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "ds_forms",
+      "path": "pkg/myblood/ds_forms.blood",
+      "functions": [
+        {
+          "name": "ds_checkbox",
+          "signature": "pub fn ds_checkbox<Msg>( mut v: ui.View<Msg>, key: str, label: str, checked: bool, dt: myblood.DesignTokens, move on_toggle: Msg, )",
+          "line": 4
+        },
+        {
+          "name": "ds_radio",
+          "signature": "pub fn ds_radio<Msg>( mut v: ui.View<Msg>, key: str, label: str, selected: bool, dt: myblood.DesignTokens, move on_select: Msg, )",
+          "line": 34
+        },
+        {
+          "name": "ds_stepper",
+          "signature": "pub fn ds_stepper<Msg>( mut v: ui.View<Msg>, key: str, value_label: str, dt: myblood.DesignTokens, move on_dec: Msg, move on_inc: Msg, )",
+          "line": 69
+        },
+        {
+          "name": "ds_rating",
+          "signature": "pub fn ds_rating<Msg>( mut v: ui.View<Msg>, key: str, value: u64, dt: myblood.DesignTokens, on_rate: |u64| -> Msg, )",
+          "line": 94
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "ds_kit",
+      "path": "pkg/myblood/ds_kit.blood",
+      "functions": [
+        {
+          "name": "ds_input_style",
+          "signature": "pub fn ds_input_style(dt: myblood.DesignTokens) -> ui.Style",
+          "line": 4
+        },
+        {
+          "name": "ds_divider",
+          "signature": "pub fn ds_divider<Msg>(mut v: ui.View<Msg>, key: str, dt: myblood.DesignTokens)",
+          "line": 17
+        },
+        {
+          "name": "ds_switch",
+          "signature": "pub fn ds_switch<Msg>( mut v: ui.View<Msg>, key: str, label: str, checked: bool, dt: myblood.DesignTokens, move on_toggle: Msg, )",
+          "line": 26
+        },
+        {
+          "name": "ds_progress",
+          "signature": "pub fn ds_progress<Msg>( mut v: ui.View<Msg>, key: str, ratio: f32, width_pt: f32, dt: myblood.DesignTokens, )",
+          "line": 69
+        },
+        {
+          "name": "ds_stat",
+          "signature": "pub fn ds_stat<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, dt: myblood.DesignTokens, )",
+          "line": 97
+        },
+        {
+          "name": "ds_alert",
+          "signature": "pub fn ds_alert<Msg>( mut v: ui.View<Msg>, key: str, title: str, message: str, dt: myblood.DesignTokens, )",
+          "line": 114
+        },
+        {
+          "name": "ds_nav_item",
+          "signature": "pub fn ds_nav_item<Msg>( mut v: ui.View<Msg>, key: str, label: str, selected: bool, dt: myblood.DesignTokens, move msg: Msg, )",
+          "line": 137
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "ds_more",
+      "path": "pkg/myblood/ds_more.blood",
+      "functions": [
+        {
+          "name": "ds_breadcrumbs",
+          "signature": "pub fn ds_breadcrumbs<Msg>( mut v: ui.View<Msg>, key: str, segments: Vec<str>, dt: myblood.DesignTokens, )",
+          "line": 4
+        },
+        {
+          "name": "ds_accordion_header",
+          "signature": "pub fn ds_accordion_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, expanded: bool, dt: myblood.DesignTokens, move on_toggle: Msg, )",
+          "line": 25
+        },
+        {
+          "name": "ds_radio_card",
+          "signature": "pub fn ds_radio_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, subtitle: str, meta: str, selected: bool, dt: myblood.DesignTokens, move on_select: Msg, )",
+          "line": 51
+        },
+        {
+          "name": "ds_skeleton",
+          "signature": "pub fn ds_skeleton<Msg>(mut v: ui.View<Msg>, key: str, w_pt: f32, h_pt: f32, dt: myblood.DesignTokens)",
+          "line": 83
+        },
+        {
+          "name": "ds_copy_pill",
+          "signature": "pub fn ds_copy_pill<Msg>( mut v: ui.View<Msg>, key: str, value: str, copied: bool, dt: myblood.DesignTokens, move on_copy: Msg, )",
+          "line": 94
+        },
+        {
+          "name": "ds_status_dot",
+          "signature": "pub fn ds_status_dot<Msg>( mut v: ui.View<Msg>, key: str, label: str, tone: myblood.StatusTone, dt: myblood.DesignTokens, )",
+          "line": 117
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "ds_overlays",
+      "path": "pkg/myblood/ds_overlays.blood",
+      "functions": [
+        {
+          "name": "ds_chip_style",
+          "signature": "pub fn ds_chip_style(selected: bool, dt: myblood.DesignTokens) -> ui.Style",
+          "line": 4
+        },
+        {
+          "name": "ds_chip",
+          "signature": "pub fn ds_chip<Msg>( mut v: ui.View<Msg>, key: str, label: str, selected: bool, dt: myblood.DesignTokens, move msg: Msg, )",
+          "line": 19
+        },
+        {
+          "name": "ds_tabs_3",
+          "signature": "pub fn ds_tabs_3<Msg>( mut v: ui.View<Msg>, key: str, label_a: str, label_b: str, label_c: str, selected: u64, dt: myblood.DesignTokens, move on_a: Msg, move on_b: Msg, move on_c: Msg, )",
+          "line": 32
+        },
+        {
+          "name": "ds_dialog",
+          "signature": "pub fn ds_dialog<Msg>( mut v: ui.View<Msg>, key: str, title: str, body_text: str, cancel_label: str, confirm_label: str, dt: myblood.DesignTokens, move on_cancel: Msg, move on_confirm: Msg, )",
+          "line": 60
+        },
+        {
+          "name": "ds_empty_state",
+          "signature": "pub fn ds_empty_state<Msg>( mut v: ui.View<Msg>, key: str, title: str, subtitle: str, action_label: str, dt: myblood.DesignTokens, move on_action: Msg, )",
+          "line": 85
+        },
+        {
+          "name": "ds_toast",
+          "signature": "pub fn ds_toast<Msg>( mut v: ui.View<Msg>, key: str, message: str, dt: myblood.DesignTokens, move on_dismiss: Msg, )",
+          "line": 105
+        },
+        {
+          "name": "ds_snackbar",
+          "signature": "pub fn ds_snackbar<Msg>( mut v: ui.View<Msg>, key: str, message: str, dt: myblood.DesignTokens, move on_dismiss: Msg, )",
+          "line": 127
+        },
+        {
+          "name": "ds_toast_banner",
+          "signature": "pub fn ds_toast_banner<Msg>( mut v: ui.View<Msg>, key: str, queue: myblood.ToastQueue, dt: myblood.DesignTokens, move on_dismiss: Msg, )",
+          "line": 158
+        },
+        {
+          "name": "ds_search_bar",
+          "signature": "pub fn ds_search_bar<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, width_pt: f32, dt: myblood.DesignTokens, send: |move str| -> Msg, )",
+          "line": 174
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "ds_workflow",
+      "path": "pkg/myblood/ds_workflow.blood",
+      "functions": [
+        {
+          "name": "ds_kanban_header",
+          "signature": "pub fn ds_kanban_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, count: u64, dt: myblood.DesignTokens, )",
+          "line": 4
+        },
+        {
+          "name": "ds_kanban_card",
+          "signature": "pub fn ds_kanban_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, tag: str, action_label: str, dt: myblood.DesignTokens, move on_action: Msg, )",
+          "line": 26
+        },
+        {
+          "name": "ds_timeline_item",
+          "signature": "pub fn ds_timeline_item<Msg>( mut v: ui.View<Msg>, key: str, title: str, time_label: str, detail: str, accent: bool, dt: myblood.DesignTokens, )",
+          "line": 54
+        },
+        {
+          "name": "ds_callout",
+          "signature": "pub fn ds_callout<Msg>( mut v: ui.View<Msg>, key: str, title: str, message: str, tone: myblood.ToastTone, dt: myblood.DesignTokens, )",
+          "line": 84
+        },
+        {
+          "name": "ds_menu_item",
+          "signature": "pub fn ds_menu_item<Msg>( mut v: ui.View<Msg>, key: str, label: str, shortcut: str, dt: myblood.DesignTokens, move on_select: Msg, )",
+          "line": 120
+        },
+        {
+          "name": "ds_perf_overlay",
+          "signature": "pub fn ds_perf_overlay<Msg>( mut v: ui.View<Msg>, key: str, pm: myblood.PerfMonitor, dt: myblood.DesignTokens, )",
+          "line": 147
+        },
+        {
+          "name": "ds_step_indicator",
+          "signature": "pub fn ds_step_indicator<Msg>( mut v: ui.View<Msg>, key: str, sf: myblood.StepFlow, width_pt: f32, dt: myblood.DesignTokens, )",
+          "line": 170
+        },
+        {
+          "name": "ds_accordion_item",
+          "signature": "pub fn ds_accordion_item<Msg>( mut v: ui.View<Msg>, key: str, title: str, expanded: bool, dt: myblood.DesignTokens, move on_toggle: Msg, body: |mut ui.View<Msg>| -> (), )",
+          "line": 197
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "events",
+      "path": "pkg/myblood/events.blood",
+      "functions": [
+        {
+          "name": "CommandRegistry.new",
+          "signature": "pub fn CommandRegistry.new() -> myblood.CommandRegistry",
+          "line": 16
+        },
+        {
+          "name": "CommandRegistry.register",
+          "signature": "pub fn CommandRegistry.register( mut reg: myblood.CommandRegistry, id: str, title: str, category: str, shortcut: str, )",
+          "line": 20
+        },
+        {
+          "name": "CommandRegistry.has",
+          "signature": "pub fn CommandRegistry.has(reg: myblood.CommandRegistry, id: str) -> bool",
+          "line": 43
+        },
+        {
+          "name": "CommandRegistry.remove",
+          "signature": "pub fn CommandRegistry.remove(mut reg: myblood.CommandRegistry, id: str) -> bool",
+          "line": 50
+        },
+        {
+          "name": "CommandRegistry.clear",
+          "signature": "pub fn CommandRegistry.clear(mut reg: myblood.CommandRegistry)",
+          "line": 62
+        },
+        {
+          "name": "CommandRegistry.len",
+          "signature": "pub fn CommandRegistry.len(reg: myblood.CommandRegistry) -> u64",
+          "line": 66
+        },
+        {
+          "name": "ascii_lower",
+          "signature": "pub fn ascii_lower(s: str) -> str",
+          "line": 71
+        },
+        {
+          "name": "CommandRegistry.search",
+          "signature": "pub fn CommandRegistry.search(reg: myblood.CommandRegistry, query: str) -> Vec<myblood.CommandItem>",
+          "line": 82
+        },
+        {
+          "name": "CommandRegistry.search_ranked",
+          "signature": "pub fn CommandRegistry.search_ranked(reg: myblood.CommandRegistry, query: str) -> Vec<myblood.CommandItem>",
+          "line": 104
+        },
+        {
+          "name": "EventLog.new",
+          "signature": "pub fn EventLog.new(max_entries: u64) -> myblood.EventLog",
+          "line": 147
+        },
+        {
+          "name": "EventLog.with_max_entries",
+          "signature": "pub fn EventLog.with_max_entries(move log: myblood.EventLog, max_entries: u64) -> myblood.EventLog",
+          "line": 153
+        },
+        {
+          "name": "EventLog.push",
+          "signature": "pub fn EventLog.push(mut log: myblood.EventLog, entry: str)",
+          "line": 162
+        },
+        {
+          "name": "EventLog.len",
+          "signature": "pub fn EventLog.len(log: myblood.EventLog) -> u64",
+          "line": 170
+        },
+        {
+          "name": "EventLog.is_empty",
+          "signature": "pub fn EventLog.is_empty(log: myblood.EventLog) -> bool",
+          "line": 174
+        },
+        {
+          "name": "EventLog.clear",
+          "signature": "pub fn EventLog.clear(mut log: myblood.EventLog)",
+          "line": 178
+        },
+        {
+          "name": "EventLog.snapshot",
+          "signature": "pub fn EventLog.snapshot(log: myblood.EventLog) -> Vec<str>",
+          "line": 183
+        },
+        {
+          "name": "EventLog.last_n",
+          "signature": "pub fn EventLog.last_n(log: myblood.EventLog, count: u64) -> Vec<str>",
+          "line": 192
+        },
+        {
+          "name": "EventLog.latest",
+          "signature": "pub fn EventLog.latest(log: myblood.EventLog) -> Option<str>",
+          "line": 202
+        }
+      ],
+      "structs": [
+        {
+          "name": "CommandItem",
+          "line": 4
+        },
+        {
+          "name": "CommandRegistry",
+          "line": 12
+        },
+        {
+          "name": "EventLog",
+          "line": 142
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "file_dialog",
+      "path": "pkg/myblood/file_dialog.blood",
+      "functions": [
+        {
+          "name": "has_extension",
+          "signature": "pub fn has_extension(path: str, ext: str) -> bool",
+          "line": 4
+        },
+        {
+          "name": "RecentFiles.new",
+          "signature": "pub fn RecentFiles.new(max_items: u64) -> myblood.RecentFiles",
+          "line": 23
+        },
+        {
+          "name": "RecentFiles.len",
+          "signature": "pub fn RecentFiles.len(rf: myblood.RecentFiles) -> u64",
+          "line": 28
+        },
+        {
+          "name": "RecentFiles.contains",
+          "signature": "pub fn RecentFiles.contains(rf: myblood.RecentFiles, path: str) -> bool",
+          "line": 32
+        },
+        {
+          "name": "RecentFiles.push",
+          "signature": "pub fn RecentFiles.push(mut rf: myblood.RecentFiles, path: str)",
+          "line": 40
+        },
+        {
+          "name": "has_extension_ci",
+          "signature": "pub fn has_extension_ci(path: str, ext: str) -> bool",
+          "line": 61
+        },
+        {
+          "name": "path_basename",
+          "signature": "pub fn path_basename(path: str) -> str",
+          "line": 78
+        },
+        {
+          "name": "path_dirname",
+          "signature": "pub fn path_dirname(path: str) -> str",
+          "line": 97
+        },
+        {
+          "name": "path_stem",
+          "signature": "pub fn path_stem(path: str) -> str",
+          "line": 131
+        },
+        {
+          "name": "path_extension",
+          "signature": "pub fn path_extension(path: str) -> str",
+          "line": 139
+        },
+        {
+          "name": "path_join",
+          "signature": "pub fn path_join(dir: str, name: str) -> str",
+          "line": 147
+        },
+        {
+          "name": "RecentFiles.remove",
+          "signature": "pub fn RecentFiles.remove(mut rf: myblood.RecentFiles, path: str) -> bool",
+          "line": 172
+        },
+        {
+          "name": "RecentFiles.clear",
+          "signature": "pub fn RecentFiles.clear(mut rf: myblood.RecentFiles)",
+          "line": 185
+        },
+        {
+          "name": "RecentFiles.snapshot",
+          "signature": "pub fn RecentFiles.snapshot(rf: myblood.RecentFiles) -> Vec<str>",
+          "line": 190
+        },
+        {
+          "name": "RecentFiles.latest",
+          "signature": "pub fn RecentFiles.latest(rf: myblood.RecentFiles) -> Option<str>",
+          "line": 198
+        }
+      ],
+      "structs": [
+        {
+          "name": "RecentFiles",
+          "line": 18
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "format",
+      "path": "pkg/myblood/format.blood",
+      "functions": [
+        {
+          "name": "format_bytes",
+          "signature": "pub fn format_bytes(bytes: u64) -> str",
+          "line": 4
+        },
+        {
+          "name": "format_percent",
+          "signature": "pub fn format_percent(ratio: f32) -> str",
+          "line": 26
+        },
+        {
+          "name": "format_ms",
+          "signature": "pub fn format_ms(ms: f32) -> str",
+          "line": 32
+        },
+        {
+          "name": "format_fps",
+          "signature": "pub fn format_fps(frame_ms: f32) -> str",
+          "line": 38
+        },
+        {
+          "name": "format_signed_delta",
+          "signature": "pub fn format_signed_delta(delta: i64) -> str",
+          "line": 45
+        },
+        {
+          "name": "format_ratio_pair",
+          "signature": "pub fn format_ratio_pair(done: u64, total: u64) -> str",
+          "line": 54
+        },
+        {
+          "name": "format_padded_u64",
+          "signature": "pub fn format_padded_u64(n: u64, width: u64) -> str",
+          "line": 59
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "forms",
+      "path": "pkg/myblood/forms.blood",
+      "functions": [
+        {
+          "name": "ValidationResult.pass",
+          "signature": "pub fn ValidationResult.pass() -> myblood.ValidationResult",
+          "line": 9
+        },
+        {
+          "name": "ValidationResult.fail",
+          "signature": "pub fn ValidationResult.fail(msg: str) -> myblood.ValidationResult",
+          "line": 13
+        },
+        {
+          "name": "is_ascii_ws",
+          "signature": "pub fn is_ascii_ws(b: u8) -> bool",
+          "line": 18
+        },
+        {
+          "name": "validate_required",
+          "signature": "pub fn validate_required(label: str, value: str) -> myblood.ValidationResult",
+          "line": 23
+        },
+        {
+          "name": "validate_min_len",
+          "signature": "pub fn validate_min_len(label: str, value: str, min_len: u64) -> myblood.ValidationResult",
+          "line": 32
+        },
+        {
+          "name": "validate_max_len",
+          "signature": "pub fn validate_max_len(label: str, value: str, max_len: u64) -> myblood.ValidationResult",
+          "line": 41
+        },
+        {
+          "name": "validate_matches",
+          "signature": "pub fn validate_matches(label: str, a: str, b: str) -> myblood.ValidationResult",
+          "line": 50
+        },
+        {
+          "name": "all_valid",
+          "signature": "pub fn all_valid(results: Vec<myblood.ValidationResult>) -> bool",
+          "line": 59
+        },
+        {
+          "name": "first_error",
+          "signature": "pub fn first_error(results: Vec<myblood.ValidationResult>) -> Option<str>",
+          "line": 67
+        },
+        {
+          "name": "validate_email",
+          "signature": "pub fn validate_email(value: str) -> myblood.ValidationResult",
+          "line": 75
+        },
+        {
+          "name": "validate_range_f32",
+          "signature": "pub fn validate_range_f32(label: str, value: f32, lo: f32, hi: f32) -> myblood.ValidationResult",
+          "line": 120
+        },
+        {
+          "name": "validate_range_u64",
+          "signature": "pub fn validate_range_u64(label: str, value: u64, lo: u64, hi: u64) -> myblood.ValidationResult",
+          "line": 129
+        },
+        {
+          "name": "validate_password",
+          "signature": "pub fn validate_password(label: str, value: str, min_score: u64) -> myblood.ValidationResult",
+          "line": 138
+        },
+        {
+          "name": "m3_field_error",
+          "signature": "pub fn m3_field_error<Msg>( mut v: ui.View<Msg>, key: str, res: myblood.ValidationResult, s: myblood.M3Scheme, )",
+          "line": 149
+        },
+        {
+          "name": "m3_labeled_value",
+          "signature": "pub fn m3_labeled_value<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, s: myblood.M3Scheme, )",
+          "line": 161
+        }
+      ],
+      "structs": [
+        {
+          "name": "ValidationResult",
+          "line": 4
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "fuzzy",
+      "path": "pkg/myblood/fuzzy.blood",
+      "functions": [
+        {
+          "name": "is_word_sep",
+          "signature": "pub fn is_word_sep(b: u8) -> bool",
+          "line": 4
+        },
+        {
+          "name": "fuzzy_match",
+          "signature": "pub fn fuzzy_match(query: str, candidate: str) -> bool",
+          "line": 14
+        },
+        {
+          "name": "fuzzy_score",
+          "signature": "pub fn fuzzy_score(query: str, candidate: str) -> u64",
+          "line": 30
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "headless",
+      "path": "pkg/myblood/headless.blood",
+      "functions": [
+        {
+          "name": "Roving.new",
+          "signature": "pub fn Roving.new(count: u64, wrap: bool) -> myblood.Roving",
+          "line": 11
+        },
+        {
+          "name": "Roving.next",
+          "signature": "pub fn Roving.next(mut r: myblood.Roving) -> u64",
+          "line": 15
+        },
+        {
+          "name": "Roving.prev",
+          "signature": "pub fn Roving.prev(mut r: myblood.Roving) -> u64",
+          "line": 25
+        },
+        {
+          "name": "Roving.home",
+          "signature": "pub fn Roving.home(mut r: myblood.Roving) -> u64",
+          "line": 35
+        },
+        {
+          "name": "Roving.end",
+          "signature": "pub fn Roving.end(mut r: myblood.Roving) -> u64",
+          "line": 40
+        },
+        {
+          "name": "Roving.set_count",
+          "signature": "pub fn Roving.set_count(mut r: myblood.Roving, count: u64)",
+          "line": 46
+        },
+        {
+          "name": "Debouncer.new",
+          "signature": "pub fn Debouncer.new(delay_sec: f32) -> myblood.Debouncer",
+          "line": 63
+        },
+        {
+          "name": "Debouncer.trigger",
+          "signature": "pub fn Debouncer.trigger(mut db: myblood.Debouncer)",
+          "line": 68
+        },
+        {
+          "name": "Debouncer.cancel",
+          "signature": "pub fn Debouncer.cancel(mut db: myblood.Debouncer)",
+          "line": 74
+        },
+        {
+          "name": "Debouncer.tick",
+          "signature": "pub fn Debouncer.tick(mut db: myblood.Debouncer, dt: f32) -> bool",
+          "line": 80
+        },
+        {
+          "name": "ZoomPanState.new",
+          "signature": "pub fn ZoomPanState.new() -> myblood.ZoomPanState",
+          "line": 102
+        },
+        {
+          "name": "ZoomPanState.zoom_in",
+          "signature": "pub fn ZoomPanState.zoom_in(mut zp: myblood.ZoomPanState, factor: f32)",
+          "line": 106
+        },
+        {
+          "name": "ZoomPanState.zoom_out",
+          "signature": "pub fn ZoomPanState.zoom_out(mut zp: myblood.ZoomPanState, factor: f32)",
+          "line": 110
+        },
+        {
+          "name": "ZoomPanState.pan",
+          "signature": "pub fn ZoomPanState.pan(mut zp: myblood.ZoomPanState, dx: f32, dy: f32)",
+          "line": 115
+        },
+        {
+          "name": "ZoomPanState.reset",
+          "signature": "pub fn ZoomPanState.reset(mut zp: myblood.ZoomPanState)",
+          "line": 120
+        },
+        {
+          "name": "ZoomPanState.set_bounds",
+          "signature": "pub fn ZoomPanState.set_bounds(mut zp: myblood.ZoomPanState, min_zoom: f32, max_zoom: f32)",
+          "line": 127
+        },
+        {
+          "name": "TreeState.new",
+          "signature": "pub fn TreeState.new() -> myblood.TreeState",
+          "line": 142
+        },
+        {
+          "name": "TreeState.is_open",
+          "signature": "pub fn TreeState.is_open(ts: myblood.TreeState, id: str) -> bool",
+          "line": 146
+        },
+        {
+          "name": "TreeState.open",
+          "signature": "pub fn TreeState.open(mut ts: myblood.TreeState, id: str)",
+          "line": 153
+        },
+        {
+          "name": "TreeState.close",
+          "signature": "pub fn TreeState.close(mut ts: myblood.TreeState, id: str) -> bool",
+          "line": 159
+        },
+        {
+          "name": "TreeState.open_count",
+          "signature": "pub fn TreeState.open_count(ts: myblood.TreeState) -> u64",
+          "line": 171
+        },
+        {
+          "name": "TreeState.close_all",
+          "signature": "pub fn TreeState.close_all(mut ts: myblood.TreeState)",
+          "line": 176
+        },
+        {
+          "name": "TreeState.toggle",
+          "signature": "pub fn TreeState.toggle(mut ts: myblood.TreeState, id: str)",
+          "line": 180
+        }
+      ],
+      "structs": [
+        {
+          "name": "Roving",
+          "line": 5
+        },
+        {
+          "name": "Debouncer",
+          "line": 57
+        },
+        {
+          "name": "ZoomPanState",
+          "line": 94
+        },
+        {
+          "name": "TreeState",
+          "line": 138
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "hotkeys",
+      "path": "pkg/myblood/hotkeys.blood",
+      "functions": [
+        {
+          "name": "HotkeyMap.new",
+          "signature": "pub fn HotkeyMap.new() -> myblood.HotkeyMap",
+          "line": 15
+        },
+        {
+          "name": "HotkeyMap.bind",
+          "signature": "pub fn HotkeyMap.bind(mut hm: myblood.HotkeyMap, combo: str, action_id: str, category: str)",
+          "line": 24
+        },
+        {
+          "name": "HotkeyMap.lookup",
+          "signature": "pub fn HotkeyMap.lookup(hm: myblood.HotkeyMap, combo: str) -> Option<str>",
+          "line": 44
+        },
+        {
+          "name": "HotkeyMap.lookup_action",
+          "signature": "pub fn HotkeyMap.lookup_action(hm: myblood.HotkeyMap, action_id: str) -> Option<str>",
+          "line": 56
+        },
+        {
+          "name": "HotkeyMap.has",
+          "signature": "pub fn HotkeyMap.has(hm: myblood.HotkeyMap, combo: str) -> bool",
+          "line": 67
+        },
+        {
+          "name": "HotkeyMap.unbind",
+          "signature": "pub fn HotkeyMap.unbind(mut hm: myblood.HotkeyMap, combo: str) -> bool",
+          "line": 75
+        },
+        {
+          "name": "HotkeyMap.by_category",
+          "signature": "pub fn HotkeyMap.by_category(hm: myblood.HotkeyMap, category: str) -> Vec<myblood.HotkeyEntry>",
+          "line": 90
+        },
+        {
+          "name": "HotkeyMap.len",
+          "signature": "pub fn HotkeyMap.len(hm: myblood.HotkeyMap) -> u64",
+          "line": 101
+        },
+        {
+          "name": "HotkeyMap.clear",
+          "signature": "pub fn HotkeyMap.clear(mut hm: myblood.HotkeyMap)",
+          "line": 105
+        },
+        {
+          "name": "HotkeyMap.snapshot",
+          "signature": "pub fn HotkeyMap.snapshot(hm: myblood.HotkeyMap) -> Vec<myblood.HotkeyEntry>",
+          "line": 110
+        }
+      ],
+      "structs": [
+        {
+          "name": "HotkeyEntry",
+          "line": 4
+        },
+        {
+          "name": "HotkeyMap",
+          "line": 11
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "i18n",
+      "path": "pkg/myblood/i18n.blood",
+      "functions": [
+        {
+          "name": "MessageCatalog.new",
+          "signature": "pub fn MessageCatalog.new(locale: str) -> myblood.MessageCatalog",
+          "line": 15
+        },
+        {
+          "name": "MessageCatalog.set",
+          "signature": "pub fn MessageCatalog.set(mut c: myblood.MessageCatalog, key: str, value: str)",
+          "line": 19
+        },
+        {
+          "name": "MessageCatalog.tr",
+          "signature": "pub fn MessageCatalog.tr(c: myblood.MessageCatalog, key: str, default_text: str) -> str",
+          "line": 30
+        },
+        {
+          "name": "MessageCatalog.has",
+          "signature": "pub fn MessageCatalog.has(c: myblood.MessageCatalog, key: str) -> bool",
+          "line": 39
+        },
+        {
+          "name": "MessageCatalog.remove",
+          "signature": "pub fn MessageCatalog.remove(mut c: myblood.MessageCatalog, key: str) -> bool",
+          "line": 46
+        },
+        {
+          "name": "MessageCatalog.len",
+          "signature": "pub fn MessageCatalog.len(c: myblood.MessageCatalog) -> u64",
+          "line": 58
+        },
+        {
+          "name": "MessageCatalog.clear",
+          "signature": "pub fn MessageCatalog.clear(mut c: myblood.MessageCatalog)",
+          "line": 62
+        },
+        {
+          "name": "MessageCatalog.keys",
+          "signature": "pub fn MessageCatalog.keys(c: myblood.MessageCatalog) -> Vec<str>",
+          "line": 67
+        },
+        {
+          "name": "MessageCatalog.tr_plural",
+          "signature": "pub fn MessageCatalog.tr_plural( c: myblood.MessageCatalog, key_one: str, key_other: str, count: u64, fallback_one: str, fallback_other: str, ) -> str",
+          "line": 76
+        },
+        {
+          "name": "plural_cardinal",
+          "signature": "pub fn plural_cardinal(count: u64, singular: str, plural: str) -> str",
+          "line": 90
+        },
+        {
+          "name": "format_compact",
+          "signature": "pub fn format_compact(n: u64) -> str",
+          "line": 95
+        }
+      ],
+      "structs": [
+        {
+          "name": "LocaleEntry",
+          "line": 4
+        },
+        {
+          "name": "MessageCatalog",
+          "line": 10
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "kanban",
+      "path": "pkg/myblood/kanban.blood",
+      "functions": [
+        {
+          "name": "TaskStatus.label",
+          "signature": "pub fn TaskStatus.label(st: myblood.TaskStatus) -> str",
+          "line": 11
+        },
+        {
+          "name": "TaskStatus.next",
+          "signature": "pub fn TaskStatus.next(st: myblood.TaskStatus) -> myblood.TaskStatus",
+          "line": 19
+        },
+        {
+          "name": "TaskStatus.prev",
+          "signature": "pub fn TaskStatus.prev(st: myblood.TaskStatus) -> myblood.TaskStatus",
+          "line": 27
+        },
+        {
+          "name": "TaskStatus.is_done",
+          "signature": "pub fn TaskStatus.is_done(st: myblood.TaskStatus) -> bool",
+          "line": 35
+        },
+        {
+          "name": "TaskStatus.to_id",
+          "signature": "pub fn TaskStatus.to_id(st: myblood.TaskStatus) -> str",
+          "line": 39
+        },
+        {
+          "name": "TaskStatus.from_id",
+          "signature": "pub fn TaskStatus.from_id(id: str) -> myblood.TaskStatus",
+          "line": 47
+        },
+        {
+          "name": "m3_kanban_header",
+          "signature": "pub fn m3_kanban_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, count: u64, s: myblood.M3Scheme, )",
+          "line": 59
+        },
+        {
+          "name": "m3_kanban_card",
+          "signature": "pub fn m3_kanban_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, tag: str, action_label: str, s: myblood.M3Scheme, move on_action: Msg, )",
+          "line": 79
+        }
+      ],
+      "structs": [],
+      "enums": [
+        {
+          "name": "TaskStatus",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "layout",
+      "path": "pkg/myblood/layout.blood",
+      "functions": [
+        {
+          "name": "m3_scaffold",
+          "signature": "pub fn m3_scaffold<Msg>( mut v: ui.View<Msg>, key: str, s: myblood.M3Scheme, body: |mut ui.View<Msg>| -> (), )",
+          "line": 4
+        },
+        {
+          "name": "m3_form_row",
+          "signature": "pub fn m3_form_row<Msg>( mut v: ui.View<Msg>, key: str, label: str, hint: str, s: myblood.M3Scheme, control: |mut ui.View<Msg>| -> (), )",
+          "line": 30
+        },
+        {
+          "name": "m3_toolbar",
+          "signature": "pub fn m3_toolbar<Msg>( mut v: ui.View<Msg>, key: str, s: myblood.M3Scheme, body: |mut ui.View<Msg>| -> (), )",
+          "line": 62
+        },
+        {
+          "name": "m3_panel",
+          "signature": "pub fn m3_panel<Msg>( mut v: ui.View<Msg>, key: str, s: myblood.M3Scheme, body: |mut ui.View<Msg>| -> (), )",
+          "line": 79
+        },
+        {
+          "name": "ds_scaffold",
+          "signature": "pub fn ds_scaffold<Msg>( mut v: ui.View<Msg>, key: str, dt: myblood.DesignTokens, body: |mut ui.View<Msg>| -> (), )",
+          "line": 90
+        },
+        {
+          "name": "ds_form_row",
+          "signature": "pub fn ds_form_row<Msg>( mut v: ui.View<Msg>, key: str, label: str, hint: str, dt: myblood.DesignTokens, control: |mut ui.View<Msg>| -> (), )",
+          "line": 116
+        },
+        {
+          "name": "ds_toolbar",
+          "signature": "pub fn ds_toolbar<Msg>( mut v: ui.View<Msg>, key: str, dt: myblood.DesignTokens, body: |mut ui.View<Msg>| -> (), )",
+          "line": 148
+        },
+        {
+          "name": "ds_panel",
+          "signature": "pub fn ds_panel<Msg>( mut v: ui.View<Msg>, key: str, dt: myblood.DesignTokens, body: |mut ui.View<Msg>| -> (), )",
+          "line": 159
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "layout_math",
+      "path": "pkg/myblood/layout_math.blood",
+      "functions": [
+        {
+          "name": "breakpoint_for_width",
+          "signature": "pub fn breakpoint_for_width(width_pt: f32) -> myblood.Breakpoint",
+          "line": 13
+        },
+        {
+          "name": "Breakpoint.columns",
+          "signature": "pub fn Breakpoint.columns(bp: myblood.Breakpoint) -> u64",
+          "line": 26
+        },
+        {
+          "name": "Breakpoint.is_compact",
+          "signature": "pub fn Breakpoint.is_compact(bp: myblood.Breakpoint) -> bool",
+          "line": 35
+        },
+        {
+          "name": "Breakpoint.label",
+          "signature": "pub fn Breakpoint.label(bp: myblood.Breakpoint) -> str",
+          "line": 39
+        },
+        {
+          "name": "Breakpoint.to_id",
+          "signature": "pub fn Breakpoint.to_id(bp: myblood.Breakpoint) -> str",
+          "line": 48
+        },
+        {
+          "name": "Breakpoint.from_id",
+          "signature": "pub fn Breakpoint.from_id(id: str) -> Option<myblood.Breakpoint>",
+          "line": 57
+        },
+        {
+          "name": "aspect_fit",
+          "signature": "pub fn aspect_fit(src_w: f32, src_h: f32, max_w: f32, max_h: f32) -> (f32, f32)",
+          "line": 73
+        },
+        {
+          "name": "Rect.new",
+          "signature": "pub fn Rect.new(x: f32, y: f32, w: f32, h: f32) -> myblood.Rect",
+          "line": 92
+        },
+        {
+          "name": "Rect.contains",
+          "signature": "pub fn Rect.contains(r: myblood.Rect, px: f32, py: f32) -> bool",
+          "line": 102
+        },
+        {
+          "name": "Rect.intersects",
+          "signature": "pub fn Rect.intersects(a: myblood.Rect, b: myblood.Rect) -> bool",
+          "line": 107
+        },
+        {
+          "name": "Rect.center",
+          "signature": "pub fn Rect.center(r: myblood.Rect) -> (f32, f32)",
+          "line": 112
+        },
+        {
+          "name": "Rect.area",
+          "signature": "pub fn Rect.area(r: myblood.Rect) -> f32",
+          "line": 117
+        },
+        {
+          "name": "Rect.inset",
+          "signature": "pub fn Rect.inset(r: myblood.Rect, pad: f32) -> myblood.Rect",
+          "line": 122
+        },
+        {
+          "name": "Rect.expand",
+          "signature": "pub fn Rect.expand(r: myblood.Rect, pad: f32) -> myblood.Rect",
+          "line": 128
+        },
+        {
+          "name": "Rect.union",
+          "signature": "pub fn Rect.union(a: myblood.Rect, b: myblood.Rect) -> myblood.Rect",
+          "line": 134
+        },
+        {
+          "name": "Rect.is_empty",
+          "signature": "pub fn Rect.is_empty(r: myblood.Rect) -> bool",
+          "line": 147
+        },
+        {
+          "name": "Rect.offset",
+          "signature": "pub fn Rect.offset(r: myblood.Rect, dx: f32, dy: f32) -> myblood.Rect",
+          "line": 152
+        },
+        {
+          "name": "Rect.intersect",
+          "signature": "pub fn Rect.intersect(a: myblood.Rect, b: myblood.Rect) -> Option<myblood.Rect>",
+          "line": 157
+        }
+      ],
+      "structs": [
+        {
+          "name": "Rect",
+          "line": 85
+        }
+      ],
+      "enums": [
+        {
+          "name": "Breakpoint",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "lib",
+      "path": "pkg/myblood/lib.blood",
+      "functions": [
+        {
+          "name": "info",
+          "signature": "pub fn info() -> str",
+          "line": 7
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": [
+        {
+          "name": "VERSION",
+          "line": 4
+        }
+      ]
+    },
+    {
+      "name": "list_ops",
+      "path": "pkg/myblood/list_ops.blood",
+      "functions": [
+        {
+          "name": "swap_items",
+          "signature": "pub fn swap_items<T: std.Clone>(mut list: Vec<T>, a: u64, b: u64) -> bool",
+          "line": 4
+        },
+        {
+          "name": "move_item",
+          "signature": "pub fn move_item<T: std.Clone>(mut list: Vec<T>, from_idx: u64, to_idx: u64) -> bool",
+          "line": 15
+        },
+        {
+          "name": "reverse_items",
+          "signature": "pub fn reverse_items<T: std.Clone>(mut list: Vec<T>)",
+          "line": 38
+        },
+        {
+          "name": "rotate_left",
+          "signature": "pub fn rotate_left<T: std.Clone>(mut list: Vec<T>, steps: u64)",
+          "line": 51
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "m3",
+      "path": "pkg/myblood/m3.blood",
+      "functions": [
+        {
+          "name": "M3Scheme.crimson_dark",
+          "signature": "pub fn M3Scheme.crimson_dark() -> myblood.M3Scheme",
+          "line": 59
+        },
+        {
+          "name": "M3Scheme.venous_dark",
+          "signature": "pub fn M3Scheme.venous_dark() -> myblood.M3Scheme",
+          "line": 96
+        },
+        {
+          "name": "M3Scheme.plasma_dark",
+          "signature": "pub fn M3Scheme.plasma_dark() -> myblood.M3Scheme",
+          "line": 133
+        },
+        {
+          "name": "M3Scheme.rose_light",
+          "signature": "pub fn M3Scheme.rose_light() -> myblood.M3Scheme",
+          "line": 170
+        },
+        {
+          "name": "M3Scheme.for_preset",
+          "signature": "pub fn M3Scheme.for_preset(preset: myblood.M3Preset) -> myblood.M3Scheme",
+          "line": 207
+        },
+        {
+          "name": "M3Scheme.for_mode",
+          "signature": "pub fn M3Scheme.for_mode(mode: myblood.PaletteMode) -> myblood.M3Scheme",
+          "line": 217
+        },
+        {
+          "name": "M3Preset.next",
+          "signature": "pub fn M3Preset.next(p: myblood.M3Preset) -> myblood.M3Preset",
+          "line": 226
+        },
+        {
+          "name": "M3Preset.prev",
+          "signature": "pub fn M3Preset.prev(p: myblood.M3Preset) -> myblood.M3Preset",
+          "line": 236
+        },
+        {
+          "name": "M3Preset.label",
+          "signature": "pub fn M3Preset.label(p: myblood.M3Preset) -> str",
+          "line": 246
+        },
+        {
+          "name": "format_duration",
+          "signature": "pub fn format_duration(total_sec: u64) -> str",
+          "line": 256
+        },
+        {
+          "name": "format_duration_hms",
+          "signature": "pub fn format_duration_hms(total_sec: u64) -> str",
+          "line": 263
+        },
+        {
+          "name": "format_duration_human",
+          "signature": "pub fn format_duration_human(total_sec: u64) -> str",
+          "line": 274
+        }
+      ],
+      "structs": [
+        {
+          "name": "M3Scheme",
+          "line": 14
+        }
+      ],
+      "enums": [
+        {
+          "name": "M3Preset",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "m3_extras",
+      "path": "pkg/myblood/m3_extras.blood",
+      "functions": [
+        {
+          "name": "m3_switch",
+          "signature": "pub fn m3_switch<Msg>( mut v: ui.View<Msg>, key: str, label: str, checked: bool, s: myblood.M3Scheme, move on_toggle: Msg, )",
+          "line": 4
+        },
+        {
+          "name": "m3_checkbox",
+          "signature": "pub fn m3_checkbox<Msg>( mut v: ui.View<Msg>, key: str, label: str, checked: bool, s: myblood.M3Scheme, move on_toggle: Msg, )",
+          "line": 52
+        },
+        {
+          "name": "m3_radio",
+          "signature": "pub fn m3_radio<Msg>( mut v: ui.View<Msg>, key: str, label: str, selected: bool, s: myblood.M3Scheme, move on_select: Msg, )",
+          "line": 82
+        },
+        {
+          "name": "m3_avatar",
+          "signature": "pub fn m3_avatar<Msg>(mut v: ui.View<Msg>, key: str, initials: str, size_pt: f32, s: myblood.M3Scheme)",
+          "line": 117
+        },
+        {
+          "name": "m3_callout",
+          "signature": "pub fn m3_callout<Msg>( mut v: ui.View<Msg>, key: str, title: str, message: str, tone: myblood.ToastTone, s: myblood.M3Scheme, )",
+          "line": 136
+        },
+        {
+          "name": "m3_stat_tile",
+          "signature": "pub fn m3_stat_tile<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, delta: str, s: myblood.M3Scheme, )",
+          "line": 172
+        },
+        {
+          "name": "m3_empty_state",
+          "signature": "pub fn m3_empty_state<Msg>( mut v: ui.View<Msg>, key: str, title: str, subtitle: str, action_label: str, s: myblood.M3Scheme, move on_action: Msg, )",
+          "line": 194
+        },
+        {
+          "name": "m3_dialog",
+          "signature": "pub fn m3_dialog<Msg>( mut v: ui.View<Msg>, key: str, title: str, body_text: str, cancel_label: str, confirm_label: str, s: myblood.M3Scheme, move on_cancel: Msg, move on_confirm: Msg, )",
+          "line": 214
+        },
+        {
+          "name": "m3_menu_item",
+          "signature": "pub fn m3_menu_item<Msg>( mut v: ui.View<Msg>, key: str, label: str, shortcut: str, s: myblood.M3Scheme, move on_select: Msg, )",
+          "line": 245
+        },
+        {
+          "name": "m3_titlebar",
+          "signature": "pub fn m3_titlebar<Msg>( mut v: ui.View<Msg>, key: str, badge_text: str, title: str, s: myblood.M3Scheme, move on_theme: Msg, move on_close: Msg, )",
+          "line": 272
+        },
+        {
+          "name": "m3_skeleton",
+          "signature": "pub fn m3_skeleton<Msg>(mut v: ui.View<Msg>, key: str, w_pt: f32, h_pt: f32, s: myblood.M3Scheme)",
+          "line": 303
+        },
+        {
+          "name": "m3_toast_banner",
+          "signature": "pub fn m3_toast_banner<Msg>( mut v: ui.View<Msg>, key: str, queue: myblood.ToastQueue, s: myblood.M3Scheme, move on_dismiss: Msg, )",
+          "line": 312
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "m3_motion",
+      "path": "pkg/myblood/m3_motion.blood",
+      "functions": [
+        {
+          "name": "draw_m3_ripple",
+          "signature": "pub fn draw_m3_ripple( mut c: ui.canvas.Ctx, cx: f32, cy: f32, max_radius: f32, progress: f32, ink: ui.Color, )",
+          "line": 4
+        },
+        {
+          "name": "draw_m3_spinner",
+          "signature": "pub fn draw_m3_spinner( mut c: ui.canvas.Ctx, size: f32, t_sec: f32, s: myblood.M3Scheme, )",
+          "line": 27
+        },
+        {
+          "name": "draw_m3_radar_pulse",
+          "signature": "pub fn draw_m3_radar_pulse( mut c: ui.canvas.Ctx, size: f32, t_sec: f32, ink: ui.Color, )",
+          "line": 57
+        },
+        {
+          "name": "draw_m3_aurora",
+          "signature": "pub fn draw_m3_aurora( mut c: ui.canvas.Ctx, w: f32, h: f32, t_sec: f32, s: myblood.M3Scheme, )",
+          "line": 90
+        },
+        {
+          "name": "draw_m3_sparkline",
+          "signature": "pub fn draw_m3_sparkline( mut c: ui.canvas.Ctx, w: f32, h: f32, samples: Vec<f32>, s: myblood.M3Scheme, )",
+          "line": 126
+        },
+        {
+          "name": "m3_interactive_slider",
+          "signature": "pub fn m3_interactive_slider<Msg>( mut v: ui.View<Msg>, key: str, label: str, ratio: f32, width_pt: f32, s: myblood.M3Scheme, move on_dec: Msg, move on_inc: Msg, )",
+          "line": 176
+        },
+        {
+          "name": "m3_accordion_header",
+          "signature": "pub fn m3_accordion_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, expanded: bool, s: myblood.M3Scheme, move on_toggle: Msg, )",
+          "line": 201
+        },
+        {
+          "name": "m3_accordion_item",
+          "signature": "pub fn m3_accordion_item<Msg>( mut v: ui.View<Msg>, key: str, title: str, expanded: bool, s: myblood.M3Scheme, move on_toggle: Msg, body: |mut ui.View<Msg>| -> (), )",
+          "line": 226
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "m3_notes",
+      "path": "pkg/myblood/m3_notes.blood",
+      "functions": [
+        {
+          "name": "m3_quote_block",
+          "signature": "pub fn m3_quote_block<Msg>( mut v: ui.View<Msg>, key: str, quote: str, author: str, s: myblood.M3Scheme, )",
+          "line": 4
+        },
+        {
+          "name": "m3_code_block",
+          "signature": "pub fn m3_code_block<Msg>( mut v: ui.View<Msg>, key: str, lang: str, code: str, s: myblood.M3Scheme, )",
+          "line": 31
+        },
+        {
+          "name": "m3_kbd_hint",
+          "signature": "pub fn m3_kbd_hint<Msg>( mut v: ui.View<Msg>, key: str, combo: str, description: str, s: myblood.M3Scheme, )",
+          "line": 53
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "m3_pro",
+      "path": "pkg/myblood/m3_pro.blood",
+      "functions": [
+        {
+          "name": "StatusTone.label",
+          "signature": "pub fn StatusTone.label(t: myblood.StatusTone) -> str",
+          "line": 12
+        },
+        {
+          "name": "StatusTone.to_id",
+          "signature": "pub fn StatusTone.to_id(t: myblood.StatusTone) -> str",
+          "line": 21
+        },
+        {
+          "name": "StatusTone.from_id",
+          "signature": "pub fn StatusTone.from_id(id: str) -> myblood.StatusTone",
+          "line": 30
+        },
+        {
+          "name": "m3_status_dot",
+          "signature": "pub fn m3_status_dot<Msg>( mut v: ui.View<Msg>, key: str, label: str, tone: myblood.StatusTone, s: myblood.M3Scheme, )",
+          "line": 44
+        },
+        {
+          "name": "m3_breadcrumbs",
+          "signature": "pub fn m3_breadcrumbs<Msg>( mut v: ui.View<Msg>, key: str, segments: Vec<str>, s: myblood.M3Scheme, )",
+          "line": 70
+        },
+        {
+          "name": "m3_stepper",
+          "signature": "pub fn m3_stepper<Msg>( mut v: ui.View<Msg>, key: str, value_label: str, s: myblood.M3Scheme, move on_dec: Msg, move on_inc: Msg, )",
+          "line": 92
+        },
+        {
+          "name": "m3_table_header",
+          "signature": "pub fn m3_table_header<Msg>( mut v: ui.View<Msg>, key: str, col_a: str, col_b: str, col_c: str, s: myblood.M3Scheme, )",
+          "line": 117
+        },
+        {
+          "name": "m3_table_row",
+          "signature": "pub fn m3_table_row<Msg>( mut v: ui.View<Msg>, key: str, col_a: str, col_b: str, col_c: str, selected: bool, s: myblood.M3Scheme, )",
+          "line": 139
+        },
+        {
+          "name": "draw_m3_progress_ring",
+          "signature": "pub fn draw_m3_progress_ring( mut c: ui.canvas.Ctx, size: f32, ratio: f32, s: myblood.M3Scheme, )",
+          "line": 165
+        }
+      ],
+      "structs": [],
+      "enums": [
+        {
+          "name": "StatusTone",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "m3_widgets",
+      "path": "pkg/myblood/m3_widgets.blood",
+      "functions": [
+        {
+          "name": "m3_root_style",
+          "signature": "pub fn m3_root_style(s: myblood.M3Scheme) -> ui.Style",
+          "line": 14
+        },
+        {
+          "name": "m3_rail_style",
+          "signature": "pub fn m3_rail_style(s: myblood.M3Scheme) -> ui.Style",
+          "line": 19
+        },
+        {
+          "name": "m3_card_style",
+          "signature": "pub fn m3_card_style(s: myblood.M3Scheme) -> ui.Style",
+          "line": 30
+        },
+        {
+          "name": "m3_card_elevated_style",
+          "signature": "pub fn m3_card_elevated_style(s: myblood.M3Scheme) -> ui.Style",
+          "line": 39
+        },
+        {
+          "name": "m3_card_outlined_style",
+          "signature": "pub fn m3_card_outlined_style(s: myblood.M3Scheme) -> ui.Style",
+          "line": 50
+        },
+        {
+          "name": "m3_button_style",
+          "signature": "pub fn m3_button_style(kind: myblood.M3ButtonKind, s: myblood.M3Scheme) -> ui.Style",
+          "line": 61
+        },
+        {
+          "name": "m3_button",
+          "signature": "pub fn m3_button<Msg>( mut v: ui.View<Msg>, key: str, label: str, kind: myblood.M3ButtonKind, s: myblood.M3Scheme, move msg: Msg, )",
+          "line": 123
+        },
+        {
+          "name": "m3_fab",
+          "signature": "pub fn m3_fab<Msg>( mut v: ui.View<Msg>, key: str, label: str, s: myblood.M3Scheme, move msg: Msg, )",
+          "line": 136
+        },
+        {
+          "name": "m3_icon_button",
+          "signature": "pub fn m3_icon_button<Msg>( mut v: ui.View<Msg>, key: str, glyph: str, active: bool, s: myblood.M3Scheme, move msg: Msg, )",
+          "line": 157
+        },
+        {
+          "name": "m3_chip",
+          "signature": "pub fn m3_chip<Msg>( mut v: ui.View<Msg>, key: str, label: str, selected: bool, s: myblood.M3Scheme, move msg: Msg, )",
+          "line": 183
+        },
+        {
+          "name": "m3_nav_item",
+          "signature": "pub fn m3_nav_item<Msg>( mut v: ui.View<Msg>, key: str, label: str, selected: bool, s: myblood.M3Scheme, move msg: Msg, )",
+          "line": 217
+        },
+        {
+          "name": "m3_badge",
+          "signature": "pub fn m3_badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, s: myblood.M3Scheme)",
+          "line": 251
+        },
+        {
+          "name": "m3_divider",
+          "signature": "pub fn m3_divider<Msg>(mut v: ui.View<Msg>, key: str, s: myblood.M3Scheme)",
+          "line": 268
+        },
+        {
+          "name": "m3_section_header",
+          "signature": "pub fn m3_section_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, meta: str, s: myblood.M3Scheme, )",
+          "line": 276
+        },
+        {
+          "name": "m3_snackbar",
+          "signature": "pub fn m3_snackbar<Msg>( mut v: ui.View<Msg>, key: str, message: str, s: myblood.M3Scheme, move on_dismiss: Msg, )",
+          "line": 292
+        },
+        {
+          "name": "m3_search_bar",
+          "signature": "pub fn m3_search_bar<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, width_pt: f32, s: myblood.M3Scheme, send: |move str| -> Msg, )",
+          "line": 321
+        },
+        {
+          "name": "m3_linear_progress",
+          "signature": "pub fn m3_linear_progress<Msg>( mut v: ui.View<Msg>, key: str, ratio: f32, width_pt: f32, s: myblood.M3Scheme, )",
+          "line": 357
+        },
+        {
+          "name": "m3_slider_visual",
+          "signature": "pub fn m3_slider_visual<Msg>( mut v: ui.View<Msg>, key: str, ratio: f32, width_pt: f32, s: myblood.M3Scheme, )",
+          "line": 393
+        },
+        {
+          "name": "draw_m3_artwork",
+          "signature": "pub fn draw_m3_artwork( mut c: ui.canvas.Ctx, size: f32, seed: u64, t_sec: f32, playing: bool, s: myblood.M3Scheme, )",
+          "line": 433
+        },
+        {
+          "name": "draw_m3_equalizer",
+          "signature": "pub fn draw_m3_equalizer( mut c: ui.canvas.Ctx, w: f32, h: f32, t_sec: f32, playing: bool, energy: f32, s: myblood.M3Scheme, )",
+          "line": 542
+        },
+        {
+          "name": "draw_m3_progress_wave",
+          "signature": "pub fn draw_m3_progress_wave( mut c: ui.canvas.Ctx, w: f32, h: f32, progress: f32, seed: u64, s: myblood.M3Scheme, )",
+          "line": 616
+        }
+      ],
+      "structs": [],
+      "enums": [
+        {
+          "name": "M3ButtonKind",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "manifest",
+      "path": "pkg/myblood/manifest.blood",
+      "functions": [
+        {
+          "name": "validate_manifest",
+          "signature": "pub fn validate_manifest(m: myblood.AppManifest) -> myblood.ManifestCheck",
+          "line": 34
+        },
+        {
+          "name": "encode_manifest",
+          "signature": "pub fn encode_manifest(m: myblood.AppManifest) -> str",
+          "line": 57
+        },
+        {
+          "name": "decode_manifest",
+          "signature": "pub fn decode_manifest(raw: str) -> myblood.AppManifest fails",
+          "line": 62
+        }
+      ],
+      "structs": [
+        {
+          "name": "AppManifest",
+          "line": 5
+        },
+        {
+          "name": "ManifestCheck",
+          "line": 19
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "metrics",
+      "path": "pkg/myblood/metrics.blood",
+      "functions": [
+        {
+          "name": "SeriesBuffer.new",
+          "signature": "pub fn SeriesBuffer.new(max_len: u64) -> myblood.SeriesBuffer",
+          "line": 9
+        },
+        {
+          "name": "SeriesBuffer.len",
+          "signature": "pub fn SeriesBuffer.len(sb: myblood.SeriesBuffer) -> u64",
+          "line": 14
+        },
+        {
+          "name": "SeriesBuffer.is_empty",
+          "signature": "pub fn SeriesBuffer.is_empty(sb: myblood.SeriesBuffer) -> bool",
+          "line": 18
+        },
+        {
+          "name": "SeriesBuffer.delta",
+          "signature": "pub fn SeriesBuffer.delta(sb: myblood.SeriesBuffer) -> f32",
+          "line": 23
+        },
+        {
+          "name": "SeriesBuffer.with_max_len",
+          "signature": "pub fn SeriesBuffer.with_max_len(move sb: myblood.SeriesBuffer, max_len: u64) -> myblood.SeriesBuffer",
+          "line": 33
+        },
+        {
+          "name": "SeriesBuffer.push",
+          "signature": "pub fn SeriesBuffer.push(mut sb: myblood.SeriesBuffer, v: f32)",
+          "line": 42
+        },
+        {
+          "name": "SeriesBuffer.latest",
+          "signature": "pub fn SeriesBuffer.latest(sb: myblood.SeriesBuffer) -> Option<f32>",
+          "line": 51
+        },
+        {
+          "name": "SeriesBuffer.snapshot",
+          "signature": "pub fn SeriesBuffer.snapshot(sb: myblood.SeriesBuffer) -> Vec<f32>",
+          "line": 60
+        },
+        {
+          "name": "SeriesBuffer.last_n",
+          "signature": "pub fn SeriesBuffer.last_n(sb: myblood.SeriesBuffer, count: u64) -> Vec<f32>",
+          "line": 69
+        },
+        {
+          "name": "SeriesBuffer.clear",
+          "signature": "pub fn SeriesBuffer.clear(mut sb: myblood.SeriesBuffer)",
+          "line": 80
+        },
+        {
+          "name": "SeriesBuffer.avg",
+          "signature": "pub fn SeriesBuffer.avg(sb: myblood.SeriesBuffer) -> f32",
+          "line": 84
+        },
+        {
+          "name": "SeriesBuffer.min_val",
+          "signature": "pub fn SeriesBuffer.min_val(sb: myblood.SeriesBuffer) -> f32",
+          "line": 93
+        },
+        {
+          "name": "SeriesBuffer.max_val",
+          "signature": "pub fn SeriesBuffer.max_val(sb: myblood.SeriesBuffer) -> f32",
+          "line": 102
+        },
+        {
+          "name": "SeriesBuffer.sum",
+          "signature": "pub fn SeriesBuffer.sum(sb: myblood.SeriesBuffer) -> f32",
+          "line": 112
+        },
+        {
+          "name": "SeriesBuffer.range",
+          "signature": "pub fn SeriesBuffer.range(sb: myblood.SeriesBuffer) -> f32",
+          "line": 121
+        },
+        {
+          "name": "SeriesBuffer.normalized",
+          "signature": "pub fn SeriesBuffer.normalized(sb: myblood.SeriesBuffer) -> Vec<f32>",
+          "line": 127
+        }
+      ],
+      "structs": [
+        {
+          "name": "SeriesBuffer",
+          "line": 4
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "motion",
+      "path": "pkg/myblood/motion.blood",
+      "functions": [
+        {
+          "name": "clamp_f32",
+          "signature": "pub fn clamp_f32(v: f32, lo: f32, hi: f32) -> f32",
+          "line": 7
+        },
+        {
+          "name": "lerp_f32",
+          "signature": "pub fn lerp_f32(a: f32, b: f32, t: f32) -> f32",
+          "line": 18
+        },
+        {
+          "name": "sin_approx",
+          "signature": "pub fn sin_approx(rad: f32) -> f32",
+          "line": 36
+        },
+        {
+          "name": "cos_approx",
+          "signature": "pub fn cos_approx(rad: f32) -> f32",
+          "line": 46
+        },
+        {
+          "name": "ease_out_cubic",
+          "signature": "pub fn ease_out_cubic(t: f32) -> f32",
+          "line": 51
+        },
+        {
+          "name": "ecg_sample",
+          "signature": "pub fn ecg_sample(phase: f32) -> f32",
+          "line": 69
+        },
+        {
+          "name": "Spring.new",
+          "signature": "pub fn Spring.new(initial: f32, stiffness: f32, damping: f32) -> myblood.Spring",
+          "line": 88
+        },
+        {
+          "name": "Spring.step",
+          "signature": "pub fn Spring.step(mut s: myblood.Spring, target: f32, dt: f32)",
+          "line": 94
+        },
+        {
+          "name": "Rng.next_u64",
+          "signature": "pub fn Rng.next_u64(mut r: myblood.Rng) -> u64",
+          "line": 123
+        },
+        {
+          "name": "Rng.next_f32",
+          "signature": "pub fn Rng.next_f32(mut r: myblood.Rng) -> f32",
+          "line": 133
+        },
+        {
+          "name": "Rng.range_u64",
+          "signature": "pub fn Rng.range_u64(mut r: myblood.Rng, lo: u64, hi: u64) -> u64",
+          "line": 139
+        },
+        {
+          "name": "Rng.range_f32",
+          "signature": "pub fn Rng.range_f32(mut r: myblood.Rng, lo: f32, hi: f32) -> f32",
+          "line": 147
+        },
+        {
+          "name": "BloodPool.new",
+          "signature": "pub fn BloodPool.new(capacity: u64) -> myblood.BloodPool",
+          "line": 160
+        },
+        {
+          "name": "BloodPool.active_count",
+          "signature": "pub fn BloodPool.active_count(p: myblood.BloodPool) -> u64",
+          "line": 174
+        },
+        {
+          "name": "BloodPool.clear",
+          "signature": "pub fn BloodPool.clear(mut p: myblood.BloodPool)",
+          "line": 185
+        },
+        {
+          "name": "BloodPool.spawn_drip",
+          "signature": "pub fn BloodPool.spawn_drip(mut p: myblood.BloodPool, width: f32)",
+          "line": 194
+        },
+        {
+          "name": "BloodPool.emit_splat",
+          "signature": "pub fn BloodPool.emit_splat(mut p: myblood.BloodPool, cx: f32, cy: f32, count: u64)",
+          "line": 216
+        },
+        {
+          "name": "BloodPool.seed_curtain",
+          "signature": "pub fn BloodPool.seed_curtain(mut p: myblood.BloodPool, width: f32, height: f32, count: u64)",
+          "line": 241
+        },
+        {
+          "name": "BloodPool.step",
+          "signature": "pub fn BloodPool.step(mut p: myblood.BloodPool, dt: f32, width: f32, height: f32, gravity: f32, viscosity: f32, drip_rate: f32)",
+          "line": 252
+        }
+      ],
+      "structs": [
+        {
+          "name": "Spring",
+          "line": 81
+        },
+        {
+          "name": "BloodDrop",
+          "line": 104
+        },
+        {
+          "name": "Rng",
+          "line": 119
+        },
+        {
+          "name": "BloodPool",
+          "line": 153
+        }
+      ],
+      "enums": [],
+      "constants": [
+        {
+          "name": "PI",
+          "line": 3
+        },
+        {
+          "name": "TAU",
+          "line": 4
+        }
+      ]
+    },
+    {
+      "name": "number_field",
+      "path": "pkg/myblood/number_field.blood",
+      "functions": [
+        {
+          "name": "NumberFieldState.new",
+          "signature": "pub fn NumberFieldState.new(initial: f32, min: f32, max: f32, step: f32) -> myblood.NumberFieldState",
+          "line": 25
+        },
+        {
+          "name": "NumberFieldState.value",
+          "signature": "pub fn NumberFieldState.value(s: myblood.NumberFieldState) -> f32",
+          "line": 47
+        },
+        {
+          "name": "NumberFieldState.min",
+          "signature": "pub fn NumberFieldState.min(s: myblood.NumberFieldState) -> f32",
+          "line": 50
+        },
+        {
+          "name": "NumberFieldState.max",
+          "signature": "pub fn NumberFieldState.max(s: myblood.NumberFieldState) -> f32",
+          "line": 53
+        },
+        {
+          "name": "NumberFieldState.step",
+          "signature": "pub fn NumberFieldState.step(s: myblood.NumberFieldState) -> f32",
+          "line": 56
+        },
+        {
+          "name": "NumberFieldState.draft",
+          "signature": "pub fn NumberFieldState.draft(s: myblood.NumberFieldState) -> Option<str>",
+          "line": 59
+        },
+        {
+          "name": "NumberFieldState.is_editing",
+          "signature": "pub fn NumberFieldState.is_editing(s: myblood.NumberFieldState) -> bool",
+          "line": 67
+        },
+        {
+          "name": "NumberFieldState.at_min",
+          "signature": "pub fn NumberFieldState.at_min(s: myblood.NumberFieldState) -> bool",
+          "line": 75
+        },
+        {
+          "name": "NumberFieldState.at_max",
+          "signature": "pub fn NumberFieldState.at_max(s: myblood.NumberFieldState) -> bool",
+          "line": 80
+        },
+        {
+          "name": "NumberFieldState.display",
+          "signature": "pub fn NumberFieldState.display(s: myblood.NumberFieldState) -> str",
+          "line": 85
+        },
+        {
+          "name": "NumberFieldState.commit",
+          "signature": "pub fn NumberFieldState.commit(mut s: myblood.NumberFieldState) -> bool",
+          "line": 97
+        },
+        {
+          "name": "NumberFieldState.apply",
+          "signature": "pub fn NumberFieldState.apply(mut s: myblood.NumberFieldState, event: myblood.NumberEvent)",
+          "line": 123
+        },
+        {
+          "name": "NumberFieldState.set_value",
+          "signature": "pub fn NumberFieldState.set_value(mut s: myblood.NumberFieldState, value: f32)",
+          "line": 143
+        }
+      ],
+      "structs": [
+        {
+          "name": "NumberFieldState",
+          "line": 16
+        }
+      ],
+      "enums": [
+        {
+          "name": "NumberEvent",
+          "line": 4
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "package",
+      "path": "pkg/myblood/package.blood",
+      "functions": [],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "picker",
+      "path": "pkg/myblood/picker.blood",
+      "functions": [
+        {
+          "name": "PickerOption.new",
+          "signature": "pub fn PickerOption.new<T: std.Clone>(value: T, label: str) -> myblood.PickerOption<T>",
+          "line": 13
+        },
+        {
+          "name": "PickerOption.with_keywords",
+          "signature": "pub fn PickerOption.with_keywords<T: std.Clone>(o: myblood.PickerOption<T>, keywords: str) -> myblood.PickerOption<T>",
+          "line": 18
+        },
+        {
+          "name": "PickerOption.with_group",
+          "signature": "pub fn PickerOption.with_group<T: std.Clone>(o: myblood.PickerOption<T>, group: str) -> myblood.PickerOption<T>",
+          "line": 29
+        },
+        {
+          "name": "PickerOption.with_disabled",
+          "signature": "pub fn PickerOption.with_disabled<T: std.Clone>(o: myblood.PickerOption<T>, disabled: bool) -> myblood.PickerOption<T>",
+          "line": 40
+        },
+        {
+          "name": "PickerState.new",
+          "signature": "pub fn PickerState.new<T>(move options: Vec<myblood.PickerOption<T>>, mode: myblood.PickerMode) -> myblood.PickerState<T>",
+          "line": 84
+        },
+        {
+          "name": "PickerState.total_count",
+          "signature": "pub fn PickerState.total_count<T>(s: myblood.PickerState<T>) -> u64",
+          "line": 159
+        },
+        {
+          "name": "PickerState.visible_count",
+          "signature": "pub fn PickerState.visible_count<T>(s: myblood.PickerState<T>) -> u64",
+          "line": 164
+        },
+        {
+          "name": "PickerState.query",
+          "signature": "pub fn PickerState.query<T>(s: myblood.PickerState<T>) -> str",
+          "line": 169
+        },
+        {
+          "name": "PickerState.mode",
+          "signature": "pub fn PickerState.mode<T>(s: myblood.PickerState<T>) -> myblood.PickerMode",
+          "line": 174
+        },
+        {
+          "name": "PickerState.is_open",
+          "signature": "pub fn PickerState.is_open<T>(s: myblood.PickerState<T>) -> bool",
+          "line": 179
+        },
+        {
+          "name": "PickerState.open",
+          "signature": "pub fn PickerState.open<T>(mut s: myblood.PickerState<T>)",
+          "line": 184
+        },
+        {
+          "name": "PickerState.close",
+          "signature": "pub fn PickerState.close<T: std.Clone>(mut s: myblood.PickerState<T>)",
+          "line": 189
+        },
+        {
+          "name": "PickerState.toggle",
+          "signature": "pub fn PickerState.toggle<T: std.Clone>(mut s: myblood.PickerState<T>)",
+          "line": 197
+        },
+        {
+          "name": "PickerState.visible_source",
+          "signature": "pub fn PickerState.visible_source<T>(s: myblood.PickerState<T>, visible_index: u64) -> Option<u64>",
+          "line": 206
+        },
+        {
+          "name": "PickerState.visible_label",
+          "signature": "pub fn PickerState.visible_label<T>(s: myblood.PickerState<T>, visible_index: u64) -> Option<str>",
+          "line": 212
+        },
+        {
+          "name": "PickerState.visible_value",
+          "signature": "pub fn PickerState.visible_value<T: std.Clone>(s: myblood.PickerState<T>, visible_index: u64) -> Option<T>",
+          "line": 218
+        },
+        {
+          "name": "PickerState.visible_disabled",
+          "signature": "pub fn PickerState.visible_disabled<T>(s: myblood.PickerState<T>, visible_index: u64) -> bool",
+          "line": 224
+        },
+        {
+          "name": "PickerState.active_visible",
+          "signature": "pub fn PickerState.active_visible<T>(s: myblood.PickerState<T>) -> u64",
+          "line": 230
+        },
+        {
+          "name": "PickerState.active_source",
+          "signature": "pub fn PickerState.active_source<T>(s: myblood.PickerState<T>) -> Option<u64>",
+          "line": 235
+        },
+        {
+          "name": "PickerState.active_value",
+          "signature": "pub fn PickerState.active_value<T: std.Clone>(s: myblood.PickerState<T>) -> Option<T>",
+          "line": 240
+        },
+        {
+          "name": "PickerState.set_query",
+          "signature": "pub fn PickerState.set_query<T: std.Clone>(mut s: myblood.PickerState<T>, text: str)",
+          "line": 248
+        },
+        {
+          "name": "PickerState.clear_query",
+          "signature": "pub fn PickerState.clear_query<T: std.Clone>(mut s: myblood.PickerState<T>)",
+          "line": 255
+        },
+        {
+          "name": "PickerState.set_options",
+          "signature": "pub fn PickerState.set_options<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, move options: Vec<myblood.PickerOption<T>>)",
+          "line": 260
+        },
+        {
+          "name": "PickerState.move_next",
+          "signature": "pub fn PickerState.move_next<T>(mut s: myblood.PickerState<T>) -> u64",
+          "line": 279
+        },
+        {
+          "name": "PickerState.move_prev",
+          "signature": "pub fn PickerState.move_prev<T>(mut s: myblood.PickerState<T>) -> u64",
+          "line": 299
+        },
+        {
+          "name": "PickerState.home",
+          "signature": "pub fn PickerState.home<T>(mut s: myblood.PickerState<T>) -> u64",
+          "line": 319
+        },
+        {
+          "name": "PickerState.end",
+          "signature": "pub fn PickerState.end<T>(mut s: myblood.PickerState<T>) -> u64",
+          "line": 325
+        },
+        {
+          "name": "PickerState.set_active",
+          "signature": "pub fn PickerState.set_active<T>(mut s: myblood.PickerState<T>, visible_index: u64) -> bool",
+          "line": 331
+        },
+        {
+          "name": "PickerState.selected_count",
+          "signature": "pub fn PickerState.selected_count<T>(s: myblood.PickerState<T>) -> u64",
+          "line": 339
+        },
+        {
+          "name": "PickerState.selected_values",
+          "signature": "pub fn PickerState.selected_values<T: std.Clone>(s: myblood.PickerState<T>) -> Vec<T>",
+          "line": 344
+        },
+        {
+          "name": "PickerState.is_selected",
+          "signature": "pub fn PickerState.is_selected<T: std.Eq>(s: myblood.PickerState<T>, value: T) -> bool",
+          "line": 353
+        },
+        {
+          "name": "PickerState.deselect_value",
+          "signature": "pub fn PickerState.deselect_value<T: std.Eq>(mut s: myblood.PickerState<T>, value: T) -> bool",
+          "line": 361
+        },
+        {
+          "name": "PickerState.toggle_value",
+          "signature": "pub fn PickerState.toggle_value<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, value: T) -> bool",
+          "line": 374
+        },
+        {
+          "name": "PickerState.select_only",
+          "signature": "pub fn PickerState.select_only<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, value: T) -> bool",
+          "line": 384
+        },
+        {
+          "name": "PickerState.clear_selection",
+          "signature": "pub fn PickerState.clear_selection<T>(mut s: myblood.PickerState<T>)",
+          "line": 399
+        },
+        {
+          "name": "PickerState.commit_active",
+          "signature": "pub fn PickerState.commit_active<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>) -> Option<T>",
+          "line": 405
+        },
+        {
+          "name": "PickerState.apply",
+          "signature": "pub fn PickerState.apply<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, event: myblood.PickerEvent) -> Option<T>",
+          "line": 425
+        }
+      ],
+      "structs": [
+        {
+          "name": "PickerOption",
+          "line": 4
+        },
+        {
+          "name": "PickerState",
+          "line": 73
+        }
+      ],
+      "enums": [
+        {
+          "name": "PickerMode",
+          "line": 52
+        },
+        {
+          "name": "PickerEvent",
+          "line": 58
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "presets",
+      "path": "pkg/myblood/presets.blood",
+      "functions": [
+        {
+          "name": "M3Scheme.ocean_dark",
+          "signature": "pub fn M3Scheme.ocean_dark() -> myblood.M3Scheme",
+          "line": 4
+        },
+        {
+          "name": "M3Scheme.forest_dark",
+          "signature": "pub fn M3Scheme.forest_dark() -> myblood.M3Scheme",
+          "line": 41
+        },
+        {
+          "name": "M3Scheme.paper_light",
+          "signature": "pub fn M3Scheme.paper_light() -> myblood.M3Scheme",
+          "line": 78
+        },
+        {
+          "name": "scheme_from_id",
+          "signature": "pub fn scheme_from_id(id: str) -> myblood.M3Scheme",
+          "line": 115
+        },
+        {
+          "name": "scheme_id_list",
+          "signature": "pub fn scheme_id_list() -> Vec<str>",
+          "line": 135
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "render_target",
+      "path": "pkg/myblood/render_target.blood",
+      "functions": [
+        {
+          "name": "RenderBackend.label",
+          "signature": "pub fn RenderBackend.label(b: myblood.RenderBackend) -> str",
+          "line": 12
+        },
+        {
+          "name": "RenderBackend.is_web",
+          "signature": "pub fn RenderBackend.is_web(b: myblood.RenderBackend) -> bool",
+          "line": 21
+        },
+        {
+          "name": "RenderBackend.supports_shaders",
+          "signature": "pub fn RenderBackend.supports_shaders(b: myblood.RenderBackend) -> bool",
+          "line": 25
+        },
+        {
+          "name": "RenderBackend.to_id",
+          "signature": "pub fn RenderBackend.to_id(b: myblood.RenderBackend) -> str",
+          "line": 30
+        },
+        {
+          "name": "RenderBackend.from_id",
+          "signature": "pub fn RenderBackend.from_id(id: str) -> myblood.RenderBackend",
+          "line": 40
+        },
+        {
+          "name": "TargetConfig.native",
+          "signature": "pub fn TargetConfig.native(title: str) -> myblood.TargetConfig",
+          "line": 63
+        },
+        {
+          "name": "TargetConfig.webgpu",
+          "signature": "pub fn TargetConfig.webgpu(title: str, canvas_id: str) -> myblood.TargetConfig",
+          "line": 67
+        },
+        {
+          "name": "TargetConfig.canvas",
+          "signature": "pub fn TargetConfig.canvas(title: str, canvas_id: str) -> myblood.TargetConfig",
+          "line": 71
+        },
+        {
+          "name": "TargetConfig.headless",
+          "signature": "pub fn TargetConfig.headless(title: str) -> myblood.TargetConfig",
+          "line": 75
+        }
+      ],
+      "structs": [
+        {
+          "name": "TargetConfig",
+          "line": 54
+        }
+      ],
+      "enums": [
+        {
+          "name": "RenderBackend",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "router",
+      "path": "pkg/myblood/router.blood",
+      "functions": [
+        {
+          "name": "Router.new",
+          "signature": "pub fn Router.new<R: std.Clone>(move initial: R) -> myblood.Router<R>",
+          "line": 11
+        },
+        {
+          "name": "Router.current",
+          "signature": "pub fn Router.current<R: std.Clone>(r: myblood.Router<R>) -> R",
+          "line": 18
+        },
+        {
+          "name": "Router.len",
+          "signature": "pub fn Router.len<R>(r: myblood.Router<R>) -> u64",
+          "line": 23
+        },
+        {
+          "name": "Router.can_back",
+          "signature": "pub fn Router.can_back<R>(r: myblood.Router<R>) -> bool",
+          "line": 28
+        },
+        {
+          "name": "Router.can_forward",
+          "signature": "pub fn Router.can_forward<R>(r: myblood.Router<R>) -> bool",
+          "line": 33
+        },
+        {
+          "name": "Router.push",
+          "signature": "pub fn Router.push<R: std.Clone>(mut r: myblood.Router<R>, move route: R)",
+          "line": 38
+        },
+        {
+          "name": "Router.replace",
+          "signature": "pub fn Router.replace<R>(mut r: myblood.Router<R>, move route: R)",
+          "line": 52
+        },
+        {
+          "name": "Router.reset",
+          "signature": "pub fn Router.reset<R>(mut r: myblood.Router<R>, move route: R)",
+          "line": 57
+        },
+        {
+          "name": "Router.with_max_history",
+          "signature": "pub fn Router.with_max_history<R>(move r: myblood.Router<R>, max_history: u64) -> myblood.Router<R>",
+          "line": 64
+        },
+        {
+          "name": "Router.back",
+          "signature": "pub fn Router.back<R>(mut r: myblood.Router<R>) -> bool",
+          "line": 79
+        },
+        {
+          "name": "Router.forward",
+          "signature": "pub fn Router.forward<R>(mut r: myblood.Router<R>) -> bool",
+          "line": 86
+        }
+      ],
+      "structs": [
+        {
+          "name": "Router",
+          "line": 5
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "scaffold",
+      "path": "pkg/myblood/scaffold.blood",
+      "functions": [
+        {
+          "name": "generate_starter_package_blood",
+          "signature": "pub fn generate_starter_package_blood(name: str, myblood_path: str) -> str",
+          "line": 4
+        },
+        {
+          "name": "generate_starter_main_blood",
+          "signature": "pub fn generate_starter_main_blood(name: str, title: str) -> str",
+          "line": 19
+        },
+        {
+          "name": "generate_starter_ds_main_blood",
+          "signature": "pub fn generate_starter_ds_main_blood(name: str, title: str) -> str",
+          "line": 41
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "selection",
+      "path": "pkg/myblood/selection.blood",
+      "functions": [
+        {
+          "name": "SelectionSet.new",
+          "signature": "pub fn SelectionSet.new<T>() -> myblood.SelectionSet<T>",
+          "line": 8
+        },
+        {
+          "name": "SelectionSet.len",
+          "signature": "pub fn SelectionSet.len<T>(sel: myblood.SelectionSet<T>) -> u64",
+          "line": 12
+        },
+        {
+          "name": "SelectionSet.is_empty",
+          "signature": "pub fn SelectionSet.is_empty<T>(sel: myblood.SelectionSet<T>) -> bool",
+          "line": 16
+        },
+        {
+          "name": "SelectionSet.contains",
+          "signature": "pub fn SelectionSet.contains<T: std.Eq>(sel: myblood.SelectionSet<T>, item: T) -> bool",
+          "line": 20
+        },
+        {
+          "name": "SelectionSet.select",
+          "signature": "pub fn SelectionSet.select<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, item: T) -> bool",
+          "line": 28
+        },
+        {
+          "name": "SelectionSet.deselect",
+          "signature": "pub fn SelectionSet.deselect<T: std.Eq>(mut sel: myblood.SelectionSet<T>, item: T) -> bool",
+          "line": 35
+        },
+        {
+          "name": "SelectionSet.toggle",
+          "signature": "pub fn SelectionSet.toggle<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, item: T) -> bool",
+          "line": 48
+        },
+        {
+          "name": "SelectionSet.select_only",
+          "signature": "pub fn SelectionSet.select_only<T: std.Clone>(mut sel: myblood.SelectionSet<T>, item: T)",
+          "line": 58
+        },
+        {
+          "name": "SelectionSet.select_all",
+          "signature": "pub fn SelectionSet.select_all<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, items: Vec<T>)",
+          "line": 64
+        },
+        {
+          "name": "SelectionSet.toggle_all",
+          "signature": "pub fn SelectionSet.toggle_all<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, items: Vec<T>) -> bool",
+          "line": 74
+        },
+        {
+          "name": "SelectionSet.clear",
+          "signature": "pub fn SelectionSet.clear<T>(mut sel: myblood.SelectionSet<T>)",
+          "line": 91
+        },
+        {
+          "name": "SelectionSet.snapshot",
+          "signature": "pub fn SelectionSet.snapshot<T: std.Clone>(sel: myblood.SelectionSet<T>) -> Vec<T>",
+          "line": 96
+        }
+      ],
+      "structs": [
+        {
+          "name": "SelectionSet",
+          "line": 4
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "storage",
+      "path": "pkg/myblood/storage.blood",
+      "functions": [
+        {
+          "name": "load_prefs_file",
+          "signature": "pub fn load_prefs_file(path: str) -> myblood.AppPrefs needs",
+          "line": 4
+        },
+        {
+          "name": "save_prefs_file",
+          "signature": "pub fn save_prefs_file(path: str, prefs: myblood.AppPrefs) -> bool needs",
+          "line": 24
+        },
+        {
+          "name": "load_theme_file",
+          "signature": "pub fn load_theme_file(path: str) -> myblood.ThemePresetJson needs",
+          "line": 29
+        },
+        {
+          "name": "save_theme_file",
+          "signature": "pub fn save_theme_file(path: str, theme: myblood.ThemePresetJson) -> bool needs",
+          "line": 40
+        },
+        {
+          "name": "load_manifest_file",
+          "signature": "pub fn load_manifest_file(path: str) -> Option<myblood.AppManifest> needs",
+          "line": 45
+        },
+        {
+          "name": "save_manifest_file",
+          "signature": "pub fn save_manifest_file(path: str, manifest: myblood.AppManifest) -> bool needs",
+          "line": 61
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "store",
+      "path": "pkg/myblood/store.blood",
+      "functions": [
+        {
+          "name": "ToastTone.label",
+          "signature": "pub fn ToastTone.label(t: myblood.ToastTone) -> str",
+          "line": 12
+        },
+        {
+          "name": "ToastTone.to_id",
+          "signature": "pub fn ToastTone.to_id(t: myblood.ToastTone) -> str",
+          "line": 21
+        },
+        {
+          "name": "ToastTone.from_id",
+          "signature": "pub fn ToastTone.from_id(id: str) -> myblood.ToastTone",
+          "line": 30
+        },
+        {
+          "name": "ToastQueue.new",
+          "signature": "pub fn ToastQueue.new() -> myblood.ToastQueue",
+          "line": 58
+        },
+        {
+          "name": "ToastQueue.len",
+          "signature": "pub fn ToastQueue.len(q: myblood.ToastQueue) -> u64",
+          "line": 62
+        },
+        {
+          "name": "ToastQueue.is_empty",
+          "signature": "pub fn ToastQueue.is_empty(q: myblood.ToastQueue) -> bool",
+          "line": 66
+        },
+        {
+          "name": "ToastQueue.with_max_items",
+          "signature": "pub fn ToastQueue.with_max_items(move q: myblood.ToastQueue, max_items: u64) -> myblood.ToastQueue",
+          "line": 71
+        },
+        {
+          "name": "ToastQueue.push",
+          "signature": "pub fn ToastQueue.push(mut q: myblood.ToastQueue, message: str, tone: myblood.ToastTone, duration_sec: f32)",
+          "line": 81
+        },
+        {
+          "name": "ToastQueue.info",
+          "signature": "pub fn ToastQueue.info(mut q: myblood.ToastQueue, message: str)",
+          "line": 93
+        },
+        {
+          "name": "ToastQueue.success",
+          "signature": "pub fn ToastQueue.success(mut q: myblood.ToastQueue, message: str)",
+          "line": 98
+        },
+        {
+          "name": "ToastQueue.warning",
+          "signature": "pub fn ToastQueue.warning(mut q: myblood.ToastQueue, message: str)",
+          "line": 103
+        },
+        {
+          "name": "ToastQueue.error",
+          "signature": "pub fn ToastQueue.error(mut q: myblood.ToastQueue, message: str)",
+          "line": 108
+        },
+        {
+          "name": "ToastQueue.clear",
+          "signature": "pub fn ToastQueue.clear(mut q: myblood.ToastQueue)",
+          "line": 113
+        },
+        {
+          "name": "ToastQueue.remove_tone",
+          "signature": "pub fn ToastQueue.remove_tone(mut q: myblood.ToastQueue, tone: myblood.ToastTone) -> u64",
+          "line": 118
+        },
+        {
+          "name": "ToastQueue.dismiss",
+          "signature": "pub fn ToastQueue.dismiss(mut q: myblood.ToastQueue, id: u64)",
+          "line": 133
+        },
+        {
+          "name": "ToastQueue.tick",
+          "signature": "pub fn ToastQueue.tick(mut q: myblood.ToastQueue, dt: f32)",
+          "line": 145
+        },
+        {
+          "name": "ToastQueue.latest",
+          "signature": "pub fn ToastQueue.latest(q: myblood.ToastQueue) -> Option<myblood.Toast>",
+          "line": 159
+        },
+        {
+          "name": "ToastQueue.snapshot",
+          "signature": "pub fn ToastQueue.snapshot(q: myblood.ToastQueue) -> Vec<myblood.Toast>",
+          "line": 168
+        },
+        {
+          "name": "History.new",
+          "signature": "pub fn History.new<T>(max_steps: u64) -> myblood.History<T>",
+          "line": 183
+        },
+        {
+          "name": "History.can_undo",
+          "signature": "pub fn History.can_undo<T>(h: myblood.History<T>) -> bool",
+          "line": 188
+        },
+        {
+          "name": "History.can_redo",
+          "signature": "pub fn History.can_redo<T>(h: myblood.History<T>) -> bool",
+          "line": 192
+        },
+        {
+          "name": "History.undo_len",
+          "signature": "pub fn History.undo_len<T>(h: myblood.History<T>) -> u64",
+          "line": 196
+        },
+        {
+          "name": "History.redo_len",
+          "signature": "pub fn History.redo_len<T>(h: myblood.History<T>) -> u64",
+          "line": 200
+        },
+        {
+          "name": "History.clear",
+          "signature": "pub fn History.clear<T>(mut h: myblood.History<T>)",
+          "line": 205
+        },
+        {
+          "name": "History.record",
+          "signature": "pub fn History.record<T>(mut h: myblood.History<T>, move snapshot: T)",
+          "line": 211
+        },
+        {
+          "name": "History.undo",
+          "signature": "pub fn History.undo<T>(mut h: myblood.History<T>, move current: T) -> Option<T>",
+          "line": 221
+        },
+        {
+          "name": "History.redo",
+          "signature": "pub fn History.redo<T>(mut h: myblood.History<T>, move current: T) -> Option<T>",
+          "line": 233
+        }
+      ],
+      "structs": [
+        {
+          "name": "Toast",
+          "line": 44
+        },
+        {
+          "name": "ToastQueue",
+          "line": 52
+        },
+        {
+          "name": "History",
+          "line": 177
+        }
+      ],
+      "enums": [
+        {
+          "name": "ToastTone",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "table",
+      "path": "pkg/myblood/table.blood",
+      "functions": [
+        {
+          "name": "SortDir.toggle",
+          "signature": "pub fn SortDir.toggle(dir: myblood.SortDir) -> myblood.SortDir",
+          "line": 11
+        },
+        {
+          "name": "SortDir.label",
+          "signature": "pub fn SortDir.label(dir: myblood.SortDir) -> str",
+          "line": 19
+        },
+        {
+          "name": "TableState.new",
+          "signature": "pub fn TableState.new(page_size: u64) -> myblood.TableState",
+          "line": 37
+        },
+        {
+          "name": "TableState.toggle_sort",
+          "signature": "pub fn TableState.toggle_sort(mut ts: myblood.TableState, column: str)",
+          "line": 43
+        },
+        {
+          "name": "TableState.set_filter",
+          "signature": "pub fn TableState.set_filter(mut ts: myblood.TableState, query: str)",
+          "line": 56
+        },
+        {
+          "name": "TableState.matches",
+          "signature": "pub fn TableState.matches(ts: myblood.TableState, haystack: str) -> bool",
+          "line": 62
+        },
+        {
+          "name": "TableState.page_count",
+          "signature": "pub fn TableState.page_count(ts: myblood.TableState, total_items: u64) -> u64",
+          "line": 68
+        },
+        {
+          "name": "TableState.clamp_page",
+          "signature": "pub fn TableState.clamp_page(mut ts: myblood.TableState, total_items: u64)",
+          "line": 75
+        },
+        {
+          "name": "TableState.next_page",
+          "signature": "pub fn TableState.next_page(mut ts: myblood.TableState, total_items: u64) -> bool",
+          "line": 85
+        },
+        {
+          "name": "TableState.prev_page",
+          "signature": "pub fn TableState.prev_page(mut ts: myblood.TableState) -> bool",
+          "line": 96
+        },
+        {
+          "name": "TableState.page_bounds",
+          "signature": "pub fn TableState.page_bounds(ts: myblood.TableState, total_items: u64) -> (u64, u64)",
+          "line": 106
+        },
+        {
+          "name": "TableState.select_row",
+          "signature": "pub fn TableState.select_row(mut ts: myblood.TableState, row_idx: u64)",
+          "line": 116
+        },
+        {
+          "name": "TableState.clear_selection",
+          "signature": "pub fn TableState.clear_selection(mut ts: myblood.TableState)",
+          "line": 120
+        },
+        {
+          "name": "TableState.reset",
+          "signature": "pub fn TableState.reset(mut ts: myblood.TableState)",
+          "line": 125
+        }
+      ],
+      "structs": [
+        {
+          "name": "TableState",
+          "line": 28
+        }
+      ],
+      "enums": [
+        {
+          "name": "SortDir",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "text_utils",
+      "path": "pkg/myblood/text_utils.blood",
+      "functions": [
+        {
+          "name": "trim_ascii",
+          "signature": "pub fn trim_ascii(s: str) -> str",
+          "line": 4
+        },
+        {
+          "name": "truncate_text",
+          "signature": "pub fn truncate_text(s: str, max_bytes: u64) -> str",
+          "line": 22
+        },
+        {
+          "name": "initials_from_name",
+          "signature": "pub fn initials_from_name(name: str) -> str",
+          "line": 48
+        },
+        {
+          "name": "slugify_ascii",
+          "signature": "pub fn slugify_ascii(s: str) -> str",
+          "line": 79
+        },
+        {
+          "name": "word_count_ascii",
+          "signature": "pub fn word_count_ascii(s: str) -> u64",
+          "line": 99
+        },
+        {
+          "name": "is_blank",
+          "signature": "pub fn is_blank(s: str) -> bool",
+          "line": 115
+        },
+        {
+          "name": "capitalize_ascii",
+          "signature": "pub fn capitalize_ascii(s: str) -> str",
+          "line": 125
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "theme",
+      "path": "pkg/myblood/theme.blood",
+      "functions": [
+        {
+          "name": "Theme.crimson",
+          "signature": "pub fn Theme.crimson() -> myblood.Theme",
+          "line": 36
+        },
+        {
+          "name": "Theme.venous",
+          "signature": "pub fn Theme.venous() -> myblood.Theme",
+          "line": 58
+        },
+        {
+          "name": "Theme.plasma",
+          "signature": "pub fn Theme.plasma() -> myblood.Theme",
+          "line": 80
+        },
+        {
+          "name": "Theme.for_mode",
+          "signature": "pub fn Theme.for_mode(mode: myblood.PaletteMode) -> myblood.Theme",
+          "line": 102
+        },
+        {
+          "name": "PaletteMode.next",
+          "signature": "pub fn PaletteMode.next(m: myblood.PaletteMode) -> myblood.PaletteMode",
+          "line": 111
+        },
+        {
+          "name": "PaletteMode.prev",
+          "signature": "pub fn PaletteMode.prev(m: myblood.PaletteMode) -> myblood.PaletteMode",
+          "line": 120
+        },
+        {
+          "name": "PaletteMode.label",
+          "signature": "pub fn PaletteMode.label(m: myblood.PaletteMode) -> str",
+          "line": 129
+        },
+        {
+          "name": "PaletteMode.to_id",
+          "signature": "pub fn PaletteMode.to_id(m: myblood.PaletteMode) -> str",
+          "line": 138
+        },
+        {
+          "name": "PaletteMode.from_id",
+          "signature": "pub fn PaletteMode.from_id(id: str) -> myblood.PaletteMode",
+          "line": 147
+        }
+      ],
+      "structs": [
+        {
+          "name": "Theme",
+          "line": 13
+        }
+      ],
+      "enums": [
+        {
+          "name": "PaletteMode",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "theme_json",
+      "path": "pkg/myblood/theme_json.blood",
+      "functions": [
+        {
+          "name": "encode_theme_json",
+          "signature": "pub fn encode_theme_json(tp: myblood.ThemePresetJson) -> str",
+          "line": 21
+        },
+        {
+          "name": "decode_theme_json",
+          "signature": "pub fn decode_theme_json(raw: str) -> myblood.ThemePresetJson fails",
+          "line": 25
+        },
+        {
+          "name": "decode_theme_json_or_default",
+          "signature": "pub fn decode_theme_json_or_default(raw: str) -> myblood.ThemePresetJson",
+          "line": 30
+        },
+        {
+          "name": "ThemePresetJson.to_tokens",
+          "signature": "pub fn ThemePresetJson.to_tokens(tp: myblood.ThemePresetJson) -> myblood.DesignTokens",
+          "line": 40
+        }
+      ],
+      "structs": [
+        {
+          "name": "ThemePresetJson",
+          "line": 5
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "web",
+      "path": "pkg/myblood/web.blood",
+      "functions": [
+        {
+          "name": "generate_wgsl_aurora_shader",
+          "signature": "pub fn generate_wgsl_aurora_shader() -> str",
+          "line": 4
+        },
+        {
+          "name": "generate_web_html",
+          "signature": "pub fn generate_web_html(cfg: myblood.TargetConfig) -> str",
+          "line": 52
+        }
+      ],
+      "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "widgets",
+      "path": "pkg/myblood/widgets.blood",
+      "functions": [
+        {
+          "name": "font_display",
+          "signature": "pub fn font_display(size_pt: f32) -> ui.Font",
+          "line": 12
+        },
+        {
+          "name": "font_heading",
+          "signature": "pub fn font_heading(size_pt: f32) -> ui.Font",
+          "line": 16
+        },
+        {
+          "name": "font_body",
+          "signature": "pub fn font_body(size_pt: f32) -> ui.Font",
+          "line": 20
+        },
+        {
+          "name": "font_mono",
+          "signature": "pub fn font_mono(size_pt: f32) -> ui.Font",
+          "line": 24
+        },
+        {
+          "name": "root_style",
+          "signature": "pub fn root_style(t: myblood.Theme) -> ui.Style",
+          "line": 29
+        },
+        {
+          "name": "card_style",
+          "signature": "pub fn card_style(t: myblood.Theme) -> ui.Style",
+          "line": 34
+        },
+        {
+          "name": "card_hot_style",
+          "signature": "pub fn card_hot_style(t: myblood.Theme) -> ui.Style",
+          "line": 45
+        },
+        {
+          "name": "button_style",
+          "signature": "pub fn button_style(variant: myblood.ButtonVariant, t: myblood.Theme) -> ui.Style",
+          "line": 56
+        },
+        {
+          "name": "button",
+          "signature": "pub fn button<Msg>( mut v: ui.View<Msg>, key: str, label: str, variant: myblood.ButtonVariant, t: myblood.Theme, move msg: Msg, )",
+          "line": 109
+        },
+        {
+          "name": "badge",
+          "signature": "pub fn badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, accent: ui.Color, t: myblood.Theme)",
+          "line": 122
+        },
+        {
+          "name": "stat_card",
+          "signature": "pub fn stat_card<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, accent: ui.Color, t: myblood.Theme, )",
+          "line": 140
+        },
+        {
+          "name": "pulse_bar",
+          "signature": "pub fn pulse_bar<Msg>(mut v: ui.View<Msg>, key: str, ratio: f32, accent: ui.Color, t: myblood.Theme)",
+          "line": 164
+        },
+        {
+          "name": "draw_blood_curtain",
+          "signature": "pub fn draw_blood_curtain(mut c: ui.canvas.Ctx, w: f32, t_sec: f32, t: myblood.Theme, count: u64)",
+          "line": 187
+        },
+        {
+          "name": "draw_ecg_wave",
+          "signature": "pub fn draw_ecg_wave( mut c: ui.canvas.Ctx, x0: f32, y_mid: f32, w: f32, amp: f32, phase: f32, t: myblood.Theme, )",
+          "line": 244
+        },
+        {
+          "name": "draw_blood_drops",
+          "signature": "pub fn draw_blood_drops(mut c: ui.canvas.Ctx, pool: myblood.BloodPool, t: myblood.Theme, max_draw: u64)",
+          "line": 308
+        }
+      ],
+      "structs": [],
+      "enums": [
+        {
+          "name": "ButtonVariant",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "workspace_state",
+      "path": "pkg/myblood/workspace_state.blood",
+      "functions": [
+        {
+          "name": "TabBarState.new",
+          "signature": "pub fn TabBarState.new() -> myblood.TabBarState",
+          "line": 9
+        },
+        {
+          "name": "TabBarState.len",
+          "signature": "pub fn TabBarState.len(tb: myblood.TabBarState) -> u64",
+          "line": 13
+        },
+        {
+          "name": "TabBarState.is_empty",
+          "signature": "pub fn TabBarState.is_empty(tb: myblood.TabBarState) -> bool",
+          "line": 17
+        },
+        {
+          "name": "TabBarState.active_index",
+          "signature": "pub fn TabBarState.active_index(tb: myblood.TabBarState) -> u64",
+          "line": 21
+        },
+        {
+          "name": "TabBarState.active_id",
+          "signature": "pub fn TabBarState.active_id(tb: myblood.TabBarState) -> Option<str>",
+          "line": 25
+        },
+        {
+          "name": "TabBarState.contains",
+          "signature": "pub fn TabBarState.contains(tb: myblood.TabBarState, id: str) -> bool",
+          "line": 31
+        },
+        {
+          "name": "TabBarState.add",
+          "signature": "pub fn TabBarState.add(mut tb: myblood.TabBarState, id: str, activate: bool)",
+          "line": 39
+        },
+        {
+          "name": "TabBarState.select_index",
+          "signature": "pub fn TabBarState.select_index(mut tb: myblood.TabBarState, idx: u64) -> bool",
+          "line": 55
+        },
+        {
+          "name": "TabBarState.select_id",
+          "signature": "pub fn TabBarState.select_id(mut tb: myblood.TabBarState, id: str) -> bool",
+          "line": 63
+        },
+        {
+          "name": "TabBarState.next",
+          "signature": "pub fn TabBarState.next(mut tb: myblood.TabBarState) -> u64",
+          "line": 76
+        },
+        {
+          "name": "TabBarState.prev",
+          "signature": "pub fn TabBarState.prev(mut tb: myblood.TabBarState) -> u64",
+          "line": 83
+        },
+        {
+          "name": "TabBarState.close_id",
+          "signature": "pub fn TabBarState.close_id(mut tb: myblood.TabBarState, id: str) -> bool",
+          "line": 90
+        },
+        {
+          "name": "TabBarState.close_active",
+          "signature": "pub fn TabBarState.close_active(mut tb: myblood.TabBarState) -> Option<str>",
+          "line": 110
+        },
+        {
+          "name": "TabBarState.move_tab",
+          "signature": "pub fn TabBarState.move_tab(mut tb: myblood.TabBarState, from_idx: u64, to_idx: u64) -> bool",
+          "line": 118
+        },
+        {
+          "name": "TabBarState.clear",
+          "signature": "pub fn TabBarState.clear(mut tb: myblood.TabBarState)",
+          "line": 129
+        },
+        {
+          "name": "TabBarState.snapshot",
+          "signature": "pub fn TabBarState.snapshot(tb: myblood.TabBarState) -> Vec<str>",
+          "line": 134
+        },
+        {
+          "name": "ModalStack.new",
+          "signature": "pub fn ModalStack.new() -> myblood.ModalStack",
+          "line": 147
+        },
+        {
+          "name": "ModalStack.len",
+          "signature": "pub fn ModalStack.len(ms: myblood.ModalStack) -> u64",
+          "line": 151
+        },
+        {
+          "name": "ModalStack.is_empty",
+          "signature": "pub fn ModalStack.is_empty(ms: myblood.ModalStack) -> bool",
+          "line": 155
+        },
+        {
+          "name": "ModalStack.top",
+          "signature": "pub fn ModalStack.top(ms: myblood.ModalStack) -> Option<str>",
+          "line": 159
+        },
+        {
+          "name": "ModalStack.contains",
+          "signature": "pub fn ModalStack.contains(ms: myblood.ModalStack, id: str) -> bool",
+          "line": 164
+        },
+        {
+          "name": "ModalStack.push",
+          "signature": "pub fn ModalStack.push(mut ms: myblood.ModalStack, id: str)",
+          "line": 172
+        },
+        {
+          "name": "ModalStack.pop",
+          "signature": "pub fn ModalStack.pop(mut ms: myblood.ModalStack) -> Option<str>",
+          "line": 178
+        },
+        {
+          "name": "ModalStack.dismiss",
+          "signature": "pub fn ModalStack.dismiss(mut ms: myblood.ModalStack, id: str) -> bool",
+          "line": 183
+        },
+        {
+          "name": "ModalStack.clear",
+          "signature": "pub fn ModalStack.clear(mut ms: myblood.ModalStack)",
+          "line": 195
+        },
+        {
+          "name": "ModalStack.snapshot",
+          "signature": "pub fn ModalStack.snapshot(ms: myblood.ModalStack) -> Vec<str>",
+          "line": 199
+        },
+        {
+          "name": "StepFlow.new",
+          "signature": "pub fn StepFlow.new(total: u64) -> myblood.StepFlow",
+          "line": 215
+        },
+        {
+          "name": "StepFlow.is_first",
+          "signature": "pub fn StepFlow.is_first(sf: myblood.StepFlow) -> bool",
+          "line": 220
+        },
+        {
+          "name": "StepFlow.is_last",
+          "signature": "pub fn StepFlow.is_last(sf: myblood.StepFlow) -> bool",
+          "line": 224
+        },
+        {
+          "name": "StepFlow.progress",
+          "signature": "pub fn StepFlow.progress(sf: myblood.StepFlow) -> f32",
+          "line": 229
+        },
+        {
+          "name": "StepFlow.next",
+          "signature": "pub fn StepFlow.next(mut sf: myblood.StepFlow) -> bool",
+          "line": 236
+        },
+        {
+          "name": "StepFlow.prev",
+          "signature": "pub fn StepFlow.prev(mut sf: myblood.StepFlow) -> bool",
+          "line": 249
+        },
+        {
+          "name": "StepFlow.go_to",
+          "signature": "pub fn StepFlow.go_to(mut sf: myblood.StepFlow, idx: u64)",
+          "line": 263
+        },
+        {
+          "name": "StepFlow.complete_all",
+          "signature": "pub fn StepFlow.complete_all(mut sf: myblood.StepFlow)",
+          "line": 269
+        },
+        {
+          "name": "StepFlow.reset",
+          "signature": "pub fn StepFlow.reset(mut sf: myblood.StepFlow)",
+          "line": 274
+        },
+        {
+          "name": "AccordionState.new",
+          "signature": "pub fn AccordionState.new(allow_multiple: bool) -> myblood.AccordionState",
+          "line": 285
+        },
+        {
+          "name": "AccordionState.is_open",
+          "signature": "pub fn AccordionState.is_open(ac: myblood.AccordionState, id: str) -> bool",
+          "line": 289
+        },
+        {
+          "name": "AccordionState.open_count",
+          "signature": "pub fn AccordionState.open_count(ac: myblood.AccordionState) -> u64",
+          "line": 296
+        },
+        {
+          "name": "AccordionState.open",
+          "signature": "pub fn AccordionState.open(mut ac: myblood.AccordionState, id: str)",
+          "line": 300
+        },
+        {
+          "name": "AccordionState.close",
+          "signature": "pub fn AccordionState.close(mut ac: myblood.AccordionState, id: str) -> bool",
+          "line": 308
+        },
+        {
+          "name": "AccordionState.toggle",
+          "signature": "pub fn AccordionState.toggle(mut ac: myblood.AccordionState, id: str)",
+          "line": 320
+        },
+        {
+          "name": "AccordionState.close_all",
+          "signature": "pub fn AccordionState.close_all(mut ac: myblood.AccordionState)",
+          "line": 328
+        },
+        {
+          "name": "FilterBarState.new",
+          "signature": "pub fn FilterBarState.new() -> myblood.FilterBarState",
+          "line": 339
+        },
+        {
+          "name": "FilterBarState.set_query",
+          "signature": "pub fn FilterBarState.set_query(mut fb: myblood.FilterBarState, query: str)",
+          "line": 343
+        },
+        {
+          "name": "FilterBarState.clear_query",
+          "signature": "pub fn FilterBarState.clear_query(mut fb: myblood.FilterBarState)",
+          "line": 347
+        },
+        {
+          "name": "FilterBarState.set_tag",
+          "signature": "pub fn FilterBarState.set_tag(mut fb: myblood.FilterBarState, tag: str)",
+          "line": 351
+        },
+        {
+          "name": "FilterBarState.reset",
+          "signature": "pub fn FilterBarState.reset(mut fb: myblood.FilterBarState)",
+          "line": 356
+        },
+        {
+          "name": "FilterBarState.is_active",
+          "signature": "pub fn FilterBarState.is_active(fb: myblood.FilterBarState) -> bool",
+          "line": 361
+        },
+        {
+          "name": "FilterBarState.matches",
+          "signature": "pub fn FilterBarState.matches(fb: myblood.FilterBarState, haystack: str, row_tag: str) -> bool",
+          "line": 365
+        }
+      ],
+      "structs": [
+        {
+          "name": "TabBarState",
+          "line": 4
+        },
+        {
+          "name": "ModalStack",
+          "line": 143
+        },
+        {
+          "name": "StepFlow",
+          "line": 209
+        },
+        {
+          "name": "AccordionState",
+          "line": 280
+        },
+        {
+          "name": "FilterBarState",
+          "line": 333
+        }
+      ],
+      "enums": [],
+      "constants": []
+    }
+  ],
+  "testsByFile": {
+    "app_utils_tests.blood": 15,
+    "color_picker_tests.blood": 6,
+    "color_tests.blood": 4,
+    "date_tests.blood": 11,
+    "ds_tests.blood": 43,
+    "extra_tests.blood": 49,
+    "myblood_tests.blood": 33,
+    "number_field_tests.blood": 3,
+    "picker_tests.blood": 5,
+    "studio_tests.blood": 45,
+    "workspace_tests.blood": 55
+  }
+}

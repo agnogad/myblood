@@ -1,0 +1,109 @@
+namespace myblood
+
+test "color hex parsing accepts short, long, optional hash and alpha" {
+    let red = myblood.color_from_hex("#FF0000") ?? ui.Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }
+    assert (red.r - 1.0).abs() < 0.001
+    assert red.g.abs() < 0.001 && red.b.abs() < 0.001
+    assert (red.a - 1.0).abs() < 0.001
+
+    let short = myblood.color_from_hex("#f00") ?? red
+    assert (short.r - 1.0).abs() < 0.001
+    assert (short.g - 0.0).abs() < 0.001
+
+    let short_alpha = myblood.color_from_hex("0f08") ?? red
+    assert short_alpha.r.abs() < 0.001
+    assert (short_alpha.g - 1.0).abs() < 0.001
+    assert (short_alpha.a - (136.0 / 255.0)).abs() < 0.005
+
+    let long_alpha = myblood.color_from_hex("  #11223380  ") ?? red
+    assert (long_alpha.r - (17.0 / 255.0)).abs() < 0.002
+    assert (long_alpha.g - (34.0 / 255.0)).abs() < 0.002
+    assert (long_alpha.b - (51.0 / 255.0)).abs() < 0.002
+    assert (long_alpha.a - (128.0 / 255.0)).abs() < 0.005
+
+    assert myblood.color_from_hex("") == .None
+    assert myblood.color_from_hex("#12") == .None
+    assert myblood.color_from_hex("#GGGGGG") == .None
+    assert myblood.color_from_hex("##FF0000") == .None
+    assert myblood.color_from_hex("#12345") == .None
+}
+
+test "color hex formatting is uppercase and includes alpha only when translucent" {
+    let crimson = ui.Color { r: 0.784, g: 0.063, b: 0.18, a: 1.0 }
+    assert myblood.color_to_hex(crimson) == "#C8102E"
+    let white = ui.Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
+    assert myblood.color_to_hex(white) == "#FFFFFF"
+    let half = ui.Color { r: 1.0, g: 0.0, b: 0.0, a: 0.5 }
+    assert myblood.color_to_hex(half).len() == 9u64
+    assert myblood.color_to_hex(half).starts_with("#FF0000")
+
+    let parsed = myblood.color_from_hex("#C8102E") ?? white
+    assert myblood.color_to_hex(parsed) == "#C8102E"
+    let alpha_parsed = myblood.color_from_hex("#00FF0080") ?? white
+    assert myblood.color_to_hex(alpha_parsed) == "#00FF0080"
+}
+
+test "HSV conversion matches primaries and round trips" {
+    let red = ui.Color { r: 1.0, g: 0.0, b: 0.0, a: 1.0 }
+    let rh = myblood.color_to_hsv(red)
+    assert rh.h.abs() < 0.01
+    assert (rh.s - 1.0).abs() < 0.001
+    assert (rh.v - 1.0).abs() < 0.001
+
+    let green = myblood.color_from_hsv(myblood.ColorHsv { h: 120.0, s: 1.0, v: 1.0, a: 1.0 })
+    assert green.r.abs() < 0.001
+    assert (green.g - 1.0).abs() < 0.001
+    assert green.b.abs() < 0.001
+
+    let blue = myblood.color_from_hsv(myblood.ColorHsv { h: 240.0, s: 1.0, v: 1.0, a: 1.0 })
+    assert blue.r.abs() < 0.001 && blue.g.abs() < 0.001
+    assert (blue.b - 1.0).abs() < 0.001
+
+    let wrap = myblood.color_from_hsv(myblood.ColorHsv { h: -60.0, s: 1.0, v: 1.0, a: 1.0 })
+    assert (wrap.r - 1.0).abs() < 0.001
+    assert (wrap.g - 0.0).abs() < 0.001
+    assert (wrap.b - 1.0).abs() < 0.001
+
+    let gray = ui.Color { r: 0.5, g: 0.5, b: 0.5, a: 0.4 }
+    let gh = myblood.color_to_hsv(gray)
+    assert gh.h.abs() < 0.001 && gh.s.abs() < 0.001
+    assert (gh.v - 0.5).abs() < 0.001
+    assert (gh.a - 0.4).abs() < 0.001
+
+    let sample = ui.Color { r: 0.22, g: 0.55, b: 0.86, a: 0.75 }
+    let back = myblood.color_from_hsv(myblood.color_to_hsv(sample))
+    assert (back.r - sample.r).abs() < 0.002
+    assert (back.g - sample.g).abs() < 0.002
+    assert (back.b - sample.b).abs() < 0.002
+    assert (back.a - sample.a).abs() < 0.002
+}
+
+test "HSL conversion matches known hues and round trips" {
+    let red = ui.Color { r: 1.0, g: 0.0, b: 0.0, a: 1.0 }
+    let rh = myblood.color_to_hsl(red)
+    assert rh.h.abs() < 0.01
+    assert (rh.s - 1.0).abs() < 0.001
+    assert (rh.l - 0.5).abs() < 0.001
+
+    let blue = ui.Color { r: 0.0, g: 0.0, b: 1.0, a: 1.0 }
+    assert (myblood.color_to_hsl(blue).h - 240.0).abs() < 0.01
+
+    let half = myblood.color_from_hsl(myblood.ColorHsl { h: 0.0, s: 1.0, l: 0.5, a: 1.0 })
+    assert (half.r - 1.0).abs() < 0.001 && half.g.abs() < 0.001
+
+    let mid = myblood.color_from_hsl(myblood.ColorHsl { h: 120.0, s: 1.0, l: 0.25, a: 1.0 })
+    assert mid.r.abs() < 0.001
+    assert (mid.g - 0.5).abs() < 0.002
+    assert mid.b.abs() < 0.001
+
+    let sample = ui.Color { r: 0.84, g: 0.3, b: 0.48, a: 0.6 }
+    let back = myblood.color_from_hsl(myblood.color_to_hsl(sample))
+    assert (back.r - sample.r).abs() < 0.003
+    assert (back.g - sample.g).abs() < 0.003
+    assert (back.b - sample.b).abs() < 0.003
+    assert (back.a - sample.a).abs() < 0.002
+
+    let gray = myblood.color_to_hsl(ui.Color { r: 0.3, g: 0.3, b: 0.3, a: 1.0 })
+    assert gray.s.abs() < 0.001
+    assert (gray.l - 0.3).abs() < 0.001
+}

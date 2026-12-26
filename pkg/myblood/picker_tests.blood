@@ -1,0 +1,198 @@
+namespace myblood
+
+test "picker state filters with fuzzy labels and keywords" {
+    let opts: Vec<myblood.PickerOption<u64>> = Vec.with_capacity(4u64)
+    opts.push(myblood.PickerOption.new(1u64, "Cycle Design Style"))
+    opts.push(myblood.PickerOption.new(2u64, "Grid Layout").with_keywords("columns table"))
+    opts.push(myblood.PickerOption.new(3u64, "Glass Button").with_group("Controls"))
+    opts.push(myblood.PickerOption.new(4u64, "Command Palette").with_keywords("cmd run"))
+    let s = myblood.PickerState.new(move opts, .Single)
+
+    assert s.total_count() == 4u64
+    assert s.visible_count() == 4u64
+    assert s.query() == ""
+    assert !s.is_open()
+    assert s.mode() == .Single
+    assert s.active_visible() == 0u64
+    assert s.active_source() == .Some(0u64)
+    assert s.active_value() == .Some(1u64)
+    assert s.visible_source(0u64) == .Some(0u64)
+    assert s.visible_label(1u64) == .Some("Grid Layout")
+    assert s.visible_value(2u64) == .Some(3u64)
+
+    s.set_query("cds")
+    assert s.visible_count() == 1u64
+    assert s.visible_label(0u64) == .Some("Cycle Design Style")
+    assert s.active_value() == .Some(1u64)
+
+    s.set_query("table")
+    assert s.visible_count() == 1u64
+    assert s.visible_value(0u64) == .Some(2u64)
+
+    s.set_query("cmd")
+    assert s.visible_count() == 1u64
+    assert s.visible_value(0u64) == .Some(4u64)
+
+    s.set_query("zzzz")
+    assert s.visible_count() == 0u64
+    assert s.active_value() == .None
+    assert s.active_source() == .None
+    assert s.visible_label(0u64) == .None
+    assert s.visible_value(0u64) == .None
+    assert s.visible_source(0u64) == .None
+    assert s.commit_active() == .None
+    assert s.move_next() == 0u64
+    assert s.move_prev() == 0u64
+
+    s.clear_query()
+    assert s.query() == ""
+    assert s.visible_count() == 4u64
+    assert s.active_value() == .Some(1u64)
+    assert s.visible_label(99u64) == .None
+    assert s.visible_value(99u64) == .None
+}
+
+test "picker state skips disabled rows and wraps navigation" {
+    let opts: Vec<myblood.PickerOption<str>> = Vec.with_capacity(4u64)
+    opts.push(myblood.PickerOption.new("a", "Alpha"))
+    opts.push(myblood.PickerOption.new("b", "Beta").with_disabled(true))
+    opts.push(myblood.PickerOption.new("c", "Gamma"))
+    opts.push(myblood.PickerOption.new("d", "Delta").with_disabled(true))
+    let s = myblood.PickerState.new(move opts, .Single)
+
+    assert s.visible_disabled(1u64)
+    assert !s.visible_disabled(0u64)
+    assert s.visible_disabled(99u64)
+    assert !s.set_active(1u64)
+    assert s.set_active(2u64)
+    assert s.active_visible() == 2u64
+    assert s.active_value() == .Some("c")
+    assert s.move_next() == 0u64
+    assert s.active_value() == .Some("a")
+    assert s.move_prev() == 2u64
+    assert s.move_next() == 0u64
+    assert s.home() == 0u64
+    assert s.end() == 2u64
+    assert s.active_source() == .Some(2u64)
+    assert s.set_active(99u64) == false
+
+    let only_disabled: Vec<myblood.PickerOption<str>> = Vec.with_capacity(1u64)
+    only_disabled.push(myblood.PickerOption.new("x", "Blocked").with_disabled(true))
+    let d = myblood.PickerState.new(move only_disabled, .Single)
+    assert d.active_value() == .None
+    assert d.commit_active() == .None
+    assert d.move_next() == 0u64
+    assert d.home() == 0u64
+    assert d.end() == 0u64
+}
+
+test "picker single mode commits, replaces selection and closes" {
+    let opts: Vec<myblood.PickerOption<u64>> = Vec.with_capacity(3u64)
+    opts.push(myblood.PickerOption.new(10u64, "Crimson"))
+    opts.push(myblood.PickerOption.new(20u64, "Venous"))
+    opts.push(myblood.PickerOption.new(30u64, "Plasma"))
+    let s = myblood.PickerState.new(move opts, .Single)
+
+    s.open()
+    assert s.is_open()
+    assert s.apply(.MoveNext) == .None
+    assert s.active_value() == .Some(20u64)
+    assert s.apply(.Commit) == .Some(20u64)
+    assert !s.is_open()
+    assert s.selected_count() == 1u64
+    assert s.is_selected(20u64)
+    assert s.selected_values()[0u64] == 20u64
+
+    assert !s.is_selected(10u64)
+    assert s.select_only(10u64)
+    assert s.is_selected(10u64)
+    assert !s.is_selected(20u64)
+    assert s.selected_count() == 1u64
+    assert s.apply(.Query { text: "pla" }) == .None
+    assert s.is_open()
+    assert s.visible_count() == 1u64
+    assert s.apply(.Commit) == .Some(30u64)
+    assert s.is_selected(30u64)
+    assert !s.is_selected(10u64)
+    s.close()
+    assert s.query() == ""
+    assert s.visible_count() == 3u64
+    assert s.select_only(20u64)
+    s.clear_selection()
+    assert s.selected_count() == 0u64
+    assert s.selected_values().len() == 0u64
+}
+
+test "picker multiple mode toggles values and prunes replaced options" {
+    let opts: Vec<myblood.PickerOption<u64>> = Vec.with_capacity(3u64)
+    opts.push(myblood.PickerOption.new(1u64, "One"))
+    opts.push(myblood.PickerOption.new(2u64, "Two"))
+    opts.push(myblood.PickerOption.new(3u64, "Three"))
+    let s = myblood.PickerState.new(move opts, .Multiple)
+
+    assert s.mode() == .Multiple
+    assert s.apply(.Open) == .None
+    assert s.is_open()
+    assert s.apply(.Commit) == .Some(1u64)
+    assert s.is_open()
+    assert s.selected_count() == 1u64
+    let _ = s.apply(.MoveNext)
+    assert s.apply(.Commit) == .Some(2u64)
+    assert s.selected_count() == 2u64
+    assert s.selected_values()[0u64] == 1u64
+    assert s.selected_values()[1u64] == 2u64
+    assert s.commit_active() == .None
+    assert !s.is_selected(2u64)
+    assert s.is_selected(1u64)
+    assert s.toggle_value(3u64)
+    assert s.is_selected(3u64)
+    assert !s.toggle_value(3u64)
+    assert !s.is_selected(3u64)
+    assert s.toggle_value(2u64)
+    assert s.selected_count() == 2u64
+    assert s.select_only(2u64)
+    assert s.selected_count() == 1u64
+    assert s.is_selected(2u64)
+
+    let next: Vec<myblood.PickerOption<u64>> = Vec.with_capacity(2u64)
+    next.push(myblood.PickerOption.new(2u64, "Two"))
+    next.push(myblood.PickerOption.new(9u64, "Nine"))
+    s.set_options(move next)
+    assert s.total_count() == 2u64
+    assert s.selected_count() == 1u64
+    assert s.is_selected(2u64)
+    assert !s.is_selected(1u64)
+    assert s.apply(.Clear) == .None
+    assert s.selected_count() == 0u64
+}
+
+test "picker event state machine navigates and closes" {
+    let opts: Vec<myblood.PickerOption<u64>> = Vec.with_capacity(4u64)
+    opts.push(myblood.PickerOption.new(1u64, "Alpha"))
+    opts.push(myblood.PickerOption.new(2u64, "Beta"))
+    opts.push(myblood.PickerOption.new(3u64, "Gamma"))
+    opts.push(myblood.PickerOption.new(4u64, "Delta"))
+    let s = myblood.PickerState.new(move opts, .Single)
+
+    let _ = s.apply(.Toggle)
+    assert s.is_open()
+    let _ = s.apply(.End)
+    assert s.active_value() == .Some(4u64)
+    let _ = s.apply(.Home)
+    assert s.active_value() == .Some(1u64)
+    let _ = s.apply(.MovePrev)
+    assert s.active_value() == .Some(4u64)
+    let _ = s.apply(.MoveNext)
+    assert s.active_value() == .Some(1u64)
+    let _ = s.apply(.Query { text: "ga" })
+    assert s.visible_count() == 1u64
+    assert s.active_value() == .Some(3u64)
+    let _ = s.apply(.Toggle)
+    assert !s.is_open()
+    assert s.query() == ""
+    assert s.visible_count() == 4u64
+    s.toggle()
+    assert s.is_open()
+    s.close()
+    assert !s.is_open()
+}

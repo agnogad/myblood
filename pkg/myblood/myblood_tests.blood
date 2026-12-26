@@ -245,7 +245,7 @@ test "app prefs round-trip JSON and fall back cleanly on bad input" {
     let fallback = myblood.decode_prefs("{not-json")
     assert fallback.win_w == 1180u64
     assert myblood.preset_from_id(fallback.theme_id) == .CrimsonDark
-    assert myblood.VERSION == "2.2.0"
+    assert myblood.VERSION == "2.3.0"
 }
 
 test "command registry filters case-insensitively and event log bounds size" {

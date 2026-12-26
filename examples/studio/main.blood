@@ -167,7 +167,7 @@ fn draw(s: demo_studio.StudioState, mut v: ui.View<demo_studio.Msg>) {
                             v.row("kpis", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
                                 myblood.ds_stat(mut v, "k1", "STYLES", "5", dt)
                                 myblood.ds_stat(mut v, "k2", "M3 SCHEMES", "7", dt)
-                                myblood.ds_stat(mut v, "k3", "TESTS", "240", dt)
+                                myblood.ds_stat(mut v, "k3", "TESTS", "269", dt)
                                 myblood.ds_stat(mut v, "k4", "VERSION", myblood.VERSION, dt)
                             }
                             v.col("bars_card", ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
@@ -252,14 +252,14 @@ fn draw(s: demo_studio.StudioState, mut v: ui.View<demo_studio.Msg>) {
                         .Activity => {
                             v.col("act_card", ui.Box { style: card_s, w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
                                 myblood.ds_section_header(mut v, "ac_hdr", "Release Timeline", "MyBlood v${myblood.VERSION}", dt)
-                                myblood.ds_timeline_item(mut v, "tl1", "MyBlood v${myblood.VERSION} Verified", "Now", "Cross-style ds_docs + ds_workflow + ds_controls + workspace_state + fuzzy, 240/240 VM tests passing.", true, dt)
+                                myblood.ds_timeline_item(mut v, "tl1", "MyBlood v${myblood.VERSION} Verified", "Now", "Cross-style ds_docs + ds_workflow + ds_controls + workspace_state + fuzzy, 269/269 VM tests passing.", true, dt)
                                 myblood.ds_timeline_item(mut v, "tl2", "WebGPU Target Verified", "v0.6", "Browser WGSL aurora shader + UTF-8-safe HTML escaping.", false, dt)
                                 myblood.ds_timeline_item(mut v, "tl3", "WCAG AA Contrast Verified", "v0.9", "All 7 M3 schemes + 10 DesignTokens + 3 classic themes pass >= 4.5:1.", false, dt)
                                 myblood.ds_divider(mut v, "ac_div", dt)
                                 myblood.ds_callout(mut v, "ac_co", "Keyboard Shortcuts", "Press Ctrl+T to cycle styles, Ctrl+K for Command Palette, Esc to close dialogs.", .Info, dt)
                                 myblood.ds_meter(mut v, "ac_mt", "Build Readiness", s.progress, 320.0, dt)
                                 v.row("ac_kbd_row", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 14.0 }) { mut v =>
-                                    myblood.ds_status_dot(mut v, "ac_sd", "VM Tests 240/240", .Online, dt)
+                                    myblood.ds_status_dot(mut v, "ac_sd", "VM Tests 269/269", .Online, dt)
                                     myblood.ds_badge(mut v, "ac_wg", "WCAG ${myblood.wcag_grade(dt.text, dt.bg)}", dt)
                                     myblood.ds_perf_overlay(mut v, "ac_pf", s.pm.clone(), dt)
                                     myblood.ds_kbd_hint(mut v, "ac_k1", "Ctrl+K", "Palette", dt)

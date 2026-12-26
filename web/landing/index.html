@@ -75,7 +75,7 @@
       <a class="brand" href="#top" aria-label="MyBlood — back to top">
         <svg class="brand-mark"><use href="#i-mark"/></svg>
         <span class="brand-word">My<em>Blood</em></span>
-        <span class="brand-ver">v2.2.0</span>
+        <span class="brand-ver">v2.3.0</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="#circulation" data-nav>Manifesto</a>
@@ -84,6 +84,7 @@
         <a href="#anatomy" data-nav>Anatomy</a>
         <a href="#code" data-nav>Code</a>
         <a href="#vitals" data-nav>Vitals</a>
+        <a href="atlas/">Atlas</a>
       </nav>
       <div class="nav-cta">
         <a class="nav-lab" href="demo/"><span class="nav-live-dot"></span>Live Lab<svg><use href="#i-out"/></svg></a>
@@ -105,6 +106,7 @@
     </nav>
     <div class="mm-foot">
       <a href="demo/" class="btn btn-blood">Enter the Live Lab <svg><use href="#i-out"/></svg></a>
+      <a href="atlas/" class="btn btn-ghost">Component Atlas <svg><use href="#i-out"/></svg></a>
       <a href="https://github.com/agnogad/myblood" target="_blank" rel="noreferrer" class="btn btn-ghost">GitHub <svg><use href="#i-out"/></svg></a>
     </div>
   </div>
@@ -132,6 +134,7 @@
               <div class="hero-cta">
                 <a class="btn btn-blood" href="#systems">Explore the systems <svg><use href="#i-arrow"/></svg></a>
                 <a class="btn btn-ghost" href="demo/">Enter the Live Lab <svg><use href="#i-out"/></svg></a>
+                <a class="btn btn-ghost" href="atlas/">Component Atlas <svg><use href="#i-out"/></svg></a>
               </div>
               <button class="cmd" type="button" data-copy="scaffold-cmd" aria-label="Copy scaffold command">
                 <span class="cmd-prompt">$</span>
@@ -241,8 +244,8 @@
 
         <dl class="stat-row">
           <div data-reveal><dt><span data-count="5">5</span><i>×</i><span data-count="2">2</span></dt><dd>Design systems<br />&amp; polarities</dd></div>
-          <div data-reveal><dt><span data-count="66">66</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
-          <div data-reveal><dt><span data-count="240">240</span><i>/</i><span data-count="240">240</span></dt><dd>Unit tests passing<br />on the VM engine</dd></div>
+          <div data-reveal><dt><span data-count="64">64</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
+          <div data-reveal><dt><span data-count="269">269</span><i>/</i><span data-count="269">269</span></dt><dd>Unit tests passing<br />on the VM engine</dd></div>
           <div data-reveal><dt><span data-count="10">10</span></dt><dd>Built-in token presets<br />plus JSON skins</dd></div>
         </dl>
       </div>
@@ -308,7 +311,7 @@
                 <div class="win-bar">
                   <span class="win-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                   <span class="win-title">Vitals — Workspace</span>
-                  <span class="win-chips"><span class="pill pill-accent">Live</span><span class="pill">v2.2.0</span><span class="kbd">⌘K</span></span>
+                  <span class="win-chips"><span class="pill pill-accent">Live</span><span class="pill">v2.3.0</span><span class="kbd">⌘K</span></span>
                 </div>
                 <div class="win-body">
                   <aside class="win-side" aria-label="Preview sidebar">
@@ -860,7 +863,7 @@
         </header>
         <div class="vitals-head">
           <h2 class="display" data-reveal>Tested like<br /><em>life support.</em></h2>
-          <p class="lede" data-reveal>A UI framework is infrastructure. These invariants are checked on every run — 240 tests across 66 modules — including a WCAG contrast matrix for every built-in skin in both polarities. The matrix below is computed live in your browser from the same token values.</p>
+          <p class="lede" data-reveal>A UI framework is infrastructure. These invariants are checked on every run — 269 tests across 64 modules — including a WCAG contrast matrix for every built-in skin in both polarities. The matrix below is computed live in your browser from the same token values.</p>
         </div>
 
         <div class="vitals-grid">
@@ -870,7 +873,7 @@
               <pre><code><span class="t-p">$</span> blood check
 <span class="t-ok">ok: check</span>
 <span class="t-p">$</span> blood test pkg/myblood --engine vm
-<span class="t-ok">ok</span> listed=0 picked=240 executed=240 <span class="t-ok">passed=240</span> failed=0
+<span class="t-ok">ok</span> listed=0 picked=269 executed=269 <span class="t-ok">passed=269</span> failed=0
 <span class="t-p">$</span> nix-shell --run <span class="t-s">"./scripts/build-nixos.sh demo_studio.main"</span>
 <span class="t-ok">ok: built</span> ./bin/demo-studio-app</code></pre>
             </div>
@@ -913,6 +916,7 @@
         <div class="cta-actions" data-reveal>
           <a class="btn btn-blood btn-lg" href="https://github.com/agnogad/myblood" target="_blank" rel="noreferrer">Start on GitHub <svg><use href="#i-out"/></svg></a>
           <a class="btn btn-ghost btn-lg" href="demo/">Open the Live Lab <svg><use href="#i-out"/></svg></a>
+          <a class="btn btn-ghost btn-lg" href="atlas/">Open the Component Atlas <svg><use href="#i-out"/></svg></a>
         </div>
         <button class="cmd cmd-light" type="button" data-copy="scaffold-cmd-3" aria-label="Copy scaffold command" data-reveal>
           <span class="cmd-prompt">$</span><code id="scaffold-cmd-3">./scripts/new-app.sh --ds my_notes "My Notes"</code>
@@ -932,11 +936,11 @@
         <div class="foot-brand">
           <a class="brand" href="#top" aria-label="MyBlood — back to top"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
-          <span class="mono foot-ver">Release 2.2.0 · Blood 0.0.20 · 66 modules · 240 tests</span>
+          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 64 modules · 269 tests · 826 public functions</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div><span class="micro">Explore</span><a href="#circulation">Manifesto</a><a href="#systems">Systems theatre</a><a href="#specimens">Specimens</a><a href="#anatomy">Anatomy</a><a href="#code">Code</a><a href="#vitals">Vitals</a></div>
-          <div><span class="micro">Build</span><a href="demo/">Live Lab <svg><use href="#i-out"/></svg></a><a href="https://github.com/agnogad/myblood" target="_blank" rel="noreferrer">GitHub repository <svg><use href="#i-out"/></svg></a><a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood language <svg><use href="#i-out"/></svg></a><a href="https://mygo.run" target="_blank" rel="noreferrer">mygo.run <svg><use href="#i-out"/></svg></a></div>
+          <div><span class="micro">Build</span><a href="demo/">Live Lab <svg><use href="#i-out"/></svg></a><a href="atlas/">Component Atlas <svg><use href="#i-out"/></svg></a><a href="api.json">API catalog <svg><use href="#i-out"/></svg></a><a href="llms.txt">Agent guide · llms.txt</a><a href="llms-full.txt">Full reference · llms-full.txt</a><a href="https://github.com/agnogad/myblood" target="_blank" rel="noreferrer">GitHub repository <svg><use href="#i-out"/></svg></a><a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood language <svg><use href="#i-out"/></svg></a></div>
           <div><span class="micro">Demos</span><a href="#specimen-studio">S.01 MyBlood Studio</a><a href="#specimen-pulsewave">S.02 PulseWave</a><a href="#specimen-gallery">S.03 M3 Gallery</a><a href="#specimen-pulse">S.04 Crimson Pulse</a></div>
         </nav>
       </div>
