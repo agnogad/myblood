@@ -15,3 +15,5 @@ demo-gui-app
 *.exp
 *.o
 *.obj
+
+_site/

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="MyBlood banner" width="920" />
+  <img src="assets/banner.jpg" alt="MyBlood — Write it once. Watch it circulate. Landing page hero" width="920" />
 </p>
 
 <h1 align="center">MyBlood</h1>
@@ -7,7 +7,8 @@
 <p align="center">
   <strong>A multi-design-system desktop &amp; WebGPU UI framework written in pure <a href="https://github.com/anomalyco/blood">Blood</a>.</strong><br />
   Write your view once — switch the entire window live across 5 design systems in Dark &amp; Light mode.<br />
-  <a href="https://agnogad.github.io/myblood/"><strong>Live Site →</strong></a> ·
+  <a href="https://agnogad.github.io/myblood/"><strong>Manifesto →</strong></a> ·
+  <a href="https://agnogad.github.io/myblood/demo/"><strong>Live Lab →</strong></a> ·
   <a href="#quick-start"><strong>Quick Start</strong></a> ·
   <a href="#design-systems"><strong>Design Systems</strong></a> ·
   <a href="#workspace-demos"><strong>Demos</strong></a> ·
@@ -26,9 +27,10 @@
 </p>
 
 <p align="center">
-  <img src="assets/studio-hero.jpg" alt="MyBlood Studio concept showcase" width="920" />
+  <a href="https://agnogad.github.io/myblood/"><strong>Open the Manifesto →</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://agnogad.github.io/myblood/demo/"><strong>Open the Live Lab →</strong></a>
 </p>
-<p align="center"><em>Concept showcase of <strong>MyBlood Studio</strong> (<code>examples/studio/</code>) — live style switcher, telemetry charts, progress ring, and <code>Ctrl+K</code> command palette.</em></p>
 
 ---
 
@@ -46,12 +48,32 @@ Inspired by **[mygo.run](https://mygo.run)**, MyBlood keeps getting started effo
 
 ---
 
+## Web Showcase — *Circulation*
+
+The public face of MyBlood is a hand-built static site with no web framework and no bundler: **Circulation**, a dark cinematic editorial identity in ink, bone and arterial crimson.
+
+| Route | What lives there |
+|---|---|
+| [`/`](https://agnogad.github.io/myblood/) | **Manifesto** — WebGL arterial-flow hero with a live ECG HUD, scroll-driven chapters, a five-skin token theatre, four interactive browser specimens, live code tabs, and a WCAG contrast matrix computed in the browser from the same tokens. |
+| [`/demo/`](https://agnogad.github.io/myblood/demo/) | **Live Lab** — a domain-warped fluid rendered with WGSL on WebGPU and an adaptive low-resolution Canvas 2D fallback. Four Material 3 tonal schemes (Crimson, Venous, Plasma, Rose), pointer stirring, pulse on click or `Space`, `P` to pause, `T` to cycle, `1`–`4` to pick a scheme, `I` for the token sheet. |
+
+Both pages self-host Instrument Serif, Instrument Sans and JetBrains Mono, honour `prefers-reduced-motion`, and work from any static file server.
+
+```bash
+./scripts/assemble-site.sh _site                 # landing at /, Live Lab at /demo/, visuals at /assets/
+python3 -m http.server 8080 --directory _site     # preview the exact GitHub Pages artifact
+```
+
+The [Deploy GitHub Pages](.github/workflows/pages.yml) workflow runs the same script on every push to `main` that touches `web/`, `assets/`, or the script.
+
+---
+
 ## Design Systems
 
 <p align="center">
-  <img src="assets/design-systems.jpg" alt="MyBlood 5 design systems showcase" width="920" />
+  <img src="assets/systems.jpg" alt="One tree. Five bodies. — the live token theatre switching five design systems" width="920" />
 </p>
-<p align="center"><em>Visual showcase of MyBlood's five live-swappable design systems: <strong>Material 3</strong>, <strong>Liquid Glass</strong>, <strong>Fluent</strong>, <strong>Monochrome</strong>, and <strong>Brutalist</strong>.</em></p>
+<p align="center"><em>The live token theatre from the landing page: one widget tree re-skinned across <strong>Material 3</strong>, <strong>Liquid Glass</strong>, <strong>Fluent</strong>, <strong>Monochrome</strong>, and <strong>Brutalist</strong>, with dark/light polarity and contrast readout.</em></p>
 
 MyBlood gives you **two ways to build UI** sharing the exact same app shell, router, store, and IPC bridge:
 
@@ -160,6 +182,14 @@ blood check
 blood test pkg/myblood --engine vm   # 240/240 passed
 ```
 
+### Static Web Showcase
+
+```bash
+./scripts/assemble-site.sh _site
+python3 -m http.server 8080 --directory _site
+# open http://localhost:8080/ and http://localhost:8080/demo/
+```
+
 ### Building Native GUI Apps on NixOS
 
 With `blood 0.0.20`, linking C FFI sources inside the external `ui` package (`linux/shell_linux.c`) can fail under NixOS's `clang-wrapper` symlink resolution. Use the included [shell.nix](shell.nix) and [scripts/build-nixos.sh](scripts/build-nixos.sh), which emits LLVM IR via `blood build --emit ir` and links natively with `clang`, `pkg-config`, Wayland/X11, HarfBuzz, FreeType, and `wgpu`:
@@ -189,26 +219,26 @@ nix-shell --run "./bin/demo-gui-app"
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="assets/studio-hero.jpg" alt="MyBlood Studio showcase" width="100%" /><br />
-      <strong>MyBlood Studio</strong> (<code>examples/studio/</code>) — Flagship <code>ds_*</code> app
+      <img src="assets/specimen-studio.jpg" alt="MyBlood Studio live browser specimen in Liquid Glass" width="100%" /><br />
+      <strong>MyBlood Studio</strong> (<code>examples/studio/</code>) — Flagship <code>ds_*</code> workspace
     </td>
     <td align="center" width="50%">
-      <img src="assets/demo-music.jpg" alt="PulseWave showcase" width="100%" /><br />
+      <img src="assets/specimen-pulsewave.jpg" alt="PulseWave live browser specimen in Crimson" width="100%" /><br />
       <strong>PulseWave</strong> (<code>examples/music/</code>) — Material 3 music player
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="assets/demo-gallery.jpg" alt="M3 Gallery showcase" width="100%" /><br />
+      <img src="assets/specimen-gallery.jpg" alt="M3 Gallery live browser specimen" width="100%" /><br />
       <strong>M3 Gallery</strong> (<code>examples/gallery/</code>) — Kitchen sink &amp; TS IPC preview
     </td>
     <td align="center" width="50%">
-      <img src="assets/demo-pulse.jpg" alt="Crimson Pulse showcase" width="100%" /><br />
+      <img src="assets/specimen-pulse.jpg" alt="Crimson Pulse live browser specimen" width="100%" /><br />
       <strong>Crimson Pulse</strong> (<code>examples/pulse/</code>) — Live ECG &amp; particle monitor
     </td>
   </tr>
 </table>
-<p align="center"><em>Visual concept mockups representing the four GUI example apps in <code>examples/</code>.</em></p>
+<p align="center"><em>Live browser specimens from the landing page (<code>S.01</code>–<code>S.04</code>, powered by <code>web/landing/specimens.js</code>) — each re-creates the interaction model of its native counterpart in <code>examples/</code>.</em></p>
 
 | Directory | App | Highlights |
 |---|---|---|
@@ -217,8 +247,8 @@ nix-shell --run "./bin/demo-gui-app"
 | [`examples/gallery/`](examples/gallery/) | **M3 Gallery** | Interactive showcase of Material 3 widgets, `Router` back/forward, `History` undo/redo, `ToastQueue`, dialogs, canvas icons, and `Bridge` TypeScript client preview. |
 | [`examples/pulse/`](examples/pulse/) | **Crimson Pulse** | Original animated blood curtain, particle physics, and cardiac ECG monitor. |
 | [`examples/cli/`](examples/cli/) | **Terminal Demo** | Pure Blood zero-C native binary example. |
-| [`web/landing/`](web/landing/) | **Landing Page** | Obsidian and arterial crimson web showcase. |
-| [`web/demo/`](web/demo/) | **Web Demo** | Browser preview assets. |
+| [`web/landing/`](web/landing/) | **Manifesto** | Circulation showcase: WebGL hero, token theatre, four interactive specimens, WCAG matrix, static and framework-free. |
+| [`web/demo/`](web/demo/) | **Live Lab** | WebGPU/WGSL fluid with adaptive Canvas 2D fallback, four tonal schemes, pulse, pause, keyboard shortcuts, and a Material 3 role sheet. |
 
 ---
 
@@ -351,7 +381,7 @@ Run the full suite with `blood test pkg/myblood --engine vm` (**240 / 240 passin
 
 ```text
 myblood/
-├── assets/               # README branding & visual showcases (logo, studio hero, design systems)
+├── assets/               # README visuals captured from the live site (banner, systems, four specimens)
 ├── examples/             # Runnable Blood apps
 │   ├── studio/           # Flagship multi-design-system desktop app (demo_studio)
 │   ├── music/            # PulseWave Material 3 music player (demo_music)
@@ -360,10 +390,11 @@ myblood/
 │   └── cli/              # Zero-C pure Blood terminal demo (demo_app)
 ├── pkg/
 │   └── myblood/          # Core framework library & 240 unit tests (66 files)
-├── web/                  # Web showcase & browser preview
-│   ├── landing/          # Obsidian & arterial crimson landing page
-│   └── demo/             # Web demo preview assets
+├── web/                  # Static browser showcase (no bundler)
+│   ├── landing/          # Circulation manifesto, specimens, shared web tokens & fonts
+│   └── demo/             # Live Lab — WebGPU/Canvas 2D fluid study
 ├── scripts/
+│   ├── assemble-site.sh  # Assemble _site/ for GitHub Pages (landing + demo + assets)
 │   ├── build-nixos.sh    # NixOS LLVM IR + clang/pkg-config native builder (outputs to ./bin/)
 │   └── new-app.sh        # Project scaffolder (creates apps under examples/)
 ├── shell.nix             # NixOS GUI build dependencies (Wayland, X11, HarfBuzz, wgpu)

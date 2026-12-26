@@ -1,121 +1,123 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="crimson" data-mode="dark">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MyBlood v2.2.0 — WebGPU + Material 3 Demo</title>
-  <style>
-    :root {
-      --bg: #140c0d;
-      --surface: #221718;
-      --surface-high: #2d2122;
-      --primary: #ffb3b8;
-      --primary-container: #920025;
-      --on-primary: #680018;
-      --text: #f0dedf;
-      --muted: #d7c1c2;
-      --outline: #524344;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: var(--bg);
-      color: var(--text);
-      font-family: system-ui, -apple-system, sans-serif;
-      display: grid;
-      grid-template-rows: auto 1fr;
-    }
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 20px;
-      background: color-mix(in srgb, var(--surface) 88%, transparent);
-      border-bottom: 1px solid var(--outline);
-      backdrop-filter: blur(12px);
-    }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
-    .badge {
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-family: ui-monospace, monospace;
-      background: var(--primary-container);
-      color: var(--text);
-    }
-    .controls { display: flex; align-items: center; gap: 8px; }
-    button {
-      border: 1px solid var(--outline);
-      background: var(--surface-high);
-      color: var(--text);
-      padding: 7px 14px;
-      border-radius: 999px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button.primary {
-      background: var(--primary);
-      color: var(--on-primary);
-      border-color: transparent;
-    }
-    main {
-      position: relative;
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-    }
-    #myblood-canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-    .overlay {
-      position: relative;
-      z-index: 2;
-      max-width: 560px;
-      width: calc(100% - 32px);
-      background: color-mix(in srgb, var(--surface) 82%, transparent);
-      border: 1px solid var(--outline);
-      border-radius: 24px;
-      padding: 24px;
-      backdrop-filter: blur(18px);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
-    }
-    h1 { margin: 0 0 6px; font-size: 26px; }
-    p { margin: 0 0 18px; color: var(--muted); line-height: 1.5; }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .meta { margin-top: 14px; font-family: ui-monospace, monospace; font-size: 12px; color: var(--primary); }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Live Lab — MyBlood</title>
+  <meta name="description" content="MyBlood Live Lab: a live domain-warped fluid study in WebGPU / WGSL with a Canvas 2D fallback and four Material 3 tonal schemes." />
+  <meta name="theme-color" content="#0a0304" />
+  <meta property="og:title" content="Live Lab — MyBlood" />
+  <meta property="og:description" content="A domain-warped fluid study in WebGPU/WGSL with an adaptive Canvas 2D fallback and four Material 3 tonal schemes." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://agnogad.github.io/myblood/demo/" />
+  <meta property="og:image" content="https://agnogad.github.io/myblood/assets/banner.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="stylesheet" href="../fonts.css" />
+  <link rel="stylesheet" href="lab.css" />
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <span class="badge">v2.2.0</span>
-      <span>MyBlood WebGPU + Material 3</span>
-    </div>
-    <div class="controls">
-      <span id="backend-badge" class="badge">Detecting GPU…</span>
-      <button id="theme-btn">Switch Theme</button>
+  <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <defs>
+      <symbol id="i-mark" viewBox="0 0 40 40">
+        <path d="M20 3.2S34.6 17.2 34.6 25.4a14.6 14.6 0 0 1-29.2 0C5.4 17.2 20 3.2 20 3.2Z" fill="none" stroke="currentColor" stroke-width="2.1"/>
+        <path d="M8.6 25.4h5.3l2.9-6.4 5.3 13.4 3.7-9 2 2h6" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2.5 12.5h4.3l2.4-6.2 4.2 11.6 2.8-7.2 1.7 1.8h3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.6L12 12.7 3.5 8.1 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m4 12 8 4.3 8-4.3M4 15.8l8 4.3 8-4.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M15.5 8.5V6.6a2 2 0 0 0-2-2H6.6a2 2 0 0 0-2 2v6.9a2 2 0 0 0 2 2h1.9" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.56 9.56 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85V21c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></symbol>
+    </defs>
+  </svg>
+
+  <canvas id="lab-canvas" role="img" aria-label="Live fluid artwork: domain-warped currents of colour that respond to the pointer and to pulses. Purely decorative — all controls are available as buttons and keyboard shortcuts."></canvas>
+  <div class="lab-scrim" aria-hidden="true"></div>
+  <div class="lab-grain" aria-hidden="true"></div>
+  <div class="lab-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+  <header class="lab-nav">
+    <a class="lab-brand" href="../" aria-label="MyBlood — back to the manifesto">
+      <svg class="lab-mark" aria-hidden="true"><use href="#i-mark"/></svg>
+      <span class="lab-word">My<em>Blood</em></span>
+      <span class="lab-sep" aria-hidden="true"></span>
+      <span class="lab-sub">Live Lab</span>
+    </a>
+    <div class="lab-nav-r">
+      <span class="lab-be" id="fps-chip" title="Smoothed frame rate"><i aria-hidden="true"></i><b id="fps-chip-v">—</b> FPS</span>
+      <span class="lab-be" id="backend-chip" title="Render backend"><i aria-hidden="true"></i><b id="backend-name">Booting</b></span>
+      <a class="lab-back" href="../" aria-label="Back to the MyBlood manifesto">
+        <svg aria-hidden="true" style="transform: rotate(180deg)"><use href="#i-arrow"/></svg><span>Manifesto</span>
+      </a>
     </div>
   </header>
-  <main>
-    <canvas id="myblood-canvas"></canvas>
-    <section class="overlay">
-      <h1>Native &amp; WebGPU, One Design System</h1>
-      <p>
-        This browser shell runs the same Material 3 tonal palette and WGSL aurora shader
-        generated by <code>pkg/myblood/web.blood</code>, with automatic Canvas 2D fallback.
-      </p>
-      <div class="row">
-        <button id="ripple-btn" class="primary">Pulse Accent</button>
-        <button id="pause-btn">Pause</button>
-      </div>
-      <div id="status" class="meta">Initializing renderer…</div>
-    </section>
+
+  <main class="lab-hero">
+    <p class="lab-eyebrow"><i aria-hidden="true"></i>Live specimen · WebGPU / WGSL</p>
+    <h1>Blood,<br /><em>in motion.</em></h1>
+    <p class="lab-lead">A domain-warped fluid study rendered live in your browser. Move the pointer to stir the current, click anywhere to send a pulse through it, or press <kbd>Space</kbd>.</p>
   </main>
-  <script type="module" src="./app.js"></script>
+
+  <aside class="lab-hud" aria-label="Telemetry">
+    <div class="hud-c"><span>Frame rate</span><strong id="hud-fps">—</strong><small>fps</small></div>
+    <div class="hud-c"><span>Frame time</span><strong id="hud-ms">—</strong><small>ms</small></div>
+    <div class="hud-c"><span>Buffer</span><strong id="hud-res">—</strong><small>px</small></div>
+    <div class="hud-c hud-pulse"><span>Pulse energy</span><div class="hud-bar" aria-hidden="true"><i id="hud-pulse"></i></div></div>
+    <div class="hud-c hud-theme"><span>Scheme</span><strong id="hud-theme">Crimson</strong><small id="hud-mode">dark</small></div>
+  </aside>
+
+  <div class="lab-dock-wrap">
+    <div class="lab-dock" role="group" aria-label="Playback and colour scheme controls">
+      <div class="dock-themes" role="group" aria-label="Colour scheme">
+        <button type="button" class="sw" data-pick="crimson" aria-pressed="true"><i style="--a:#ffb3b8;--b:#920025" aria-hidden="true"></i><span>Crimson</span></button>
+        <button type="button" class="sw" data-pick="venous" aria-pressed="false"><i style="--a:#f8b1ce;--b:#7b214a" aria-hidden="true"></i><span>Venous</span></button>
+        <button type="button" class="sw" data-pick="plasma" aria-pressed="false"><i style="--a:#ffb49a;--b:#852509" aria-hidden="true"></i><span>Plasma</span></button>
+        <button type="button" class="sw" data-pick="rose" aria-pressed="false"><i style="--a:#ffdadc;--b:#b31d3a" aria-hidden="true"></i><span>Rose</span></button>
+      </div>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <div class="dock-actions">
+        <button type="button" class="dock-btn dock-primary" id="btn-pulse" aria-label="Send a pulse through the fluid (Space)">
+          <svg aria-hidden="true"><use href="#i-pulse"/></svg><span>Pulse</span><kbd aria-hidden="true">Space</kbd>
+        </button>
+        <button type="button" class="dock-btn dock-icon" id="btn-pause" aria-pressed="false" aria-label="Pause the animation" title="Pause (P)">
+          <svg class="ic-pause" aria-hidden="true"><use href="#i-pause"/></svg>
+          <svg class="ic-play" aria-hidden="true"><use href="#i-play"/></svg>
+        </button>
+        <button type="button" class="dock-btn dock-icon" id="btn-tokens" aria-expanded="false" aria-controls="lab-sheet" aria-label="Show Material 3 tonal tokens" title="Tokens (I)">
+          <svg aria-hidden="true"><use href="#i-layers"/></svg>
+        </button>
+      </div>
+    </div>
+    <p class="lab-hint" aria-hidden="true">
+      <span><kbd>Space</kbd> pulse</span>
+      <span><kbd>P</kbd> pause</span>
+      <span><kbd>T</kbd> next scheme</span>
+      <span><kbd>1</kbd>–<kbd>4</kbd> pick</span>
+      <span><kbd>I</kbd> tokens</span>
+    </p>
+  </div>
+
+  <aside class="lab-sheet" id="lab-sheet" role="dialog" aria-label="Material 3 tonal tokens" hidden>
+    <header class="lab-sheet-h">
+      <div><span>Material 3 · tonal roles</span><strong id="sheet-title">Crimson</strong></div>
+      <button type="button" class="lab-sheet-x" id="sheet-close" aria-label="Close tokens"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <ul class="sheet-roles" id="sheet-roles"></ul>
+    <p class="sheet-note">Sampled from the same <code>DesignStyle</code> preset the widgets use. Select a role to copy its hex value.</p>
+  </aside>
+
+  <div class="lab-toast" id="lab-toast" role="status" aria-live="polite"></div>
+
+  <div class="lab-boot" id="lab-boot" aria-hidden="true"><p><i></i>Booting the fluid…</p></div>
+
+  <noscript>
+    <div class="lab-noscript"><p>MyBlood Live Lab needs JavaScript to run its WebGPU / Canvas 2D fluid. <a href="../">Return to the manifesto →</a></p></div>
+  </noscript>
+
+  <script src="app.js" defer></script>
 </body>
 </html>
