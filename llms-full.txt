@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-110 modules · 1544 public functions · 391 tests.
+113 modules · 1595 public functions · 398 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -695,6 +695,19 @@ Enums: `FileKind`, `GitFileStatus`
 - `pub fn FileTreeState.visible_window( tree: FileTreeState, scroll_y: f32, viewport_h: f32, row_height: f32, ) -> FileTreeWindow`
 - `pub fn FileTreeState.fuzzy_search(tree: FileTreeState, query: str, limit: u64) -> Vec<FileSearchHit>`
 
+### `pkg/myblood/flamegraph.blood` (10 functions)
+Structs: `TraceSpan`, `FlameRect`, `HotFrame`, `FlamegraphModel`
+- `pub fn FlamegraphModel.new() -> FlamegraphModel`
+- `pub fn FlamegraphModel.add_span( mut fg: FlamegraphModel, parent_id: Option<u64>, name: str, category: str, start_us: u64, duration_us: u64, ) -> u64`
+- `pub fn FlamegraphModel.span_count(fg: FlamegraphModel) -> u64`
+- `pub fn FlamegraphModel.total_duration_us(fg: FlamegraphModel) -> u64`
+- `pub fn FlamegraphModel.max_depth(fg: FlamegraphModel) -> u64`
+- `pub fn FlamegraphModel.self_time_us(fg: FlamegraphModel, span_id: u64) -> u64`
+- `pub fn FlamegraphModel.compute_layout( fg: FlamegraphModel, viewport_w: f32, row_h: f32, zoom_start_us: u64, zoom_end_us: u64, min_width_px: f32, search_query: str, ) -> Vec<FlameRect>`
+- `pub fn FlamegraphModel.hot_frames(fg: FlamegraphModel, limit: u64) -> Vec<HotFrame>`
+- `pub fn hit_test_flame_rects(rects: Vec<FlameRect>, px: f32, py: f32) -> Option<u64>`
+- `pub fn FlamegraphModel.format_summary(fg: FlamegraphModel, top_n: u64) -> str`
+
 ### `pkg/myblood/focus.blood` (19 functions)
 Structs: `FocusId`, `FocusHandle`, `ActionDispatch`, `FocusMap`
 Enums: `FocusError`
@@ -1252,7 +1265,7 @@ Structs: `TonalRamp`
 - `pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color`
 - `pub fn generate_tokens_from_seed( style: DesignStyle, seed: ui.Color, is_dark: bool, ) -> DesignTokens`
 
-### `pkg/myblood/perf_bench.blood` (24 functions)
+### `pkg/myblood/perf_bench.blood` (27 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1277,6 +1290,9 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_statechart_flow(cycles: u64) -> BenchWorkloadResult`
 - `pub fn bench_nle_sequencer(clips: u64) -> BenchWorkloadResult`
 - `pub fn bench_query_filter_dsl(count: u64) -> BenchWorkloadResult`
+- `pub fn bench_spreadsheet_dag(rows: u64) -> BenchWorkloadResult`
+- `pub fn bench_flamegraph_layout(spans: u64) -> BenchWorkloadResult`
+- `pub fn bench_vector_canvas(layers: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -1526,6 +1542,25 @@ Enums: `SpringPreset`, `SplitAxis`
 - `pub fn SplitPaneState.compute_rects(sp: SplitPaneState, bounds: Bounds<Pixels>) -> Vec<Bounds<Pixels>>`
 - `pub fn SplitPaneState.divider_rects(sp: SplitPaneState, bounds: Bounds<Pixels>) -> Vec<Bounds<Pixels>>`
 
+### `pkg/myblood/spreadsheet.blood` (15 functions)
+Structs: `CellCoord`, `SheetCell`, `SelectionSummary`, `SpreadsheetEngine`
+Enums: `CellValue`
+- `pub fn parse_cell_ref(s: str) -> Option<CellCoord>`
+- `pub fn format_cell_ref(coord: CellCoord) -> str`
+- `pub fn expand_cell_range(a: CellCoord, b: CellCoord) -> Vec<CellCoord>`
+- `pub fn SpreadsheetEngine.new() -> SpreadsheetEngine`
+- `pub fn SpreadsheetEngine.cell_count(sh: SpreadsheetEngine) -> u64`
+- `pub fn SpreadsheetEngine.set_cell_deferred(mut sh: SpreadsheetEngine, ref_str: str, raw: str) -> bool`
+- `pub fn SpreadsheetEngine.set_cell(mut sh: SpreadsheetEngine, ref_str: str, raw: str) -> bool`
+- `pub fn SpreadsheetEngine.set_cell_rc(mut sh: SpreadsheetEngine, col: u64, row: u64, raw: str)`
+- `pub fn SpreadsheetEngine.clear_cell(mut sh: SpreadsheetEngine, ref_str: str) -> bool`
+- `pub fn SpreadsheetEngine.get_value(sh: SpreadsheetEngine, ref_str: str) -> CellValue`
+- `pub fn SpreadsheetEngine.get_number(sh: SpreadsheetEngine, ref_str: str) -> Option<f64>`
+- `pub fn SpreadsheetEngine.get_raw(sh: SpreadsheetEngine, ref_str: str) -> str`
+- `pub fn SpreadsheetEngine.recalculate(mut sh: SpreadsheetEngine) -> u64`
+- `pub fn SpreadsheetEngine.selection_summary( sh: SpreadsheetEngine, start_ref: str, end_ref: str, ) -> SelectionSummary`
+- `pub fn SpreadsheetEngine.to_csv(sh: SpreadsheetEngine, max_cols: u64, max_rows: u64) -> str`
+
 ### `pkg/myblood/state_machine.blood` (12 functions)
 Structs: `TransitionRule`, `StateHook`, `GuardFlag`, `TransitionOutcome`, `StateMachine`
 - `pub fn StateMachine.new(initial_state: str, max_history: u64) -> StateMachine`
@@ -1762,6 +1797,33 @@ Enums: `TrackEasing`, `LoopMode`, `PlaybackState`
 - `pub fn TimelineState.add_stagger_tracks( mut tl: TimelineState, prefix: str, count: u64, stagger_s: f32, item_duration_s: f32, from: f32, to: f32, easing: TrackEasing, )`
 - `pub fn TimelineState.step(mut tl: TimelineState, dt_s: f32) -> PlaybackState`
 - `pub fn TimelineState.sample(tl: TimelineState, track_name: str) -> f32`
+
+### `pkg/myblood/vector_canvas.blood` (23 functions)
+Structs: `VectorShape`, `SnapGuide`, `VectorCanvas`
+Enums: `VectorKind`, `AlignOp`, `DistributeAxis`
+- `pub fn VectorCanvas.new(width: f32, height: f32, grid_size: f32) -> VectorCanvas`
+- `pub fn VectorCanvas.add_rect( mut vc: VectorCanvas, name: str, x: f32, y: f32, w: f32, h: f32, fill_hex: str, ) -> u64`
+- `pub fn VectorCanvas.add_ellipse( mut vc: VectorCanvas, name: str, x: f32, y: f32, w: f32, h: f32, fill_hex: str, ) -> u64`
+- `pub fn VectorCanvas.add_line( mut vc: VectorCanvas, name: str, x1: f32, y1: f32, x2: f32, y2: f32, stroke_hex: str, stroke_w: f32, ) -> u64`
+- `pub fn VectorCanvas.add_path( mut vc: VectorCanvas, name: str, x: f32, y: f32, w: f32, h: f32, path_data: str, stroke_hex: str, ) -> u64`
+- `pub fn VectorCanvas.shape_count(vc: VectorCanvas) -> u64`
+- `pub fn VectorCanvas.get_shape(vc: VectorCanvas, id: u64) -> Option<VectorShape>`
+- `pub fn VectorCanvas.select_only(mut vc: VectorCanvas, id: u64) -> bool`
+- `pub fn VectorCanvas.set_selected(mut vc: VectorCanvas, id: u64, selected: bool) -> bool`
+- `pub fn VectorCanvas.clear_selection(mut vc: VectorCanvas)`
+- `pub fn VectorCanvas.selected_ids(vc: VectorCanvas) -> Vec<u64>`
+- `pub fn VectorCanvas.set_locked(mut vc: VectorCanvas, id: u64, locked: bool) -> bool`
+- `pub fn VectorCanvas.bring_to_front(mut vc: VectorCanvas, id: u64) -> bool`
+- `pub fn VectorCanvas.send_to_back(mut vc: VectorCanvas, id: u64) -> bool`
+- `pub fn VectorCanvas.hit_test(vc: VectorCanvas, px: f32, py: f32) -> Option<u64>`
+- `pub fn VectorCanvas.selection_bounds(vc: VectorCanvas) -> Option<Bounds<Pixels>>`
+- `pub fn VectorCanvas.translate_selected(mut vc: VectorCanvas, dx: f32, dy: f32, snap_to_grid: bool) -> u64`
+- `pub fn VectorCanvas.scale_selected(mut vc: VectorCanvas, sx: f32, sy: f32) -> u64`
+- `pub fn VectorCanvas.rotate_selected(mut vc: VectorCanvas, delta_deg: f32) -> u64`
+- `pub fn VectorCanvas.align_selected(mut vc: VectorCanvas, op: AlignOp) -> u64`
+- `pub fn VectorCanvas.distribute_selected(mut vc: VectorCanvas, axis: DistributeAxis) -> u64`
+- `pub fn VectorCanvas.compute_snap_guides( vc: VectorCanvas, moving_id: u64, tolerance: f32, ) -> Vec<SnapGuide>`
+- `pub fn VectorCanvas.export_svg(vc: VectorCanvas) -> str`
 
 ### `pkg/myblood/virtual_masonry.blood` (7 functions)
 Structs: `MasonryItem`, `MasonryRect`, `MasonryLayout`

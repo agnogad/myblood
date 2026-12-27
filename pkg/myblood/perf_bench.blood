@@ -557,6 +557,77 @@ pub fn bench_query_filter_dsl(count: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark reactive spreadsheet DAG recalculation across `rows` rows of cascading formulas.
+pub fn bench_spreadsheet_dag(rows: u64) -> BenchWorkloadResult {
+    let n = if rows < 12u64 { 12u64 } else { rows }
+    let sh = SpreadsheetEngine.new()
+    for r in 0..n {
+        let row_num = r + 1u64
+        let val = (row_num * 3u64).to_f64()
+        let _ = sh.set_cell_deferred("A${row_num}", "${val}")
+        let _ = sh.set_cell_deferred("B${row_num}", "=A${row_num}*2+1")
+    }
+    let _ = sh.set_cell_deferred("C1", "=SUM(B1:B${n})")
+    let _ = sh.set_cell_deferred("C2", "=AVG(B1:B${n})")
+    let _ = sh.set_cell("C3", "=IF(C1>100, C2, 0)")
+    let total = match sh.get_number("C1") { .Some(v) => v, .None => 0.0 }
+    let avg = match sh.get_number("C2") { .Some(v) => v, .None => 0.0 }
+    BenchWorkloadResult {
+        name: "spreadsheet_dag_recalc"
+        items: n * 2u64 + 3u64
+        ops: sh.cell_count()
+        checksum: total.to_u64() + avg.to_u64()
+        passed: total > 100.0 && avg > 0.0
+    }
+}
+
+/// Benchmark hierarchical flamegraph layout, zoom culling, and hot-frame aggregation.
+pub fn bench_flamegraph_layout(spans: u64) -> BenchWorkloadResult {
+    let n = if spans < 40u64 { 40u64 } else { spans }
+    let fg = FlamegraphModel.new()
+    let root = fg.add_span(.None, "root_frame", "engine", 0u64, n * 100u64)
+    for i in 0..n {
+        let s = i * 100u64
+        let cat = if i % 3u64 == 0u64 { "render" } else if i % 3u64 == 1u64 { "layout" } else { "text" }
+        let p = fg.add_span(.Some(root), "stage_${i % 6u64}", cat, s, 90u64)
+        let _ = fg.add_span(.Some(p), "leaf_work", cat, s + 10u64, 55u64)
+    }
+    let rects = fg.compute_layout(1200.0, 20.0, 0u64, 0u64, 0.5, "render")
+    let hot = fg.hot_frames(5u64)
+    BenchWorkloadResult {
+        name: "flamegraph_layout_1k"
+        items: fg.span_count()
+        ops: rects.len() + hot.len()
+        checksum: rects.len() * 11u64 + hot.len() * 31u64
+        passed: rects.len() > n && hot.len() > 0u64
+    }
+}
+
+/// Benchmark vector canvas layer alignment, distribution, snap guides, and SVG export.
+pub fn bench_vector_canvas(layers: u64) -> BenchWorkloadResult {
+    let n = if layers < 12u64 { 12u64 } else { layers }
+    let vc = VectorCanvas.new(1280.0, 720.0, 8.0)
+    let first_id = 0u64
+    for i in 0..n {
+        let x = (i * 23u64).to_f32()
+        let y = ((i * 17u64) % 400u64).to_f32()
+        let id = vc.add_rect("layer_${i}", x, y, 48.0, 32.0, "#2563EB")
+        if i == 0u64 { first_id = id }
+        let _ = vc.set_selected(id, true)
+    }
+    let dist_n = vc.distribute_selected(.Horizontal)
+    let align_n = vc.align_selected(.Top)
+    let guides = vc.compute_snap_guides(first_id, 2.0)
+    let svg = vc.export_svg()
+    BenchWorkloadResult {
+        name: "vector_canvas_align_svg"
+        items: n
+        ops: dist_n + align_n + guides.len()
+        checksum: svg.len() + guides.len() * 7u64
+        passed: dist_n == n && align_n == n && svg.len() > n * 40u64
+    }
+}
+
 /// Execute all built-in MyBlood self-verifying performance workloads.
 pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     let out: Vec<BenchWorkloadResult> = []
@@ -583,5 +654,8 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_statechart_flow(120u64))
     out.push(bench_nle_sequencer(60u64))
     out.push(bench_query_filter_dsl(300u64))
+    out.push(bench_spreadsheet_dag(24u64))
+    out.push(bench_flamegraph_layout(60u64))
+    out.push(bench_vector_canvas(32u64))
     out
 }

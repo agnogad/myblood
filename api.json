@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 110,
-    "sourceFiles": 161,
-    "testFiles": 51,
-    "publicFunctions": 1544,
-    "structs": 253,
-    "enums": 80,
+    "modules": 113,
+    "sourceFiles": 167,
+    "testFiles": 54,
+    "publicFunctions": 1595,
+    "structs": 264,
+    "enums": 84,
     "constants": 11,
-    "tests": 391
+    "tests": 398
   },
   "featured": [
     "date",
@@ -3719,6 +3719,82 @@
       "constants": []
     },
     {
+      "name": "flamegraph",
+      "path": "pkg/myblood/flamegraph.blood",
+      "functions": [
+        {
+          "name": "FlamegraphModel.new",
+          "signature": "pub fn FlamegraphModel.new() -> FlamegraphModel",
+          "line": 45
+        },
+        {
+          "name": "FlamegraphModel.add_span",
+          "signature": "pub fn FlamegraphModel.add_span( mut fg: FlamegraphModel, parent_id: Option<u64>, name: str, category: str, start_us: u64, duration_us: u64, ) -> u64",
+          "line": 50
+        },
+        {
+          "name": "FlamegraphModel.span_count",
+          "signature": "pub fn FlamegraphModel.span_count(fg: FlamegraphModel) -> u64",
+          "line": 72
+        },
+        {
+          "name": "FlamegraphModel.total_duration_us",
+          "signature": "pub fn FlamegraphModel.total_duration_us(fg: FlamegraphModel) -> u64",
+          "line": 124
+        },
+        {
+          "name": "FlamegraphModel.max_depth",
+          "signature": "pub fn FlamegraphModel.max_depth(fg: FlamegraphModel) -> u64",
+          "line": 138
+        },
+        {
+          "name": "FlamegraphModel.self_time_us",
+          "signature": "pub fn FlamegraphModel.self_time_us(fg: FlamegraphModel, span_id: u64) -> u64",
+          "line": 148
+        },
+        {
+          "name": "FlamegraphModel.compute_layout",
+          "signature": "pub fn FlamegraphModel.compute_layout( fg: FlamegraphModel, viewport_w: f32, row_h: f32, zoom_start_us: u64, zoom_end_us: u64, min_width_px: f32, search_query: str, ) -> Vec<FlameRect>",
+          "line": 167
+        },
+        {
+          "name": "FlamegraphModel.hot_frames",
+          "signature": "pub fn FlamegraphModel.hot_frames(fg: FlamegraphModel, limit: u64) -> Vec<HotFrame>",
+          "line": 230
+        },
+        {
+          "name": "hit_test_flame_rects",
+          "signature": "pub fn hit_test_flame_rects(rects: Vec<FlameRect>, px: f32, py: f32) -> Option<u64>",
+          "line": 285
+        },
+        {
+          "name": "FlamegraphModel.format_summary",
+          "signature": "pub fn FlamegraphModel.format_summary(fg: FlamegraphModel, top_n: u64) -> str",
+          "line": 295
+        }
+      ],
+      "structs": [
+        {
+          "name": "TraceSpan",
+          "line": 4
+        },
+        {
+          "name": "FlameRect",
+          "line": 14
+        },
+        {
+          "name": "HotFrame",
+          "line": 29
+        },
+        {
+          "name": "FlamegraphModel",
+          "line": 39
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
       "name": "focus",
       "path": "pkg/myblood/focus.blood",
       "functions": [
@@ -6912,9 +6988,24 @@
           "line": 538
         },
         {
+          "name": "bench_spreadsheet_dag",
+          "signature": "pub fn bench_spreadsheet_dag(rows: u64) -> BenchWorkloadResult",
+          "line": 561
+        },
+        {
+          "name": "bench_flamegraph_layout",
+          "signature": "pub fn bench_flamegraph_layout(spans: u64) -> BenchWorkloadResult",
+          "line": 585
+        },
+        {
+          "name": "bench_vector_canvas",
+          "signature": "pub fn bench_vector_canvas(layers: u64) -> BenchWorkloadResult",
+          "line": 607
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 561
+          "line": 632
         }
       ],
       "structs": [
@@ -8260,6 +8351,112 @@
       "constants": []
     },
     {
+      "name": "spreadsheet",
+      "path": "pkg/myblood/spreadsheet.blood",
+      "functions": [
+        {
+          "name": "parse_cell_ref",
+          "signature": "pub fn parse_cell_ref(s: str) -> Option<CellCoord>",
+          "line": 113
+        },
+        {
+          "name": "format_cell_ref",
+          "signature": "pub fn format_cell_ref(coord: CellCoord) -> str",
+          "line": 139
+        },
+        {
+          "name": "expand_cell_range",
+          "signature": "pub fn expand_cell_range(a: CellCoord, b: CellCoord) -> Vec<CellCoord>",
+          "line": 159
+        },
+        {
+          "name": "SpreadsheetEngine.new",
+          "signature": "pub fn SpreadsheetEngine.new() -> SpreadsheetEngine",
+          "line": 228
+        },
+        {
+          "name": "SpreadsheetEngine.cell_count",
+          "signature": "pub fn SpreadsheetEngine.cell_count(sh: SpreadsheetEngine) -> u64",
+          "line": 242
+        },
+        {
+          "name": "SpreadsheetEngine.set_cell_deferred",
+          "signature": "pub fn SpreadsheetEngine.set_cell_deferred(mut sh: SpreadsheetEngine, ref_str: str, raw: str) -> bool",
+          "line": 247
+        },
+        {
+          "name": "SpreadsheetEngine.set_cell",
+          "signature": "pub fn SpreadsheetEngine.set_cell(mut sh: SpreadsheetEngine, ref_str: str, raw: str) -> bool",
+          "line": 268
+        },
+        {
+          "name": "SpreadsheetEngine.set_cell_rc",
+          "signature": "pub fn SpreadsheetEngine.set_cell_rc(mut sh: SpreadsheetEngine, col: u64, row: u64, raw: str)",
+          "line": 277
+        },
+        {
+          "name": "SpreadsheetEngine.clear_cell",
+          "signature": "pub fn SpreadsheetEngine.clear_cell(mut sh: SpreadsheetEngine, ref_str: str) -> bool",
+          "line": 295
+        },
+        {
+          "name": "SpreadsheetEngine.get_value",
+          "signature": "pub fn SpreadsheetEngine.get_value(sh: SpreadsheetEngine, ref_str: str) -> CellValue",
+          "line": 311
+        },
+        {
+          "name": "SpreadsheetEngine.get_number",
+          "signature": "pub fn SpreadsheetEngine.get_number(sh: SpreadsheetEngine, ref_str: str) -> Option<f64>",
+          "line": 321
+        },
+        {
+          "name": "SpreadsheetEngine.get_raw",
+          "signature": "pub fn SpreadsheetEngine.get_raw(sh: SpreadsheetEngine, ref_str: str) -> str",
+          "line": 329
+        },
+        {
+          "name": "SpreadsheetEngine.recalculate",
+          "signature": "pub fn SpreadsheetEngine.recalculate(mut sh: SpreadsheetEngine) -> u64",
+          "line": 622
+        },
+        {
+          "name": "SpreadsheetEngine.selection_summary",
+          "signature": "pub fn SpreadsheetEngine.selection_summary( sh: SpreadsheetEngine, start_ref: str, end_ref: str, ) -> SelectionSummary",
+          "line": 685
+        },
+        {
+          "name": "SpreadsheetEngine.to_csv",
+          "signature": "pub fn SpreadsheetEngine.to_csv(sh: SpreadsheetEngine, max_cols: u64, max_rows: u64) -> str",
+          "line": 734
+        }
+      ],
+      "structs": [
+        {
+          "name": "CellCoord",
+          "line": 4
+        },
+        {
+          "name": "SheetCell",
+          "line": 18
+        },
+        {
+          "name": "SelectionSummary",
+          "line": 27
+        },
+        {
+          "name": "SpreadsheetEngine",
+          "line": 37
+        }
+      ],
+      "enums": [
+        {
+          "name": "CellValue",
+          "line": 10
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "state_machine",
       "path": "pkg/myblood/state_machine.blood",
       "functions": [
@@ -9556,6 +9753,156 @@
       "constants": []
     },
     {
+      "name": "vector_canvas",
+      "path": "pkg/myblood/vector_canvas.blood",
+      "functions": [
+        {
+          "name": "VectorCanvas.new",
+          "signature": "pub fn VectorCanvas.new(width: f32, height: f32, grid_size: f32) -> VectorCanvas",
+          "line": 75
+        },
+        {
+          "name": "VectorCanvas.add_rect",
+          "signature": "pub fn VectorCanvas.add_rect( mut vc: VectorCanvas, name: str, x: f32, y: f32, w: f32, h: f32, fill_hex: str, ) -> u64",
+          "line": 86
+        },
+        {
+          "name": "VectorCanvas.add_ellipse",
+          "signature": "pub fn VectorCanvas.add_ellipse( mut vc: VectorCanvas, name: str, x: f32, y: f32, w: f32, h: f32, fill_hex: str, ) -> u64",
+          "line": 119
+        },
+        {
+          "name": "VectorCanvas.add_line",
+          "signature": "pub fn VectorCanvas.add_line( mut vc: VectorCanvas, name: str, x1: f32, y1: f32, x2: f32, y2: f32, stroke_hex: str, stroke_w: f32, ) -> u64",
+          "line": 152
+        },
+        {
+          "name": "VectorCanvas.add_path",
+          "signature": "pub fn VectorCanvas.add_path( mut vc: VectorCanvas, name: str, x: f32, y: f32, w: f32, h: f32, path_data: str, stroke_hex: str, ) -> u64",
+          "line": 186
+        },
+        {
+          "name": "VectorCanvas.shape_count",
+          "signature": "pub fn VectorCanvas.shape_count(vc: VectorCanvas) -> u64",
+          "line": 220
+        },
+        {
+          "name": "VectorCanvas.get_shape",
+          "signature": "pub fn VectorCanvas.get_shape(vc: VectorCanvas, id: u64) -> Option<VectorShape>",
+          "line": 225
+        },
+        {
+          "name": "VectorCanvas.select_only",
+          "signature": "pub fn VectorCanvas.select_only(mut vc: VectorCanvas, id: u64) -> bool",
+          "line": 233
+        },
+        {
+          "name": "VectorCanvas.set_selected",
+          "signature": "pub fn VectorCanvas.set_selected(mut vc: VectorCanvas, id: u64, selected: bool) -> bool",
+          "line": 244
+        },
+        {
+          "name": "VectorCanvas.clear_selection",
+          "signature": "pub fn VectorCanvas.clear_selection(mut vc: VectorCanvas)",
+          "line": 255
+        },
+        {
+          "name": "VectorCanvas.selected_ids",
+          "signature": "pub fn VectorCanvas.selected_ids(vc: VectorCanvas) -> Vec<u64>",
+          "line": 260
+        },
+        {
+          "name": "VectorCanvas.set_locked",
+          "signature": "pub fn VectorCanvas.set_locked(mut vc: VectorCanvas, id: u64, locked: bool) -> bool",
+          "line": 269
+        },
+        {
+          "name": "VectorCanvas.bring_to_front",
+          "signature": "pub fn VectorCanvas.bring_to_front(mut vc: VectorCanvas, id: u64) -> bool",
+          "line": 280
+        },
+        {
+          "name": "VectorCanvas.send_to_back",
+          "signature": "pub fn VectorCanvas.send_to_back(mut vc: VectorCanvas, id: u64) -> bool",
+          "line": 299
+        },
+        {
+          "name": "VectorCanvas.hit_test",
+          "signature": "pub fn VectorCanvas.hit_test(vc: VectorCanvas, px: f32, py: f32) -> Option<u64>",
+          "line": 318
+        },
+        {
+          "name": "VectorCanvas.selection_bounds",
+          "signature": "pub fn VectorCanvas.selection_bounds(vc: VectorCanvas) -> Option<Bounds<Pixels>>",
+          "line": 336
+        },
+        {
+          "name": "VectorCanvas.translate_selected",
+          "signature": "pub fn VectorCanvas.translate_selected(mut vc: VectorCanvas, dx: f32, dy: f32, snap_to_grid: bool) -> u64",
+          "line": 366
+        },
+        {
+          "name": "VectorCanvas.scale_selected",
+          "signature": "pub fn VectorCanvas.scale_selected(mut vc: VectorCanvas, sx: f32, sy: f32) -> u64",
+          "line": 381
+        },
+        {
+          "name": "VectorCanvas.rotate_selected",
+          "signature": "pub fn VectorCanvas.rotate_selected(mut vc: VectorCanvas, delta_deg: f32) -> u64",
+          "line": 394
+        },
+        {
+          "name": "VectorCanvas.align_selected",
+          "signature": "pub fn VectorCanvas.align_selected(mut vc: VectorCanvas, op: AlignOp) -> u64",
+          "line": 409
+        },
+        {
+          "name": "VectorCanvas.distribute_selected",
+          "signature": "pub fn VectorCanvas.distribute_selected(mut vc: VectorCanvas, axis: DistributeAxis) -> u64",
+          "line": 436
+        },
+        {
+          "name": "VectorCanvas.compute_snap_guides",
+          "signature": "pub fn VectorCanvas.compute_snap_guides( vc: VectorCanvas, moving_id: u64, tolerance: f32, ) -> Vec<SnapGuide>",
+          "line": 503
+        },
+        {
+          "name": "VectorCanvas.export_svg",
+          "signature": "pub fn VectorCanvas.export_svg(vc: VectorCanvas) -> str",
+          "line": 547
+        }
+      ],
+      "structs": [
+        {
+          "name": "VectorShape",
+          "line": 28
+        },
+        {
+          "name": "SnapGuide",
+          "line": 48
+        },
+        {
+          "name": "VectorCanvas",
+          "line": 55
+        }
+      ],
+      "enums": [
+        {
+          "name": "VectorKind",
+          "line": 4
+        },
+        {
+          "name": "AlignOp",
+          "line": 12
+        },
+        {
+          "name": "DistributeAxis",
+          "line": 22
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "virtual_masonry",
       "path": "pkg/myblood/virtual_masonry.blood",
       "functions": [
@@ -10251,6 +10598,7 @@
     "ds_tests.blood": 43,
     "extra_tests.blood": 49,
     "file_tree_tests.blood": 2,
+    "flamegraph_tests.blood": 2,
     "focus_keymap_tests.blood": 3,
     "form_schema_tests.blood": 2,
     "geometry_tests.blood": 4,
@@ -10274,6 +10622,7 @@
     "scroll_tests.blood": 4,
     "session_tests.blood": 1,
     "split_pane_tests.blood": 2,
+    "spreadsheet_tests.blood": 3,
     "state_machine_tests.blood": 2,
     "studio_tests.blood": 45,
     "syntax_tests.blood": 3,
@@ -10282,6 +10631,7 @@
     "text_editor_tests.blood": 5,
     "text_system_tests.blood": 8,
     "timeline_tests.blood": 2,
+    "vector_canvas_tests.blood": 2,
     "virtual_masonry_tests.blood": 1,
     "webview_tests.blood": 20,
     "workspace_tests.blood": 55

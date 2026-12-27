@@ -835,7 +835,7 @@
 .at-diff-cell.is-rem { background: rgba(239, 68, 68, 0.16); }
 .at-diff-cell .ln { color: var(--ds-muted); text-align: right; user-select: none; }
 @media (max-width: 980px) {
-  .at-ide-grid, .at-ide-main, .at-pg-grid { grid-template-columns: 1fr; }
+  .at-ide-grid, .at-ide-main, .at-pg-grid, .at-fg-grid { grid-template-columns: 1fr; }
 }
 
 /* B.07 — Seed-to-WCAG Token Generator */
@@ -857,4 +857,20 @@
 .at-pg-btns { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 4px; }
 .at-pg-cta, .at-pg-ghost { font: 600 12px var(--ds-font); padding: 8px 14px; border-radius: 999px; }
 .at-pg-ghost { border: 1px solid transparent; }
+
+/* B.08 — Flamegraph Profiler & Reactive Formula DAG */
+.at-fg-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.at-fg-tools .at-input { width: 210px; }
+.at-fg-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 18px; align-items: start; min-width: 0; }
+.at-fg-panel, .at-ss-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.at-fg-stage { position: relative; min-height: 122px; background: var(--ds-surf); border: var(--ds-border-w) solid var(--ds-border); border-radius: var(--ds-r2); padding: 8px; overflow: hidden; }
+.at-fg-bar { position: absolute; height: 24px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.22); padding: 0 6px; font: 600 10.5px/22px var(--mono); color: #fff; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: filter 0.15s ease, transform 0.12s ease; }
+.at-fg-bar:hover { filter: brightness(1.14); }
+.at-fg-bar.is-dim { opacity: 0.3; }
+.at-fg-bar.is-match { outline: 2px solid #fff; z-index: 2; }
+.at-ss-table { width: 100%; border-collapse: collapse; font: 500 12px var(--mono); }
+.at-ss-table th, .at-ss-table td { padding: 5px 6px; border: 1px solid var(--ds-border); text-align: left; }
+.at-ss-table th { color: var(--ds-muted); font-size: 10.5px; background: var(--ds-surf); }
+.at-ss-in { width: 100%; min-width: 0; padding: 4px 6px !important; font: 500 11.5px var(--mono) !important; }
+.at-ss-val { font-weight: 700; color: var(--ds-accent); white-space: nowrap; }
 

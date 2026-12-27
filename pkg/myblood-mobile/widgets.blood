@@ -285,3 +285,67 @@ pub fn ds_empty_state<Msg>(
         v.button("action", action_label, move on_action, button_style(dt, true))
     }
 }
+
+/// Render a token-themed search bar with embedded text field.
+pub fn ds_search_bar<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    query: str,
+    placeholder: str,
+    dt: MobileTokens,
+    on_change: |move str| -> Msg,
+) {
+    let _ = v.begin(key, native.V_VIEW, search_bar_style(dt))
+    defer v.close()
+    if !v.skips() {
+        v.text("icon", "⌕", native.Style { font_size: 16.0, color: dt.text_muted })
+        let f = native.Field { placeholder: placeholder.clone(), clear_button: true }
+        v.field("input", query, f, native.Style { flex: 1.0, font_size: 14.0, color: dt.text }, on_change)
+    }
+}
+
+/// Render a bounded numeric stepper (`-` / value / `+`) invoking `on_step(next_value)`.
+pub fn ds_stepper<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    value: i64,
+    min_val: i64,
+    max_val: i64,
+    dt: MobileTokens,
+    on_step: |i64| -> Msg,
+) {
+    let can_dec = value > min_val
+    let can_inc = value < max_val
+    let dec_val = if can_dec { value - 1i64 } else { min_val }
+    let inc_val = if can_inc { value + 1i64 } else { max_val }
+    let _ = v.begin(key, native.V_VIEW, stepper_container_style(dt))
+    defer v.close()
+    if !v.skips() {
+        let dec_msg = on_step(dec_val)
+        let inc_msg = on_step(inc_val)
+        v.button("dec", "-", move dec_msg, stepper_button_style(dt, can_dec))
+        v.text("val", "${value}", native.Style { font_size: 15.0, weight: .Bold, tabular: true, color: dt.text, padding_x: 8.0 })
+        v.button("inc", "+", move inc_msg, stepper_button_style(dt, can_inc))
+    }
+}
+
+/// Render an elevated bottom sheet container with drag handle and header title.
+pub fn ds_bottom_sheet<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    title: str,
+    dt: MobileTokens,
+    body: |mut native.View<Msg>| -> (),
+) {
+    let _ = v.begin(key, native.V_VIEW, bottom_sheet_style(dt))
+    defer v.close()
+    if !v.skips() {
+        let _ = v.begin("handle_row", native.V_VIEW, native.Style { align: .Center })
+        defer v.close()
+        if !v.skips() {
+            v.space("handle", bottom_sheet_handle_style(dt))
+        }
+        v.text("title", title, heading_style(dt))
+        body(mut v)
+    }
+}

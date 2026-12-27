@@ -2514,4 +2514,127 @@
     });
     renderPaletteGen('#2563EB');
   }
+
+  /* ==========================================================================
+     B.08 — FLAMEGRAPH PROFILER & REACTIVE FORMULA DAG
+     ========================================================================== */
+  const fgStageEl = $('#fg-stage');
+  const fgSearchEl = $('#fg-search');
+  const fgResetEl = $('#fg-reset');
+  if (fgStageEl) {
+    const fgSpans = [
+      { id: 1, depth: 0, name: 'frame_tick', cat: 'engine', start: 0, dur: 8000, self: 1000, bg: '#475569' },
+      { id: 2, depth: 1, name: 'layout_tree', cat: 'layout', start: 200, dur: 3000, self: 1200, bg: '#2563EB' },
+      { id: 3, depth: 2, name: 'shape_glyphs', cat: 'text', start: 400, dur: 1800, self: 1800, bg: '#059669' },
+      { id: 4, depth: 1, name: 'gpu_submit', cat: 'render', start: 3500, dur: 4000, self: 2600, bg: '#C8102E' },
+      { id: 5, depth: 2, name: 'atlas_upload', cat: 'render', start: 3700, dur: 1400, self: 1400, bg: '#D97706' },
+      { id: 6, depth: 3, name: 'sdf_raster', cat: 'text', start: 550, dur: 900, self: 900, bg: '#7C3AED' },
+    ];
+    let fgWin = [0, 8000];
+    let fgSel = fgSpans[0];
+
+    const renderFlamegraph = () => {
+      const q = (fgSearchEl?.value || '').trim().toLowerCase();
+      const [ws, we] = fgWin;
+      const span = Math.max(1, we - ws);
+      fgStageEl.innerHTML = '';
+      fgSpans.forEach((sp) => {
+        const se = sp.start + sp.dur;
+        if (se <= ws || sp.start >= we) return;
+        const vs = Math.max(sp.start, ws);
+        const ve = Math.min(se, we);
+        const leftPct = ((vs - ws) / span) * 100;
+        const widthPct = ((ve - vs) / span) * 100;
+        if (widthPct < 1.2) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'at-fg-bar';
+        const match = q && (sp.name.toLowerCase().includes(q) || sp.cat.toLowerCase().includes(q));
+        if (q) btn.classList.add(match ? 'is-match' : 'is-dim');
+        btn.style.left = `calc(${leftPct.toFixed(2)}% + 8px)`;
+        btn.style.width = `calc(${widthPct.toFixed(2)}% - 12px)`;
+        btn.style.top = `${8 + sp.depth * 28}px`;
+        btn.style.background = sp.bg;
+        btn.textContent = `${sp.name} (${sp.dur}µs)`;
+        btn.title = `${sp.name} [${sp.cat}] · total ${sp.dur}µs · self ${sp.self}µs`;
+        btn.addEventListener('click', () => {
+          fgWin = [sp.start, sp.start + sp.dur];
+          fgSel = sp;
+          renderFlamegraph();
+        });
+        fgStageEl.appendChild(btn);
+      });
+      const winEl = $('#fg-win'), selEl = $('#fg-sel'), hotEl = $('#fg-hot'), snipEl = $('#snip-fg');
+      if (winEl) winEl.textContent = `${ws} – ${we} µs`;
+      if (selEl) selEl.textContent = `${fgSel.name} (${fgSel.dur} µs, self ${fgSel.self} µs)`;
+      if (hotEl) hotEl.textContent = 'gpu_submit · 2600 µs self';
+      if (snipEl) snipEl.textContent = `let rects = fg.compute_layout(800.0, 22.0, ${ws}u64, ${we}u64, 1.0, "${q}")\nlet _ = sheet.set_cell("B3", "=IF(B1<=8.33, 120, 60)")`;
+    };
+
+    if (fgSearchEl) fgSearchEl.addEventListener('input', renderFlamegraph);
+    if (fgResetEl) fgResetEl.addEventListener('click', () => {
+      fgWin = [0, 8000];
+      fgSel = fgSpans[0];
+      renderFlamegraph();
+    });
+    renderFlamegraph();
+
+    const ssInputs = $$('.at-ss-in');
+    const evalMiniSheet = () => {
+      const raw = {};
+      ssInputs.forEach((inp) => { raw[inp.dataset.cell] = inp.value.trim(); });
+      const vals = {};
+      const numOf = (k) => {
+        if (k in vals) return vals[k];
+        const v = Number(raw[k]);
+        return Number.isFinite(v) ? v : 0;
+      };
+      ['A1', 'A2', 'A3'].forEach((k) => { vals[k] = numOf(k); });
+      const evalExpr = (expr) => {
+        const s = expr.trim();
+        if (!s.startsWith('=')) return Number(s) || 0;
+        const body = s.slice(1).trim().toUpperCase();
+        const rangeVals = (r) => {
+          if (r === 'A1:A3') return [vals.A1, vals.A2, vals.A3];
+          return r.split(',').map((x) => {
+            const t = x.trim();
+            return t in vals ? vals[t] : Number(t) || 0;
+          });
+        };
+        let m = body.match(/^SUM\((.+)\)$/);
+        if (m) return rangeVals(m[1]).reduce((a, b) => a + b, 0);
+        m = body.match(/^AVG\((.+)\)$/);
+        if (m) { const arr = rangeVals(m[1]); return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0; }
+        m = body.match(/^MIN\((.+)\)$/);
+        if (m) return Math.min(...rangeVals(m[1]));
+        m = body.match(/^MAX\((.+)\)$/);
+        if (m) return Math.max(...rangeVals(m[1]));
+        m = body.match(/^IF\(([^,]+),([^,]+),([^,]+)\)$/);
+        if (m) {
+          const cond = m[1].trim();
+          const cm = cond.match(/^([A-Z]\d+)\s*(<=|>=|<|>|==)\s*([0-9.]+)$/);
+          let ok = false;
+          if (cm) {
+            const lhs = numOf(cm[1]), rhs = Number(cm[3]);
+            if (cm[2] === '<=') ok = lhs <= rhs;
+            else if (cm[2] === '>=') ok = lhs >= rhs;
+            else if (cm[2] === '<') ok = lhs < rhs;
+            else if (cm[2] === '>') ok = lhs > rhs;
+            else ok = Math.abs(lhs - rhs) < 1e-6;
+          }
+          const branch = (ok ? m[2] : m[3]).trim();
+          return branch in vals ? vals[branch] : Number(branch) || 0;
+        }
+        return NaN;
+      };
+      ['B1', 'B2', 'B3'].forEach((k) => {
+        const out = evalExpr(raw[k] || '');
+        vals[k] = Number.isFinite(out) ? out : 0;
+        const td = $(`.at-ss-val[data-out="${k}"]`);
+        if (td) td.textContent = Number.isFinite(out) ? (k === 'B3' && (out === 120 || out === 60) ? `${out} Hz` : out.toFixed(2)) : '#PARSE!';
+      });
+    };
+    ssInputs.forEach((inp) => inp.addEventListener('input', evalMiniSheet));
+    evalMiniSheet();
+  }
 })();

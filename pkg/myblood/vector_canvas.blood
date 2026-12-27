@@ -1,0 +1,579 @@
+namespace myblood
+
+/// Primitive geometry kind supported on a `VectorCanvas`.
+pub enum VectorKind {
+    Rect
+    Ellipse
+    Line
+    Path
+}
+
+/// Alignment axis/edge operation applied across selected shapes.
+pub enum AlignOp {
+    Left
+    CenterX
+    Right
+    Top
+    CenterY
+    Bottom
+}
+
+/// Distribution axis for evenly spacing 3 or more selected shapes.
+pub enum DistributeAxis {
+    Horizontal
+    Vertical
+}
+
+/// Editable vector shape layer with transform, styling, visibility, and lock state.
+pub struct VectorShape {
+    pub id: u64
+    pub name: str
+    pub kind: VectorKind
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub h: f32
+    pub rotation_deg: f32
+    pub fill_hex: str
+    pub stroke_hex: str
+    pub stroke_width: f32
+    pub opacity: f32
+    pub path_data: str
+    pub visible: bool
+    pub locked: bool
+    pub selected: bool
+}
+
+/// Smart alignment guide line emitted when dragging a shape near peer edges or centers.
+pub struct SnapGuide {
+    pub is_vertical: bool
+    pub pos: f32
+    pub label: str
+}
+
+/// Zero-dependency Figma/Inkscape-style vector layer, transform, alignment, and SVG export engine.
+pub struct VectorCanvas {
+    priv width: f32
+    priv height: f32
+    priv grid_size: f32
+    priv shapes: Vec<VectorShape>
+    priv next_id: u64
+}
+
+priv fn vc_abs(v: f32) -> f32 {
+    if v < 0.0 { -v } else { v }
+}
+
+priv fn vc_snap(val: f32, grid: f32) -> f32 {
+    if grid <= 0.0 { return val }
+    let q = val / grid
+    let rounded: i64 = if q >= 0.0 { (q + 0.5).to_i64() } else { (q - 0.5).to_i64() }
+    rounded.to_f32() * grid
+}
+
+/// Create an empty vector artboard of size `width x height` with snap grid pitch `grid_size`.
+pub fn VectorCanvas.new(width: f32, height: f32, grid_size: f32) -> VectorCanvas {
+    VectorCanvas {
+        width: if width < 1.0 { 1.0 } else { width }
+        height: if height < 1.0 { 1.0 } else { height }
+        grid_size: if grid_size < 0.0 { 0.0 } else { grid_size }
+        shapes: []
+        next_id: 1u64
+    }
+}
+
+/// Add a rectangle shape layer and return its ID.
+pub fn VectorCanvas.add_rect(
+    mut vc: VectorCanvas,
+    name: str,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    fill_hex: str,
+) -> u64 {
+    let id = vc.next_id
+    vc.next_id += 1u64
+    vc.shapes.push(VectorShape {
+        id
+        name: name.clone()
+        kind: .Rect
+        x
+        y
+        w: if w < 1.0 { 1.0 } else { w }
+        h: if h < 1.0 { 1.0 } else { h }
+        rotation_deg: 0.0
+        fill_hex: fill_hex.clone()
+        stroke_hex: "none"
+        stroke_width: 0.0
+        opacity: 1.0
+        path_data: ""
+        visible: true
+        locked: false
+        selected: false
+    })
+    id
+}
+
+/// Add an ellipse shape layer and return its ID.
+pub fn VectorCanvas.add_ellipse(
+    mut vc: VectorCanvas,
+    name: str,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    fill_hex: str,
+) -> u64 {
+    let id = vc.next_id
+    vc.next_id += 1u64
+    vc.shapes.push(VectorShape {
+        id
+        name: name.clone()
+        kind: .Ellipse
+        x
+        y
+        w: if w < 1.0 { 1.0 } else { w }
+        h: if h < 1.0 { 1.0 } else { h }
+        rotation_deg: 0.0
+        fill_hex: fill_hex.clone()
+        stroke_hex: "none"
+        stroke_width: 0.0
+        opacity: 1.0
+        path_data: ""
+        visible: true
+        locked: false
+        selected: false
+    })
+    id
+}
+
+/// Add a straight line segment shape layer and return its ID.
+pub fn VectorCanvas.add_line(
+    mut vc: VectorCanvas,
+    name: str,
+    x1: f32,
+    y1: f32,
+    x2: f32,
+    y2: f32,
+    stroke_hex: str,
+    stroke_w: f32,
+) -> u64 {
+    let id = vc.next_id
+    vc.next_id += 1u64
+    vc.shapes.push(VectorShape {
+        id
+        name: name.clone()
+        kind: .Line
+        x: x1
+        y: y1
+        w: x2 - x1
+        h: y2 - y1
+        rotation_deg: 0.0
+        fill_hex: "none"
+        stroke_hex: stroke_hex.clone()
+        stroke_width: if stroke_w <= 0.0 { 1.0 } else { stroke_w }
+        opacity: 1.0
+        path_data: ""
+        visible: true
+        locked: false
+        selected: false
+    })
+    id
+}
+
+/// Add a custom SVG path layer bounded by `(x, y, w, h)` and return its ID.
+pub fn VectorCanvas.add_path(
+    mut vc: VectorCanvas,
+    name: str,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    path_data: str,
+    stroke_hex: str,
+) -> u64 {
+    let id = vc.next_id
+    vc.next_id += 1u64
+    vc.shapes.push(VectorShape {
+        id
+        name: name.clone()
+        kind: .Path
+        x
+        y
+        w: if w < 1.0 { 1.0 } else { w }
+        h: if h < 1.0 { 1.0 } else { h }
+        rotation_deg: 0.0
+        fill_hex: "none"
+        stroke_hex: stroke_hex.clone()
+        stroke_width: 2.0
+        opacity: 1.0
+        path_data: path_data.clone()
+        visible: true
+        locked: false
+        selected: false
+    })
+    id
+}
+
+/// Return the number of shape layers on the canvas.
+pub fn VectorCanvas.shape_count(vc: VectorCanvas) -> u64 {
+    vc.shapes.len()
+}
+
+/// Fetch a shape by ID.
+pub fn VectorCanvas.get_shape(vc: VectorCanvas, id: u64) -> Option<VectorShape> {
+    for s in vc.shapes {
+        if s.id == id { return .Some(s.clone()) }
+    }
+    .None
+}
+
+/// Clear any prior selection and select only shape `id`.
+pub fn VectorCanvas.select_only(mut vc: VectorCanvas, id: u64) -> bool {
+    let found = false
+    for i in 0..vc.shapes.len() {
+        let hit = vc.shapes[i].id == id && vc.shapes[i].visible
+        vc.shapes[i].selected = hit
+        if hit { found = true }
+    }
+    found
+}
+
+/// Toggle selection state for shape `id`.
+pub fn VectorCanvas.set_selected(mut vc: VectorCanvas, id: u64, selected: bool) -> bool {
+    for i in 0..vc.shapes.len() {
+        if vc.shapes[i].id == id {
+            vc.shapes[i].selected = selected
+            return true
+        }
+    }
+    false
+}
+
+/// Deselect all shapes.
+pub fn VectorCanvas.clear_selection(mut vc: VectorCanvas) {
+    for i in 0..vc.shapes.len() { vc.shapes[i].selected = false }
+}
+
+/// Return the IDs of all currently selected shapes in z-order.
+pub fn VectorCanvas.selected_ids(vc: VectorCanvas) -> Vec<u64> {
+    let ids: Vec<u64> = []
+    for s in vc.shapes {
+        if s.selected { ids.push(s.id) }
+    }
+    ids
+}
+
+/// Lock or unlock a shape against transform mutations.
+pub fn VectorCanvas.set_locked(mut vc: VectorCanvas, id: u64, locked: bool) -> bool {
+    for i in 0..vc.shapes.len() {
+        if vc.shapes[i].id == id {
+            vc.shapes[i].locked = locked
+            return true
+        }
+    }
+    false
+}
+
+/// Move shape `id` to the top of the z-order stack.
+pub fn VectorCanvas.bring_to_front(mut vc: VectorCanvas, id: u64) -> bool {
+    let found_idx: Option<u64> = .None
+    for i in 0..vc.shapes.len() {
+        if vc.shapes[i].id == id { found_idx = .Some(i); break }
+    }
+    if found_idx is .Some(idx) {
+        let target = vc.shapes[idx].clone()
+        let next: Vec<VectorShape> = Vec.with_capacity(vc.shapes.len())
+        for i in 0..vc.shapes.len() {
+            if i != idx { next.push(vc.shapes[i].clone()) }
+        }
+        next.push(target)
+        vc.shapes = next
+        return true
+    }
+    false
+}
+
+/// Move shape `id` to the bottom of the z-order stack.
+pub fn VectorCanvas.send_to_back(mut vc: VectorCanvas, id: u64) -> bool {
+    let found_idx: Option<u64> = .None
+    for i in 0..vc.shapes.len() {
+        if vc.shapes[i].id == id { found_idx = .Some(i); break }
+    }
+    if found_idx is .Some(idx) {
+        let target = vc.shapes[idx].clone()
+        let next: Vec<VectorShape> = Vec.with_capacity(vc.shapes.len())
+        next.push(target)
+        for i in 0..vc.shapes.len() {
+            if i != idx { next.push(vc.shapes[i].clone()) }
+        }
+        vc.shapes = next
+        return true
+    }
+    false
+}
+
+/// Return the top-most visible shape whose bounding box contains `(px, py)`.
+pub fn VectorCanvas.hit_test(vc: VectorCanvas, px: f32, py: f32) -> Option<u64> {
+    let i = vc.shapes.len()
+    while i > 0u64 {
+        i -= 1u64
+        let s = vc.shapes[i]
+        if !s.visible { continue }
+        let x0 = if s.w >= 0.0 { s.x } else { s.x + s.w }
+        let y0 = if s.h >= 0.0 { s.y } else { s.y + s.h }
+        let x1 = x0 + vc_abs(s.w)
+        let y1 = y0 + vc_abs(s.h)
+        if px >= x0 && px <= x1 && py >= y0 && py <= y1 {
+            return .Some(s.id)
+        }
+    }
+    .None
+}
+
+/// Compute the union axis-aligned bounding box of all selected shapes.
+pub fn VectorCanvas.selection_bounds(vc: VectorCanvas) -> Option<Bounds<Pixels>> {
+    let has = false
+    let min_x: f32 = 0.0
+    let min_y: f32 = 0.0
+    let max_x: f32 = 0.0
+    let max_y: f32 = 0.0
+    for s in vc.shapes {
+        if !s.selected { continue }
+        let x0 = if s.w >= 0.0 { s.x } else { s.x + s.w }
+        let y0 = if s.h >= 0.0 { s.y } else { s.y + s.h }
+        let x1 = x0 + vc_abs(s.w)
+        let y1 = y0 + vc_abs(s.h)
+        if !has {
+            min_x = x0; min_y = y0; max_x = x1; max_y = y1
+            has = true
+        } else {
+            if x0 < min_x { min_x = x0 }
+            if y0 < min_y { min_y = y0 }
+            if x1 > max_x { max_x = x1 }
+            if y1 > max_y { max_y = y1 }
+        }
+    }
+    if !has { return .None }
+    .Some(Bounds.new(
+        Point { x: px(min_x), y: px(min_y) },
+        Size { width: px(max_x - min_x), height: px(max_y - min_y) },
+    ))
+}
+
+/// Translate all unlocked selected shapes by `(dx, dy)`, optionally snapping to `grid_size`.
+pub fn VectorCanvas.translate_selected(mut vc: VectorCanvas, dx: f32, dy: f32, snap_to_grid: bool) -> u64 {
+    let moved = 0u64
+    for i in 0..vc.shapes.len() {
+        if vc.shapes[i].selected && !vc.shapes[i].locked {
+            let nx = vc.shapes[i].x + dx
+            let ny = vc.shapes[i].y + dy
+            vc.shapes[i].x = if snap_to_grid { vc_snap(nx, vc.grid_size) } else { nx }
+            vc.shapes[i].y = if snap_to_grid { vc_snap(ny, vc.grid_size) } else { ny }
+            moved += 1u64
+        }
+    }
+    moved
+}
+
+/// Scale all unlocked selected shapes by `(sx, sy)` around their individual origins.
+pub fn VectorCanvas.scale_selected(mut vc: VectorCanvas, sx: f32, sy: f32) -> u64 {
+    let scaled = 0u64
+    for i in 0..vc.shapes.len() {
+        if vc.shapes[i].selected && !vc.shapes[i].locked {
+            vc.shapes[i].w = vc.shapes[i].w * sx
+            vc.shapes[i].h = vc.shapes[i].h * sy
+            scaled += 1u64
+        }
+    }
+    scaled
+}
+
+/// Rotate all unlocked selected shapes by `delta_deg` degrees.
+pub fn VectorCanvas.rotate_selected(mut vc: VectorCanvas, delta_deg: f32) -> u64 {
+    let rotated = 0u64
+    for i in 0..vc.shapes.len() {
+        if vc.shapes[i].selected && !vc.shapes[i].locked {
+            let deg = vc.shapes[i].rotation_deg + delta_deg
+            while deg >= 360.0 { deg = deg - 360.0 }
+            while deg < 0.0 { deg = deg + 360.0 }
+            vc.shapes[i].rotation_deg = deg
+            rotated += 1u64
+        }
+    }
+    rotated
+}
+
+/// Align all unlocked selected shapes relative to the selection bounding box.
+pub fn VectorCanvas.align_selected(mut vc: VectorCanvas, op: AlignOp) -> u64 {
+    let b: Bounds<Pixels> = match vc.selection_bounds() {
+        .Some(bb) => bb
+        .None => return 0u64
+    }
+    let bx = b.origin().x.value
+    let by = b.origin().y.value
+    let bw = b.size().width.value
+    let bh = b.size().height.value
+    let changed = 0u64
+
+    for i in 0..vc.shapes.len() {
+        if !vc.shapes[i].selected || vc.shapes[i].locked { continue }
+        match op {
+            .Left => vc.shapes[i].x = bx
+            .CenterX => vc.shapes[i].x = bx + (bw - vc.shapes[i].w) * 0.5
+            .Right => vc.shapes[i].x = bx + bw - vc.shapes[i].w
+            .Top => vc.shapes[i].y = by
+            .CenterY => vc.shapes[i].y = by + (bh - vc.shapes[i].h) * 0.5
+            .Bottom => vc.shapes[i].y = by + bh - vc.shapes[i].h
+        }
+        changed += 1u64
+    }
+    changed
+}
+
+/// Evenly distribute 3 or more unlocked selected shapes along `axis` preserving outer endpoints.
+pub fn VectorCanvas.distribute_selected(mut vc: VectorCanvas, axis: DistributeAxis) -> u64 {
+    let idxs: Vec<u64> = []
+    for i in 0..vc.shapes.len() {
+        if vc.shapes[i].selected && !vc.shapes[i].locked {
+            idxs.push(i)
+        }
+    }
+    let n = idxs.len()
+    if n < 3u64 { return 0u64 }
+
+    // Sort indices by x (Horizontal) or y (Vertical)
+    for i in 1..n {
+        let key = idxs[i]
+        let key_pos = match axis {
+            .Horizontal => vc.shapes[key].x
+            .Vertical => vc.shapes[key].y
+        }
+        let j = i
+        while j > 0u64 {
+            let prev = idxs[j - 1u64]
+            let prev_pos = match axis {
+                .Horizontal => vc.shapes[prev].x
+                .Vertical => vc.shapes[prev].y
+            }
+            if prev_pos <= key_pos { break }
+            idxs[j] = prev
+            j -= 1u64
+        }
+        idxs[j] = key
+    }
+
+    match axis {
+        .Horizontal => {
+            let first = idxs[0]
+            let last = idxs[n - 1u64]
+            let start_edge = vc.shapes[first].x
+            let end_edge = vc.shapes[last].x + vc.shapes[last].w
+            let sum_w: f32 = 0.0
+            for idx in idxs { sum_w = sum_w + vc.shapes[idx].w }
+            let gap = ((end_edge - start_edge) - sum_w) / (n - 1u64).to_f32()
+            let cur_x = start_edge + vc.shapes[first].w + gap
+            for k in 1..(n - 1u64) {
+                let idx = idxs[k]
+                vc.shapes[idx].x = cur_x
+                cur_x = cur_x + vc.shapes[idx].w + gap
+            }
+        }
+        .Vertical => {
+            let first = idxs[0]
+            let last = idxs[n - 1u64]
+            let start_edge = vc.shapes[first].y
+            let end_edge = vc.shapes[last].y + vc.shapes[last].h
+            let sum_h: f32 = 0.0
+            for idx in idxs { sum_h = sum_h + vc.shapes[idx].h }
+            let gap = ((end_edge - start_edge) - sum_h) / (n - 1u64).to_f32()
+            let cur_y = start_edge + vc.shapes[first].h + gap
+            for k in 1..(n - 1u64) {
+                let idx = idxs[k]
+                vc.shapes[idx].y = cur_y
+                cur_y = cur_y + vc.shapes[idx].h + gap
+            }
+        }
+    }
+    n
+}
+
+/// Detect active smart alignment guides between `moving_id` and peer visible shapes within `tolerance`.
+pub fn VectorCanvas.compute_snap_guides(
+    vc: VectorCanvas,
+    moving_id: u64,
+    tolerance: f32,
+) -> Vec<SnapGuide> {
+    let guides: Vec<SnapGuide> = []
+    let mover: VectorShape = match vc.get_shape(moving_id) {
+        .Some(s) => s
+        .None => return guides
+    }
+    let m_cx = mover.x + mover.w * 0.5
+    let m_cy = mover.y + mover.h * 0.5
+    let m_r = mover.x + mover.w
+    let m_b = mover.y + mover.h
+
+    for peer in vc.shapes {
+        if peer.id == moving_id || !peer.visible { continue }
+        let p_cx = peer.x + peer.w * 0.5
+        let p_cy = peer.y + peer.h * 0.5
+        let p_r = peer.x + peer.w
+        let p_b = peer.y + peer.h
+        if vc_abs(mover.x - peer.x) <= tolerance {
+            guides.push(SnapGuide { is_vertical: true, pos: peer.x, label: "left" })
+        }
+        if vc_abs(m_cx - p_cx) <= tolerance {
+            guides.push(SnapGuide { is_vertical: true, pos: p_cx, label: "center-x" })
+        }
+        if vc_abs(m_r - p_r) <= tolerance {
+            guides.push(SnapGuide { is_vertical: true, pos: p_r, label: "right" })
+        }
+        if vc_abs(mover.y - peer.y) <= tolerance {
+            guides.push(SnapGuide { is_vertical: false, pos: peer.y, label: "top" })
+        }
+        if vc_abs(m_cy - p_cy) <= tolerance {
+            guides.push(SnapGuide { is_vertical: false, pos: p_cy, label: "center-y" })
+        }
+        if vc_abs(m_b - p_b) <= tolerance {
+            guides.push(SnapGuide { is_vertical: false, pos: p_b, label: "bottom" })
+        }
+    }
+    guides
+}
+
+/// Export all visible layers on the canvas to a standalone SVG document.
+pub fn VectorCanvas.export_svg(vc: VectorCanvas) -> str {
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${vc.width} ${vc.height}\">\n"
+    for s in vc.shapes {
+        if !s.visible { continue }
+        let cx = s.x + s.w * 0.5
+        let cy = s.y + s.h * 0.5
+        let rot = if vc_abs(s.rotation_deg) > 0.001 {
+            " transform=\"rotate(${s.rotation_deg} ${cx} ${cy})\""
+        } else {
+            ""
+        }
+        match s.kind {
+            .Rect => {
+                out.push("  <rect id=\"${s.name}\" x=\"${s.x}\" y=\"${s.y}\" width=\"${s.w}\" height=\"${s.h}\" fill=\"${s.fill_hex}\" stroke=\"${s.stroke_hex}\" stroke-width=\"${s.stroke_width}\" opacity=\"${s.opacity}\"${rot} />\n")
+            }
+            .Ellipse => {
+                let rx = s.w * 0.5
+                let ry = s.h * 0.5
+                out.push("  <ellipse id=\"${s.name}\" cx=\"${cx}\" cy=\"${cy}\" rx=\"${rx}\" ry=\"${ry}\" fill=\"${s.fill_hex}\" stroke=\"${s.stroke_hex}\" stroke-width=\"${s.stroke_width}\" opacity=\"${s.opacity}\"${rot} />\n")
+            }
+            .Line => {
+                let x2 = s.x + s.w
+                let y2 = s.y + s.h
+                out.push("  <line id=\"${s.name}\" x1=\"${s.x}\" y1=\"${s.y}\" x2=\"${x2}\" y2=\"${y2}\" stroke=\"${s.stroke_hex}\" stroke-width=\"${s.stroke_width}\" opacity=\"${s.opacity}\"${rot} />\n")
+            }
+            .Path => {
+                out.push("  <path id=\"${s.name}\" d=\"${s.path_data}\" fill=\"${s.fill_hex}\" stroke=\"${s.stroke_hex}\" stroke-width=\"${s.stroke_width}\" opacity=\"${s.opacity}\"${rot} />\n")
+            }
+        }
+    }
+    out.push("</svg>")
+    out
+}

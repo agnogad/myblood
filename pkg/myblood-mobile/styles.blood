@@ -354,3 +354,74 @@ pub fn empty_state_style(dt: MobileTokens) -> native.Style {
         ..s
     }
 }
+
+/// Outer row container style for `ds_search_bar`.
+pub fn search_bar_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        dir: .Row
+        align: .Center
+        gap: 8.0
+        background: dt.surface_elevated
+        border_color: dt.border
+        border_width: dt.border_w
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_md }
+        padding_x: 12.0
+        padding_y: 8.0
+    }
+}
+
+/// Numeric stepper outer pill/box container style.
+pub fn stepper_container_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        dir: .Row
+        align: .Center
+        gap: 6.0
+        background: dt.surface_elevated
+        border_color: dt.border
+        border_width: dt.border_w
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        padding: 4.0
+    }
+}
+
+/// Decrement / increment button style inside `ds_stepper`.
+pub fn stepper_button_style(dt: MobileTokens, enabled: bool) -> native.Style {
+    native.Style {
+        width: 32.0
+        height: 32.0
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        background: if enabled { dt.accent } else { dt.surface }
+        color: if enabled { dt.on_accent } else { dt.text_muted }
+        border_color: if dt.style == .Brutalist { dt.border } else { native.CLEAR }
+        border_width: if dt.style == .Brutalist { 2.0 } else { 0.0 }
+        font_size: 16.0
+        weight: .Bold
+        press_scale: if enabled { 0.94 } else { 1.0 }
+    }
+}
+
+/// Elevated modal bottom sheet container style.
+pub fn bottom_sheet_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        background: dt.surface_elevated
+        border_color: dt.border
+        border_width: dt.border_w
+        radius: if dt.style == .Brutalist { 0.0 } else { dt.radius_lg }
+        padding_x: 18.0
+        padding_y: 16.0
+        gap: 12.0
+        shadow_color: if dt.style == .Brutalist { native.CLEAR } else { native.rgb(0x000000u32).fade(0.36) }
+        shadow_y: if dt.style == .Brutalist { 0.0 } else { -6.0 }
+        shadow_blur: if dt.style == .Brutalist { 0.0 } else { 22.0 }
+    }
+}
+
+/// Drag handle pill at the top of `ds_bottom_sheet`.
+pub fn bottom_sheet_handle_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        width: 40.0
+        height: 4.0
+        radius: if dt.style == .Brutalist { 0.0 } else { 999.0 }
+        background: dt.text_muted.fade(0.45)
+    }
+}

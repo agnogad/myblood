@@ -1,0 +1,81 @@
+namespace demo_agent_lab
+
+pub fn main() -> u8 {
+    // 1. Deterministic AI Agent Workflow Statechart + Mermaid export
+    let sm = myblood.StateMachine.new("idle", 16u64)
+    sm.add_transition("idle", "PROMPT", "thinking", "budget_ok", "spawn_stream")
+    sm.add_transition("thinking", "TOOL_CALL", "running_tool", "", "exec_cmd")
+    sm.add_transition("running_tool", "TOOL_DONE", "streaming", "", "emit_answer")
+    sm.add_transition("streaming", "FINISH", "idle", "", "commit_turn")
+    sm.set_guard("budget_ok", true)
+
+    let _ = sm.send("PROMPT")
+    let _ = sm.send("TOOL_CALL")
+    let _ = sm.send("TOOL_DONE")
+    let _ = sm.send("FINISH")
+    let mermaid = sm.to_mermaid()
+
+    // 2. Live AI Streaming Chat + Inline Tool Call Card
+    let chat = myblood.ChatStreamState.new()
+    let _ = chat.push_message(.User, "Audit frame budget and update sheet totals", 1000u64)
+    let assistant_id = chat.start_assistant_stream(1050u64)
+    let _ = chat.append_reasoning_delta(assistant_id, "Inspecting flamegraph spans & formula DAG")
+    let _ = chat.start_tool_call(assistant_id, "call_1", "flamegraph_audit", "top_n=3")
+    let _ = chat.finish_tool_call(assistant_id, "call_1", true, "layout_tree: 3.0ms, gpu_submit: 4.0ms", 12u64)
+    let _ = chat.append_delta(assistant_id, "## Audit Complete\nFrame stays within **8.33ms @ 120Hz**.")
+    let _ = chat.finish_stream(assistant_id)
+
+    // 3. Zero-Dep ANSI Terminal Output Buffer
+    let term = myblood.TerminalBuffer.new(64u64, 6u64, 64u64)
+    term.write("\x1b[1;32m[OK]\x1b[0m MyBlood Agent Lab v${myblood.VERSION}\r\n")
+    term.write("\x1b[38;2;37;99;235m[TRACE]\x1b[0m 120Hz frame budget verified")
+    let term_hits = term.search("120Hz")
+
+    // 4. Multi-Peer RGA CRDT Convergence Check
+    let peer_a = myblood.CrdtTextDoc.new(1u64)
+    let peer_b = myblood.CrdtTextDoc.new(2u64)
+    let ops_a = peer_a.local_insert(0u64, "MyBlood")
+    let ops_b = peer_b.local_insert(0u64, "Fast ")
+    for op in ops_b { let _ = peer_a.apply(op.clone()) }
+    for op in ops_a { let _ = peer_b.apply(op.clone()) }
+    let crdt_synced = peer_a.text() == peer_b.text()
+
+    // 5. Hierarchical Trace Flamegraph Profiler
+    let fg = myblood.FlamegraphModel.new()
+    let r = fg.add_span(.None, "frame_tick", "engine", 0u64, 8000u64)
+    let lay = fg.add_span(.Some(r), "layout_tree", "layout", 200u64, 3000u64)
+    let _ = fg.add_span(.Some(lay), "shape_glyphs", "text", 400u64, 1800u64)
+    let _ = fg.add_span(.Some(r), "gpu_submit", "render", 3500u64, 4000u64)
+    let fg_txt = fg.format_summary(3u64)
+
+    // 6. Reactive Spreadsheet Formula DAG
+    let sheet = myblood.SpreadsheetEngine.new()
+    let _ = sheet.set_cell("A1", "3.0")
+    let _ = sheet.set_cell("A2", "4.0")
+    let _ = sheet.set_cell("A3", "1.0")
+    let _ = sheet.set_cell("B1", "=SUM(A1:A3)")
+    let _ = sheet.set_cell("B2", "=IF(B1<=8.33, 120, 60)")
+    let total_ms = match sheet.get_number("B1") { .Some(v) => v, .None => 0.0 }
+    let hz_tier = match sheet.get_number("B2") { .Some(v) => v, .None => 0.0 }
+
+    let is_streaming = chat.active_stream_id() is .Some(_)
+    let out = "MyBlood Native Agent & Profiler Lab (v${myblood.VERSION})\n"
+    out.push("================================================================\n")
+    out.push("Statechart: state=${sm.current()} | history=${sm.history().len()} | mermaid=${mermaid.len()}B\n")
+    out.push("AI Chat: msgs=${chat.message_count()} | active_stream=${is_streaming}\n")
+    out.push("Terminal: line0=\"${term.visible_line(0u64)}\" | hits(\"120Hz\")=${term_hits.len()}\n")
+    out.push("CRDT Sync: converged=${crdt_synced} | text=\"${peer_a.text()}\"\n")
+    out.push("Spreadsheet DAG: frame_sum=${total_ms}ms | target_hz=${hz_tier}Hz\n")
+    out.push("----------------------------------------------------------------\n")
+    out.push(fg_txt)
+
+    provide { std.sys.Host } {
+        try {
+            std.sys.Stdio.write_out(out)?
+        } catch {
+            std.sys.IoError { .. } => ()
+        }
+    }
+
+    if crdt_synced && total_ms == 8.0 && hz_tier == 120.0 && term_hits.len() == 1u64 { 0u8 } else { 1u8 }
+}

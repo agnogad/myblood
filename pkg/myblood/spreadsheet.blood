@@ -1,0 +1,751 @@
+namespace myblood
+
+/// Zero-based spreadsheet cell coordinate (`A1` -> `col: 0, row: 0`).
+pub struct CellCoord {
+    pub col: u64
+    pub row: u64
+}
+
+/// Evaluated value of a spreadsheet cell.
+pub enum CellValue {
+    Empty
+    Number(f64)
+    Text(str)
+    Error(str)
+}
+
+/// Stored cell record with raw input, evaluated value, and parsed dependency edges.
+pub struct SheetCell {
+    pub col: u64
+    pub row: u64
+    pub raw: str
+    pub value: CellValue
+    pub deps: Vec<CellCoord>
+}
+
+/// Aggregate numeric readout for a selected cell rectangle.
+pub struct SelectionSummary {
+    pub count: u64
+    pub numeric_count: u64
+    pub sum: f64
+    pub avg: f64
+    pub min: f64
+    pub max: f64
+}
+
+/// Zero-dependency reactive spreadsheet and formula DAG engine with cycle detection.
+pub struct SpreadsheetEngine {
+    priv cells: Vec<SheetCell>
+}
+
+priv struct SsParser {
+    raw: Vec<u8>
+    pos: u64
+    err: str
+}
+
+priv fn ss_is_alpha(b: u8) -> bool {
+    (b >= 65u8 && b <= 90u8) || (b >= 97u8 && b <= 122u8)
+}
+
+priv fn ss_is_digit(b: u8) -> bool {
+    b >= 48u8 && b <= 57u8
+}
+
+priv fn ss_upper_byte(b: u8) -> u8 {
+    if b >= 97u8 && b <= 122u8 { b - 32u8 } else { b }
+}
+
+priv fn ss_slice(raw: Vec<u8>, start: u64, end: u64) -> str {
+    let lo = if start > raw.len() { raw.len() } else { start }
+    let hi = if end > raw.len() { raw.len() } else if end < lo { lo } else { end }
+    let buf: Vec<u8> = Vec.with_capacity(hi - lo)
+    for i in lo..hi { buf.push(raw[i]) }
+    std.text.from_utf8_lossy(buf)
+}
+
+priv fn ss_trim(s: str) -> str {
+    let raw = std.bytes.of_str(s)
+    let lo = 0u64
+    let hi = raw.len()
+    while lo < hi && myblood.is_ascii_ws(raw[lo]) { lo += 1u64 }
+    while hi > lo && myblood.is_ascii_ws(raw[hi - 1u64]) { hi -= 1u64 }
+    ss_slice(raw, lo, hi)
+}
+
+priv fn ss_parse_f64(s: str) -> Option<f64> {
+    let raw = std.bytes.of_str(ss_trim(s))
+    let n = raw.len()
+    if n == 0u64 { return .None }
+    let i = 0u64
+    let neg = false
+    if raw[i] == 45u8 {
+        neg = true
+        i += 1u64
+    } else if raw[i] == 43u8 {
+        i += 1u64
+    }
+    if i >= n { return .None }
+    let saw_digit = false
+    let int_part: f64 = 0.0
+    while i < n && ss_is_digit(raw[i]) {
+        saw_digit = true
+        int_part = int_part * 10.0 + (raw[i] - 48u8).to_f64()
+        i += 1u64
+    }
+    let frac_part: f64 = 0.0
+    let scale: f64 = 0.1
+    if i < n && raw[i] == 46u8 {
+        i += 1u64
+        while i < n && ss_is_digit(raw[i]) {
+            saw_digit = true
+            frac_part = frac_part + (raw[i] - 48u8).to_f64() * scale
+            scale = scale * 0.1
+            i += 1u64
+        }
+    }
+    if !saw_digit || i != n { return .None }
+    let val = int_part + frac_part
+    .Some(if neg { -val } else { val })
+}
+
+/// Parse an A1-style cell reference (e.g. `"A1"`, `"b12"`, `"AA3"`) into 0-based `CellCoord`.
+pub fn parse_cell_ref(s: str) -> Option<CellCoord> {
+    let raw = std.bytes.of_str(ss_trim(s))
+    let n = raw.len()
+    if n < 2u64 { return .None }
+    let i = 0u64
+    let col_acc = 0u64
+    let letters = 0u64
+    while i < n && ss_is_alpha(raw[i]) {
+        let up = ss_upper_byte(raw[i])
+        col_acc = col_acc * 26u64 + (up - 64u8).to_u64()
+        letters += 1u64
+        i += 1u64
+    }
+    if letters == 0u64 || letters > 3u64 || i >= n { return .None }
+    let row_acc = 0u64
+    let digits = 0u64
+    while i < n && ss_is_digit(raw[i]) {
+        row_acc = row_acc * 10u64 + (raw[i] - 48u8).to_u64()
+        digits += 1u64
+        i += 1u64
+    }
+    if digits == 0u64 || i != n || row_acc == 0u64 { return .None }
+    .Some(CellCoord { col: col_acc - 1u64, row: row_acc - 1u64 })
+}
+
+/// Format a 0-based `CellCoord` back to A1 notation (e.g. `(0, 0)` -> `"A1"`).
+pub fn format_cell_ref(coord: CellCoord) -> str {
+    let rev: Vec<u8> = []
+    let c = coord.col + 1u64
+    while c > 0u64 {
+        let rem = (c - 1u64) % 26u64
+        rev.push((65u64 + rem).to_u8())
+        c = (c - 1u64) / 26u64
+    }
+    let letters: Vec<u8> = Vec.with_capacity(rev.len())
+    let k = rev.len()
+    while k > 0u64 {
+        k -= 1u64
+        letters.push(rev[k])
+    }
+    let col_str = std.text.from_utf8_lossy(letters)
+    let row_num = coord.row + 1u64
+    "${col_str}${row_num}"
+}
+
+/// Expand an inclusive rectangular cell range between `a` and `b` in row-major order.
+pub fn expand_cell_range(a: CellCoord, b: CellCoord) -> Vec<CellCoord> {
+    let c0 = if a.col < b.col { a.col } else { b.col }
+    let c1 = if a.col > b.col { a.col } else { b.col }
+    let r0 = if a.row < b.row { a.row } else { b.row }
+    let r1 = if a.row > b.row { a.row } else { b.row }
+    let out: Vec<CellCoord> = []
+    for r in r0..(r1 + 1u64) {
+        for c in c0..(c1 + 1u64) {
+            out.push(CellCoord { col: c, row: r })
+        }
+    }
+    out
+}
+
+priv fn ss_coord_eq(a: CellCoord, b: CellCoord) -> bool {
+    a.col == b.col && a.row == b.row
+}
+
+priv fn ss_push_unique_dep(mut deps: Vec<CellCoord>, c: CellCoord) {
+    for d in deps {
+        if ss_coord_eq(d, c) { return }
+    }
+    deps.push(c.clone())
+}
+
+priv fn ss_extract_formula_deps(raw_str: str) -> Vec<CellCoord> {
+    let deps: Vec<CellCoord> = []
+    let trimmed = ss_trim(raw_str)
+    let raw = std.bytes.of_str(trimmed)
+    let n = raw.len()
+    if n == 0u64 || raw[0] != 61u8 { return deps }
+    let i = 1u64
+    while i < n {
+        if ss_is_alpha(raw[i]) {
+            let start = i
+            while i < n && (ss_is_alpha(raw[i]) || ss_is_digit(raw[i])) {
+                i += 1u64
+            }
+            let tok = ss_slice(raw, start, i)
+            if i < n && raw[i] == 40u8 {
+                // Function identifier like SUM(
+                continue
+            }
+            if parse_cell_ref(tok) is .Some(first) {
+                if i < n && raw[i] == 58u8 {
+                    let colon_i = i + 1u64
+                    let s2 = colon_i
+                    while colon_i < n && (ss_is_alpha(raw[colon_i]) || ss_is_digit(raw[colon_i])) {
+                        colon_i += 1u64
+                    }
+                    let tok2 = ss_slice(raw, s2, colon_i)
+                    if parse_cell_ref(tok2) is .Some(second) {
+                        for cell in expand_cell_range(first, second) {
+                            ss_push_unique_dep(mut deps, cell)
+                        }
+                        i = colon_i
+                        continue
+                    }
+                }
+                ss_push_unique_dep(mut deps, first)
+            }
+        } else {
+            i += 1u64
+        }
+    }
+    deps
+}
+
+/// Create an empty spreadsheet engine.
+pub fn SpreadsheetEngine.new() -> SpreadsheetEngine {
+    SpreadsheetEngine { cells: [] }
+}
+
+priv fn ss_find_cell_idx(cells: Vec<SheetCell>, col: u64, row: u64) -> Option<u64> {
+    for i in 0..cells.len() {
+        if cells[i].col == col && cells[i].row == row {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+/// Return the number of populated cells currently stored in the sheet.
+pub fn SpreadsheetEngine.cell_count(sh: SpreadsheetEngine) -> u64 {
+    sh.cells.len()
+}
+
+/// Set a cell without triggering recalculation (use for bulk loading, then call `recalculate()`).
+pub fn SpreadsheetEngine.set_cell_deferred(mut sh: SpreadsheetEngine, ref_str: str, raw: str) -> bool {
+    if parse_cell_ref(ref_str) is .Some(coord) {
+        let deps = ss_extract_formula_deps(raw)
+        if ss_find_cell_idx(sh.cells, coord.col, coord.row) is .Some(idx) {
+            sh.cells[idx].raw = raw.clone()
+            sh.cells[idx].deps = deps
+        } else {
+            sh.cells.push(SheetCell {
+                col: coord.col
+                row: coord.row
+                raw: raw.clone()
+                value: .Empty
+                deps
+            })
+        }
+        return true
+    }
+    false
+}
+
+/// Set a cell using an A1 reference string (`"A1"`, `"B2"`, ...) and recalculate dependent cells.
+pub fn SpreadsheetEngine.set_cell(mut sh: SpreadsheetEngine, ref_str: str, raw: str) -> bool {
+    if sh.set_cell_deferred(ref_str, raw) {
+        let _ = sh.recalculate()
+        return true
+    }
+    false
+}
+
+/// Set a cell by 0-based `(col, row)` and recalculate dependent cells.
+pub fn SpreadsheetEngine.set_cell_rc(mut sh: SpreadsheetEngine, col: u64, row: u64, raw: str) {
+    let deps = ss_extract_formula_deps(raw)
+    if ss_find_cell_idx(sh.cells, col, row) is .Some(idx) {
+        sh.cells[idx].raw = raw.clone()
+        sh.cells[idx].deps = deps
+    } else {
+        sh.cells.push(SheetCell {
+            col
+            row
+            raw: raw.clone()
+            value: .Empty
+            deps
+        })
+    }
+    let _ = sh.recalculate()
+}
+
+/// Remove a cell by A1 reference and recalculate dependents.
+pub fn SpreadsheetEngine.clear_cell(mut sh: SpreadsheetEngine, ref_str: str) -> bool {
+    if parse_cell_ref(ref_str) is .Some(coord) {
+        if ss_find_cell_idx(sh.cells, coord.col, coord.row) is .Some(idx) {
+            let next: Vec<SheetCell> = Vec.with_capacity(sh.cells.len())
+            for i in 0..sh.cells.len() {
+                if i != idx { next.push(sh.cells[i].clone()) }
+            }
+            sh.cells = next
+            let _ = sh.recalculate()
+            return true
+        }
+    }
+    false
+}
+
+/// Retrieve the evaluated `CellValue` at an A1 reference.
+pub fn SpreadsheetEngine.get_value(sh: SpreadsheetEngine, ref_str: str) -> CellValue {
+    if parse_cell_ref(ref_str) is .Some(coord) {
+        if ss_find_cell_idx(sh.cells, coord.col, coord.row) is .Some(idx) {
+            return sh.cells[idx].value.clone()
+        }
+    }
+    .Empty
+}
+
+/// Retrieve the numeric value of an A1 cell when it evaluates to `.Number(v)`.
+pub fn SpreadsheetEngine.get_number(sh: SpreadsheetEngine, ref_str: str) -> Option<f64> {
+    match sh.get_value(ref_str) {
+        .Number(v) => .Some(v)
+        _ => .None
+    }
+}
+
+/// Retrieve the raw formula or literal string stored at an A1 cell.
+pub fn SpreadsheetEngine.get_raw(sh: SpreadsheetEngine, ref_str: str) -> str {
+    if parse_cell_ref(ref_str) is .Some(coord) {
+        if ss_find_cell_idx(sh.cells, coord.col, coord.row) is .Some(idx) {
+            return sh.cells[idx].raw.clone()
+        }
+    }
+    ""
+}
+
+priv fn ss_skip_ws(mut p: SsParser) {
+    while p.pos < p.raw.len() && myblood.is_ascii_ws(p.raw[p.pos]) {
+        p.pos += 1u64
+    }
+}
+
+priv fn ss_lookup_num(cells: Vec<SheetCell>, coord: CellCoord, mut p: SsParser) -> f64 {
+    if ss_find_cell_idx(cells, coord.col, coord.row) is .Some(idx) {
+        match cells[idx].value {
+            .Number(v) => return v
+            .Empty => return 0.0
+            .Text(_) => return 0.0
+            .Error(code) => {
+                if p.err.len() == 0u64 { p.err = code.clone() }
+                return 0.0
+            }
+        }
+    }
+    0.0
+}
+
+priv fn ss_eval_cmp(mut p: SsParser, cells: Vec<SheetCell>) -> f64 {
+    let lhs = ss_eval_add(mut p, cells)
+    ss_skip_ws(mut p)
+    if p.pos < p.raw.len() {
+        let ch = p.raw[p.pos]
+        if ch == 62u8 {
+            p.pos += 1u64
+            if p.pos < p.raw.len() && p.raw[p.pos] == 61u8 {
+                p.pos += 1u64
+                let rhs = ss_eval_add(mut p, cells)
+                return if lhs >= rhs { 1.0 } else { 0.0 }
+            }
+            let rhs = ss_eval_add(mut p, cells)
+            return if lhs > rhs { 1.0 } else { 0.0 }
+        }
+        if ch == 60u8 {
+            p.pos += 1u64
+            if p.pos < p.raw.len() && p.raw[p.pos] == 61u8 {
+                p.pos += 1u64
+                let rhs = ss_eval_add(mut p, cells)
+                return if lhs <= rhs { 1.0 } else { 0.0 }
+            }
+            let rhs = ss_eval_add(mut p, cells)
+            return if lhs < rhs { 1.0 } else { 0.0 }
+        }
+        if ch == 61u8 {
+            p.pos += 1u64
+            if p.pos < p.raw.len() && p.raw[p.pos] == 61u8 { p.pos += 1u64 }
+            let rhs = ss_eval_add(mut p, cells)
+            let diff = if lhs > rhs { lhs - rhs } else { rhs - lhs }
+            return if diff < 0.0000001 { 1.0 } else { 0.0 }
+        }
+    }
+    lhs
+}
+
+priv fn ss_eval_add(mut p: SsParser, cells: Vec<SheetCell>) -> f64 {
+    let acc = ss_eval_mul(mut p, cells)
+    while p.err.len() == 0u64 {
+        ss_skip_ws(mut p)
+        if p.pos >= p.raw.len() { break }
+        let ch = p.raw[p.pos]
+        if ch == 43u8 {
+            p.pos += 1u64
+            acc = acc + ss_eval_mul(mut p, cells)
+        } else if ch == 45u8 {
+            p.pos += 1u64
+            acc = acc - ss_eval_mul(mut p, cells)
+        } else {
+            break
+        }
+    }
+    acc
+}
+
+priv fn ss_eval_mul(mut p: SsParser, cells: Vec<SheetCell>) -> f64 {
+    let acc = ss_eval_unary(mut p, cells)
+    while p.err.len() == 0u64 {
+        ss_skip_ws(mut p)
+        if p.pos >= p.raw.len() { break }
+        let ch = p.raw[p.pos]
+        if ch == 42u8 {
+            p.pos += 1u64
+            acc = acc * ss_eval_unary(mut p, cells)
+        } else if ch == 47u8 {
+            p.pos += 1u64
+            let rhs = ss_eval_unary(mut p, cells)
+            let abs_rhs = if rhs < 0.0 { -rhs } else { rhs }
+            if abs_rhs < 0.0000000001 {
+                if p.err.len() == 0u64 { p.err = "#DIV/0!" }
+                return 0.0
+            }
+            acc = acc / rhs
+        } else {
+            break
+        }
+    }
+    acc
+}
+
+priv fn ss_eval_unary(mut p: SsParser, cells: Vec<SheetCell>) -> f64 {
+    ss_skip_ws(mut p)
+    if p.pos < p.raw.len() {
+        if p.raw[p.pos] == 45u8 {
+            p.pos += 1u64
+            return -ss_eval_unary(mut p, cells)
+        }
+        if p.raw[p.pos] == 43u8 {
+            p.pos += 1u64
+            return ss_eval_unary(mut p, cells)
+        }
+    }
+    ss_eval_primary(mut p, cells)
+}
+
+priv fn ss_collect_fn_args(mut p: SsParser, cells: Vec<SheetCell>) -> Vec<f64> {
+    let vals: Vec<f64> = []
+    ss_skip_ws(mut p)
+    if p.pos < p.raw.len() && p.raw[p.pos] == 41u8 {
+        p.pos += 1u64
+        return vals
+    }
+    while p.pos < p.raw.len() && p.err.len() == 0u64 {
+        ss_skip_ws(mut p)
+        // Check for cell range A1:B3
+        let saved = p.pos
+        let handled_range = false
+        if p.pos < p.raw.len() && ss_is_alpha(p.raw[p.pos]) {
+            let s1 = p.pos
+            while p.pos < p.raw.len() && (ss_is_alpha(p.raw[p.pos]) || ss_is_digit(p.raw[p.pos])) {
+                p.pos += 1u64
+            }
+            let t1 = ss_slice(p.raw, s1, p.pos)
+            if p.pos < p.raw.len() && p.raw[p.pos] == 58u8 {
+                p.pos += 1u64
+                let s2 = p.pos
+                while p.pos < p.raw.len() && (ss_is_alpha(p.raw[p.pos]) || ss_is_digit(p.raw[p.pos])) {
+                    p.pos += 1u64
+                }
+                let t2 = ss_slice(p.raw, s2, p.pos)
+                if parse_cell_ref(t1) is .Some(c1) {
+                    if parse_cell_ref(t2) is .Some(c2) {
+                        for coord in expand_cell_range(c1, c2) {
+                            vals.push(ss_lookup_num(cells, coord, mut p))
+                        }
+                        handled_range = true
+                    }
+                }
+            }
+        }
+        if !handled_range {
+            p.pos = saved
+            vals.push(ss_eval_cmp(mut p, cells))
+        }
+        ss_skip_ws(mut p)
+        if p.pos < p.raw.len() && p.raw[p.pos] == 44u8 {
+            p.pos += 1u64
+            continue
+        }
+        if p.pos < p.raw.len() && p.raw[p.pos] == 41u8 {
+            p.pos += 1u64
+            break
+        }
+        if p.err.len() == 0u64 { p.err = "#PARSE!" }
+        break
+    }
+    vals
+}
+
+priv fn ss_eval_primary(mut p: SsParser, cells: Vec<SheetCell>) -> f64 {
+    ss_skip_ws(mut p)
+    if p.pos >= p.raw.len() {
+        if p.err.len() == 0u64 { p.err = "#PARSE!" }
+        return 0.0
+    }
+    let ch = p.raw[p.pos]
+    if ch == 40u8 {
+        p.pos += 1u64
+        let v = ss_eval_cmp(mut p, cells)
+        ss_skip_ws(mut p)
+        if p.pos < p.raw.len() && p.raw[p.pos] == 41u8 {
+            p.pos += 1u64
+            return v
+        }
+        if p.err.len() == 0u64 { p.err = "#PARSE!" }
+        return 0.0
+    }
+    if ss_is_digit(ch) || ch == 46u8 {
+        let start = p.pos
+        while p.pos < p.raw.len() && (ss_is_digit(p.raw[p.pos]) || p.raw[p.pos] == 46u8) {
+            p.pos += 1u64
+        }
+        let lit = ss_slice(p.raw, start, p.pos)
+        if ss_parse_f64(lit) is .Some(v) { return v }
+        if p.err.len() == 0u64 { p.err = "#PARSE!" }
+        return 0.0
+    }
+    if ss_is_alpha(ch) {
+        let start = p.pos
+        while p.pos < p.raw.len() && (ss_is_alpha(p.raw[p.pos]) || ss_is_digit(p.raw[p.pos])) {
+            p.pos += 1u64
+        }
+        let ident = ss_slice(p.raw, start, p.pos)
+        ss_skip_ws(mut p)
+        if p.pos < p.raw.len() && p.raw[p.pos] == 40u8 {
+            p.pos += 1u64
+            let fn_name = myblood.ascii_lower(ident)
+            let args = ss_collect_fn_args(mut p, cells)
+            if p.err.len() > 0u64 { return 0.0 }
+            if fn_name == "sum" {
+                let s: f64 = 0.0
+                for v in args { s = s + v }
+                return s
+            }
+            if fn_name == "avg" || fn_name == "average" {
+                if args.len() == 0u64 { return 0.0 }
+                let s: f64 = 0.0
+                for v in args { s = s + v }
+                return s / args.len().to_f64()
+            }
+            if fn_name == "min" {
+                if args.len() == 0u64 { return 0.0 }
+                let m = args[0]
+                for i in 1..args.len() { if args[i] < m { m = args[i] } }
+                return m
+            }
+            if fn_name == "max" {
+                if args.len() == 0u64 { return 0.0 }
+                let m = args[0]
+                for i in 1..args.len() { if args[i] > m { m = args[i] } }
+                return m
+            }
+            if fn_name == "count" {
+                return args.len().to_f64()
+            }
+            if fn_name == "abs" {
+                if args.len() == 0u64 { return 0.0 }
+                return if args[0] < 0.0 { -args[0] } else { args[0] }
+            }
+            if fn_name == "if" {
+                if args.len() < 3u64 {
+                    p.err = "#ARGS!"
+                    return 0.0
+                }
+                return if args[0] != 0.0 { args[1] } else { args[2] }
+            }
+            p.err = "#NAME?"
+            return 0.0
+        }
+        if parse_cell_ref(ident) is .Some(coord) {
+            return ss_lookup_num(cells, coord, mut p)
+        }
+        if p.err.len() == 0u64 { p.err = "#REF!" }
+        return 0.0
+    }
+    if p.err.len() == 0u64 { p.err = "#PARSE!" }
+    0.0
+}
+
+priv fn ss_eval_cell_raw(raw_str: str, cells: Vec<SheetCell>) -> CellValue {
+    let trimmed = ss_trim(raw_str)
+    let raw = std.bytes.of_str(trimmed)
+    if raw.len() == 0u64 { return .Empty }
+    if raw[0] == 61u8 {
+        let p = SsParser { raw, pos: 1u64, err: "" }
+        let res = ss_eval_cmp(mut p, cells)
+        ss_skip_ws(mut p)
+        if p.err.len() > 0u64 {
+            return .Error(p.err.clone())
+        }
+        if p.pos != p.raw.len() {
+            return .Error("#PARSE!")
+        }
+        return .Number(res)
+    }
+    if ss_parse_f64(trimmed) is .Some(num) {
+        return .Number(num)
+    }
+    .Text(trimmed)
+}
+
+/// Topologically recalculate all cells in dependency order, marking cyclic cells with `#CYCLE!`.
+/// Returns the count of cells evaluated without cycle errors.
+pub fn SpreadsheetEngine.recalculate(mut sh: SpreadsheetEngine) -> u64 {
+    let n = sh.cells.len()
+    if n == 0u64 { return 0u64 }
+
+    let indegree: Vec<u64> = Vec.with_capacity(n)
+    let dependents: Vec<Vec<u64>> = Vec.with_capacity(n)
+    for _ in 0..n {
+        indegree.push(0u64)
+        dependents.push([])
+    }
+
+    for i in 0..n {
+        let deps = sh.cells[i].deps
+        for d in deps {
+            if ss_find_cell_idx(sh.cells, d.col, d.row) is .Some(dep_idx) {
+                if dep_idx == i {
+                    indegree[i] += 1u64
+                } else {
+                    indegree[i] += 1u64
+                    dependents[dep_idx].push(i)
+                }
+            }
+        }
+    }
+
+    let queue: Vec<u64> = []
+    let visited: Vec<bool> = Vec.with_capacity(n)
+    for i in 0..n {
+        visited.push(false)
+        if indegree[i] == 0u64 { queue.push(i) }
+    }
+
+    let head = 0u64
+    let evaluated = 0u64
+    while head < queue.len() {
+        let idx = queue[head]
+        head += 1u64
+        visited[idx] = true
+        let raw_copy = sh.cells[idx].raw.clone()
+        let next_val = ss_eval_cell_raw(raw_copy, sh.cells)
+        sh.cells[idx].value = next_val
+        evaluated += 1u64
+
+        let kids = dependents[idx]
+        for k in kids {
+            if indegree[k] > 0u64 {
+                indegree[k] -= 1u64
+                if indegree[k] == 0u64 {
+                    queue.push(k)
+                }
+            }
+        }
+    }
+
+    for i in 0..n {
+        if !visited[i] {
+            sh.cells[i].value = .Error("#CYCLE!")
+        }
+    }
+    evaluated
+}
+
+/// Compute aggregate numeric statistics across an A1 rectangle (`start_ref`..`end_ref`).
+pub fn SpreadsheetEngine.selection_summary(
+    sh: SpreadsheetEngine,
+    start_ref: str,
+    end_ref: str,
+) -> SelectionSummary {
+    let empty = SelectionSummary { count: 0u64, numeric_count: 0u64, sum: 0.0, avg: 0.0, min: 0.0, max: 0.0 }
+    let a: CellCoord = match parse_cell_ref(start_ref) {
+        .Some(c) => c
+        .None => return empty
+    }
+    let b: CellCoord = match parse_cell_ref(end_ref) {
+        .Some(c) => c
+        .None => return empty
+    }
+    let coords = expand_cell_range(a, b)
+    let sum: f64 = 0.0
+    let num_count = 0u64
+    let min_v: f64 = 0.0
+    let max_v: f64 = 0.0
+    for c in coords {
+        if ss_find_cell_idx(sh.cells, c.col, c.row) is .Some(idx) {
+            match sh.cells[idx].value {
+                .Number(v) => {
+                    if num_count == 0u64 {
+                        min_v = v
+                        max_v = v
+                    } else {
+                        if v < min_v { min_v = v }
+                        if v > max_v { max_v = v }
+                    }
+                    sum = sum + v
+                    num_count += 1u64
+                }
+                _ => ()
+            }
+        }
+    }
+    let avg = if num_count > 0u64 { sum / num_count.to_f64() } else { 0.0 }
+    SelectionSummary {
+        count: coords.len()
+        numeric_count: num_count
+        sum
+        avg
+        min: min_v
+        max: max_v
+    }
+}
+
+/// Export evaluated grid values for `[0..max_cols) x [0..max_rows)` as CSV text.
+pub fn SpreadsheetEngine.to_csv(sh: SpreadsheetEngine, max_cols: u64, max_rows: u64) -> str {
+    let out = ""
+    for r in 0..max_rows {
+        if r > 0u64 { out.push("\n") }
+        for c in 0..max_cols {
+            if c > 0u64 { out.push(",") }
+            if ss_find_cell_idx(sh.cells, c, r) is .Some(idx) {
+                match sh.cells[idx].value {
+                    .Empty => ()
+                    .Number(v) => out.push("${v}")
+                    .Text(t) => out.push(t)
+                    .Error(e) => out.push(e)
+                }
+            }
+        }
+    }
+    out
+}

@@ -109,9 +109,9 @@
           </div>
         </div>
         <dl class="at-stats" aria-label="Atlas totals">
-          <div><dt><span data-api-count="modules">110</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
-          <div><dt><span data-api-count="publicFunctions">1544</span></dt><dd>Public functions<br />documented live</dd></div>
-          <div><dt><span data-api-count="tests">391</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
+          <div><dt><span data-api-count="modules">113</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
+          <div><dt><span data-api-count="publicFunctions">1595</span></dt><dd>Public functions<br />documented live</dd></div>
+          <div><dt><span data-api-count="tests">398</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
           <div><dt>5<i>×</i>2</dt><dd>Design systems<br />and polarities</dd></div>
         </dl>
       </div>
@@ -1088,6 +1088,48 @@ let dt = myblood.generate_tokens_from_seed(.Material3, seed, true)</code></pre>
             </div>
           </article>
 
+          <!-- B.08 Flamegraph Profiler & Reactive Formula Grid -->
+          <article class="at-bench ds-scope ds-stage is-wide" data-ds="material3" data-mode="dark" id="bench-profiler" aria-labelledby="fg-heading">
+            <span class="at-stage-tag" data-stage-tag>Material 3 · Dark</span>
+            <header class="at-bench-head">
+              <div>
+                <span class="at-kicker">B.08 · flamegraph.blood + spreadsheet.blood</span>
+                <h3 id="fg-heading">Flamegraph Profiler &amp; Formula DAG</h3>
+              </div>
+              <div class="at-fg-tools">
+                <input class="at-input" id="fg-search" type="text" placeholder="Filter spans (e.g. gpu, layout)..." aria-label="Filter flamegraph spans" />
+                <button type="button" class="at-btn" id="fg-reset">Reset Zoom</button>
+              </div>
+            </header>
+            <div class="at-fg-grid">
+              <div class="at-fg-panel">
+                <span class="at-ide-label">Click any span to zoom · 120Hz frame budget (8,333 µs)</span>
+                <div class="at-fg-stage" id="fg-stage" role="region" aria-label="Interactive flamegraph spans"></div>
+                <dl class="at-readout">
+                  <div><dt>Zoom Window</dt><dd id="fg-win">0 – 8000 µs</dd></div>
+                  <div><dt>Selected Span</dt><dd id="fg-sel">frame_tick (8000 µs)</dd></div>
+                  <div><dt>Top Self Frame</dt><dd id="fg-hot">gpu_submit · 4000 µs</dd></div>
+                </dl>
+              </div>
+              <div class="at-ss-panel">
+                <span class="at-ide-label">Live Reactive Formula Sheet (edit A1–A3 or formulas in B1–B3)</span>
+                <table class="at-ss-table" aria-label="Reactive spreadsheet cells">
+                  <thead><tr><th></th><th>A (ms)</th><th>B (Formula)</th><th>Evaluated</th></tr></thead>
+                  <tbody>
+                    <tr><th>1</th><td><input class="at-input at-ss-in" data-cell="A1" value="3.0" aria-label="Cell A1" /></td><td><input class="at-input at-ss-in" data-cell="B1" value="=SUM(A1:A3)" aria-label="Cell B1" /></td><td class="at-ss-val" data-out="B1">8.00</td></tr>
+                    <tr><th>2</th><td><input class="at-input at-ss-in" data-cell="A2" value="4.0" aria-label="Cell A2" /></td><td><input class="at-input at-ss-in" data-cell="B2" value="=AVG(A1:A3)" aria-label="Cell B2" /></td><td class="at-ss-val" data-out="B2">2.67</td></tr>
+                    <tr><th>3</th><td><input class="at-input at-ss-in" data-cell="A3" value="1.0" aria-label="Cell A3" /></td><td><input class="at-input at-ss-in" data-cell="B3" value="=IF(B1<=8.33, 120, 60)" aria-label="Cell B3" /></td><td class="at-ss-val" data-out="B3">120 Hz</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="at-code-wrap">
+              <pre class="at-code"><code id="snip-fg">let rects = fg.compute_layout(800.0, 22.0, 0u64, 8000u64, 1.0, "")
+let _ = sheet.set_cell("B3", "=IF(B1&lt;=8.33, 120, 60)")</code></pre>
+              <button type="button" class="at-copy" data-copy-target="snip-fg" aria-label="Copy flamegraph and spreadsheet snippet"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+            </div>
+          </article>
+
         </div>
       </div>
     </section>
@@ -1302,7 +1344,7 @@ let dt = myblood.generate_tokens_from_seed(.Material3, seed, true)</code></pre>
         <div class="foot-brand">
           <a class="brand" href="../" aria-label="MyBlood — back to manifesto"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
-          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 110 modules · 391 tests</span>
+          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 113 modules · 398 tests</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div><span class="micro">Atlas</span><a href="#gallery">Gallery</a><a href="#workbenches">Workbenches</a><a href="#matrix">Skin matrix</a><a href="#a11y">Accessibility</a><a href="#api">API index</a></div>

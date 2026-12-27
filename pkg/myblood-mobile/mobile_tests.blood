@@ -166,3 +166,21 @@ test "Mobile tabs, toast, skeleton, and empty state styles adapt per design syst
     let empty = empty_state_style(m3)
     assert empty.radius == 16.0 && empty.padding_y == 26.0
 }
+
+test "Mobile search bar, stepper, and bottom sheet styles adapt per design system" {
+    let m3 = MobileTokens.for_style(.Material3)
+    let brutal = MobileTokens.for_style_mode(.Brutalist, false)
+
+    assert search_bar_style(m3).radius == 999.0
+    assert search_bar_style(brutal).radius == 0.0 && search_bar_style(brutal).border_width == 2.5
+
+    assert stepper_container_style(m3).radius == 999.0
+    assert stepper_button_style(m3, true).background == m3.accent
+    assert stepper_button_style(m3, false).background == m3.surface
+    assert stepper_button_style(brutal, true).border_width == 2.0
+
+    assert bottom_sheet_style(m3).radius == 16.0 && bottom_sheet_style(m3).shadow_blur == 22.0
+    assert bottom_sheet_style(brutal).radius == 0.0 && bottom_sheet_style(brutal).shadow_blur == 0.0
+    assert bottom_sheet_handle_style(m3).radius == 999.0
+    assert bottom_sheet_handle_style(brutal).radius == 0.0
+}

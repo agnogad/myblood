@@ -1,0 +1,45 @@
+namespace myblood
+
+test "FlamegraphModel computes depths, self time, zoom layout, and hit-testing" {
+    let fg = FlamegraphModel.new()
+    let root = fg.add_span(.None, "frame_tick", "engine", 0u64, 8000u64)
+    let lay = fg.add_span(.Some(root), "layout_tree", "layout", 200u64, 3000u64)
+    let _txt = fg.add_span(.Some(lay), "shape_glyphs", "text", 400u64, 1800u64)
+    let _gpu = fg.add_span(.Some(root), "gpu_submit", "render", 3500u64, 4000u64)
+
+    assert fg.span_count() == 4u64
+    assert fg.total_duration_us() == 8000u64
+    assert fg.max_depth() == 2u64
+    // root self time = 8000 - (3000 + 4000) = 1000
+    assert fg.self_time_us(root) == 1000u64
+    // layout_tree self time = 3000 - 1800 = 1200
+    assert fg.self_time_us(lay) == 1200u64
+
+    let rects = fg.compute_layout(800.0, 20.0, 0u64, 0u64, 1.0, "gpu")
+    assert rects.len() == 4u64
+    assert hit_test_flame_rects(rects, 500.0, 25.0) is .Some(4u64)
+    assert hit_test_flame_rects(rects, 50.0, 5.0) is .Some(1u64)
+
+    let matched_count = 0u64
+    for r in rects { if r.matched { matched_count += 1u64 } }
+    assert matched_count == 1u64
+
+    // Zoom into [3500, 7500] -> only root and gpu_submit intersect
+    let zoomed = fg.compute_layout(800.0, 20.0, 3500u64, 7500u64, 1.0, "")
+    assert zoomed.len() == 2u64
+}
+
+test "FlamegraphModel ranks hot frames by self_us and formats summary" {
+    let fg = FlamegraphModel.new()
+    let r = fg.add_span(.None, "app_frame", "core", 0u64, 5000u64)
+    let _a = fg.add_span(.Some(r), "diff_lcs", "editor", 100u64, 1200u64)
+    let _b = fg.add_span(.Some(r), "diff_lcs", "editor", 1400u64, 1500u64)
+    let _c = fg.add_span(.Some(r), "paint_quads", "gpu", 3000u64, 1800u64)
+
+    let hot = fg.hot_frames(2u64)
+    assert hot.len() == 2u64
+    assert hot[0].name == "diff_lcs" && hot[0].calls == 2u64 && hot[0].self_us == 2700u64
+    assert hot[1].name == "paint_quads" && hot[1].self_us == 1800u64
+    let txt = fg.format_summary(2u64)
+    assert txt.len() > 40u64
+}

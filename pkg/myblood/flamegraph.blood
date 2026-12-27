@@ -1,0 +1,303 @@
+namespace myblood
+
+/// Single hierarchical timing span recorded by a profiler or trace capture.
+pub struct TraceSpan {
+    pub id: u64
+    pub parent_id: Option<u64>
+    pub name: str
+    pub category: str
+    pub start_us: u64
+    pub duration_us: u64
+}
+
+/// Positioned rectangle emitted by `FlamegraphModel.compute_layout` for GPU/SVG rendering.
+pub struct FlameRect {
+    pub span_id: u64
+    pub name: str
+    pub category: str
+    pub depth: u64
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub h: f32
+    pub duration_us: u64
+    pub self_us: u64
+    pub matched: bool
+}
+
+/// Aggregated hot-function leaderboard entry sorted by exclusive (`self_us`) time.
+pub struct HotFrame {
+    pub name: str
+    pub category: str
+    pub calls: u64
+    pub inclusive_us: u64
+    pub self_us: u64
+    pub pct_total: f32
+}
+
+/// Zero-dependency hierarchical trace profiler and zoomable flamegraph layout engine.
+pub struct FlamegraphModel {
+    priv spans: Vec<TraceSpan>
+    priv next_id: u64
+}
+
+/// Create an empty flamegraph profiler model.
+pub fn FlamegraphModel.new() -> FlamegraphModel {
+    FlamegraphModel { spans: [], next_id: 1u64 }
+}
+
+/// Append a timing span (in microseconds) and return its assigned span ID.
+pub fn FlamegraphModel.add_span(
+    mut fg: FlamegraphModel,
+    parent_id: Option<u64>,
+    name: str,
+    category: str,
+    start_us: u64,
+    duration_us: u64,
+) -> u64 {
+    let id = fg.next_id
+    fg.next_id += 1u64
+    fg.spans.push(TraceSpan {
+        id
+        parent_id
+        name: name.clone()
+        category: category.clone()
+        start_us
+        duration_us
+    })
+    id
+}
+
+/// Return total number of spans stored in the model.
+pub fn FlamegraphModel.span_count(fg: FlamegraphModel) -> u64 {
+    fg.spans.len()
+}
+
+priv fn fg_find_span(spans: Vec<TraceSpan>, id: u64) -> Option<u64> {
+    for i in 0..spans.len() {
+        if spans[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+priv fn fg_span_depth(spans: Vec<TraceSpan>, span_idx: u64) -> u64 {
+    let depth = 0u64
+    let cur_parent = spans[span_idx].parent_id
+    let guard = 0u64
+    while guard < 128u64 {
+        match cur_parent {
+            .Some(pid) => {
+                if fg_find_span(spans, pid) is .Some(pidx) {
+                    depth += 1u64
+                    cur_parent = spans[pidx].parent_id
+                } else {
+                    break
+                }
+            }
+            .None => break
+        }
+        guard += 1u64
+    }
+    depth
+}
+
+priv fn fg_contains_icase(haystack: str, needle: str) -> bool {
+    if needle.len() == 0u64 { return false }
+    let h = std.bytes.of_str(myblood.ascii_lower(haystack))
+    let n = std.bytes.of_str(myblood.ascii_lower(needle))
+    if n.len() > h.len() { return false }
+    let limit = h.len() - n.len() + 1u64
+    for i in 0..limit {
+        let ok = true
+        for j in 0..n.len() {
+            if h[i + j] != n[j] {
+                ok = false
+                break
+            }
+        }
+        if ok { return true }
+    }
+    false
+}
+
+/// Return total wall-clock span range (`max(end) - min(start)`) in microseconds.
+pub fn FlamegraphModel.total_duration_us(fg: FlamegraphModel) -> u64 {
+    if fg.spans.len() == 0u64 { return 0u64 }
+    let min_s = fg.spans[0].start_us
+    let max_e = fg.spans[0].start_us + fg.spans[0].duration_us
+    for i in 1..fg.spans.len() {
+        let s = fg.spans[i].start_us
+        let e = s + fg.spans[i].duration_us
+        if s < min_s { min_s = s }
+        if e > max_e { max_e = e }
+    }
+    if max_e > min_s { max_e - min_s } else { 0u64 }
+}
+
+/// Return the maximum call-stack depth across all recorded spans.
+pub fn FlamegraphModel.max_depth(fg: FlamegraphModel) -> u64 {
+    let best = 0u64
+    for i in 0..fg.spans.len() {
+        let d = fg_span_depth(fg.spans, i)
+        if d > best { best = d }
+    }
+    best
+}
+
+/// Return exclusive (self) time in microseconds for `span_id` after subtracting direct children.
+pub fn FlamegraphModel.self_time_us(fg: FlamegraphModel, span_id: u64) -> u64 {
+    let idx: u64 = match fg_find_span(fg.spans, span_id) {
+        .Some(i) => i
+        .None => return 0u64
+    }
+    let dur = fg.spans[idx].duration_us
+    let child_sum = 0u64
+    for sp in fg.spans {
+        if sp.parent_id is .Some(pid) {
+            if pid == span_id {
+                child_sum += sp.duration_us
+            }
+        }
+    }
+    if dur > child_sum { dur - child_sum } else { 0u64 }
+}
+
+/// Compute clipped, zoomable flamegraph rectangles for a viewport of width `viewport_w`.
+/// Pass `zoom_end_us == 0` to auto-fit the full trace duration.
+pub fn FlamegraphModel.compute_layout(
+    fg: FlamegraphModel,
+    viewport_w: f32,
+    row_h: f32,
+    zoom_start_us: u64,
+    zoom_end_us: u64,
+    min_width_px: f32,
+    search_query: str,
+) -> Vec<FlameRect> {
+    let out: Vec<FlameRect> = []
+    if fg.spans.len() == 0u64 || viewport_w <= 0.0 || row_h <= 0.0 { return out }
+
+    let win_start = zoom_start_us
+    let win_end = zoom_end_us
+    if win_end <= win_start {
+        let min_s = fg.spans[0].start_us
+        let max_e = fg.spans[0].start_us + fg.spans[0].duration_us
+        for i in 1..fg.spans.len() {
+            let s = fg.spans[i].start_us
+            let e = s + fg.spans[i].duration_us
+            if s < min_s { min_s = s }
+            if e > max_e { max_e = e }
+        }
+        win_start = min_s
+        win_end = if max_e > min_s { max_e } else { min_s + 1u64 }
+    }
+    let win_span = (win_end - win_start).to_f32()
+    if win_span <= 0.0 { return out }
+
+    for i in 0..fg.spans.len() {
+        let sp = fg.spans[i]
+        let sp_start = sp.start_us
+        let sp_end = sp.start_us + sp.duration_us
+        if sp_end <= win_start || sp_start >= win_end { continue }
+
+        let vis_start = if sp_start < win_start { win_start } else { sp_start }
+        let vis_end = if sp_end > win_end { win_end } else { sp_end }
+        let x = ((vis_start - win_start).to_f32() / win_span) * viewport_w
+        let w = ((vis_end - vis_start).to_f32() / win_span) * viewport_w
+        if w < min_width_px { continue }
+
+        let depth = fg_span_depth(fg.spans, i)
+        let y = depth.to_f32() * row_h
+        let self_us = fg.self_time_us(sp.id)
+        let matched = fg_contains_icase(sp.name, search_query) || fg_contains_icase(sp.category, search_query)
+        out.push(FlameRect {
+            span_id: sp.id
+            name: sp.name.clone()
+            category: sp.category.clone()
+            depth
+            x
+            y
+            w
+            h: row_h
+            duration_us: sp.duration_us
+            self_us
+            matched
+        })
+    }
+    out
+}
+
+/// Aggregate spans by `(name, category)` and return the top `limit` hot frames sorted by `self_us`.
+pub fn FlamegraphModel.hot_frames(fg: FlamegraphModel, limit: u64) -> Vec<HotFrame> {
+    let total = fg.total_duration_us()
+    let total_f = if total == 0u64 { 1.0 } else { total.to_f32() }
+    let agg: Vec<HotFrame> = []
+
+    for sp in fg.spans {
+        let self_t = fg.self_time_us(sp.id)
+        let found = false
+        for i in 0..agg.len() {
+            if agg[i].name == sp.name && agg[i].category == sp.category {
+                agg[i].calls += 1u64
+                agg[i].inclusive_us += sp.duration_us
+                agg[i].self_us += self_t
+                found = true
+                break
+            }
+        }
+        if !found {
+            agg.push(HotFrame {
+                name: sp.name.clone()
+                category: sp.category.clone()
+                calls: 1u64
+                inclusive_us: sp.duration_us
+                self_us: self_t
+                pct_total: 0.0
+            })
+        }
+    }
+
+    for i in 0..agg.len() {
+        agg[i].pct_total = (agg[i].self_us.to_f32() / total_f) * 100.0
+    }
+
+    // Insertion sort descending by self_us, tie-break by inclusive_us
+    for i in 1..agg.len() {
+        let key = agg[i].clone()
+        let j = i
+        while j > 0u64 {
+            let prev = agg[j - 1u64].clone()
+            let swap_needed = prev.self_us < key.self_us
+                || (prev.self_us == key.self_us && prev.inclusive_us < key.inclusive_us)
+            if !swap_needed { break }
+            agg[j] = prev
+            j -= 1u64
+        }
+        agg[j] = key
+    }
+
+    if limit == 0u64 || agg.len() <= limit { return agg }
+    let capped: Vec<HotFrame> = Vec.with_capacity(limit)
+    for i in 0..limit { capped.push(agg[i].clone()) }
+    capped
+}
+
+/// Hit-test a point `(px, py)` against laid-out `FlameRect` slices and return the matching `span_id`.
+pub fn hit_test_flame_rects(rects: Vec<FlameRect>, px: f32, py: f32) -> Option<u64> {
+    for r in rects {
+        if px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h {
+            return .Some(r.span_id)
+        }
+    }
+    .None
+}
+
+/// Render a human-readable hot-frame profiler summary for terminal or DevTools HUD output.
+pub fn FlamegraphModel.format_summary(fg: FlamegraphModel, top_n: u64) -> str {
+    let total = fg.total_duration_us()
+    let hot = fg.hot_frames(top_n)
+    let out = "Flamegraph: ${fg.spans.len()} spans | total=${total}us | max_depth=${fg.max_depth()}\n"
+    for h in hot {
+        out.push("  - ${h.name} [${h.category}] calls=${h.calls} self=${h.self_us}us incl=${h.inclusive_us}us\n")
+    }
+    out
+}

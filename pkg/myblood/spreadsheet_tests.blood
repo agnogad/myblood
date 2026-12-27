@@ -1,0 +1,58 @@
+namespace myblood
+
+test "SpreadsheetEngine parses and formats A1 and multi-letter coordinates" {
+    let a1 = parse_cell_ref("A1")
+    assert a1 is .Some(_)
+    if a1 is .Some(c) {
+        assert c.col == 0u64 && c.row == 0u64
+        assert format_cell_ref(c) == "A1"
+    }
+    let aa10 = parse_cell_ref("aa10")
+    assert aa10 is .Some(_)
+    if aa10 is .Some(c) {
+        assert c.col == 26u64 && c.row == 9u64
+        assert format_cell_ref(c) == "AA10"
+    }
+    assert parse_cell_ref("A0") is .None
+    assert parse_cell_ref("123") is .None
+}
+
+test "SpreadsheetEngine evaluates DAG formulas, ranges, IF, and reactive updates" {
+    let sh = SpreadsheetEngine.new()
+    assert sh.set_cell("A1", "10")
+    assert sh.set_cell("A2", "20")
+    assert sh.set_cell("A3", "30")
+    assert sh.set_cell("B1", "=SUM(A1:A3)")
+    assert sh.set_cell("B2", "=AVG(A1:A3)")
+    assert sh.set_cell("B3", "=IF(B1>=50, B2*2, 0)")
+
+    if sh.get_number("B1") is .Some(v) { assert v == 60.0 } else { assert false }
+    if sh.get_number("B2") is .Some(v) { assert v == 20.0 } else { assert false }
+    if sh.get_number("B3") is .Some(v) { assert v == 40.0 } else { assert false }
+
+    // Mutate upstream cell A1 -> downstream B1, B2, B3 recalculate automatically
+    assert sh.set_cell("A1", "40")
+    if sh.get_number("B1") is .Some(v) { assert v == 90.0 } else { assert false }
+    if sh.get_number("B2") is .Some(v) { assert v == 30.0 } else { assert false }
+    if sh.get_number("B3") is .Some(v) { assert v == 60.0 } else { assert false }
+
+    let sel = sh.selection_summary("A1", "A3")
+    assert sel.count == 3u64 && sel.numeric_count == 3u64
+    assert sel.sum == 90.0 && sel.min == 20.0 && sel.max == 40.0
+}
+
+test "SpreadsheetEngine catches cycles, divide-by-zero, and exports CSV" {
+    let sh = SpreadsheetEngine.new()
+    assert sh.set_cell("A1", "=B1+1")
+    assert sh.set_cell("B1", "=A1+1")
+    if sh.get_value("A1") is .Error(e) { assert e == "#CYCLE!" } else { assert false }
+    if sh.get_value("B1") is .Error(e) { assert e == "#CYCLE!" } else { assert false }
+
+    assert sh.set_cell("C1", "=10/0")
+    if sh.get_value("C1") is .Error(e) { assert e == "#DIV/0!" } else { assert false }
+
+    assert sh.set_cell("A1", "Name")
+    assert sh.set_cell("B1", "42")
+    let csv = sh.to_csv(2u64, 1u64)
+    assert csv == "Name,42.0"
+}

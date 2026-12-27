@@ -1,0 +1,8 @@
+Package {
+    name: "demo_agent_lab"
+    version: "0.1.0"
+    entry: "demo_agent_lab.main"
+    deps: [
+        Dep { name: "myblood", source: .Path { path: "../../pkg/myblood" } }
+    ]
+}

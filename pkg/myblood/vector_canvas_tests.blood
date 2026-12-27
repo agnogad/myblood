@@ -1,0 +1,59 @@
+namespace myblood
+
+test "VectorCanvas creates layers, z-orders, hit-tests, and snaps transforms" {
+    let vc = VectorCanvas.new(800.0, 600.0, 8.0)
+    let r1 = vc.add_rect("card", 10.0, 10.0, 100.0, 60.0, "#C8102E")
+    let e1 = vc.add_ellipse("orb", 40.0, 20.0, 50.0, 50.0, "#2563EB")
+    assert vc.shape_count() == 2u64
+
+    // e1 is on top of r1 at (50, 35)
+    assert vc.hit_test(50.0, 35.0) is .Some(2u64)
+    assert vc.bring_to_front(r1)
+    assert vc.hit_test(50.0, 35.0) is .Some(1u64)
+    assert vc.send_to_back(r1)
+    assert vc.hit_test(50.0, 35.0) is .Some(2u64)
+
+    assert vc.select_only(e1)
+    assert vc.translate_selected(5.0, 3.0, true) == 1u64
+    if vc.get_shape(e1) is .Some(s) {
+        // 40+5=45 -> snapped to 48, 20+3=23 -> snapped to 24
+        assert s.x == 48.0 && s.y == 24.0
+    } else {
+        assert false
+    }
+    assert vc.rotate_selected(45.0) == 1u64
+    assert vc.set_locked(e1, true)
+    assert vc.translate_selected(100.0, 100.0, false) == 0u64
+}
+
+test "VectorCanvas aligns, distributes, computes smart guides, and exports SVG" {
+    let vc = VectorCanvas.new(600.0, 400.0, 4.0)
+    let a = vc.add_rect("a", 0.0, 10.0, 40.0, 20.0, "#111111")
+    let b = vc.add_rect("b", 20.0, 40.0, 40.0, 20.0, "#222222")
+    let c = vc.add_rect("c", 200.0, 90.0, 40.0, 20.0, "#333333")
+    let _p = vc.add_path("curve", 0.0, 0.0, 50.0, 50.0, "M 0 0 Q 25 50 50 0", "#059669")
+
+    let _ = vc.set_selected(a, true)
+    let _ = vc.set_selected(b, true)
+    let _ = vc.set_selected(c, true)
+    assert vc.distribute_selected(.Horizontal) == 3u64
+    // Total width 240, sum_w 120 -> gap = 60 -> b.x = 0 + 40 + 60 = 100
+    if vc.get_shape(b) is .Some(sb) {
+        assert sb.x == 100.0
+    } else {
+        assert false
+    }
+
+    assert vc.align_selected(.Top) == 3u64
+    if vc.get_shape(c) is .Some(sc) {
+        assert sc.y == 10.0
+    } else {
+        assert false
+    }
+
+    let guides = vc.compute_snap_guides(a, 1.0)
+    assert guides.len() >= 2u64
+
+    let svg = vc.export_svg()
+    assert svg.len() > 120u64
+}
