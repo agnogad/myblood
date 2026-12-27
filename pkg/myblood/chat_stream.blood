@@ -1,0 +1,226 @@
+namespace myblood
+
+/// Author role of a message inside an AI / agent conversation timeline.
+@derive(Copy, Eq)
+pub enum ChatRole {
+    System
+    User
+    Assistant
+    Tool
+}
+
+/// Lifecycle state of an agent tool invocation card attached to a message.
+@derive(Copy, Eq)
+pub enum ToolCallStatus {
+    Pending
+    Running
+    Done
+    Failed
+}
+
+/// Structured tool-call record rendered inline within an assistant turn.
+pub struct ToolCallEntry {
+    pub id: str
+    pub name: str
+    pub args_preview: str
+    pub result_preview: str
+    pub status: ToolCallStatus
+    pub duration_ms: u64
+}
+
+/// Single conversation turn supporting live token streaming, reasoning traces, and tool calls.
+pub struct ChatMessage {
+    pub id: u64
+    pub role: ChatRole
+    pub content: str
+    pub reasoning: str
+    pub tool_calls: Vec<ToolCallEntry>
+    pub streaming: bool
+    pub token_count: u64
+    pub timestamp_ms: u64
+}
+
+/// Headless AI/agent streaming chat controller with sticky auto-scroll, tool cards, and branching.
+pub struct ChatStreamState {
+    priv messages: Vec<ChatMessage>
+    priv next_id: u64
+    priv active_stream: Option<u64>
+    priv sticky_scroll: bool
+    priv unseen_deltas: u64
+}
+
+pub fn ChatStreamState.new() -> ChatStreamState {
+    ChatStreamState {
+        messages: []
+        next_id: 1u64
+        active_stream: .None
+        sticky_scroll: true
+        unseen_deltas: 0u64
+    }
+}
+
+pub fn ChatStreamState.message_count(cs: ChatStreamState) -> u64 { cs.messages.len() }
+pub fn ChatStreamState.active_stream_id(cs: ChatStreamState) -> Option<u64> { cs.active_stream }
+pub fn ChatStreamState.is_sticky_scroll(cs: ChatStreamState) -> bool { cs.sticky_scroll }
+pub fn ChatStreamState.unseen_deltas(cs: ChatStreamState) -> u64 { cs.unseen_deltas }
+
+priv fn cs_find_msg(cs: ChatStreamState, id: u64) -> Option<u64> {
+    for i in 0..cs.messages.len() {
+        if cs.messages[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+priv fn cs_approx_tokens(chunk: str) -> u64 {
+    let n = chunk.len()
+    if n == 0u64 { return 0u64 }
+    let est = (n + 3u64) / 4u64
+    if est < 1u64 { 1u64 } else { est }
+}
+
+/// Append a completed message (e.g. `.User` or `.System`) and return its message ID.
+pub fn ChatStreamState.push_message(
+    mut cs: ChatStreamState,
+    role: ChatRole,
+    content: str,
+    now_ms: u64,
+) -> u64 {
+    let id = cs.next_id
+    cs.next_id += 1u64
+    cs.messages.push(ChatMessage {
+        id
+        role
+        content: content.clone()
+        reasoning: ""
+        tool_calls: []
+        streaming: false
+        token_count: cs_approx_tokens(content)
+        timestamp_ms: now_ms
+    })
+    if !cs.sticky_scroll { cs.unseen_deltas += 1u64 }
+    id
+}
+
+/// Open a new streaming `.Assistant` message and return its ID.
+pub fn ChatStreamState.start_assistant_stream(mut cs: ChatStreamState, now_ms: u64) -> u64 {
+    let id = cs.next_id
+    cs.next_id += 1u64
+    cs.messages.push(ChatMessage {
+        id
+        role: .Assistant
+        content: ""
+        reasoning: ""
+        tool_calls: []
+        streaming: true
+        token_count: 0u64
+        timestamp_ms: now_ms
+    })
+    cs.active_stream = .Some(id)
+    id
+}
+
+/// Stream a text delta into message `msg_id` (updating approximate token count and unseen badge).
+pub fn ChatStreamState.append_delta(mut cs: ChatStreamState, msg_id: u64, chunk: str) -> bool {
+    let idx = if cs_find_msg(cs, msg_id) is .Some(i) { i } else { return false }
+    cs.messages[idx].content.push(chunk)
+    cs.messages[idx].token_count += cs_approx_tokens(chunk)
+    if !cs.sticky_scroll { cs.unseen_deltas += 1u64 }
+    true
+}
+
+/// Stream a reasoning/thought delta into message `msg_id`.
+pub fn ChatStreamState.append_reasoning_delta(mut cs: ChatStreamState, msg_id: u64, chunk: str) -> bool {
+    let idx = if cs_find_msg(cs, msg_id) is .Some(i) { i } else { return false }
+    cs.messages[idx].reasoning.push(chunk)
+    cs.messages[idx].token_count += cs_approx_tokens(chunk)
+    true
+}
+
+/// Attach a new running tool-call card to message `msg_id`.
+pub fn ChatStreamState.start_tool_call(
+    mut cs: ChatStreamState,
+    msg_id: u64,
+    call_id: str,
+    name: str,
+    args_preview: str,
+) -> bool {
+    let idx = if cs_find_msg(cs, msg_id) is .Some(i) { i } else { return false }
+    cs.messages[idx].tool_calls.push(ToolCallEntry {
+        id: call_id.clone()
+        name: name.clone()
+        args_preview: args_preview.clone()
+        result_preview: ""
+        status: .Running
+        duration_ms: 0u64
+    })
+    true
+}
+
+/// Complete a tool-call card on message `msg_id` with `.Done` or `.Failed` status.
+pub fn ChatStreamState.finish_tool_call(
+    mut cs: ChatStreamState,
+    msg_id: u64,
+    call_id: str,
+    ok: bool,
+    result_preview: str,
+    duration_ms: u64,
+) -> bool {
+    let idx = if cs_find_msg(cs, msg_id) is .Some(i) { i } else { return false }
+    for t in 0..cs.messages[idx].tool_calls.len() {
+        if cs.messages[idx].tool_calls[t].id == call_id {
+            cs.messages[idx].tool_calls[t].status = if ok { .Done } else { .Failed }
+            cs.messages[idx].tool_calls[t].result_preview = result_preview.clone()
+            cs.messages[idx].tool_calls[t].duration_ms = duration_ms
+            return true
+        }
+    }
+    false
+}
+
+/// Mark streaming message `msg_id` as completed.
+pub fn ChatStreamState.finish_stream(mut cs: ChatStreamState, msg_id: u64) -> bool {
+    let idx = if cs_find_msg(cs, msg_id) is .Some(i) { i } else { return false }
+    cs.messages[idx].streaming = false
+    if cs.active_stream == .Some(msg_id) { cs.active_stream = .None }
+    true
+}
+
+/// Notify the scroll tracker whether the viewport is pinned to the bottom.
+pub fn ChatStreamState.set_at_bottom(mut cs: ChatStreamState, at_bottom: bool) {
+    cs.sticky_scroll = at_bottom
+    if at_bottom { cs.unseen_deltas = 0u64 }
+}
+
+/// Truncate the conversation after `keep_through_id` (enabling regenerate / conversation branching).
+pub fn ChatStreamState.branch_from(mut cs: ChatStreamState, keep_through_id: u64) -> u64 {
+    let idx = if cs_find_msg(cs, keep_through_id) is .Some(i) { i } else { return 0u64 }
+    let removed = cs.messages.len() - (idx + 1u64)
+    while cs.messages.len() > idx + 1u64 {
+        try { let _ = cs.messages.pop()? } catch { std.NotFound { .. } => () }
+    }
+    if cs.active_stream is .Some(sid) && cs_find_msg(cs, sid) is .None {
+        cs.active_stream = .None
+    }
+    removed
+}
+
+/// Read the text content of message `msg_id`.
+pub fn ChatStreamState.message_content(cs: ChatStreamState, msg_id: u64) -> str {
+    if cs_find_msg(cs, msg_id) is .Some(i) { return cs.messages[i].content.clone() }
+    ""
+}
+
+/// Parse message `msg_id`'s Markdown content directly into `MdBlock` elements for rich rendering.
+pub fn ChatStreamState.parse_message_markdown(cs: ChatStreamState, msg_id: u64) -> Vec<MdBlock> {
+    if cs_find_msg(cs, msg_id) is .Some(i) {
+        return parse_markdown(cs.messages[i].content)
+    }
+    []
+}
+
+/// Sum approximate token counts across all messages in the conversation.
+pub fn ChatStreamState.total_tokens(cs: ChatStreamState) -> u64 {
+    let total: u64 = 0u64
+    for m in cs.messages { total += m.token_count }
+    total
+}

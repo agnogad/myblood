@@ -1,0 +1,142 @@
+namespace myblood
+
+/// Selected UI element box-model readout captured by `UiInspector`.
+@derive(Copy)
+pub struct BoxModelReadout {
+    pub hitbox: HitboxId
+    pub x: f32
+    pub y: f32
+    pub width: f32
+    pub height: f32
+    pub clipped_width: f32
+    pub clipped_height: f32
+    pub z_index: i32
+    pub cursor: CursorStyle
+}
+
+/// Live contrast verification summary for an active `DesignTokens` preset.
+pub struct TokenContrastReport {
+    pub style_label: str
+    pub is_dark: bool
+    pub text_on_bg: f32
+    pub text_on_surface: f32
+    pub on_accent_contrast: f32
+    pub aa_passed: bool
+}
+
+/// Unified DevTools inspection snapshot across `HitTree`, `A11yNavTree`, `PerfMonitor`, and `DesignTokens`.
+pub struct InspectorSnapshot {
+    pub enabled: bool
+    pub selected: Option<BoxModelReadout>
+    pub hit_stack_depth: u64
+    pub a11y_issue_count: u64
+    pub avg_frame_ms: f32
+    pub fps: u64
+    pub token_report: TokenContrastReport
+}
+
+/// Runtime UI DevTools inspector controller for live overlay picking, WCAG checks, and telemetry.
+pub struct UiInspector {
+    priv enabled: bool
+    priv selected: Option<BoxModelReadout>
+    priv last_hit_depth: u64
+    priv show_bounds: bool
+    priv show_a11y: bool
+}
+
+pub fn UiInspector.new() -> UiInspector {
+    UiInspector {
+        enabled: false
+        selected: .None
+        last_hit_depth: 0u64
+        show_bounds: true
+        show_a11y: true
+    }
+}
+
+pub fn UiInspector.is_enabled(ins: UiInspector) -> bool { ins.enabled }
+pub fn UiInspector.toggle(mut ins: UiInspector) -> bool {
+    ins.enabled = !ins.enabled
+    ins.enabled
+}
+pub fn UiInspector.set_enabled(mut ins: UiInspector, enabled: bool) { ins.enabled = enabled }
+pub fn UiInspector.selected(ins: UiInspector) -> Option<BoxModelReadout> { ins.selected }
+pub fn UiInspector.clear_selection(mut ins: UiInspector) {
+    ins.selected = .None
+    ins.last_hit_depth = 0u64
+}
+
+/// Pick the topmost painted node at `pos` from `hit_tree` and record its box model & stack depth.
+pub fn UiInspector.pick_at(
+    mut ins: UiInspector,
+    hit_tree: HitTree,
+    pos: Point<Pixels>,
+) -> Option<BoxModelReadout> {
+    let stack = hit_tree.hit_all(pos)
+    ins.last_hit_depth = stack.len()
+    if stack.len() == 0u64 {
+        ins.selected = .None
+        return .None
+    }
+    let top = stack[0]
+    let bm = BoxModelReadout {
+        hitbox: top.id
+        x: top.bounds.origin().x.value
+        y: top.bounds.origin().y.value
+        width: top.bounds.size().width.value
+        height: top.bounds.size().height.value
+        clipped_width: top.effective_bounds.size().width.value
+        clipped_height: top.effective_bounds.size().height.value
+        z_index: top.z_index
+        cursor: top.cursor
+    }
+    ins.selected = .Some(bm)
+    .Some(bm)
+}
+
+/// Measure WCAG contrast ratios for any `DesignTokens` preset.
+pub fn inspect_design_tokens(dt: DesignTokens) -> TokenContrastReport {
+    let r_bg = myblood.contrast_ratio(dt.text, dt.bg)
+    let r_surf = myblood.contrast_ratio(dt.text, dt.surface)
+    let r_acc = myblood.contrast_ratio(dt.on_accent, dt.accent)
+    TokenContrastReport {
+        style_label: dt.style.label()
+        is_dark: dt.is_dark
+        text_on_bg: r_bg
+        text_on_surface: r_surf
+        on_accent_contrast: r_acc
+        aa_passed: r_bg >= 4.5 && r_surf >= 4.5 && r_acc >= 4.5
+    }
+}
+
+/// Capture a complete DevTools inspection snapshot from live framework subsystems.
+pub fn UiInspector.snapshot(
+    ins: UiInspector,
+    a11y: A11yNavTree,
+    perf: PerfMonitor,
+    dt: DesignTokens,
+) -> InspectorSnapshot {
+    let issues = a11y.audit()
+    InspectorSnapshot {
+        enabled: ins.enabled
+        selected: ins.selected
+        hit_stack_depth: ins.last_hit_depth
+        a11y_issue_count: issues.len()
+        avg_frame_ms: perf.avg_ms()
+        fps: perf.fps()
+        token_report: inspect_design_tokens(dt)
+    }
+}
+
+/// Format an `InspectorSnapshot` into a compact single-block HUD readout string.
+pub fn format_inspector_hud(snap: InspectorSnapshot) -> str {
+    let mode = if snap.token_report.is_dark { "Dark" } else { "Light" }
+    let wcag = if snap.token_report.aa_passed { "AA PASS" } else { "AA WARN" }
+    let out = "MyBlood Inspector | ${snap.token_report.style_label} ${mode} (${wcag}) | ${snap.fps} FPS | a11y=${snap.a11y_issue_count}"
+    if snap.selected is .Some(bm) {
+        out.push(" | node=#${bm.hitbox.value} ${bm.width.to_u64()}x${bm.height.to_u64()} z=${bm.z_index} depth=${snap.hit_stack_depth}")
+    } else {
+        out.push(" | node=none")
+    }
+    out
+}

@@ -334,6 +334,67 @@ pub fn bench_ide_workbench(files: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark ANSI/VT100 terminal output parsing, scrollback retention, and search.
+pub fn bench_terminal_ansi(lines: u64) -> BenchWorkloadResult {
+    let n = if lines < 24u64 { 24u64 } else { lines }
+    let tb = TerminalBuffer.new(80u64, 24u64, 256u64)
+    for i in 0..n {
+        tb.write("\x1b[1;32m[ok]\x1b[0m build step #${i} \x1b[38;2;200;16;46mmyblood\x1b[0m\n")
+    }
+    let hits = tb.search("myblood")
+    BenchWorkloadResult {
+        name: "terminal_ansi_scroll"
+        items: n
+        ops: n + hits.len()
+        checksum: tb.scrollback_len() * 19u64 + hits.len() * 7u64
+        passed: tb.scrollback_len() > 0u64 && hits.len() >= 20u64
+    }
+}
+
+/// Benchmark live AI chat token streaming, tool-call tracking, and Markdown block parsing.
+pub fn bench_chat_stream(deltas: u64) -> BenchWorkloadResult {
+    let n = if deltas < 16u64 { 16u64 } else { deltas }
+    let cs = ChatStreamState.new()
+    let _ = cs.push_message(.User, "Benchmark streaming response", 10u64)
+    let mid = cs.start_assistant_stream(20u64)
+    let _ = cs.start_tool_call(mid, "t0", "search", "myblood")
+    let _ = cs.finish_tool_call(mid, "t0", true, "99 modules", 9u64)
+    let _ = cs.append_delta(mid, "## Summary\n\n")
+    for i in 0..n {
+        let _ = cs.append_delta(mid, "token_${i} ")
+    }
+    let _ = cs.finish_stream(mid)
+    let blocks = cs.parse_message_markdown(mid)
+    BenchWorkloadResult {
+        name: "ai_chat_stream"
+        items: n
+        ops: n + blocks.len()
+        checksum: cs.total_tokens() * 11u64 + blocks.len() * 31u64
+        passed: blocks.len() == 2u64 && cs.total_tokens() >= n
+    }
+}
+
+/// Benchmark multi-touch drag, swipe, and pinch gesture recognition over `steps` frames.
+pub fn bench_gesture_pinch(steps: u64) -> BenchWorkloadResult {
+    let n = if steps < 20u64 { 20u64 } else { steps }
+    let gr = GestureRecognizer.new()
+    let _ = gr.pointer_down(1u64, 100.0, 100.0, 0u64)
+    let _ = gr.pointer_down(2u64, 200.0, 100.0, 10u64)
+    let last_scale: f32 = 1.0
+    for i in 1..(n + 1u64) {
+        let ev = gr.pointer_move(2u64, 200.0 + i.to_f32() * 4.0, 100.0)
+        if ev is .Pinch { scale, .. } { last_scale = scale }
+    }
+    gr.cancel()
+    BenchWorkloadResult {
+        name: "gesture_multitouch"
+        items: n
+        ops: n + 3u64
+        checksum: (last_scale * 1000.0).to_u64()
+        passed: last_scale > 1.5
+    }
+}
+
 /// Execute all built-in MyBlood self-verifying performance workloads.
 pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     let out: Vec<BenchWorkloadResult> = []
@@ -350,5 +411,8 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_a11y_spatial_nav(100u64))
     out.push(bench_diff_engine(120u64))
     out.push(bench_ide_workbench(32u64))
+    out.push(bench_terminal_ansi(120u64))
+    out.push(bench_chat_stream(80u64))
+    out.push(bench_gesture_pinch(60u64))
     out
 }

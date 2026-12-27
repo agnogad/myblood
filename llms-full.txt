@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-99 modules · 1425 public functions · 375 tests.
+103 modules · 1478 public functions · 380 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -193,6 +193,27 @@ Structs: `CanvasCamera`, `GraphNodeId`, `GraphNode`, `GraphEdge`, `GraphCanvasSt
 - `pub fn draw_m3_area_chart( mut c: ui.canvas.Ctx, w: f32, h: f32, samples: Vec<f32>, s: myblood.M3Scheme, )`
 - `pub fn draw_m3_heatmap_row( mut c: ui.canvas.Ctx, w: f32, h: f32, levels: Vec<f32>, s: myblood.M3Scheme, )`
 - `pub fn draw_m3_gauge_semi( mut c: ui.canvas.Ctx, w: f32, h: f32, ratio: f32, s: myblood.M3Scheme, )`
+
+### `pkg/myblood/chat_stream.blood` (17 functions)
+Structs: `ToolCallEntry`, `ChatMessage`, `ChatStreamState`
+Enums: `ChatRole`, `ToolCallStatus`
+- `pub fn ChatStreamState.new() -> ChatStreamState`
+- `pub fn ChatStreamState.message_count(cs: ChatStreamState) -> u64`
+- `pub fn ChatStreamState.active_stream_id(cs: ChatStreamState) -> Option<u64>`
+- `pub fn ChatStreamState.is_sticky_scroll(cs: ChatStreamState) -> bool`
+- `pub fn ChatStreamState.unseen_deltas(cs: ChatStreamState) -> u64`
+- `pub fn ChatStreamState.push_message( mut cs: ChatStreamState, role: ChatRole, content: str, now_ms: u64, ) -> u64`
+- `pub fn ChatStreamState.start_assistant_stream(mut cs: ChatStreamState, now_ms: u64) -> u64`
+- `pub fn ChatStreamState.append_delta(mut cs: ChatStreamState, msg_id: u64, chunk: str) -> bool`
+- `pub fn ChatStreamState.append_reasoning_delta(mut cs: ChatStreamState, msg_id: u64, chunk: str) -> bool`
+- `pub fn ChatStreamState.start_tool_call( mut cs: ChatStreamState, msg_id: u64, call_id: str, name: str, args_preview: str, ) -> bool`
+- `pub fn ChatStreamState.finish_tool_call( mut cs: ChatStreamState, msg_id: u64, call_id: str, ok: bool, result_preview: str, duration_ms: u64, ) -> bool`
+- `pub fn ChatStreamState.finish_stream(mut cs: ChatStreamState, msg_id: u64) -> bool`
+- `pub fn ChatStreamState.set_at_bottom(mut cs: ChatStreamState, at_bottom: bool)`
+- `pub fn ChatStreamState.branch_from(mut cs: ChatStreamState, keep_through_id: u64) -> u64`
+- `pub fn ChatStreamState.message_content(cs: ChatStreamState, msg_id: u64) -> str`
+- `pub fn ChatStreamState.parse_message_markdown(cs: ChatStreamState, msg_id: u64) -> Vec<MdBlock>`
+- `pub fn ChatStreamState.total_tokens(cs: ChatStreamState) -> u64`
 
 ### `pkg/myblood/clipboard.blood` (8 functions)
 Structs: `ClipboardState`
@@ -761,6 +782,18 @@ Structs: `Pixels`, `Rems`, `ScaledPixels`, `Point`, `Size`, `Bounds`, `Edges`, `
 - `pub fn Rgba.to_hsla(c: Rgba) -> Hsla`
 - `pub fn intersect_bounds(a: Bounds<Pixels>, b: Bounds<Pixels>) -> Option<Bounds<Pixels>>`
 
+### `pkg/myblood/gesture.blood` (8 functions)
+Structs: `GestureRecognizer`
+Enums: `SwipeDir`, `GestureEvent`
+- `pub fn GestureRecognizer.new() -> GestureRecognizer`
+- `pub fn GestureRecognizer.active_pointers(gr: GestureRecognizer) -> u64`
+- `pub fn GestureRecognizer.is_dragging(gr: GestureRecognizer) -> bool`
+- `pub fn GestureRecognizer.cancel(mut gr: GestureRecognizer)`
+- `pub fn GestureRecognizer.pointer_down( mut gr: GestureRecognizer, id: u64, x: f32, y: f32, now_ms: u64, ) -> GestureEvent`
+- `pub fn GestureRecognizer.pointer_move( mut gr: GestureRecognizer, id: u64, x: f32, y: f32, ) -> GestureEvent`
+- `pub fn GestureRecognizer.tick(mut gr: GestureRecognizer, now_ms: u64) -> GestureEvent`
+- `pub fn GestureRecognizer.pointer_up( mut gr: GestureRecognizer, id: u64, x: f32, y: f32, now_ms: u64, ) -> GestureEvent`
+
 ### `pkg/myblood/glyph_atlas.blood` (12 functions)
 Structs: `GlyphAtlasKey`, `GlyphAtlasTile`, `GlyphAtlasPage`, `GlyphAtlas`
 Constants: `GLYPH_ATLAS_DEFAULT_SIZE`, `GLYPH_ATLAS_BASE_TEXTURE_ID`
@@ -888,6 +921,19 @@ Enums: `KeystrokeError`, `MouseButton`, `DispatchPhase`, `MouseEvent`, `KeyDispa
 - `pub fn Keystroke.matches(binding: Keystroke, event: Keystroke) -> bool`
 - `pub fn MouseEvent.position(event: MouseEvent) -> Point<Pixels>`
 - `pub fn MouseEvent.modifiers(event: MouseEvent) -> Modifiers`
+
+### `pkg/myblood/inspector.blood` (10 functions)
+Structs: `BoxModelReadout`, `TokenContrastReport`, `InspectorSnapshot`, `UiInspector`
+- `pub fn UiInspector.new() -> UiInspector`
+- `pub fn UiInspector.is_enabled(ins: UiInspector) -> bool`
+- `pub fn UiInspector.toggle(mut ins: UiInspector) -> bool`
+- `pub fn UiInspector.set_enabled(mut ins: UiInspector, enabled: bool)`
+- `pub fn UiInspector.selected(ins: UiInspector) -> Option<BoxModelReadout>`
+- `pub fn UiInspector.clear_selection(mut ins: UiInspector)`
+- `pub fn UiInspector.pick_at( mut ins: UiInspector, hit_tree: HitTree, pos: Point<Pixels>, ) -> Option<BoxModelReadout>`
+- `pub fn inspect_design_tokens(dt: DesignTokens) -> TokenContrastReport`
+- `pub fn UiInspector.snapshot( ins: UiInspector, a11y: A11yNavTree, perf: PerfMonitor, dt: DesignTokens, ) -> InspectorSnapshot`
+- `pub fn format_inspector_hud(snap: InspectorSnapshot) -> str`
 
 ### `pkg/myblood/kanban.blood` (8 functions)
 Enums: `TaskStatus`
@@ -1154,7 +1200,7 @@ Enums: `OsMenuItem`, `ImeError`, `A11yRole`
 
 ### `pkg/myblood/package.blood` (0 functions)
 
-### `pkg/myblood/perf_bench.blood` (14 functions)
+### `pkg/myblood/perf_bench.blood` (17 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1169,6 +1215,9 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_a11y_spatial_nav(nodes: u64) -> BenchWorkloadResult`
 - `pub fn bench_diff_engine(lines: u64) -> BenchWorkloadResult`
 - `pub fn bench_ide_workbench(files: u64) -> BenchWorkloadResult`
+- `pub fn bench_terminal_ansi(lines: u64) -> BenchWorkloadResult`
+- `pub fn bench_chat_stream(deltas: u64) -> BenchWorkloadResult`
+- `pub fn bench_gesture_pinch(steps: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -1484,6 +1533,25 @@ Enums: `SortDir`
 - `pub fn TableState.select_row(mut ts: myblood.TableState, row_idx: u64)`
 - `pub fn TableState.clear_selection(mut ts: myblood.TableState)`
 - `pub fn TableState.reset(mut ts: myblood.TableState)`
+
+### `pkg/myblood/terminal_buf.blood` (15 functions)
+Structs: `TermAttr`, `TermCell`, `TermSearchMatch`, `TerminalBuffer`
+Enums: `TermColor`
+- `pub fn TerminalBuffer.new(cols: u64, rows: u64, max_scrollback: u64) -> TerminalBuffer`
+- `pub fn TerminalBuffer.cols(tb: TerminalBuffer) -> u64`
+- `pub fn TerminalBuffer.rows(tb: TerminalBuffer) -> u64`
+- `pub fn TerminalBuffer.cursor_col(tb: TerminalBuffer) -> u64`
+- `pub fn TerminalBuffer.cursor_row(tb: TerminalBuffer) -> u64`
+- `pub fn TerminalBuffer.scrollback_len(tb: TerminalBuffer) -> u64`
+- `pub fn TerminalBuffer.current_attr(tb: TerminalBuffer) -> TermAttr`
+- `pub fn TerminalBuffer.cell_at(tb: TerminalBuffer, col: u64, row: u64) -> Option<TermCell>`
+- `pub fn TerminalBuffer.visible_line(tb: TerminalBuffer, row: u64) -> str`
+- `pub fn TerminalBuffer.scrollback_line(tb: TerminalBuffer, idx: u64) -> Option<str>`
+- `pub fn TerminalBuffer.plain_text(tb: TerminalBuffer) -> str`
+- `pub fn TerminalBuffer.clear(mut tb: TerminalBuffer)`
+- `pub fn TerminalBuffer.resize(mut tb: TerminalBuffer, new_cols: u64, new_rows: u64)`
+- `pub fn TerminalBuffer.write(mut tb: TerminalBuffer, chunk: str)`
+- `pub fn TerminalBuffer.search(tb: TerminalBuffer, query: str) -> Vec<TermSearchMatch>`
 
 ### `pkg/myblood/text_editor.blood` (56 functions)
 Structs: `LineCol`, `EditorSelection`, `TextEditorState`

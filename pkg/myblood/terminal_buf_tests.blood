@@ -1,0 +1,40 @@
+namespace myblood
+
+test "TerminalBuffer parses ANSI truecolor SGR, CSI cursor ops, and scrollback" {
+    let tb = TerminalBuffer.new(32u64, 4u64, 16u64)
+    tb.write("\x1b[1;38;2;200;16;46mMyBlood\x1b[0m ok\n")
+    tb.write("line2\nline3\nline4\nline5")
+
+    assert tb.scrollback_len() == 1u64
+    assert tb.scrollback_line(0u64) == .Some("MyBlood ok")
+    assert tb.visible_line(0u64) == "line2"
+    assert tb.visible_line(3u64) == "line5"
+
+    // Truecolor + bold attributes on newly written cells.
+    tb.write("\x1b[1;38;2;200;16;46m!")
+    if tb.cell_at(5u64, 3u64) is .Some(cell) {
+        assert cell.byte == 33u8
+        assert cell.attr.bold
+        assert cell.attr.fg == TermColor.Rgb { r: 200u8, g: 16u8, b: 46u8 }
+    } else {
+        assert false
+    }
+
+    // Search spans both scrollback and active screen.
+    let hits = tb.search("myblood")
+    assert hits.len() == 1u64 && hits[0].in_scrollback && hits[0].row == 0u64
+
+    // CSI 2J clears screen and resets cursor to origin.
+    tb.write("\x1b[2Jhello")
+    assert tb.visible_line(0u64) == "hello"
+    assert tb.cursor_row() == 0u64 && tb.cursor_col() == 5u64
+}
+
+test "TerminalBuffer preserves content on resize and erases to EOL with CSI K" {
+    let tb = TerminalBuffer.new(20u64, 3u64, 8u64)
+    tb.write("abcdefg\x1b[1;4H\x1b[K")
+    assert tb.visible_line(0u64) == "abc"
+    tb.resize(12u64, 5u64)
+    assert tb.cols() == 12u64 && tb.rows() == 5u64
+    assert tb.visible_line(0u64) == "abc"
+}

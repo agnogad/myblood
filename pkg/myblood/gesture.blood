@@ -1,0 +1,215 @@
+namespace myblood
+
+/// Cardinal direction resolved for a high-velocity swipe gesture.
+@derive(Copy, Eq)
+pub enum SwipeDir {
+    Left
+    Right
+    Up
+    Down
+}
+
+/// Normalized pointer/touch gesture event emitted by `GestureRecognizer`.
+@derive(Copy, Eq)
+pub enum GestureEvent {
+    None
+    Tap { x: f32, y: f32 }
+    DoubleTap { x: f32, y: f32 }
+    LongPress { x: f32, y: f32 }
+    DragStart { x: f32, y: f32 }
+    DragMove { x: f32, y: f32, dx: f32, dy: f32 }
+    DragEnd { x: f32, y: f32 }
+    Swipe { dir: SwipeDir, velocity: f32 }
+    Pinch { scale: f32, cx: f32, cy: f32 }
+}
+
+priv struct ActivePointer {
+    priv id: u64
+    priv start_x: f32
+    priv start_y: f32
+    priv x: f32
+    priv y: f32
+    priv down_ms: u64
+}
+
+/// Unified desktop + mobile gesture recognizer supporting tap, double-tap, long-press,
+/// drag, velocity-thresholded swipe, and two-finger pinch zoom.
+pub struct GestureRecognizer {
+    pub tap_slop_px: f32 = 10.0
+    pub double_tap_ms: u64 = 320u64
+    pub long_press_ms: u64 = 500u64
+    pub swipe_min_px: f32 = 48.0
+    pub swipe_min_vel: f32 = 0.25
+    priv pointers: Vec<ActivePointer> = []
+    priv dragging: bool = false
+    priv long_pressed: bool = false
+    priv last_tap_ms: u64 = 0u64
+    priv last_tap_x: f32 = 0.0
+    priv last_tap_y: f32 = 0.0
+    priv pinch_start_dist: f32 = 0.0
+}
+
+priv fn gs_abs(v: f32) -> f32 { if v < 0.0 { -v } else { v } }
+
+priv fn gs_sqrt(v: f32) -> f32 {
+    if v <= 0.0 { return 0.0 }
+    let x = if v > 1.0 { v * 0.5 } else { 1.0 }
+    for _ in 0..8u64 {
+        x = 0.5 * (x + v / x)
+    }
+    x
+}
+
+priv fn gs_dist(x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
+    let dx = x2 - x1
+    let dy = y2 - y1
+    gs_sqrt(dx * dx + dy * dy)
+}
+
+pub fn GestureRecognizer.new() -> GestureRecognizer {
+    GestureRecognizer {}
+}
+
+pub fn GestureRecognizer.active_pointers(gr: GestureRecognizer) -> u64 { gr.pointers.len() }
+pub fn GestureRecognizer.is_dragging(gr: GestureRecognizer) -> bool { gr.dragging }
+
+/// Reset all active pointers and in-flight gesture state.
+pub fn GestureRecognizer.cancel(mut gr: GestureRecognizer) {
+    gr.pointers = []
+    gr.dragging = false
+    gr.long_pressed = false
+    gr.pinch_start_dist = 0.0
+}
+
+priv fn gs_find_ptr(gr: GestureRecognizer, id: u64) -> Option<u64> {
+    for i in 0..gr.pointers.len() {
+        if gr.pointers[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+/// Feed a pointer/touch-down event.
+pub fn GestureRecognizer.pointer_down(
+    mut gr: GestureRecognizer,
+    id: u64,
+    x: f32,
+    y: f32,
+    now_ms: u64,
+) -> GestureEvent {
+    if gs_find_ptr(gr, id) is .None {
+        gr.pointers.push(ActivePointer { id, start_x: x, start_y: y, x, y, down_ms: now_ms })
+    }
+    if gr.pointers.len() == 2u64 {
+        gr.dragging = false
+        gr.long_pressed = false
+        let p0 = gr.pointers[0]
+        let p1 = gr.pointers[1]
+        gr.pinch_start_dist = gs_dist(p0.x, p0.y, p1.x, p1.y)
+    }
+    .None
+}
+
+/// Feed a pointer/touch-move event, emitting `.DragStart`, `.DragMove`, or `.Pinch`.
+pub fn GestureRecognizer.pointer_move(
+    mut gr: GestureRecognizer,
+    id: u64,
+    x: f32,
+    y: f32,
+) -> GestureEvent {
+    let idx = if gs_find_ptr(gr, id) is .Some(i) { i } else { return .None }
+    let dx = x - gr.pointers[idx].x
+    let dy = y - gr.pointers[idx].y
+    gr.pointers[idx].x = x
+    gr.pointers[idx].y = y
+
+    if gr.pointers.len() >= 2u64 {
+        let p0 = gr.pointers[0]
+        let p1 = gr.pointers[1]
+        let cur_dist = gs_dist(p0.x, p0.y, p1.x, p1.y)
+        let base = if gr.pinch_start_dist < 1.0 { 1.0 } else { gr.pinch_start_dist }
+        let scale = cur_dist / base
+        let cx = (p0.x + p1.x) * 0.5
+        let cy = (p0.y + p1.y) * 0.5
+        return .Pinch { scale, cx, cy }
+    }
+
+    let p = gr.pointers[idx]
+    if !gr.dragging {
+        if gs_dist(p.start_x, p.start_y, x, y) >= gr.tap_slop_px {
+            gr.dragging = true
+            return .DragStart { x, y }
+        }
+        return .None
+    }
+    .DragMove { x, y, dx, dy }
+}
+
+/// Advance virtual clock to detect `.LongPress` while a stationary pointer is held down.
+pub fn GestureRecognizer.tick(mut gr: GestureRecognizer, now_ms: u64) -> GestureEvent {
+    if gr.pointers.len() != 1u64 || gr.dragging || gr.long_pressed { return .None }
+    let p = gr.pointers[0]
+    let elapsed = if now_ms >= p.down_ms { now_ms - p.down_ms } else { 0u64 }
+    if elapsed >= gr.long_press_ms {
+        gr.long_pressed = true
+        return .LongPress { x: p.x, y: p.y }
+    }
+    .None
+}
+
+/// Feed a pointer/touch-up event, resolving `.Tap`, `.DoubleTap`, `.Swipe`, or `.DragEnd`.
+pub fn GestureRecognizer.pointer_up(
+    mut gr: GestureRecognizer,
+    id: u64,
+    x: f32,
+    y: f32,
+    now_ms: u64,
+) -> GestureEvent {
+    let idx = if gs_find_ptr(gr, id) is .Some(i) { i } else { return .None }
+    let p = gr.pointers[idx]
+    try { let _ = gr.pointers.remove(idx)? } catch { std.NotFound { .. } => () }
+
+    if gr.pointers.len() > 0u64 {
+        gr.pinch_start_dist = 0.0
+        return .None
+    }
+
+    let was_drag = gr.dragging
+    let was_long = gr.long_pressed
+    gr.dragging = false
+    gr.long_pressed = false
+    gr.pinch_start_dist = 0.0
+
+    if was_long { return .None }
+
+    let total_dx = x - p.start_x
+    let total_dy = y - p.start_y
+    let dist = gs_dist(p.start_x, p.start_y, x, y)
+    let dt_ms = if now_ms > p.down_ms { now_ms - p.down_ms } else { 1u64 }
+    let vel = dist / dt_ms.to_f32()
+
+    if was_drag {
+        if dist >= gr.swipe_min_px && vel >= gr.swipe_min_vel {
+            let dir: SwipeDir = if gs_abs(total_dx) >= gs_abs(total_dy) {
+                if total_dx >= 0.0 { .Right } else { .Left }
+            } else {
+                if total_dy >= 0.0 { .Down } else { .Up }
+            }
+            return .Swipe { dir, velocity: vel }
+        }
+        return .DragEnd { x, y }
+    }
+
+    let dt_prev = if gr.last_tap_ms > 0u64 && now_ms >= gr.last_tap_ms {
+        now_ms - gr.last_tap_ms
+    } else {
+        gr.double_tap_ms + 1u64
+    }
+    if dt_prev <= gr.double_tap_ms && gs_dist(gr.last_tap_x, gr.last_tap_y, x, y) <= gr.tap_slop_px * 2.0 {
+        gr.last_tap_ms = 0u64
+        return .DoubleTap { x, y }
+    }
+    gr.last_tap_ms = now_ms
+    gr.last_tap_x = x
+    gr.last_tap_y = y
+    .Tap { x, y }
+}

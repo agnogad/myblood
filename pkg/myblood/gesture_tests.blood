@@ -1,0 +1,39 @@
+namespace myblood
+
+test "GestureRecognizer distinguishes tap, double-tap, long-press, swipe, and pinch zoom" {
+    let gr = GestureRecognizer.new()
+
+    // Tap followed quickly by a second tap -> DoubleTap.
+    assert gr.pointer_down(1u64, 100.0, 100.0, 100u64) == .None
+    assert gr.pointer_up(1u64, 102.0, 101.0, 150u64) is .Tap { .. }
+    assert gr.pointer_down(1u64, 101.0, 100.0, 260u64) == .None
+    assert gr.pointer_up(1u64, 101.0, 100.0, 310u64) is .DoubleTap { .. }
+
+    // Stationary hold past 500ms -> LongPress.
+    let _ = gr.pointer_down(2u64, 40.0, 40.0, 1000u64)
+    assert gr.tick(1300u64) == .None
+    assert gr.tick(1550u64) is .LongPress { .. }
+    assert gr.pointer_up(2u64, 40.0, 40.0, 1600u64) == .None
+
+    // Fast horizontal drag -> Swipe Right.
+    let _ = gr.pointer_down(3u64, 10.0, 50.0, 2000u64)
+    assert gr.pointer_move(3u64, 40.0, 52.0) is .DragStart { .. }
+    assert gr.pointer_move(3u64, 130.0, 54.0) is .DragMove { .. }
+    let up = gr.pointer_up(3u64, 160.0, 54.0, 2150u64)
+    if up is .Swipe { dir, velocity } {
+        assert dir == .Right && velocity > 0.5
+    } else {
+        assert false
+    }
+
+    // Two-finger pinch zoom scales cleanly to ~2.0x.
+    let _ = gr.pointer_down(10u64, 100.0, 100.0, 3000u64)
+    let _ = gr.pointer_down(11u64, 200.0, 100.0, 3010u64)
+    let pinch = gr.pointer_move(11u64, 300.0, 100.0)
+    if pinch is .Pinch { scale, cx, cy } {
+        assert scale > 1.95 && scale < 2.05
+        assert cx > 199.0 && cx < 201.0 && cy == 100.0
+    } else {
+        assert false
+    }
+}

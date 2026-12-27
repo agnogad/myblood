@@ -1,0 +1,31 @@
+namespace myblood
+
+test "ChatStreamState streams deltas, tracks tool calls, sticky scroll, and Markdown blocks" {
+    let cs = ChatStreamState.new()
+    let u1 = cs.push_message(.User, "Show me a Blood snippet", 100u64)
+    let a1 = cs.start_assistant_stream(120u64)
+    assert cs.active_stream_id() == .Some(a1)
+
+    // User scrolled up while tokens stream -> unseen counter increments.
+    cs.set_at_bottom(false)
+    assert cs.append_reasoning_delta(a1, "Checking syntax rules...")
+    assert cs.start_tool_call(a1, "tc1", "read_file", "pkg/myblood/lib.blood")
+    assert cs.finish_tool_call(a1, "tc1", true, "v2.3.0", 14u64)
+    assert cs.append_delta(a1, "## Result\n\n```blood\n")
+    assert cs.append_delta(a1, "pub fn hi() -> u64 { 42u64 }\n```")
+    assert cs.unseen_deltas() == 2u64
+
+    // Jumping back to bottom clears unseen deltas.
+    cs.set_at_bottom(true)
+    assert cs.unseen_deltas() == 0u64
+    assert cs.finish_stream(a1)
+    assert cs.active_stream_id() == .None
+
+    let blocks = cs.parse_message_markdown(a1)
+    assert blocks.len() == 2u64
+    assert cs.total_tokens() > 10u64
+
+    // Branching from u1 drops assistant reply cleanly for regeneration.
+    let dropped = cs.branch_from(u1)
+    assert dropped == 1u64 && cs.message_count() == 1u64
+}

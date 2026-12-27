@@ -1,0 +1,356 @@
+namespace myblood
+
+/// Foreground or background color of a `TermCell`.
+@derive(Copy, Eq)
+pub enum TermColor {
+    Default
+    Ansi(u8)
+    Rgb { r: u8, g: u8, b: u8 }
+}
+
+/// Text attributes applied to newly written terminal cells.
+@derive(Copy, Eq)
+pub struct TermAttr {
+    pub bold: bool = false
+    pub italic: bool = false
+    pub underline: bool = false
+    pub inverse: bool = false
+    pub fg: TermColor = .Default
+    pub bg: TermColor = .Default
+}
+
+/// Single character cell in a virtual terminal grid.
+@derive(Copy, Eq)
+pub struct TermCell {
+    pub byte: u8 = 32u8
+    pub attr: TermAttr = TermAttr {}
+}
+
+/// Match location inside scrollback (`in_scrollback == true`) or active viewport.
+@derive(Copy, Eq)
+pub struct TermSearchMatch {
+    pub in_scrollback: bool
+    pub row: u64
+    pub col: u64
+}
+
+@derive(Copy, Eq)
+priv enum TermParseState {
+    Normal
+    Esc
+    Csi
+}
+
+/// Zero-dependency ANSI/VT100 virtual terminal screen buffer with bounded scrollback and search.
+pub struct TerminalBuffer {
+    priv cols: u64
+    priv rows: u64
+    priv cur_col: u64
+    priv cur_row: u64
+    priv attr: TermAttr
+    priv grid: Vec<TermCell>
+    priv scrollback: Vec<str>
+    priv max_scrollback: u64
+    priv parse_state: TermParseState
+    priv csi_buf: Vec<u8>
+}
+
+priv fn tb_blank_cell(attr: TermAttr) -> TermCell {
+    TermCell { byte: 32u8, attr }
+}
+
+priv fn tb_make_grid(cols: u64, rows: u64) -> Vec<TermCell> {
+    let total = cols * rows
+    let g: Vec<TermCell> = Vec.with_capacity(total)
+    let blank = TermCell {}
+    for _ in 0..total { g.push(blank) }
+    g
+}
+
+/// Create a `cols × rows` virtual terminal buffer with bounded scrollback history.
+pub fn TerminalBuffer.new(cols: u64, rows: u64, max_scrollback: u64) -> TerminalBuffer {
+    let c = if cols < 4u64 { 4u64 } else { cols }
+    let r = if rows < 2u64 { 2u64 } else { rows }
+    TerminalBuffer {
+        cols: c
+        rows: r
+        cur_col: 0u64
+        cur_row: 0u64
+        attr: TermAttr {}
+        grid: tb_make_grid(c, r)
+        scrollback: []
+        max_scrollback
+        parse_state: .Normal
+        csi_buf: []
+    }
+}
+
+pub fn TerminalBuffer.cols(tb: TerminalBuffer) -> u64 { tb.cols }
+pub fn TerminalBuffer.rows(tb: TerminalBuffer) -> u64 { tb.rows }
+pub fn TerminalBuffer.cursor_col(tb: TerminalBuffer) -> u64 { tb.cur_col }
+pub fn TerminalBuffer.cursor_row(tb: TerminalBuffer) -> u64 { tb.cur_row }
+pub fn TerminalBuffer.scrollback_len(tb: TerminalBuffer) -> u64 { tb.scrollback.len() }
+pub fn TerminalBuffer.current_attr(tb: TerminalBuffer) -> TermAttr { tb.attr }
+
+/// Read the cell at `(col, row)` in the active viewport.
+pub fn TerminalBuffer.cell_at(tb: TerminalBuffer, col: u64, row: u64) -> Option<TermCell> {
+    if col >= tb.cols || row >= tb.rows { return .None }
+    .Some(tb.grid[row * tb.cols + col])
+}
+
+/// Extract trimmed text of viewport row `row`.
+pub fn TerminalBuffer.visible_line(tb: TerminalBuffer, row: u64) -> str {
+    if row >= tb.rows { return "" }
+    let base = row * tb.cols
+    let end = tb.cols
+    while end > 0u64 && tb.grid[base + end - 1u64].byte == 32u8 {
+        end -= 1u64
+    }
+    let bytes: Vec<u8> = Vec.with_capacity(end)
+    for i in 0..end { bytes.push(tb.grid[base + i].byte) }
+    std.text.from_utf8_lossy(bytes)
+}
+
+/// Read a single archived scrollback line by index (`0` is oldest).
+pub fn TerminalBuffer.scrollback_line(tb: TerminalBuffer, idx: u64) -> Option<str> {
+    if idx >= tb.scrollback.len() { return .None }
+    .Some(tb.scrollback[idx].clone())
+}
+
+/// Render all active viewport lines joined by `\n` (trailing spaces trimmed per line).
+pub fn TerminalBuffer.plain_text(tb: TerminalBuffer) -> str {
+    let out = ""
+    for r in 0..tb.rows {
+        if r > 0u64 { out.push("\n") }
+        out.push(tb.visible_line(r))
+    }
+    out
+}
+
+priv fn tb_scroll_up_one(mut tb: TerminalBuffer) {
+    let top_line = tb.visible_line(0u64)
+    if tb.max_scrollback > 0u64 {
+        tb.scrollback.push(top_line)
+        while tb.scrollback.len() > tb.max_scrollback {
+            try { let _ = tb.scrollback.remove(0u64)? } catch { std.NotFound { .. } => () }
+        }
+    }
+    for r in 1..tb.rows {
+        let dst = (r - 1u64) * tb.cols
+        let src = r * tb.cols
+        for c in 0..tb.cols {
+            tb.grid[dst + c] = tb.grid[src + c]
+        }
+    }
+    let last_base = (tb.rows - 1u64) * tb.cols
+    let blank = TermCell {}
+    for c in 0..tb.cols { tb.grid[last_base + c] = blank }
+}
+
+priv fn tb_newline(mut tb: TerminalBuffer) {
+    tb.cur_col = 0u64
+    if tb.cur_row + 1u64 < tb.rows {
+        tb.cur_row += 1u64
+    } else {
+        tb_scroll_up_one(mut tb)
+    }
+}
+
+/// Clear the viewport and reset cursor to `(0, 0)`.
+pub fn TerminalBuffer.clear(mut tb: TerminalBuffer) {
+    let blank = TermCell {}
+    for i in 0..tb.grid.len() { tb.grid[i] = blank }
+    tb.cur_col = 0u64
+    tb.cur_row = 0u64
+}
+
+/// Resize the viewport while preserving overlapping cell contents.
+pub fn TerminalBuffer.resize(mut tb: TerminalBuffer, new_cols: u64, new_rows: u64) {
+    let c = if new_cols < 4u64 { 4u64 } else { new_cols }
+    let r = if new_rows < 2u64 { 2u64 } else { new_rows }
+    let next = tb_make_grid(c, r)
+    let copy_r = if r < tb.rows { r } else { tb.rows }
+    let copy_c = if c < tb.cols { c } else { tb.cols }
+    for y in 0..copy_r {
+        for x in 0..copy_c {
+            next[y * c + x] = tb.grid[y * tb.cols + x]
+        }
+    }
+    tb.cols = c
+    tb.rows = r
+    tb.grid = next
+    if tb.cur_col >= c { tb.cur_col = c - 1u64 }
+    if tb.cur_row >= r { tb.cur_row = r - 1u64 }
+}
+
+priv fn tb_parse_csi_params(buf: Vec<u8>) -> Vec<u64> {
+    if buf.len() == 0u64 { return [] }
+    let out: Vec<u64> = []
+    let cur: u64 = 0u64
+    let has_digit = false
+    for b in buf {
+        if b >= 48u8 && b <= 57u8 {
+            cur = cur * 10u64 + (b - 48u8).to_u64()
+            has_digit = true
+        } else if b == 59u8 {
+            out.push(if has_digit { cur } else { 0u64 })
+            cur = 0u64
+            has_digit = false
+        }
+    }
+    out.push(if has_digit { cur } else { 0u64 })
+    out
+}
+
+priv fn tb_apply_sgr(mut tb: TerminalBuffer, params: Vec<u64>) {
+    if params.len() == 0u64 {
+        tb.attr = TermAttr {}
+        return
+    }
+    let i: u64 = 0u64
+    while i < params.len() {
+        let p = params[i]
+        if p == 0u64 {
+            tb.attr = TermAttr {}
+        } else if p == 1u64 {
+            tb.attr.bold = true
+        } else if p == 3u64 {
+            tb.attr.italic = true
+        } else if p == 4u64 {
+            tb.attr.underline = true
+        } else if p == 7u64 {
+            tb.attr.inverse = true
+        } else if p == 22u64 {
+            tb.attr.bold = false
+        } else if p == 23u64 {
+            tb.attr.italic = false
+        } else if p == 24u64 {
+            tb.attr.underline = false
+        } else if p == 27u64 {
+            tb.attr.inverse = false
+        } else if p >= 30u64 && p <= 37u64 {
+            tb.attr.fg = .Ansi((p - 30u64).to_u8())
+        } else if p == 39u64 {
+            tb.attr.fg = .Default
+        } else if p >= 40u64 && p <= 47u64 {
+            tb.attr.bg = .Ansi((p - 40u64).to_u8())
+        } else if p == 49u64 {
+            tb.attr.bg = .Default
+        } else if p >= 90u64 && p <= 97u64 {
+            tb.attr.fg = .Ansi((p - 90u64 + 8u64).to_u8())
+        } else if p >= 100u64 && p <= 107u64 {
+            tb.attr.bg = .Ansi((p - 100u64 + 8u64).to_u8())
+        } else if (p == 38u64 || p == 48u64) && i + 4u64 < params.len() && params[i + 1u64] == 2u64 {
+            let col = TermColor.Rgb {
+                r: params[i + 2u64].to_u8()
+                g: params[i + 3u64].to_u8()
+                b: params[i + 4u64].to_u8()
+            }
+            if p == 38u64 { tb.attr.fg = col } else { tb.attr.bg = col }
+            i += 4u64
+        }
+        i += 1u64
+    }
+}
+
+priv fn tb_dispatch_csi(mut tb: TerminalBuffer, cmd: u8) {
+    let params = tb_parse_csi_params(tb.csi_buf)
+    if cmd == 109u8 {
+        // 'm' — SGR attributes & colors
+        tb_apply_sgr(mut tb, params)
+    } else if cmd == 74u8 {
+        // 'J' — Erase in Display (2J = clear all)
+        let mode = if params.len() > 0u64 { params[0] } else { 0u64 }
+        if mode == 2u64 { tb.clear() }
+    } else if cmd == 75u8 {
+        // 'K' — Erase to end of line
+        let base = tb.cur_row * tb.cols
+        let blank = tb_blank_cell(TermAttr {})
+        for c in tb.cur_col..tb.cols { tb.grid[base + c] = blank }
+    } else if cmd == 72u8 || cmd == 102u8 {
+        // 'H' / 'f' — Cursor Position (1-based)
+        let row1 = if params.len() > 0u64 && params[0] > 0u64 { params[0] - 1u64 } else { 0u64 }
+        let col1 = if params.len() > 1u64 && params[1] > 0u64 { params[1] - 1u64 } else { 0u64 }
+        tb.cur_row = if row1 >= tb.rows { tb.rows - 1u64 } else { row1 }
+        tb.cur_col = if col1 >= tb.cols { tb.cols - 1u64 } else { col1 }
+    }
+    tb.csi_buf = []
+    tb.parse_state = .Normal
+}
+
+/// Feed a chunk of UTF-8/ANSI bytes into the terminal emulator.
+pub fn TerminalBuffer.write(mut tb: TerminalBuffer, chunk: str) {
+    let raw = std.bytes.of_str(chunk)
+    for b in raw {
+        if tb.parse_state == .Esc {
+            if b == 91u8 {
+                // '[' -> CSI
+                tb.csi_buf = []
+                tb.parse_state = .Csi
+            } else {
+                tb.parse_state = .Normal
+            }
+            continue
+        }
+        if tb.parse_state == .Csi {
+            if b >= 64u8 && b <= 126u8 {
+                tb_dispatch_csi(mut tb, b)
+            } else if tb.csi_buf.len() < 32u64 {
+                tb.csi_buf.push(b)
+            }
+            continue
+        }
+
+        if b == 27u8 {
+            tb.parse_state = .Esc
+        } else if b == 10u8 {
+            tb_newline(mut tb)
+        } else if b == 13u8 {
+            tb.cur_col = 0u64
+        } else if b == 8u8 {
+            if tb.cur_col > 0u64 { tb.cur_col -= 1u64 }
+        } else if b == 9u8 {
+            let next_tab = ((tb.cur_col / 4u64) + 1u64) * 4u64
+            tb.cur_col = if next_tab < tb.cols { next_tab } else { tb.cols - 1u64 }
+        } else if b >= 32u8 {
+            if tb.cur_col >= tb.cols {
+                tb_newline(mut tb)
+            }
+            tb.grid[tb.cur_row * tb.cols + tb.cur_col] = TermCell { byte: b, attr: tb.attr }
+            tb.cur_col += 1u64
+        }
+    }
+}
+
+priv fn tb_find_substr(haystack: str, needle: str) -> Option<u64> {
+    let hb = std.bytes.of_str(myblood.ascii_lower(haystack))
+    let nb = std.bytes.of_str(myblood.ascii_lower(needle))
+    if nb.len() == 0u64 || nb.len() > hb.len() { return .None }
+    let limit = hb.len() - nb.len() + 1u64
+    for i in 0..limit {
+        let ok = true
+        for j in 0..nb.len() {
+            if hb[i + j] != nb[j] { ok = false; break }
+        }
+        if ok { return .Some(i) }
+    }
+    .None
+}
+
+/// Case-insensitively search scrollback and active viewport lines for `query`.
+pub fn TerminalBuffer.search(tb: TerminalBuffer, query: str) -> Vec<TermSearchMatch> {
+    if query.len() == 0u64 { return [] }
+    let hits: Vec<TermSearchMatch> = []
+    for i in 0..tb.scrollback.len() {
+        if tb_find_substr(tb.scrollback[i], query) is .Some(col) {
+            hits.push(TermSearchMatch { in_scrollback: true, row: i, col })
+        }
+    }
+    for r in 0..tb.rows {
+        let line = tb.visible_line(r)
+        if tb_find_substr(line, query) is .Some(col) {
+            hits.push(TermSearchMatch { in_scrollback: false, row: r, col })
+        }
+    }
+    hits
+}

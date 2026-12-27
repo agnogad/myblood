@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 99,
-    "sourceFiles": 139,
-    "testFiles": 40,
-    "publicFunctions": 1425,
-    "structs": 221,
-    "enums": 72,
+    "modules": 103,
+    "sourceFiles": 147,
+    "testFiles": 44,
+    "publicFunctions": 1478,
+    "structs": 233,
+    "enums": 77,
     "constants": 11,
-    "tests": 375
+    "tests": 380
   },
   "featured": [
     "date",
@@ -1047,6 +1047,122 @@
       ],
       "structs": [],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "chat_stream",
+      "path": "pkg/myblood/chat_stream.blood",
+      "functions": [
+        {
+          "name": "ChatStreamState.new",
+          "signature": "pub fn ChatStreamState.new() -> ChatStreamState",
+          "line": 52
+        },
+        {
+          "name": "ChatStreamState.message_count",
+          "signature": "pub fn ChatStreamState.message_count(cs: ChatStreamState) -> u64",
+          "line": 62
+        },
+        {
+          "name": "ChatStreamState.active_stream_id",
+          "signature": "pub fn ChatStreamState.active_stream_id(cs: ChatStreamState) -> Option<u64>",
+          "line": 63
+        },
+        {
+          "name": "ChatStreamState.is_sticky_scroll",
+          "signature": "pub fn ChatStreamState.is_sticky_scroll(cs: ChatStreamState) -> bool",
+          "line": 64
+        },
+        {
+          "name": "ChatStreamState.unseen_deltas",
+          "signature": "pub fn ChatStreamState.unseen_deltas(cs: ChatStreamState) -> u64",
+          "line": 65
+        },
+        {
+          "name": "ChatStreamState.push_message",
+          "signature": "pub fn ChatStreamState.push_message( mut cs: ChatStreamState, role: ChatRole, content: str, now_ms: u64, ) -> u64",
+          "line": 82
+        },
+        {
+          "name": "ChatStreamState.start_assistant_stream",
+          "signature": "pub fn ChatStreamState.start_assistant_stream(mut cs: ChatStreamState, now_ms: u64) -> u64",
+          "line": 105
+        },
+        {
+          "name": "ChatStreamState.append_delta",
+          "signature": "pub fn ChatStreamState.append_delta(mut cs: ChatStreamState, msg_id: u64, chunk: str) -> bool",
+          "line": 123
+        },
+        {
+          "name": "ChatStreamState.append_reasoning_delta",
+          "signature": "pub fn ChatStreamState.append_reasoning_delta(mut cs: ChatStreamState, msg_id: u64, chunk: str) -> bool",
+          "line": 132
+        },
+        {
+          "name": "ChatStreamState.start_tool_call",
+          "signature": "pub fn ChatStreamState.start_tool_call( mut cs: ChatStreamState, msg_id: u64, call_id: str, name: str, args_preview: str, ) -> bool",
+          "line": 140
+        },
+        {
+          "name": "ChatStreamState.finish_tool_call",
+          "signature": "pub fn ChatStreamState.finish_tool_call( mut cs: ChatStreamState, msg_id: u64, call_id: str, ok: bool, result_preview: str, duration_ms: u64, ) -> bool",
+          "line": 160
+        },
+        {
+          "name": "ChatStreamState.finish_stream",
+          "signature": "pub fn ChatStreamState.finish_stream(mut cs: ChatStreamState, msg_id: u64) -> bool",
+          "line": 181
+        },
+        {
+          "name": "ChatStreamState.set_at_bottom",
+          "signature": "pub fn ChatStreamState.set_at_bottom(mut cs: ChatStreamState, at_bottom: bool)",
+          "line": 189
+        },
+        {
+          "name": "ChatStreamState.branch_from",
+          "signature": "pub fn ChatStreamState.branch_from(mut cs: ChatStreamState, keep_through_id: u64) -> u64",
+          "line": 195
+        },
+        {
+          "name": "ChatStreamState.message_content",
+          "signature": "pub fn ChatStreamState.message_content(cs: ChatStreamState, msg_id: u64) -> str",
+          "line": 208
+        },
+        {
+          "name": "ChatStreamState.parse_message_markdown",
+          "signature": "pub fn ChatStreamState.parse_message_markdown(cs: ChatStreamState, msg_id: u64) -> Vec<MdBlock>",
+          "line": 214
+        },
+        {
+          "name": "ChatStreamState.total_tokens",
+          "signature": "pub fn ChatStreamState.total_tokens(cs: ChatStreamState) -> u64",
+          "line": 222
+        }
+      ],
+      "structs": [
+        {
+          "name": "ToolCallEntry",
+          "line": 22
+        },
+        {
+          "name": "ChatMessage",
+          "line": 32
+        },
+        {
+          "name": "ChatStreamState",
+          "line": 44
+        }
+      ],
+      "enums": [
+        {
+          "name": "ChatRole",
+          "line": 5
+        },
+        {
+          "name": "ToolCallStatus",
+          "line": 14
+        }
+      ],
       "constants": []
     },
     {
@@ -4077,6 +4193,69 @@
       "constants": []
     },
     {
+      "name": "gesture",
+      "path": "pkg/myblood/gesture.blood",
+      "functions": [
+        {
+          "name": "GestureRecognizer.new",
+          "signature": "pub fn GestureRecognizer.new() -> GestureRecognizer",
+          "line": 69
+        },
+        {
+          "name": "GestureRecognizer.active_pointers",
+          "signature": "pub fn GestureRecognizer.active_pointers(gr: GestureRecognizer) -> u64",
+          "line": 73
+        },
+        {
+          "name": "GestureRecognizer.is_dragging",
+          "signature": "pub fn GestureRecognizer.is_dragging(gr: GestureRecognizer) -> bool",
+          "line": 74
+        },
+        {
+          "name": "GestureRecognizer.cancel",
+          "signature": "pub fn GestureRecognizer.cancel(mut gr: GestureRecognizer)",
+          "line": 77
+        },
+        {
+          "name": "GestureRecognizer.pointer_down",
+          "signature": "pub fn GestureRecognizer.pointer_down( mut gr: GestureRecognizer, id: u64, x: f32, y: f32, now_ms: u64, ) -> GestureEvent",
+          "line": 92
+        },
+        {
+          "name": "GestureRecognizer.pointer_move",
+          "signature": "pub fn GestureRecognizer.pointer_move( mut gr: GestureRecognizer, id: u64, x: f32, y: f32, ) -> GestureEvent",
+          "line": 113
+        },
+        {
+          "name": "GestureRecognizer.tick",
+          "signature": "pub fn GestureRecognizer.tick(mut gr: GestureRecognizer, now_ms: u64) -> GestureEvent",
+          "line": 148
+        },
+        {
+          "name": "GestureRecognizer.pointer_up",
+          "signature": "pub fn GestureRecognizer.pointer_up( mut gr: GestureRecognizer, id: u64, x: f32, y: f32, now_ms: u64, ) -> GestureEvent",
+          "line": 160
+        }
+      ],
+      "structs": [
+        {
+          "name": "GestureRecognizer",
+          "line": 37
+        }
+      ],
+      "enums": [
+        {
+          "name": "SwipeDir",
+          "line": 5
+        },
+        {
+          "name": "GestureEvent",
+          "line": 14
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "glyph_atlas",
       "path": "pkg/myblood/glyph_atlas.blood",
       "functions": [
@@ -4827,6 +5006,82 @@
           "line": 167
         }
       ],
+      "constants": []
+    },
+    {
+      "name": "inspector",
+      "path": "pkg/myblood/inspector.blood",
+      "functions": [
+        {
+          "name": "UiInspector.new",
+          "signature": "pub fn UiInspector.new() -> UiInspector",
+          "line": 47
+        },
+        {
+          "name": "UiInspector.is_enabled",
+          "signature": "pub fn UiInspector.is_enabled(ins: UiInspector) -> bool",
+          "line": 57
+        },
+        {
+          "name": "UiInspector.toggle",
+          "signature": "pub fn UiInspector.toggle(mut ins: UiInspector) -> bool",
+          "line": 58
+        },
+        {
+          "name": "UiInspector.set_enabled",
+          "signature": "pub fn UiInspector.set_enabled(mut ins: UiInspector, enabled: bool)",
+          "line": 62
+        },
+        {
+          "name": "UiInspector.selected",
+          "signature": "pub fn UiInspector.selected(ins: UiInspector) -> Option<BoxModelReadout>",
+          "line": 63
+        },
+        {
+          "name": "UiInspector.clear_selection",
+          "signature": "pub fn UiInspector.clear_selection(mut ins: UiInspector)",
+          "line": 64
+        },
+        {
+          "name": "UiInspector.pick_at",
+          "signature": "pub fn UiInspector.pick_at( mut ins: UiInspector, hit_tree: HitTree, pos: Point<Pixels>, ) -> Option<BoxModelReadout>",
+          "line": 70
+        },
+        {
+          "name": "inspect_design_tokens",
+          "signature": "pub fn inspect_design_tokens(dt: DesignTokens) -> TokenContrastReport",
+          "line": 98
+        },
+        {
+          "name": "UiInspector.snapshot",
+          "signature": "pub fn UiInspector.snapshot( ins: UiInspector, a11y: A11yNavTree, perf: PerfMonitor, dt: DesignTokens, ) -> InspectorSnapshot",
+          "line": 113
+        },
+        {
+          "name": "format_inspector_hud",
+          "signature": "pub fn format_inspector_hud(snap: InspectorSnapshot) -> str",
+          "line": 132
+        }
+      ],
+      "structs": [
+        {
+          "name": "BoxModelReadout",
+          "line": 5
+        },
+        {
+          "name": "TokenContrastReport",
+          "line": 18
+        },
+        {
+          "name": "InspectorSnapshot",
+          "line": 28
+        },
+        {
+          "name": "UiInspector",
+          "line": 39
+        }
+      ],
+      "enums": [],
       "constants": []
     },
     {
@@ -6331,9 +6586,24 @@
           "line": 317
         },
         {
+          "name": "bench_terminal_ansi",
+          "signature": "pub fn bench_terminal_ansi(lines: u64) -> BenchWorkloadResult",
+          "line": 338
+        },
+        {
+          "name": "bench_chat_stream",
+          "signature": "pub fn bench_chat_stream(deltas: u64) -> BenchWorkloadResult",
+          "line": 355
+        },
+        {
+          "name": "bench_gesture_pinch",
+          "signature": "pub fn bench_gesture_pinch(steps: u64) -> BenchWorkloadResult",
+          "line": 378
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 338
+          "line": 399
         }
       ],
       "structs": [
@@ -8034,6 +8304,112 @@
       "constants": []
     },
     {
+      "name": "terminal_buf",
+      "path": "pkg/myblood/terminal_buf.blood",
+      "functions": [
+        {
+          "name": "TerminalBuffer.new",
+          "signature": "pub fn TerminalBuffer.new(cols: u64, rows: u64, max_scrollback: u64) -> TerminalBuffer",
+          "line": 71
+        },
+        {
+          "name": "TerminalBuffer.cols",
+          "signature": "pub fn TerminalBuffer.cols(tb: TerminalBuffer) -> u64",
+          "line": 88
+        },
+        {
+          "name": "TerminalBuffer.rows",
+          "signature": "pub fn TerminalBuffer.rows(tb: TerminalBuffer) -> u64",
+          "line": 89
+        },
+        {
+          "name": "TerminalBuffer.cursor_col",
+          "signature": "pub fn TerminalBuffer.cursor_col(tb: TerminalBuffer) -> u64",
+          "line": 90
+        },
+        {
+          "name": "TerminalBuffer.cursor_row",
+          "signature": "pub fn TerminalBuffer.cursor_row(tb: TerminalBuffer) -> u64",
+          "line": 91
+        },
+        {
+          "name": "TerminalBuffer.scrollback_len",
+          "signature": "pub fn TerminalBuffer.scrollback_len(tb: TerminalBuffer) -> u64",
+          "line": 92
+        },
+        {
+          "name": "TerminalBuffer.current_attr",
+          "signature": "pub fn TerminalBuffer.current_attr(tb: TerminalBuffer) -> TermAttr",
+          "line": 93
+        },
+        {
+          "name": "TerminalBuffer.cell_at",
+          "signature": "pub fn TerminalBuffer.cell_at(tb: TerminalBuffer, col: u64, row: u64) -> Option<TermCell>",
+          "line": 96
+        },
+        {
+          "name": "TerminalBuffer.visible_line",
+          "signature": "pub fn TerminalBuffer.visible_line(tb: TerminalBuffer, row: u64) -> str",
+          "line": 102
+        },
+        {
+          "name": "TerminalBuffer.scrollback_line",
+          "signature": "pub fn TerminalBuffer.scrollback_line(tb: TerminalBuffer, idx: u64) -> Option<str>",
+          "line": 115
+        },
+        {
+          "name": "TerminalBuffer.plain_text",
+          "signature": "pub fn TerminalBuffer.plain_text(tb: TerminalBuffer) -> str",
+          "line": 121
+        },
+        {
+          "name": "TerminalBuffer.clear",
+          "signature": "pub fn TerminalBuffer.clear(mut tb: TerminalBuffer)",
+          "line": 160
+        },
+        {
+          "name": "TerminalBuffer.resize",
+          "signature": "pub fn TerminalBuffer.resize(mut tb: TerminalBuffer, new_cols: u64, new_rows: u64)",
+          "line": 168
+        },
+        {
+          "name": "TerminalBuffer.write",
+          "signature": "pub fn TerminalBuffer.write(mut tb: TerminalBuffer, chunk: str)",
+          "line": 282
+        },
+        {
+          "name": "TerminalBuffer.search",
+          "signature": "pub fn TerminalBuffer.search(tb: TerminalBuffer, query: str) -> Vec<TermSearchMatch>",
+          "line": 341
+        }
+      ],
+      "structs": [
+        {
+          "name": "TermAttr",
+          "line": 13
+        },
+        {
+          "name": "TermCell",
+          "line": 24
+        },
+        {
+          "name": "TermSearchMatch",
+          "line": 31
+        },
+        {
+          "name": "TerminalBuffer",
+          "line": 45
+        }
+      ],
+      "enums": [
+        {
+          "name": "TermColor",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "text_editor",
       "path": "pkg/myblood/text_editor.blood",
       "functions": [
@@ -9367,6 +9743,7 @@
     "app_utils_tests.blood": 15,
     "bench_harness_tests.blood": 2,
     "canvas_graph_tests.blood": 2,
+    "chat_stream_tests.blood": 1,
     "color_picker_tests.blood": 6,
     "color_tests.blood": 4,
     "command_bus_tests.blood": 2,
@@ -9380,8 +9757,10 @@
     "focus_keymap_tests.blood": 3,
     "form_schema_tests.blood": 2,
     "geometry_tests.blood": 4,
+    "gesture_tests.blood": 1,
     "hit_tree_tests.blood": 2,
     "ide_workbench_tests.blood": 1,
+    "inspector_tests.blood": 1,
     "layout_engine_tests.blood": 11,
     "markdown_tests.blood": 2,
     "myblood_tests.blood": 33,
@@ -9398,6 +9777,7 @@
     "studio_tests.blood": 45,
     "syntax_tests.blood": 3,
     "taffy_conformance_tests.blood": 9,
+    "terminal_buf_tests.blood": 2,
     "text_editor_tests.blood": 5,
     "text_system_tests.blood": 8,
     "timeline_tests.blood": 2,

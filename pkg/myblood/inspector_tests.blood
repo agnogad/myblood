@@ -1,0 +1,33 @@
+namespace myblood
+
+test "UiInspector picks clipped hitboxes, audits tokens/a11y, and formats HUD readout" {
+    let tree = HitTree.new()
+    tree.push_clip(ContentMask { bounds: Bounds.new(point(px(0.0), px(0.0)), size(px(400.0), px(300.0))) })
+    tree.push(HitboxId { value: 1u64 }, .None, Bounds.new(point(px(0.0), px(0.0)), size(px(300.0), px(200.0))), 0, .Translucent, .Default)
+    tree.push(HitboxId { value: 2u64 }, .None, Bounds.new(point(px(20.0), px(20.0)), size(px(140.0), px(44.0))), 5, .Opaque, .Pointer)
+    tree.pop_clip()
+
+    let a11y = A11yNavTree.new()
+    let _ = a11y.add_node(.Button, "Deploy", Bounds.new(point(px(20.0), px(20.0)), size(px(140.0), px(44.0))), 0, .None)
+
+    let perf = PerfMonitor.new(16u64)
+    perf.record_ms(8.0)
+    perf.record_ms(8.0)
+
+    let ins = UiInspector.new()
+    assert ins.toggle()
+    let picked = ins.pick_at(tree, point(px(50.0), px(40.0)))
+    assert picked is .Some(_)
+    if picked is .Some(bm) {
+        assert bm.hitbox.value == 2u64 && bm.z_index == 5 && bm.width == 140.0
+    }
+
+    let dt = DesignTokens.for_style_mode(.Material3, true)
+    let snap = ins.snapshot(a11y, perf, dt)
+    assert snap.enabled && snap.a11y_issue_count == 0u64 && snap.fps >= 120u64
+    assert snap.token_report.aa_passed
+
+    let hud = format_inspector_hud(snap)
+    assert hud.contains("Material 3 Dark (AA PASS)")
+    assert hud.contains("node=#2 140x44 z=5")
+}

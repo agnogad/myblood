@@ -2,7 +2,7 @@
 
 > MyBlood is a multi-design-system desktop & WebGPU UI framework written in pure Blood (0.0.20). Write a view once, then switch the whole app live across Material 3, Liquid Glass, Fluent, Monochrome and Brutalist in dark and light mode — with headless state machines, canvas charts, typed IPC bridges and a browser showcase.
 
-Version 2.3.0 · 99 modules · 1425 public functions · 375 tests · 221 structs · 72 enums
+Version 2.3.0 · 103 modules · 1478 public functions · 380 tests · 233 structs · 77 enums
 
 ## Links
 
@@ -260,6 +260,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `canvas_graph` — 22 fns, 5 structs — `pkg/myblood/canvas_graph.blood`
 - `canvas_icons` — 13 fns — `pkg/myblood/canvas_icons.blood`
 - `charts` — 3 fns — `pkg/myblood/charts.blood`
+- `chat_stream` — 17 fns, 3 structs — `pkg/myblood/chat_stream.blood`
 - `clipboard` — 8 fns, 1 struct — `pkg/myblood/clipboard.blood`
 - `color` — 15 fns, 2 structs — `pkg/myblood/color.blood`
 - `color_picker` — 34 fns, 2 structs — `pkg/myblood/color_picker.blood`
@@ -292,6 +293,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `forms` — 15 fns, 1 struct — `pkg/myblood/forms.blood`
 - `fuzzy` — 3 fns — `pkg/myblood/fuzzy.blood`
 - `geometry` — 26 fns, 10 structs — `pkg/myblood/geometry.blood`
+- `gesture` — 8 fns, 1 struct — `pkg/myblood/gesture.blood`
 - `glyph_atlas` — 12 fns, 4 structs — `pkg/myblood/glyph_atlas.blood`
 - `headless` — 23 fns, 4 structs — `pkg/myblood/headless.blood`
 - `hit_tree` — 25 fns, 4 structs — `pkg/myblood/hit_tree.blood`
@@ -299,6 +301,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `i18n` — 11 fns, 2 structs — `pkg/myblood/i18n.blood`
 - `ide_workbench` — 15 fns, 3 structs — `pkg/myblood/ide_workbench.blood`
 - `input` — 8 fns, 12 structs — `pkg/myblood/input.blood`
+- `inspector` — 10 fns, 4 structs — `pkg/myblood/inspector.blood`
 - `kanban` — 8 fns — `pkg/myblood/kanban.blood`
 - `keymap` — 10 fns, 3 structs — `pkg/myblood/keymap.blood`
 - `layout` — 8 fns — `pkg/myblood/layout.blood`
@@ -319,7 +322,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `number_field` — 13 fns, 1 struct — `pkg/myblood/number_field.blood`
 - `os_integration` — 23 fns, 6 structs — `pkg/myblood/os_integration.blood`
 - `package` — 0 fns — `pkg/myblood/package.blood`
-- `perf_bench` — 14 fns, 1 struct — `pkg/myblood/perf_bench.blood`
+- `perf_bench` — 17 fns, 1 struct — `pkg/myblood/perf_bench.blood`
 - `picker` — 37 fns, 2 structs — `pkg/myblood/picker.blood`
 - `presets` — 5 fns — `pkg/myblood/presets.blood`
 - `reactive` — 21 fns, 5 structs — `pkg/myblood/reactive.blood`
@@ -338,6 +341,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `style` — 1 fn, 2 structs — `pkg/myblood/style.blood`
 - `syntax` — 5 fns, 3 structs — `pkg/myblood/syntax.blood`
 - `table` — 14 fns, 1 struct — `pkg/myblood/table.blood`
+- `terminal_buf` — 15 fns, 4 structs — `pkg/myblood/terminal_buf.blood`
 - `text_editor` — 56 fns, 3 structs — `pkg/myblood/text_editor.blood`
 - `text_system` — 18 fns, 10 structs — `pkg/myblood/text_system.blood`
 - `text_utils` — 7 fns — `pkg/myblood/text_utils.blood`
