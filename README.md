@@ -262,7 +262,7 @@ cd examples/mobile && npm install && npm run ios
 ```bash
 ./scripts/assemble-site.sh _site
 python3 -m http.server 8080 --directory _site
-# open http://localhost:8080/, http://localhost:8080/demo/ and http://localhost:8080/atlas/
+# open http://localhost:8080/, http://localhost:8080/demo/, http://localhost:8080/atlas/ and http://localhost:8080/launcher/
 ```
 
 ### Building Native GUI Apps on NixOS
@@ -273,6 +273,10 @@ With `blood 0.0.20`, linking C FFI sources inside the external `ui` package (`li
 # MyBlood Studio (flagship multi-design-system app)
 nix-shell --run "./scripts/build-nixos.sh demo_studio.main -o ./bin/demo-studio-app"
 nix-shell --run "./bin/demo-studio-app"
+
+# MyBlood Crimson Launcher (Arterial Liquid Glass desktop launcher)
+nix-shell --run "./scripts/build-nixos.sh demo_launcher.main -o ./bin/demo-launcher-app"
+nix-shell --run "./bin/demo-launcher-app"
 
 # PulseWave (Material 3 music player)
 nix-shell --run "./scripts/build-nixos.sh demo_music.main -o ./bin/demo-music-app"
@@ -290,6 +294,11 @@ nix-shell --run "./bin/demo-gui-app"
 ---
 
 ## Workspace Demos
+
+<p align="center">
+  <img src="assets/specimen-blood-launcher.png" alt="MyBlood Crimson Launcher in Arterial Liquid Glass" width="920" />
+</p>
+<p align="center"><em><strong>MyBlood Crimson Launcher</strong> (<code>examples/blood_launcher/</code> &amp; <code>web/launcher/</code>) — Arterial Liquid Glass desktop launcher with frosted inspector, 6-column instance grid, procedural pixel blocks, 3D isometric avatar, and rounded-hexagon crimson Play control.</em></p>
 
 <table>
   <tr>
@@ -328,11 +337,12 @@ nix-shell --run "./bin/demo-gui-app"
 | Directory | App | Highlights |
 |---|---|---|
 | [`examples/studio/`](examples/studio/) | **MyBlood Studio** *(Flagship)* | 100% `ds_*` app with live style switching (`Ctrl+T`), dark/light toggle (`Ctrl+L`), `Ctrl+K` command palette, `Ctrl+D` dialog, `Ctrl+1/2/3` navigation, dot-grid aurora charts, progress ring, slider, timeline, table, and toasts. |
+| [`examples/blood_launcher/`](examples/blood_launcher/) | **MyBlood Crimson Launcher** | Arterial Liquid Glass Minecraft launcher in pure Blood (`wgpu` + GPU `frost`/`glass`/`squircle`, 6-column `v.grid`, 8×8 pixel blocks, 16 custom 1.5px vector glyphs, 3D avatar, and rounded-hexagon Play button) paired with live web showcase at [`web/launcher/`](web/launcher/). |
 | [`examples/music/`](examples/music/) | **PulseWave** | Material 3 desktop music player with navigation rail, live search, genre chips, vinyl hero artwork, progress waveform, peak-hold equalizer, reorderable queue, shortcuts, and 4 themes. |
 | [`examples/gallery/`](examples/gallery/) | **M3 Gallery** | Interactive showcase of Material 3 widgets, `Router` back/forward, `History` undo/redo, `ToastQueue`, dialogs, canvas icons, and `Bridge` TypeScript client preview. |
 | [`examples/pulse/`](examples/pulse/) | **Crimson Pulse** | Original animated blood curtain, particle physics, and cardiac ECG monitor. |
 | [`examples/mobile/`](examples/mobile/) | **MyBlood Mobile** | Expo + Blood Native iOS/Android starter with `myblood.mobile` tokens, spring-animated pulse counter, native input/switch controls, and live 5-system × Dark/Light switching. |
-| [`examples/bench/`](examples/bench/) | **Engine Benchmark CLI** | Zero-C native runner (`blood run demo_bench.main`) executing all 8 self-verifying engine workloads. |
+| [`examples/bench/`](examples/bench/) | **Engine Benchmark CLI** | Zero-C native runner (`blood run demo_bench.main`) executing all 44 self-verifying engine workloads. |
 | [`examples/cli/`](examples/cli/) | **Terminal Demo** | Pure Blood zero-C native binary example. |
 | [`web/landing/`](web/landing/) | **Manifesto** | Circulation showcase: WebGL hero, token theatre, four interactive specimens, WCAG matrix, static and framework-free. |
 | [`web/demo/`](web/demo/) | **Live Lab** | WebGPU/WGSL fluid with adaptive Canvas 2D fallback, four tonal schemes, pulse, pause, keyboard shortcuts, and a Material 3 role sheet. |
