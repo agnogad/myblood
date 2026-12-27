@@ -26,6 +26,27 @@ pub enum InstanceGroup {
     VanillaLike
 }
 
+/// Vector glyph selector for crisp toolbar & inspector icons.
+@derive(Copy, Eq, Show)
+pub enum GlyphKind {
+    News
+    Help
+    Folder
+    Sliders
+    CloudDown
+    Cat
+    HexPlus
+    Dots
+    HexClose
+    EditHex
+    ExportUp
+    DuplicateHex
+    ShortcutArrow
+    Trash
+    ChevronDown
+    ChevronRight
+}
+
 /// A single launchable Minecraft instance entry.
 pub struct InstanceItem {
     pub id: u64
@@ -57,7 +78,7 @@ pub enum Msg {
     Quit
 }
 
-/// Full launcher state driven by MyBlood `BloodPool`, `ToastQueue`, and `Theme`.
+/// Full launcher state driven by MyBlood `BloodPool`, `ToastQueue`, and GPU Liquid Glass tokens.
 pub struct LauncherState {
     pub instances: Vec<InstanceItem>
     pub selected_id: u64
@@ -295,11 +316,11 @@ pub fn LauncherState.apply_msg(mut s: LauncherState, move msg: Msg) -> bool {
         }
         .CycleBloodMode => {
             s.blood_intensity = (s.blood_intensity + 1u8) % 3u8
-            s.toasts.info("Blood intensity: ${s.blood_mode_label()}")
+            s.toasts.info("Atmosphere: ${s.blood_mode_label()}")
             false
         }
         .ActionToast { label } => {
-            s.toasts.info("${label} opened")
+            s.toasts.info("${label}")
             false
         }
         .DismissToast => {
@@ -310,97 +331,404 @@ pub fn LauncherState.apply_msg(mut s: LauncherState, move msg: Msg) -> bool {
     }
 }
 
-priv fn lc_rgb(r: f32, g: f32, b: f32) -> ui.Color {
-    ui.Color { r, g, b, a: 1.0 }
+// ==========================================================================
+// GPU CANVAS PRIMITIVES — PER-VERTEX GRADIENTS, PIXEL TEXTURES, VECTOR GLYPHS
+// ==========================================================================
+
+priv fn hex(rgb: u32) -> ui.Color {
+    ui.Color.from_rgb(rgb, 1.0)
 }
 
-priv fn draw_instance_icon(mut c: ui.canvas.Ctx, sz: f32, icon: IconKind, is_selected: bool) {
-    let pad: f32 = 3.0
-    let w: f32 = sz - pad * 2.0
-    let bg = match icon {
-        .Grass => lc_rgb(0.46, 0.30, 0.18)
-        .Dirt => lc_rgb(0.55, 0.37, 0.24)
-        .Fabric => lc_rgb(0.20, 0.80, 0.94)
-        .Quilt => lc_rgb(0.95, 0.78, 0.16)
-        .NeoForge => lc_rgb(0.86, 0.86, 0.88)
-        .ForgeTnt => lc_rgb(0.78, 0.16, 0.16)
-        .Cobblemon => lc_rgb(0.14, 0.11, 0.14)
-        .BetterMc => lc_rgb(0.12, 0.18, 0.28)
-        .CreatePlus => lc_rgb(0.16, 0.38, 0.62)
-        .AvenueBrick => lc_rgb(0.76, 0.16, 0.26)
-        .RlCraft => lc_rgb(0.46, 0.28, 0.24)
-        .Bta => lc_rgb(0.22, 0.08, 0.14)
-        .FabulouslyOpt => lc_rgb(0.82, 0.76, 0.66)
+priv fn hexa(rgb: u32, a: f32) -> ui.Color {
+    ui.Color.from_rgb(rgb, a)
+}
+
+priv fn quad_grad_v(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, top: ui.Color, bot: ui.Color) {
+    let tl = ui.canvas.Pt.new(x, y)
+    let tr = ui.canvas.Pt.new(x + w, y)
+    let br = ui.canvas.Pt.new(x + w, y + h)
+    let bl = ui.canvas.Pt.new(x, y + h)
+    c.tri(tl, tr, br, top, top, bot, 0u32)
+    c.tri(tl, br, bl, top, bot, bot, 0u32)
+}
+
+priv fn quad_grad_diag(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, c_tl: ui.Color, c_mid: ui.Color, c_br: ui.Color) {
+    let tl = ui.canvas.Pt.new(x, y)
+    let tr = ui.canvas.Pt.new(x + w, y)
+    let br = ui.canvas.Pt.new(x + w, y + h)
+    let bl = ui.canvas.Pt.new(x, y + h)
+    c.tri(tl, tr, br, c_tl, c_mid, c_br, 0u32)
+    c.tri(tl, br, bl, c_tl, c_br, c_mid, 0u32)
+}
+
+priv fn quad_solid(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, col: ui.Color) {
+    quad_grad_v(mut c, x, y, w, h, col, col)
+}
+
+priv fn px_hash(x: u64, y: u64, seed: u64) -> u64 {
+    ((x * 73u64 + y * 197u64 + seed * 313u64) ^ (x * 13u64 + y * 41u64)) % 17u64
+}
+
+/// Draw crisp 1.5px vector stroke icons matching the macOS Liquid Glass reference.
+priv fn draw_glyph(mut c: ui.canvas.Ctx, sz: f32, kind: GlyphKind, ink: ui.Color) {
+    let s: f32 = sz / 24.0
+    let sw: f32 = myblood.clamp_f32(1.55 * s, 1.35, 2.2)
+    let st = ui.canvas.StrokeStyle { width: sw, ink, caps: 1u32 }
+    match kind {
+        .News => {
+            c.line(ui.canvas.Pt.new(5.0 * s, 5.0 * s), ui.canvas.Pt.new(19.0 * s, 5.0 * s), st)
+            c.line(ui.canvas.Pt.new(19.0 * s, 5.0 * s), ui.canvas.Pt.new(19.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(19.0 * s, 19.0 * s), ui.canvas.Pt.new(5.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(5.0 * s, 19.0 * s), ui.canvas.Pt.new(5.0 * s, 5.0 * s), st)
+            c.line(ui.canvas.Pt.new(8.5 * s, 9.5 * s), ui.canvas.Pt.new(15.5 * s, 9.5 * s), st)
+            c.line(ui.canvas.Pt.new(8.5 * s, 13.0 * s), ui.canvas.Pt.new(15.5 * s, 13.0 * s), st)
+            c.line(ui.canvas.Pt.new(8.5 * s, 16.0 * s), ui.canvas.Pt.new(12.8 * s, 16.0 * s), st)
+        }
+        .Help => {
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 8.2 * s, 0.0, myblood.TAU, st)
+            c.arc(ui.canvas.Pt.new(12.0 * s, 10.2 * s), 2.5 * s, -myblood.PI, 0.4, st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 12.6 * s), ui.canvas.Pt.new(12.0 * s, 13.8 * s), st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 16.4 * s), ui.canvas.Pt.new(12.0 * s, 16.7 * s), ui.canvas.StrokeStyle { width: sw * 1.25, ink, caps: 1u32 })
+        }
+        .Folder => {
+            c.line(ui.canvas.Pt.new(4.0 * s, 6.5 * s), ui.canvas.Pt.new(10.0 * s, 6.5 * s), st)
+            c.line(ui.canvas.Pt.new(10.0 * s, 6.5 * s), ui.canvas.Pt.new(11.8 * s, 8.6 * s), st)
+            c.line(ui.canvas.Pt.new(11.8 * s, 8.6 * s), ui.canvas.Pt.new(20.0 * s, 8.6 * s), st)
+            c.line(ui.canvas.Pt.new(20.0 * s, 8.6 * s), ui.canvas.Pt.new(20.0 * s, 18.0 * s), st)
+            c.line(ui.canvas.Pt.new(20.0 * s, 18.0 * s), ui.canvas.Pt.new(4.0 * s, 18.0 * s), st)
+            c.line(ui.canvas.Pt.new(4.0 * s, 18.0 * s), ui.canvas.Pt.new(4.0 * s, 6.5 * s), st)
+        }
+        .Sliders => {
+            c.line(ui.canvas.Pt.new(4.5 * s, 7.5 * s), ui.canvas.Pt.new(19.5 * s, 7.5 * s), st)
+            c.line(ui.canvas.Pt.new(4.5 * s, 12.0 * s), ui.canvas.Pt.new(19.5 * s, 12.0 * s), st)
+            c.line(ui.canvas.Pt.new(4.5 * s, 16.5 * s), ui.canvas.Pt.new(19.5 * s, 16.5 * s), st)
+            let kn = ui.canvas.StrokeStyle { width: sw * 2.2, ink, caps: 1u32 }
+            c.line(ui.canvas.Pt.new(9.2 * s, 7.5 * s), ui.canvas.Pt.new(9.4 * s, 7.5 * s), kn)
+            c.line(ui.canvas.Pt.new(15.2 * s, 12.0 * s), ui.canvas.Pt.new(15.4 * s, 12.0 * s), kn)
+            c.line(ui.canvas.Pt.new(10.4 * s, 16.5 * s), ui.canvas.Pt.new(10.6 * s, 16.5 * s), kn)
+        }
+        .CloudDown => {
+            c.arc(ui.canvas.Pt.new(11.5 * s, 10.5 * s), 4.6 * s, myblood.PI, myblood.TAU, st)
+            c.arc(ui.canvas.Pt.new(16.2 * s, 12.5 * s), 3.2 * s, -myblood.PI * 0.5, myblood.PI * 0.5, st)
+            c.line(ui.canvas.Pt.new(6.8 * s, 14.5 * s), ui.canvas.Pt.new(16.2 * s, 14.5 * s), st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 12.0 * s), ui.canvas.Pt.new(12.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(9.5 * s, 16.6 * s), ui.canvas.Pt.new(12.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(14.5 * s, 16.6 * s), ui.canvas.Pt.new(12.0 * s, 19.0 * s), st)
+        }
+        .Cat => {
+            c.line(ui.canvas.Pt.new(6.5 * s, 18.5 * s), ui.canvas.Pt.new(7.5 * s, 9.5 * s), st)
+            c.line(ui.canvas.Pt.new(7.5 * s, 9.5 * s), ui.canvas.Pt.new(9.5 * s, 6.0 * s), st)
+            c.line(ui.canvas.Pt.new(9.5 * s, 6.0 * s), ui.canvas.Pt.new(12.0 * s, 8.2 * s), st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 8.2 * s), ui.canvas.Pt.new(14.5 * s, 6.0 * s), st)
+            c.line(ui.canvas.Pt.new(14.5 * s, 6.0 * s), ui.canvas.Pt.new(16.5 * s, 9.5 * s), st)
+            c.line(ui.canvas.Pt.new(16.5 * s, 9.5 * s), ui.canvas.Pt.new(17.5 * s, 18.5 * s), st)
+            c.line(ui.canvas.Pt.new(10.0 * s, 13.0 * s), ui.canvas.Pt.new(10.2 * s, 13.0 * s), ui.canvas.StrokeStyle { width: sw * 1.4, ink, caps: 1u32 })
+            c.line(ui.canvas.Pt.new(13.8 * s, 13.0 * s), ui.canvas.Pt.new(14.0 * s, 13.0 * s), ui.canvas.StrokeStyle { width: sw * 1.4, ink, caps: 1u32 })
+        }
+        .HexPlus => {
+            draw_hex_outline(mut c, 12.0 * s, 12.0 * s, 7.6 * s, st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 8.8 * s), ui.canvas.Pt.new(12.0 * s, 15.2 * s), st)
+            c.line(ui.canvas.Pt.new(8.8 * s, 12.0 * s), ui.canvas.Pt.new(15.2 * s, 12.0 * s), st)
+        }
+        .Dots => {
+            let dot = ui.canvas.StrokeStyle { width: 2.8 * s, ink, caps: 1u32 }
+            c.line(ui.canvas.Pt.new(7.0 * s, 12.0 * s), ui.canvas.Pt.new(7.2 * s, 12.0 * s), dot)
+            c.line(ui.canvas.Pt.new(12.0 * s, 12.0 * s), ui.canvas.Pt.new(12.2 * s, 12.0 * s), dot)
+            c.line(ui.canvas.Pt.new(17.0 * s, 12.0 * s), ui.canvas.Pt.new(17.2 * s, 12.0 * s), dot)
+        }
+        .HexClose => {
+            draw_hex_outline(mut c, 12.0 * s, 12.0 * s, 7.6 * s, st)
+            c.line(ui.canvas.Pt.new(9.5 * s, 9.5 * s), ui.canvas.Pt.new(14.5 * s, 14.5 * s), st)
+            c.line(ui.canvas.Pt.new(14.5 * s, 9.5 * s), ui.canvas.Pt.new(9.5 * s, 14.5 * s), st)
+        }
+        .EditHex => {
+            draw_hex_outline(mut c, 12.0 * s, 12.0 * s, 7.6 * s, st)
+            c.line(ui.canvas.Pt.new(9.0 * s, 10.2 * s), ui.canvas.Pt.new(15.0 * s, 10.2 * s), st)
+            c.line(ui.canvas.Pt.new(9.0 * s, 13.8 * s), ui.canvas.Pt.new(13.2 * s, 13.8 * s), st)
+        }
+        .ExportUp => {
+            c.line(ui.canvas.Pt.new(12.0 * s, 14.5 * s), ui.canvas.Pt.new(12.0 * s, 5.0 * s), st)
+            c.line(ui.canvas.Pt.new(8.8 * s, 8.2 * s), ui.canvas.Pt.new(12.0 * s, 5.0 * s), st)
+            c.line(ui.canvas.Pt.new(15.2 * s, 8.2 * s), ui.canvas.Pt.new(12.0 * s, 5.0 * s), st)
+            c.line(ui.canvas.Pt.new(5.5 * s, 13.5 * s), ui.canvas.Pt.new(5.5 * s, 18.5 * s), st)
+            c.line(ui.canvas.Pt.new(5.5 * s, 18.5 * s), ui.canvas.Pt.new(18.5 * s, 18.5 * s), st)
+            c.line(ui.canvas.Pt.new(18.5 * s, 18.5 * s), ui.canvas.Pt.new(18.5 * s, 13.5 * s), st)
+        }
+        .DuplicateHex => {
+            draw_hex_outline(mut c, 10.0 * s, 10.2 * s, 5.4 * s, st)
+            draw_hex_outline(mut c, 14.2 * s, 14.4 * s, 5.4 * s, st)
+        }
+        .ShortcutArrow => {
+            c.line(ui.canvas.Pt.new(5.5 * s, 18.0 * s), ui.canvas.Pt.new(9.5 * s, 12.2 * s), st)
+            c.line(ui.canvas.Pt.new(9.5 * s, 12.2 * s), ui.canvas.Pt.new(18.5 * s, 11.5 * s), st)
+            c.line(ui.canvas.Pt.new(14.5 * s, 7.4 * s), ui.canvas.Pt.new(18.5 * s, 11.5 * s), st)
+            c.line(ui.canvas.Pt.new(14.5 * s, 15.6 * s), ui.canvas.Pt.new(18.5 * s, 11.5 * s), st)
+        }
+        .Trash => {
+            c.line(ui.canvas.Pt.new(5.0 * s, 7.2 * s), ui.canvas.Pt.new(19.0 * s, 7.2 * s), st)
+            c.line(ui.canvas.Pt.new(9.2 * s, 4.8 * s), ui.canvas.Pt.new(14.8 * s, 4.8 * s), st)
+            c.line(ui.canvas.Pt.new(7.0 * s, 7.2 * s), ui.canvas.Pt.new(8.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(8.0 * s, 19.0 * s), ui.canvas.Pt.new(16.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(16.0 * s, 19.0 * s), ui.canvas.Pt.new(17.0 * s, 7.2 * s), st)
+            c.line(ui.canvas.Pt.new(10.4 * s, 10.8 * s), ui.canvas.Pt.new(10.4 * s, 15.8 * s), st)
+            c.line(ui.canvas.Pt.new(13.6 * s, 10.8 * s), ui.canvas.Pt.new(13.6 * s, 15.8 * s), st)
+        }
+        .ChevronDown => {
+            c.line(ui.canvas.Pt.new(6.5 * s, 9.2 * s), ui.canvas.Pt.new(12.0 * s, 14.8 * s), st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 14.8 * s), ui.canvas.Pt.new(17.5 * s, 9.2 * s), st)
+        }
+        .ChevronRight => {
+            c.line(ui.canvas.Pt.new(9.2 * s, 6.5 * s), ui.canvas.Pt.new(14.8 * s, 12.0 * s), st)
+            c.line(ui.canvas.Pt.new(14.8 * s, 12.0 * s), ui.canvas.Pt.new(9.2 * s, 17.5 * s), st)
+        }
     }
-    let mortar = lc_rgb(0.92, 0.85, 0.86)
-    let blood_drip = lc_rgb(0.86, 0.07, 0.20)
-    let dark_ink = lc_rgb(0.08, 0.03, 0.04)
+}
 
-    // Base rounded tile body
-    c.line(
-        ui.canvas.Pt.new(pad + w * 0.5, pad + w * 0.5),
-        ui.canvas.Pt.new(pad + w * 0.5, pad + w * 0.5 + 0.2),
-        ui.canvas.StrokeStyle { width: w, ink: bg, caps: 0u32 },
-    )
+priv fn draw_hex_outline(mut c: ui.canvas.Ctx, cx: f32, cy: f32, r: f32, st: ui.canvas.StrokeStyle) {
+    let dx: f32 = r * 0.866
+    let dy: f32 = r * 0.5
+    let p0 = ui.canvas.Pt.new(cx, cy - r)
+    let p1 = ui.canvas.Pt.new(cx + dx, cy - dy)
+    let p2 = ui.canvas.Pt.new(cx + dx, cy + dy)
+    let p3 = ui.canvas.Pt.new(cx, cy + r)
+    let p4 = ui.canvas.Pt.new(cx - dx, cy + dy)
+    let p5 = ui.canvas.Pt.new(cx - dx, cy - dy)
+    c.line(p0, p1, st)
+    c.line(p1, p2, st)
+    c.line(p2, p3, st)
+    c.line(p3, p4, st)
+    c.line(p4, p5, st)
+    c.line(p5, p0, st)
+}
 
-    // Archetype artwork details
+/// Draw high-craft GPU Minecraft instance artwork (8x8 pixel textures & per-vertex gradients).
+priv fn draw_instance_icon(mut c: ui.canvas.Ctx, sz: f32, icon: IconKind) {
     match icon {
         .Grass => {
-            c.line(
-                ui.canvas.Pt.new(pad, pad + w * 0.16),
-                ui.canvas.Pt.new(pad + w, pad + w * 0.16),
-                ui.canvas.StrokeStyle { width: w * 0.30, ink: lc_rgb(0.32, 0.68, 0.22), caps: 0u32 },
-            )
+            // 8x8 authentic pixel-art Minecraft grass + dirt texture (64 strokes <= 256 cap)
+            let step: f32 = sz / 8.0
+            for y in 0..8u64 {
+                for x in 0..8u64 {
+                    let h = px_hash(x, y, 11u64)
+                    let fringe: u64 = if x == 0u64 || x == 3u64 || x == 6u64 { 3u64 } else if x == 2u64 || x == 5u64 { 4u64 } else { 2u64 }
+                    let col = if y < fringe {
+                        if h < 5u64 { hex(0x55A034u32) } else if h < 10u64 { hex(0x498E2Bu32) } else if h < 14u64 { hex(0x63B340u32) } else { hex(0x3F7D24u32) }
+                    } else {
+                        if h < 5u64 { hex(0x7D5539u32) } else if h < 10u64 { hex(0x6C472Eu32) } else if h < 14u64 { hex(0x8C6142u32) } else if h == 16u64 { hex(0x8A827Bu32) } else { hex(0x5D3B25u32) }
+                    }
+                    let px_x: f32 = x.to_f32() * step
+                    let px_y: f32 = y.to_f32() * step + step * 0.5
+                    c.line(ui.canvas.Pt.new(px_x, px_y), ui.canvas.Pt.new(px_x + step + 0.4, px_y), ui.canvas.StrokeStyle { width: step + 0.5, ink: col, caps: 0u32 })
+                }
+            }
+            quad_grad_v(mut c, 0.0, 0.0, sz, sz * 0.25, hexa(0xFFFFFFu32, 0.16), hexa(0xFFFFFFu32, 0.0))
         }
-        .AvenueBrick => {
-            // Iconic red-crimson brick mortar lines matching the reference Avenue icon
-            let sw: f32 = myblood.clamp_f32(sz * 0.08, 2.5, 6.0)
-            let st = ui.canvas.StrokeStyle { width: sw, ink: mortar, caps: 0u32 }
-            c.line(ui.canvas.Pt.new(pad, pad + w * 0.36), ui.canvas.Pt.new(pad + w, pad + w * 0.36), st)
-            c.line(ui.canvas.Pt.new(pad, pad + w * 0.72), ui.canvas.Pt.new(pad + w, pad + w * 0.72), st)
-            c.line(ui.canvas.Pt.new(pad + w * 0.50, pad), ui.canvas.Pt.new(pad + w * 0.50, pad + w * 0.36), st)
-            c.line(ui.canvas.Pt.new(pad + w * 0.24, pad + w * 0.36), ui.canvas.Pt.new(pad + w * 0.24, pad + w * 0.72), st)
-            c.line(ui.canvas.Pt.new(pad + w * 0.76, pad + w * 0.36), ui.canvas.Pt.new(pad + w * 0.76, pad + w * 0.72), st)
-            c.line(ui.canvas.Pt.new(pad + w * 0.50, pad + w * 0.72), ui.canvas.Pt.new(pad + w * 0.50, pad + w), st)
+        .Dirt => {
+            let step: f32 = sz / 8.0
+            for y in 0..8u64 {
+                for x in 0..8u64 {
+                    let h = px_hash(x, y, 29u64)
+                    let col = if h < 5u64 { hex(0x7D5539u32) } else if h < 10u64 { hex(0x6B462Du32) } else if h < 14u64 { hex(0x94684Au32) } else if h == 16u64 { hex(0x8A827Bu32) } else { hex(0x5C3B25u32) }
+                    let px_x: f32 = x.to_f32() * step
+                    let px_y: f32 = y.to_f32() * step + step * 0.5
+                    c.line(ui.canvas.Pt.new(px_x, px_y), ui.canvas.Pt.new(px_x + step + 0.4, px_y), ui.canvas.StrokeStyle { width: step + 0.5, ink: col, caps: 0u32 })
+                }
+            }
+            quad_grad_v(mut c, 0.0, 0.0, sz, sz * 0.25, hexa(0xFFFFFFu32, 0.14), hexa(0xFFFFFFu32, 0.0))
         }
-        .ForgeTnt => {
-            c.line(
-                ui.canvas.Pt.new(pad, pad + w * 0.50),
-                ui.canvas.Pt.new(pad + w, pad + w * 0.50),
-                ui.canvas.StrokeStyle { width: w * 0.34, ink: mortar, caps: 0u32 },
-            )
+        .Fabric => {
+            quad_grad_diag(mut c, 0.0, 0.0, sz, sz, hex(0x9CF7FFu32), hex(0x3CD7F3u32), hex(0x0FA2C4u32))
+            let b: f32 = sz * 0.10
+            let rim = ui.canvas.StrokeStyle { width: 2.0, ink: hexa(0xFFFFFFu32, 0.42), caps: 1u32 }
+            c.line(ui.canvas.Pt.new(b, b), ui.canvas.Pt.new(sz - b, b), rim)
+            c.line(ui.canvas.Pt.new(b, b), ui.canvas.Pt.new(b, sz - b), rim)
         }
-        .Cobblemon => {
-            c.arc(ui.canvas.Pt.new(sz * 0.5, sz * 0.5), w * 0.34, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: w * 0.14, ink: blood_drip, caps: 1u32 })
-            c.arc(ui.canvas.Pt.new(sz * 0.5, sz * 0.5), w * 0.12, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: w * 0.10, ink: mortar, caps: 1u32 })
-        }
-        .CreatePlus => {
-            c.arc(ui.canvas.Pt.new(sz * 0.5, sz * 0.5), w * 0.32, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: 3.0, ink: lc_rgb(0.95, 0.72, 0.26), caps: 1u32 })
-            c.line(ui.canvas.Pt.new(sz * 0.34, sz * 0.66), ui.canvas.Pt.new(sz * 0.66, sz * 0.34), ui.canvas.StrokeStyle { width: 4.0, ink: lc_rgb(0.95, 0.72, 0.26), caps: 1u32 })
+        .Quilt => {
+            quad_grad_diag(mut c, 0.0, 0.0, sz, sz, hex(0xFFF696u32), hex(0xF7CA2Cu32), hex(0xC9890Bu32))
+            let b: f32 = sz * 0.10
+            let rim = ui.canvas.StrokeStyle { width: 2.0, ink: hexa(0xFFFBE0u32, 0.50), caps: 1u32 }
+            c.line(ui.canvas.Pt.new(b, b), ui.canvas.Pt.new(sz - b, b), rim)
+            c.line(ui.canvas.Pt.new(b, b), ui.canvas.Pt.new(b, sz - b), rim)
         }
         .NeoForge => {
-            let st = ui.canvas.StrokeStyle { width: 2.2, ink: lc_rgb(0.68, 0.68, 0.72), caps: 0u32 }
-            c.line(ui.canvas.Pt.new(pad + 4.0, pad + w * 0.28), ui.canvas.Pt.new(pad + w - 4.0, pad + w * 0.28), st)
-            c.line(ui.canvas.Pt.new(pad + 4.0, pad + w * 0.52), ui.canvas.Pt.new(pad + w - 4.0, pad + w * 0.52), st)
-            c.line(ui.canvas.Pt.new(pad + 4.0, pad + w * 0.76), ui.canvas.Pt.new(pad + w - 4.0, pad + w * 0.76), st)
+            quad_grad_v(mut c, 0.0, 0.0, sz, sz, hex(0xF5F6F8u32), hex(0xCBCED6u32))
+            for i in 0..5u64 {
+                let y: f32 = sz * (0.18 + i.to_f32() * 0.16)
+                c.line(ui.canvas.Pt.new(sz * 0.12, y), ui.canvas.Pt.new(sz * 0.88, y), ui.canvas.StrokeStyle { width: sz * 0.065, ink: hex(0xB1B5C0u32), caps: 1u32 })
+                c.line(ui.canvas.Pt.new(sz * 0.12, y - 1.5), ui.canvas.Pt.new(sz * 0.88, y - 1.5), ui.canvas.StrokeStyle { width: 1.2, ink: hexa(0xFFFFFFu32, 0.72), caps: 1u32 })
+            }
         }
-        _ => {
-            c.line(
-                ui.canvas.Pt.new(pad + 4.0, pad + w * 0.22),
-                ui.canvas.Pt.new(pad + w - 4.0, pad + w * 0.22),
-                ui.canvas.StrokeStyle { width: 3.0, ink: ui.Color.with_alpha(dark_ink, 0.28), caps: 1u32 },
-            )
+        .ForgeTnt => {
+            quad_grad_v(mut c, 0.0, 0.0, sz, sz, hex(0xD83232u32), hex(0xA61616u32))
+            let st_div = ui.canvas.StrokeStyle { width: 2.0, ink: hex(0x881010u32), caps: 0u32 }
+            c.line(ui.canvas.Pt.new(sz * 0.25, 0.0), ui.canvas.Pt.new(sz * 0.25, sz), st_div)
+            c.line(ui.canvas.Pt.new(sz * 0.50, 0.0), ui.canvas.Pt.new(sz * 0.50, sz), st_div)
+            c.line(ui.canvas.Pt.new(sz * 0.75, 0.0), ui.canvas.Pt.new(sz * 0.75, sz), st_div)
+            quad_solid(mut c, 0.0, sz * 0.30, sz, sz * 0.40, hex(0xF3F0F0u32))
+            // Crisp vector "TNT" lettering inside white band
+            let lk = ui.canvas.StrokeStyle { width: myblood.clamp_f32(sz * 0.065, 2.2, 4.0), ink: hex(0x161213u32), caps: 0u32 }
+            let yt: f32 = sz * 0.40
+            let yb: f32 = sz * 0.62
+            // T
+            c.line(ui.canvas.Pt.new(sz * 0.14, yt), ui.canvas.Pt.new(sz * 0.32, yt), lk)
+            c.line(ui.canvas.Pt.new(sz * 0.23, yt), ui.canvas.Pt.new(sz * 0.23, yb), lk)
+            // N
+            c.line(ui.canvas.Pt.new(sz * 0.41, yb), ui.canvas.Pt.new(sz * 0.41, yt), lk)
+            c.line(ui.canvas.Pt.new(sz * 0.41, yt), ui.canvas.Pt.new(sz * 0.59, yb), lk)
+            c.line(ui.canvas.Pt.new(sz * 0.59, yb), ui.canvas.Pt.new(sz * 0.59, yt), lk)
+            // T
+            c.line(ui.canvas.Pt.new(sz * 0.68, yt), ui.canvas.Pt.new(sz * 0.86, yt), lk)
+            c.line(ui.canvas.Pt.new(sz * 0.77, yt), ui.canvas.Pt.new(sz * 0.77, yb), lk)
         }
+        .Cobblemon => {
+            quad_solid(mut c, 0.0, 0.0, sz, sz, hex(0x18171Au32))
+            let cx: f32 = sz * 0.5
+            let cy: f32 = sz * 0.5
+            let r: f32 = sz * 0.37
+            let dx: f32 = r * 0.866
+            let dy: f32 = r * 0.5
+            // 3D Isometric Cube Pokeball
+            c.tri_solid(ui.canvas.Pt.new(cx, cy - r), ui.canvas.Pt.new(cx + dx, cy - dy), ui.canvas.Pt.new(cx, cy), hex(0xE12D44u32), 0u32)
+            c.tri_solid(ui.canvas.Pt.new(cx, cy - r), ui.canvas.Pt.new(cx, cy), ui.canvas.Pt.new(cx - dx, cy - dy), hex(0xC81A32u32), 0u32)
+            c.tri_solid(ui.canvas.Pt.new(cx - dx, cy - dy), ui.canvas.Pt.new(cx, cy), ui.canvas.Pt.new(cx, cy + r), hex(0x201E25u32), 0u32)
+            c.tri_solid(ui.canvas.Pt.new(cx - dx, cy - dy), ui.canvas.Pt.new(cx, cy + r), ui.canvas.Pt.new(cx - dx, cy + dy), hex(0x18171Du32), 0u32)
+            c.tri_solid(ui.canvas.Pt.new(cx + dx, cy - dy), ui.canvas.Pt.new(cx + dx, cy + dy), ui.canvas.Pt.new(cx, cy + r), hex(0xECEAEFu32), 0u32)
+            c.tri_solid(ui.canvas.Pt.new(cx + dx, cy - dy), ui.canvas.Pt.new(cx, cy + r), ui.canvas.Pt.new(cx, cy), hex(0xD8D5DDu32), 0u32)
+            c.line(ui.canvas.Pt.new(cx - dx, cy), ui.canvas.Pt.new(cx + dx, cy), ui.canvas.StrokeStyle { width: sz * 0.075, ink: hex(0x141216u32), caps: 0u32 })
+            c.arc(ui.canvas.Pt.new(cx, cy), sz * 0.11, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: sz * 0.06, ink: hex(0xF6F4F8u32), caps: 1u32 })
+        }
+        .BetterMc => {
+            quad_grad_v(mut c, 0.0, 0.0, sz, sz, hex(0x173A56u32), hex(0x0A0E17u32))
+            c.arc(ui.canvas.Pt.new(sz * 0.5, sz * 0.42), sz * 0.24, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: sz * 0.12, ink: hexa(0x38EEDCu32, 0.34), caps: 1u32 })
+            c.tri_solid(ui.canvas.Pt.new(0.0, sz), ui.canvas.Pt.new(sz * 0.36, sz * 0.58), ui.canvas.Pt.new(sz * 0.72, sz), hex(0x0E1926u32), 0u32)
+            c.tri_solid(ui.canvas.Pt.new(sz * 0.44, sz), ui.canvas.Pt.new(sz * 0.80, sz * 0.54), ui.canvas.Pt.new(sz, sz), hex(0x121024u32), 0u32)
+            c.line(ui.canvas.Pt.new(sz * 0.20, sz * 0.46), ui.canvas.Pt.new(sz * 0.80, sz * 0.46), ui.canvas.StrokeStyle { width: 2.6, ink: hex(0xB47CFFu32), caps: 1u32 })
+            c.line(ui.canvas.Pt.new(sz * 0.28, sz * 0.34), ui.canvas.Pt.new(sz * 0.72, sz * 0.34), ui.canvas.StrokeStyle { width: 2.2, ink: hex(0xA6F7FFu32), caps: 1u32 })
+        }
+        .CreatePlus => {
+            quad_grad_diag(mut c, 0.0, 0.0, sz, sz, hex(0x4E9CE6u32), hex(0x2867ABu32), hex(0x194275u32))
+            let cx: f32 = sz * 0.5
+            let cy: f32 = sz * 0.5
+            c.arc(ui.canvas.Pt.new(cx, cy), sz * 0.34, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: sz * 0.08, ink: hex(0xE09C28u32), caps: 1u32 })
+            c.line(ui.canvas.Pt.new(sz * 0.30, sz * 0.70), ui.canvas.Pt.new(sz * 0.70, sz * 0.30), ui.canvas.StrokeStyle { width: sz * 0.12, ink: hex(0xF6BE46u32), caps: 1u32 })
+            c.arc(ui.canvas.Pt.new(sz * 0.76, sz * 0.76), sz * 0.13, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: sz * 0.11, ink: hex(0xE11D3Fu32), caps: 1u32 })
+            c.line(ui.canvas.Pt.new(sz * 0.76, sz * 0.69), ui.canvas.Pt.new(sz * 0.76, sz * 0.83), ui.canvas.StrokeStyle { width: 2.0, ink: hex(0xFFFFFFu32), caps: 1u32 })
+            c.line(ui.canvas.Pt.new(sz * 0.69, sz * 0.76), ui.canvas.Pt.new(sz * 0.83, sz * 0.76), ui.canvas.StrokeStyle { width: 2.0, ink: hex(0xFFFFFFu32), caps: 1u32 })
+        }
+        .AvenueBrick => {
+            // Iconic 3D crimson brick wall matching the reference Avenue artwork
+            quad_grad_v(mut c, 0.0, 0.0, sz, sz, hex(0xE63952u32), hex(0x9C0E23u32))
+            let m_w: f32 = myblood.clamp_f32(sz * 0.085, 3.6, 8.2)
+            let mortar = hex(0xEAE0E2u32)
+            quad_solid(mut c, 0.0, sz * 0.30, sz, m_w, mortar)
+            quad_solid(mut c, 0.0, sz * 0.64, sz, m_w, mortar)
+            quad_solid(mut c, sz * 0.46, 0.0, m_w, sz * 0.32, mortar)
+            quad_solid(mut c, sz * 0.20, sz * 0.36, m_w, sz * 0.30, mortar)
+            quad_solid(mut c, sz * 0.72, sz * 0.36, m_w, sz * 0.30, mortar)
+            quad_solid(mut c, sz * 0.46, sz * 0.70, m_w, sz * 0.30, mortar)
+            quad_grad_v(mut c, 0.0, 0.0, sz, sz * 0.24, hexa(0xFFFFFFu32, 0.16), hexa(0xFFFFFFu32, 0.0))
+        }
+        .RlCraft => {
+            quad_grad_v(mut c, 0.0, 0.0, sz, sz * 0.58, hex(0x456585u32), hex(0xE69D64u32))
+            quad_grad_v(mut c, 0.0, sz * 0.56, sz, sz * 0.44, hex(0xB8623Cu32), hex(0x2C1716u32))
+            c.arc(ui.canvas.Pt.new(sz * 0.50, sz * 0.54), sz * 0.14, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: sz * 0.14, ink: hexa(0xFFE7ADu32, 0.85), caps: 1u32 })
+            c.tri_solid(ui.canvas.Pt.new(0.0, sz), ui.canvas.Pt.new(sz * 0.30, sz * 0.62), ui.canvas.Pt.new(sz * 0.65, sz), hex(0x261414u32), 0u32)
+            c.tri_solid(ui.canvas.Pt.new(sz * 0.45, sz), ui.canvas.Pt.new(sz * 0.78, sz * 0.56), ui.canvas.Pt.new(sz, sz), hex(0x1D0E0Eu32), 0u32)
+        }
+        .Bta => {
+            quad_solid(mut c, 0.0, 0.0, sz, sz, hex(0x1D1B1Cu32))
+            let cx: f32 = sz * 0.5
+            let cy: f32 = sz * 0.5
+            let r: f32 = sz * 0.40
+            let dx: f32 = r * 0.866
+            let dy: f32 = r * 0.5
+            c.tri_solid(ui.canvas.Pt.new(cx, cy - r), ui.canvas.Pt.new(cx + dx, cy - dy), ui.canvas.Pt.new(cx + dx, cy + dy), hex(0x381020u32), 0u32)
+            c.tri_solid(ui.canvas.Pt.new(cx, cy - r), ui.canvas.Pt.new(cx + dx, cy + dy), ui.canvas.Pt.new(cx, cy + r), hex(0x2B0C18u32), 0u32)
+            c.tri_solid(ui.canvas.Pt.new(cx, cy - r), ui.canvas.Pt.new(cx, cy + r), ui.canvas.Pt.new(cx - dx, cy + dy), hex(0x2B0C18u32), 0u32)
+            c.tri_solid(ui.canvas.Pt.new(cx, cy - r), ui.canvas.Pt.new(cx - dx, cy + dy), ui.canvas.Pt.new(cx - dx, cy - dy), hex(0x381020u32), 0u32)
+            draw_hex_outline(mut c, cx, cy, r, ui.canvas.StrokeStyle { width: 2.6, ink: hex(0xE11D3Fu32), caps: 1u32 })
+            c.line(ui.canvas.Pt.new(sz * 0.30, sz * 0.50), ui.canvas.Pt.new(sz * 0.70, sz * 0.50), ui.canvas.StrokeStyle { width: 3.2, ink: hex(0xF6EDF0u32), caps: 1u32 })
+            c.line(ui.canvas.Pt.new(sz * 0.50, sz * 0.34), ui.canvas.Pt.new(sz * 0.50, sz * 0.66), ui.canvas.StrokeStyle { width: 3.2, ink: hex(0xF6EDF0u32), caps: 1u32 })
+        }
+        .FabulouslyOpt => {
+            quad_grad_v(mut c, 0.0, 0.0, sz, sz, hex(0xE1D5C1u32), hex(0xC3B49Cu32))
+            let lk = ui.canvas.StrokeStyle { width: myblood.clamp_f32(sz * 0.08, 2.8, 5.2), ink: hex(0x221B18u32), caps: 0u32 }
+            // Crisp geometric "FO"
+            c.line(ui.canvas.Pt.new(sz * 0.24, sz * 0.30), ui.canvas.Pt.new(sz * 0.24, sz * 0.70), lk)
+            c.line(ui.canvas.Pt.new(sz * 0.24, sz * 0.32), ui.canvas.Pt.new(sz * 0.44, sz * 0.32), lk)
+            c.line(ui.canvas.Pt.new(sz * 0.24, sz * 0.50), ui.canvas.Pt.new(sz * 0.40, sz * 0.50), lk)
+            c.arc(ui.canvas.Pt.new(sz * 0.66, sz * 0.50), sz * 0.16, 0.0, myblood.TAU, lk)
+        }
+    }
+}
+
+/// Draw the iconic soft rounded-hexagon Arterial Crimson Play button via GPU triangle fan.
+priv fn draw_crimson_play_button(mut c: ui.canvas.Ctx, sz: f32, is_running: bool) {
+    let cx: f32 = sz * 0.5
+    let cy: f32 = sz * 0.5
+    let r: f32 = sz * 0.46
+    let center_col = hex(0xEF1D3Eu32)
+    let rim_top = hex(0xFF4764u32)
+    let rim_bot = hex(0xA40B24u32)
+
+    // 12-segment organic super-hexagon fan with vertical gradient shading
+    let segs: u64 = 12u64
+    for i in 0..segs {
+        let a0: f32 = (i.to_f32() / segs.to_f32()) * myblood.TAU - myblood.PI * 0.5
+        let a1: f32 = ((i + 1u64).to_f32() / segs.to_f32()) * myblood.TAU - myblood.PI * 0.5
+        let r0: f32 = r * (0.94 + 0.06 * myblood.cos_approx(6.0 * (a0 + myblood.PI * 0.5)))
+        let r1: f32 = r * (0.94 + 0.06 * myblood.cos_approx(6.0 * (a1 + myblood.PI * 0.5)))
+        let p0 = ui.canvas.Pt.new(cx + myblood.cos_approx(a0) * r0, cy + myblood.sin_approx(a0) * r0)
+        let p1 = ui.canvas.Pt.new(cx + myblood.cos_approx(a1) * r1, cy + myblood.sin_approx(a1) * r1)
+        let t0: f32 = myblood.clamp_f32((p0.y / sz), 0.0, 1.0)
+        let t1: f32 = myblood.clamp_f32((p1.y / sz), 0.0, 1.0)
+        let col0 = myblood.color_mix(rim_top, rim_bot, t0)
+        let col1 = myblood.color_mix(rim_top, rim_bot, t1)
+        c.tri(ui.canvas.Pt.new(cx, cy), p0, p1, center_col, col0, col1, 0u32)
     }
 
-    // Subtle top specular highlight on icon rim (clean macOS bevel, no cartoon drips)
-    let rim_col = if is_selected {
-        ui.Color.with_alpha(ui.Color.from_rgb(0xFF4560u32, 1.0), 0.75)
+    // Subtle specular top rim arc
+    c.arc(ui.canvas.Pt.new(cx, cy), r * 0.94, -myblood.PI * 0.82, -myblood.PI * 0.18, ui.canvas.StrokeStyle { width: 1.8, ink: hexa(0xFFD4DCu32, 0.55), caps: 1u32 })
+
+    // Crisp dark-obsidian Play triangle or Stop square
+    let glyph_col = hex(0x1A0408u32)
+    if is_running {
+        quad_solid(mut c, cx - 10.0, cy - 10.0, 20.0, 20.0, glyph_col)
     } else {
-        ui.Color.with_alpha(mortar, 0.22)
+        myblood.draw_icon_play(mut c, sz, glyph_col)
     }
-    c.line(ui.canvas.Pt.new(pad, pad), ui.canvas.Pt.new(pad + w, pad), ui.canvas.StrokeStyle { width: 2.0, ink: rim_col, caps: 0u32 })
 }
+
+/// Draw 3D isometric Minecraft character bust (matching reference kdcMC avatar).
+priv fn draw_3d_avatar(mut c: ui.canvas.Ctx, sz: f32) {
+    let s: f32 = sz / 64.0
+    // Dark tactical shoulders & torso
+    quad_solid(mut c, 14.0 * s, 40.0 * s, 36.0 * s, 22.0 * s, hex(0x25262Au32))
+    quad_solid(mut c, 14.0 * s, 40.0 * s, 10.0 * s, 22.0 * s, hex(0x18181Cu32))
+    // Crimson scarf across neck
+    quad_solid(mut c, 18.0 * s, 38.0 * s, 28.0 * s, 7.0 * s, hex(0xC81432u32))
+    quad_solid(mut c, 26.0 * s, 42.0 * s, 10.0 * s, 10.0 * s, hex(0xFF3654u32))
+
+    // 3D Head — left shaded side face
+    c.tri_solid(ui.canvas.Pt.new(13.0 * s, 12.0 * s), ui.canvas.Pt.new(22.0 * s, 8.0 * s), ui.canvas.Pt.new(22.0 * s, 36.0 * s), hex(0x3C6E24u32), 0u32)
+    c.tri_solid(ui.canvas.Pt.new(13.0 * s, 12.0 * s), ui.canvas.Pt.new(22.0 * s, 36.0 * s), ui.canvas.Pt.new(13.0 * s, 33.0 * s), hex(0x325E1Du32), 0u32)
+    // 3D Head — illuminated top face
+    c.tri_solid(ui.canvas.Pt.new(13.0 * s, 12.0 * s), ui.canvas.Pt.new(22.0 * s, 8.0 * s), ui.canvas.Pt.new(50.0 * s, 11.0 * s), hex(0x70C644u32), 0u32)
+    c.tri_solid(ui.canvas.Pt.new(13.0 * s, 12.0 * s), ui.canvas.Pt.new(50.0 * s, 11.0 * s), ui.canvas.Pt.new(41.0 * s, 15.0 * s), hex(0x63B43Au32), 0u32)
+    // 3D Head — front face
+    quad_grad_v(mut c, 21.0 * s, 13.0 * s, 27.0 * s, 26.0 * s, hex(0x5CAE35u32), hex(0x468826u32))
+    // Cool visor sunglasses with crimson glint
+    quad_solid(mut c, 24.0 * s, 21.0 * s, 8.5 * s, 6.2 * s, hex(0x151417u32))
+    quad_solid(mut c, 36.5 * s, 21.0 * s, 8.5 * s, 6.2 * s, hex(0x151417u32))
+    quad_solid(mut c, 32.0 * s, 22.0 * s, 5.0 * s, 2.5 * s, hex(0x2D2B31u32))
+    quad_solid(mut c, 26.2 * s, 23.0 * s, 3.2 * s, 2.2 * s, hex(0xFF3B58u32))
+    quad_solid(mut c, 38.7 * s, 23.0 * s, 3.2 * s, 2.2 * s, hex(0xFF3B58u32))
+    quad_solid(mut c, 30.0 * s, 30.5 * s, 9.0 * s, 4.2 * s, hex(0x1D3612u32))
+}
+
+// ==========================================================================
+// LAYOUT SECTIONS & WINDOW VIEW
+// ==========================================================================
 
 priv fn draw_group_section(
     s: LauncherState,
@@ -410,54 +738,97 @@ priv fn draw_group_section(
     group: InstanceGroup,
     is_open: bool,
 ) {
-    let sec_lbl_s = v.style(ui.Style { color: .Some(lc_rgb(0.68, 0.56, 0.58)), font: myblood.font_heading(12.5) })
-    let rule_s = v.style(ui.Style { bg: .Some(lc_rgb(0.28, 0.11, 0.14)) })
+    let sec_lbl_s = v.style(ui.Style { color: .Some(hex(0x8F8B8Du32)), font: myblood.font_heading(12.5) })
+    let rule_s = v.style(ui.Style { bg: .Some(hexa(0xFFFFFFu32, 0.10)) })
     let tile_s = v.style(ui.Style {
         bg: .Some(ui.Color.clear())
-        hover_bg: .Some(ui.Color.with_alpha(lc_rgb(0.85, 0.08, 0.20), 0.12))
+        hover_bg: .Some(hexa(0xFFFFFFu32, 0.055))
+        radius: 11.0
+        squircle: true
+        corners: .Squircle
+        pad: ui.Insets { left: 4.0, top: 6.0, right: 4.0, bottom: 6.0 }
+    })
+    let icon_wrap_s = v.style(ui.Style {
         radius: 10.0
-        pad: ui.Insets { left: 6.0, top: 6.0, right: 6.0, bottom: 6.0 }
+        squircle: true
+        corners: .Squircle
+        clip_children: true
+        shadow_blur: 14.0
+        shadow_dy: 6.0
+        shadow_alpha: 0.45
+    })
+    let icon_sel_s = v.style(ui.Style {
+        radius: 10.0
+        squircle: true
+        corners: .Squircle
+        clip_children: true
+        border: .Some(hexa(0xFF4560u32, 0.65))
+        border_w: 1.5
+        shadow_blur: 18.0
+        shadow_dy: 6.0
+        shadow_alpha: 0.55
     })
     let pill_sel_s = v.style(ui.Style {
-        bg: .Some(lc_rgb(0.84, 0.09, 0.21))
-        hover_bg: .Some(lc_rgb(0.96, 0.16, 0.28))
-        color: .Some(lc_rgb(1.0, 0.96, 0.96))
+        bg: .Some(hex(0xE11D3Fu32))
+        gradient: .Some(ui.Gradient { from: hex(0xF6284Au32), to: hex(0xCB102Fu32), vertical: true, rim_alpha: 0.25 })
+        color: .Some(hex(0xFFF6F7u32))
         radius: 6.0
+        shadow_blur: 10.0
+        shadow_dy: 3.0
+        shadow_alpha: 0.35
         pad: ui.Insets { left: 8.0, top: 2.0, right: 8.0, bottom: 2.0 }
-        font: myblood.font_heading(11.5)
+        font: myblood.font_heading(11.8)
     })
+    let pill_txt_s = v.style(ui.Style { color: .Some(hex(0xFFF6F7u32)), font: myblood.font_heading(11.8) })
     let lbl_norm_s = v.style(ui.Style {
-        bg: .Some(ui.Color.clear())
-        color: .Some(lc_rgb(0.92, 0.88, 0.89))
-        radius: 6.0
-        pad: ui.Insets { left: 4.0, top: 2.0, right: 4.0, bottom: 2.0 }
-        font: myblood.font_body(11.5)
+        color: .Some(hex(0xE2DEDFu32))
+        text_align: .Some(.Center)
+        font: myblood.font_body(11.8)
     })
 
-    let chev = if is_open { "v  ${title}" } else { ">  ${title}" }
-    v.col(key, ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
-        v.row("${key}_hdr", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
-            v.button_styled("${key}_toggle", chev, sec_lbl_s, .ToggleGroup { group })
-            v.row("${key}_rule", ui.Box { style: rule_s, w: .Fill, h: .Fixed { pt: 1.0 } }) { _v => () }
+    let tracks: [ui.GridTrack] = [
+        ui.GridTrack.fr(1.0),
+        ui.GridTrack.fr(1.0),
+        ui.GridTrack.fr(1.0),
+        ui.GridTrack.fr(1.0),
+        ui.GridTrack.fr(1.0),
+        ui.GridTrack.fr(1.0),
+    ]
+
+    v.col(key, ui.Box { w: .Fill, h: .Hug, gap: 12.0 }) { mut v =>
+        v.row("${key}_hdr", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+            v.on_click(.ToggleGroup { group })
+            v.canvas_static("${key}_chv", ui.Size { w: 13.0, h: 13.0 }) { mut c =>
+                draw_glyph(mut c, 13.0, if is_open { .ChevronDown } else { .ChevronRight }, hex(0x8F8B8Du32))
+            }
+            v.text("${key}_ttl", title, sec_lbl_s)
+            v.rect("${key}_rule", ui.Box { style: rule_s, w: .Fill, h: .Fixed { pt: 1.0 } })
         }
+
         if is_open {
-            v.row("${key}_grid", ui.Box { w: .Fill, h: .Hug, gap: 12.0 }) { mut v =>
+            v.grid("${key}_grid", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }, tracks) { mut v =>
                 for it in s.instances {
                     if it.group == group {
                         let is_sel = it.id == s.selected_id
                         let icon_k = it.icon
                         let item_id = it.id
                         let item_name = it.name.clone()
-                        v.col("${key}_it_${item_id}", ui.Box { style: tile_s, w: .Fixed { pt: 98.0 }, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
-                            v.canvas("${key}_ic_${item_id}", ui.Size { w: 54.0, h: 54.0 }) { mut c, _t =>
-                                draw_instance_icon(mut c, 54.0, icon_k, is_sel)
+                        v.col("${key}_it_${item_id}", ui.Box { style: tile_s, w: .Fill, h: .Hug, align: .Center, gap: 7.0 }) { mut v =>
+                            v.on_click(.Select { id: item_id })
+                            v.canvas_static_styled(
+                                "${key}_ic_${item_id}",
+                                ui.Size { w: 50.0, h: 50.0 },
+                                if is_sel { icon_sel_s } else { icon_wrap_s },
+                            ) { mut c =>
+                                draw_instance_icon(mut c, 50.0, icon_k)
                             }
-                            v.button_styled(
-                                "${key}_btn_${item_id}",
-                                item_name,
-                                if is_sel { pill_sel_s } else { lbl_norm_s },
-                                .Select { id: item_id },
-                            )
+                            if is_sel {
+                                v.row("${key}_pill_${item_id}", ui.Box { style: pill_sel_s, w: .Hug, h: .Hug, align: .Center }) { mut v =>
+                                    v.text("${key}_lbl_${item_id}", item_name, pill_txt_s)
+                                }
+                            } else {
+                                v.text("${key}_lbl_${item_id}", item_name, lbl_norm_s)
+                            }
                         }
                     }
                 }
@@ -466,189 +837,305 @@ priv fn draw_group_section(
     }
 }
 
-fn draw(s: LauncherState, mut v: ui.View<Msg>) {
-    let t = myblood.Theme.crimson()
-    let bg_main = ui.Color.from_rgb(0x1D1B1Cu32, 1.0)
-    let bg_side = ui.Color.from_rgb(0x181014u32, 1.0)
-    let border_glass = ui.Color.from_rgb(0x363134u32, 1.0)
-    let crimson = ui.Color.from_rgb(0xE11D3Fu32, 1.0)
-    let crimson_hi = ui.Color.from_rgb(0xFF3352u32, 1.0)
-    let pill_bg = ui.Color.from_rgb(0x2B292Bu32, 1.0)
-    let pill_hover = ui.Color.from_rgb(0x3A3739u32, 1.0)
-
-    let root_s = v.style(ui.Style { bg: .Some(bg_main), color: .Some(t.text) })
-    let left_s = v.style(ui.Style { bg: .Some(bg_main), pad: ui.Insets { left: 22.0, top: 16.0, right: 22.0, bottom: 16.0 } })
-    let right_s = v.style(ui.Style {
-        bg: .Some(bg_side)
-        border: .Some(border_glass)
-        border_w: 1.0
-        pad: ui.Insets { left: 20.0, top: 44.0, right: 20.0, bottom: 20.0 }
+priv fn draw_action_tile(
+    mut v: ui.View<Msg>,
+    key: str,
+    glyph: GlyphKind,
+    label: str,
+    label2: str,
+    danger: bool,
+    move msg: Msg,
+) {
+    let tile_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(if danger { hexa(0xE11D3Fu32, 0.16) } else { hexa(0xFFFFFFu32, 0.065) })
+        radius: 10.0
+        squircle: true
+        corners: .Squircle
+        pad: ui.Insets { left: 4.0, top: 8.0, right: 4.0, bottom: 8.0 }
     })
-    let pill_btn_s = v.style(ui.Style {
-        bg: .Some(pill_bg)
-        hover_bg: .Some(pill_hover)
-        border: .Some(border_glass)
+    let ink = if danger { hex(0xF2556Du32) } else { hex(0xE2DBDDu32) }
+    let lbl_s = v.style(ui.Style {
+        color: .Some(if danger { hex(0xF2556Du32) } else { hex(0xABA4A6u32) })
+        text_align: .Some(.Center)
+        font: myblood.font_body(11.2)
+    })
+    v.col(key, ui.Box { style: tile_s, w: .Fill, h: .Hug, align: .Center, gap: 5.0 }) { mut v =>
+        v.on_click(move msg)
+        v.canvas_static("${key}_g", ui.Size { w: 22.0, h: 22.0 }) { mut c =>
+            draw_glyph(mut c, 22.0, glyph, ink)
+        }
+        v.col("${key}_tx", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 1.0 }) { mut v =>
+            v.text("${key}_l", label, lbl_s)
+            if label2.len() > 0u64 {
+                v.text("${key}_l2", label2, lbl_s)
+            }
+        }
+    }
+}
+
+fn draw(s: LauncherState, mut v: ui.View<Msg>) {
+    let glass_rim = ui.GlassRim { width: 1.0, glow_spread: 14.0, glow: 0.10, prism: 0.0, sheen: 0.52, corner: 0.5, wash: 0.03 }
+
+    // Deep arterial studio gradient backdrop beneath frosted glass right inspector
+    let backdrop_s = v.style(ui.Style {
+        bg: .Some(hex(0x0B0306u32))
+        gradient: .Some(ui.Gradient { from: hex(0x11050Au32), to: hex(0x4F1729u32), vertical: true, rim_alpha: 0.0 })
+    })
+    let left_s = v.style(ui.Style {
+        bg: .Some(hex(0x1D1B1Cu32))
+        pad: ui.Insets { left: 22.0, top: 16.0, right: 22.0, bottom: 16.0 }
+    })
+    let right_s = v.style(ui.Style {
+        bg: .Some(hexa(0x1C0E14u32, 0.58))
+        gradient: .Some(ui.Gradient { from: hexa(0x180C11u32, 0.64), to: hexa(0x2E111Bu32, 0.58), vertical: true, rim_alpha: 0.08 })
+        frost: 0.82
+        glass: .Surface
+        glass_rim: .Some(glass_rim)
+        border: .Some(hexa(0xFFFFFFu32, 0.09))
         border_w: 1.0
-        color: .Some(ui.Color.from_rgb(0xF3EFF0u32, 1.0))
+        pad: ui.Insets { left: 20.0, top: 48.0, right: 20.0, bottom: 20.0 }
+    })
+
+    // Liquid Glass toolbar pills matching macOS reference
+    let glass_circle_s = v.style(ui.Style {
+        bg: .Some(hexa(0xFFFFFFu32, 0.07))
+        hover_bg: .Some(hexa(0xFFFFFFu32, 0.12))
+        border: .Some(hexa(0xFFFFFFu32, 0.12))
+        border_w: 1.0
+        glass: .Pill
+        glass_rim: .Some(glass_rim)
+        corners: .Circle
         radius: 999.0
-        pad: ui.Insets { left: 12.0, top: 6.0, right: 12.0, bottom: 6.0 }
-        font: myblood.font_heading(12.0)
+        shadow_blur: 6.0
+        shadow_dy: 2.0
+        shadow_alpha: 0.25
+    })
+    let glass_pill_s = v.style(ui.Style {
+        bg: .Some(hexa(0xFFFFFFu32, 0.07))
+        hover_bg: .Some(hexa(0xFFFFFFu32, 0.12))
+        border: .Some(hexa(0xFFFFFFu32, 0.12))
+        border_w: 1.0
+        glass: .Pill
+        glass_rim: .Some(glass_rim)
+        corners: .Capsule
+        radius: 999.0
+        pad: ui.Insets { left: 10.0, top: 0.0, right: 9.0, bottom: 0.0 }
+        shadow_blur: 6.0
+        shadow_dy: 2.0
+        shadow_alpha: 0.25
     })
     let add_btn_s = v.style(ui.Style {
-        bg: .Some(crimson)
-        hover_bg: .Some(crimson_hi)
-        border: .Some(crimson_hi)
+        bg: .Some(hex(0xE11D3Fu32))
+        hover_bg: .Some(hex(0xFF3B58u32))
+        gradient: .Some(ui.Gradient { from: hex(0xFF3B58u32), to: hex(0xD81434u32), vertical: true, rim_alpha: 0.35 })
+        border: .Some(hexa(0xFFA5B4u32, 0.45))
         border_w: 1.0
-        color: .Some(ui.Color.from_rgb(0x1C0408u32, 1.0))
+        corners: .Circle
         radius: 999.0
-        pad: ui.Insets { left: 12.0, top: 6.0, right: 12.0, bottom: 6.0 }
-        font: myblood.font_display(14.0)
+        shadow_blur: 14.0
+        shadow_dy: 4.0
+        shadow_alpha: 0.42
     })
-    let play_btn_s = v.style(ui.Style {
-        bg: .Some(crimson)
-        hover_bg: .Some(crimson_hi)
-        border: .Some(crimson_hi)
-        border_w: 2.0
-        color: .Some(ui.Color.from_rgb(0x1C0408u32, 1.0))
+    let hero_icon_s = v.style(ui.Style {
+        radius: 17.0
+        squircle: true
+        corners: .Squircle
+        clip_children: true
+        shadow_blur: 28.0
+        shadow_dy: 14.0
+        shadow_alpha: 0.52
+    })
+    let profile_pill_s = v.style(ui.Style {
+        bg: .Some(hexa(0x2B292Bu32, 0.92))
+        hover_bg: .Some(hexa(0x3B373Au32, 0.96))
+        border: .Some(hexa(0xFFFFFFu32, 0.14))
+        border_w: 1.0
+        glass: .Pill
+        corners: .Capsule
         radius: 999.0
-        pad: ui.Insets { left: 24.0, top: 18.0, right: 24.0, bottom: 18.0 }
-        font: myblood.font_display(18.0)
+        pad: ui.Insets { left: 13.0, top: 6.0, right: 11.0, bottom: 6.0 }
+        shadow_blur: 14.0
+        shadow_dy: 6.0
+        shadow_alpha: 0.48
     })
-    let act_btn_s = v.style(ui.Style {
-        bg: .Some(ui.Color.clear())
-        hover_bg: .Some(ui.Color.with_alpha(ui.Color.from_rgb(0xFFFFFFu32, 1.0), 0.08))
-        color: .Some(ui.Color.from_rgb(0xCFC9CBu32, 1.0))
-        radius: 10.0
-        pad: ui.Insets { left: 8.0, top: 8.0, right: 8.0, bottom: 8.0 }
-        font: myblood.font_body(11.5)
-    })
-    let del_btn_s = v.style(ui.Style {
-        bg: .Some(ui.Color.clear())
-        hover_bg: .Some(ui.Color.with_alpha(crimson_hi, 0.18))
-        color: .Some(ui.Color.from_rgb(0xF2556Du32, 1.0))
-        radius: 10.0
-        pad: ui.Insets { left: 8.0, top: 8.0, right: 8.0, bottom: 8.0 }
-        font: myblood.font_heading(11.5)
-    })
-    let title_s = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xF7F3F4u32, 1.0)), font: myblood.font_display(22.0) })
-    let meta_s = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0x8F878Au32, 1.0)), font: myblood.font_body(11.5) })
-    let meta_hi_s = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xEBE6E8u32, 1.0)), font: myblood.font_heading(12.0) })
-    let dot_r = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xFF5F57u32, 1.0)), radius: 999.0 })
-    let dot_y = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xFEBC2Eu32, 1.0)), radius: 999.0 })
-    let dot_g = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x28C840u32, 1.0)), radius: 999.0 })
 
-    let t_sec: f32 = s.t_sec
-    let pool_snap = s.pool.clone()
+    let play_wrap_s = v.style(ui.Style {
+        hover_opacity: .Some(0.92)
+        pressed_opacity: .Some(0.80)
+        corners: .Circle
+        radius: 999.0
+        shadow_blur: 22.0
+        shadow_dy: 10.0
+        shadow_alpha: 0.45
+    })
+    let title_s = v.style(ui.Style { color: .Some(hex(0xF7F3F4u32)), font: myblood.font_display(22.0) })
+    let run_s = v.style(ui.Style { color: .Some(hex(0xFF3B58u32)), font: myblood.font_mono(11.0) })
+    let meta_s = v.style(ui.Style { color: .Some(hex(0x8F878Au32)), font: myblood.font_body(11.8) })
+    let meta_hi_s = v.style(ui.Style { color: .Some(hex(0xEBE6E8u32)), font: myblood.font_heading(12.2) })
+    let acct_txt_s = v.style(ui.Style { color: .Some(hex(0xF3EFF0u32)), font: myblood.font_heading(12.8) })
+    let dot_r = v.style(ui.Style { bg: .Some(hex(0xFF5F57u32)), corners: .Circle, radius: 999.0 })
+    let dot_y = v.style(ui.Style { bg: .Some(hex(0xFEBC2Eu32)), corners: .Circle, radius: 999.0 })
+    let dot_g = v.style(ui.Style { bg: .Some(hex(0x28C840u32)), corners: .Circle, radius: 999.0 })
+    let ico_ink = hex(0xEFEAECu32)
+    let ico_dim = hex(0xB5AEB0u32)
+
     let sel = s.selected_instance()
     let is_running = match sel {
         .Some(it) => s.running_id == it.id
         .None => false
     }
+    let act_tracks: [ui.GridTrack] = [ui.GridTrack.fr(1.0), ui.GridTrack.fr(1.0), ui.GridTrack.fr(1.0)]
 
-    v.row("root", ui.Box { style: root_s, w: .Fill, h: .Fill }) { mut v =>
-        // LEFT MAIN PANE (~75% width)
-        v.col("left_pane", ui.Box { style: left_s, w: .Fill, h: .Fill, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
-            v.col("left_top", ui.Box { w: .Fill, h: .Hug, gap: 14.0 }) { mut v =>
-                // macOS-style Window Bar & Glass Pill Toolbar (Arterial Crimson Accent)
-                let _ = t_sec
-                let _ = pool_snap
-                v.row("toolbar", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
-                    v.row("tb_left", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
-                        v.row("traffic", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 7.0 }) { mut v =>
-                            v.row("d_r", ui.Box { style: dot_r, w: .Fixed { pt: 12.0 }, h: .Fixed { pt: 12.0 } }) { _v => () }
-                            v.row("d_y", ui.Box { style: dot_y, w: .Fixed { pt: 12.0 }, h: .Fixed { pt: 12.0 } }) { _v => () }
-                            v.row("d_g", ui.Box { style: dot_g, w: .Fixed { pt: 12.0 }, h: .Fixed { pt: 12.0 } }) { _v => () }
-                        }
-                        v.button_styled("btn_news", "News", pill_btn_s, .ActionToast { label: "Changelog" })
-                    }
-                    v.row("tb_right", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
-                        v.button_styled("btn_help", "? v", pill_btn_s, .ActionToast { label: "Help" })
-                        v.button_styled("btn_dir", "Folders v", pill_btn_s, .ActionToast { label: "Folders" })
-                        v.button_styled("btn_blood", "Blood: ${s.blood_mode_label()}", pill_btn_s, .CycleBloodMode)
-                        v.button_styled("btn_add", "+", add_btn_s, .AddInstance)
-                    }
-                }
-
-                // Collapsible Instance Groups matching the reference screenshot
-                draw_group_section(s, mut v, "grp_ung", "Ungrouped", .Ungrouped, s.open_ungrouped)
-                draw_group_section(s, mut v, "grp_mod", "Modpacks", .Modpacks, s.open_modpacks)
-                draw_group_section(s, mut v, "grp_van", "Vanilla-like", .VanillaLike, s.open_vanilla_like)
-            }
-
-            // Bottom-Left Floating Player Profile Badge (`kdcMC >`) + Toasts
-            v.row("left_foot", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
-                v.col("profile", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 4.0 }) { mut v =>
-                    v.canvas("avatar_head", ui.Size { w: 46.0, h: 46.0 }) { mut c, _tm =>
-                        // Pixel-art MC head with crimson bandana accent
-                        c.line(ui.canvas.Pt.new(23.0, 23.0), ui.canvas.Pt.new(23.0, 23.2), ui.canvas.StrokeStyle { width: 38.0, ink: lc_rgb(0.32, 0.56, 0.22), caps: 0u32 })
-                        c.line(ui.canvas.Pt.new(10.0, 20.0), ui.canvas.Pt.new(36.0, 20.0), ui.canvas.StrokeStyle { width: 8.0, ink: lc_rgb(0.08, 0.08, 0.10), caps: 0u32 })
-                        c.line(ui.canvas.Pt.new(10.0, 35.0), ui.canvas.Pt.new(36.0, 35.0), ui.canvas.StrokeStyle { width: 7.0, ink: crimson, caps: 0u32 })
-                    }
-                    v.button_styled("acct_pill", "${s.account_name()} >", pill_btn_s, .CycleAccount)
-                }
-                if !s.toasts.is_empty() {
-                    let dt_tok = myblood.DesignTokens.for_style_mode(.Glass, true)
-                    myblood.ds_toast_banner(mut v, "toast_box", s.toasts.clone(), dt_tok, .DismissToast)
-                }
-            }
-        }
-
-        // RIGHT INSPECTOR SIDEBAR (~270px)
-        v.col("right_pane", ui.Box { style: right_s, w: .Fixed { pt: 268.0 }, h: .Fill, align: .Center, justify: .SpaceBetween }) { mut v =>
-            match sel {
-                .Some(inst) => {
-                    let inst_icon = inst.icon
-                    let inst_name = inst.name.clone()
-                    let mc_ver = inst.mc_version.clone()
-                    let last_p = inst.last_played.clone()
-                    let last_d = inst.last_duration.clone()
-                    let tot_p = inst.total_played.clone()
-                    let tot_t = inst.total_playtime.clone()
-
-                    v.col("insp_top", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 16.0 }) { mut v =>
-                        v.canvas("hero_icon", ui.Size { w: 96.0, h: 96.0 }) { mut c, _tm =>
-                            draw_instance_icon(mut c, 96.0, inst_icon, true)
-                        }
-                        v.text("hero_title", inst_name, title_s)
-
-                        // Launch control trio: [...]  [ PLAY ]  [x]
-                        v.row("launch_row", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
-                            v.button_styled("btn_more", "...", pill_btn_s, .ActionToast { label: "Instance Options" })
-                            v.button_styled(
-                                "btn_play",
-                                if is_running { "■" } else { "▶" },
-                                play_btn_s,
-                                if is_running { .StopSelected } else { .LaunchSelected },
-                            )
-                            v.button_styled("btn_kill", "✕", pill_btn_s, .StopSelected)
-                        }
-
-                        // 3x2 Action Grid (Edit / Folder / Export | Duplicate / Shortcut / Delete)
-                        v.col("actions_grid", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
-                            v.row("act_r1", ui.Box { w: .Fill, h: .Hug, justify: .SpaceBetween }) { mut v =>
-                                v.button_styled("a_edit", "Edit", act_btn_s, .ActionToast { label: "Edit" })
-                                v.button_styled("a_dir", "Folder", act_btn_s, .ActionToast { label: "Folder" })
-                                v.button_styled("a_exp", "Export", act_btn_s, .ActionToast { label: "Export" })
+    v.stack("root_stack", ui.Box { style: backdrop_s, w: .Fill, h: .Fill }) { mut v =>
+        v.row("shell", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            // LEFT MAIN PANE (~75%)
+            v.col("left_pane", ui.Box { style: left_s, w: .Fill, h: .Fill, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+                v.col("left_top", ui.Box { w: .Fill, h: .Fill, gap: 16.0 }) { mut v =>
+                    // macOS Window Bar + Liquid Glass Vector Icon Toolbar
+                    v.row("toolbar", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+                        v.row("tb_l", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
+                            v.row("traffic", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                                v.rect("d_r", ui.Box { style: dot_r, w: .Fixed { pt: 12.5 }, h: .Fixed { pt: 12.5 } })
+                                v.rect("d_y", ui.Box { style: dot_y, w: .Fixed { pt: 12.5 }, h: .Fixed { pt: 12.5 } })
+                                v.rect("d_g", ui.Box { style: dot_g, w: .Fixed { pt: 12.5 }, h: .Fixed { pt: 12.5 } })
                             }
-                            v.row("act_r2", ui.Box { w: .Fill, h: .Hug, justify: .SpaceBetween }) { mut v =>
-                                v.button_styled("a_dup", "Duplicate", act_btn_s, .DuplicateSelected)
-                                v.button_styled("a_sc", "Shortcut", act_btn_s, .ActionToast { label: "Create shortcut" })
-                                v.button_styled("a_del", "Delete", del_btn_s, .DeleteSelected)
+                            v.row("btn_news", ui.Box { style: glass_circle_s, w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 36.0 }, align: .Center, justify: .Center }) { mut v =>
+                                v.on_click(.ActionToast { label: "Changelog & Blood News" })
+                                v.canvas_static("ic_news", ui.Size { w: 17.0, h: 17.0 }) { mut c => draw_glyph(mut c, 17.0, .News, ico_ink) }
+                            }
+                        }
+
+                        v.row("tb_r", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
+                            // Help dropdown pill
+                            v.row("btn_help", ui.Box { style: glass_pill_s, w: .Hug, h: .Fixed { pt: 36.0 }, align: .Center, gap: 4.0 }) { mut v =>
+                                v.on_click(.ActionToast { label: "Help & Diagnostics" })
+                                v.canvas_static("ic_hlp", ui.Size { w: 17.0, h: 17.0 }) { mut c => draw_glyph(mut c, 17.0, .Help, ico_ink) }
+                                v.canvas_static("ic_hlp_c", ui.Size { w: 12.0, h: 12.0 }) { mut c => draw_glyph(mut c, 12.0, .ChevronDown, ico_dim) }
+                            }
+                            // Folder dropdown pill
+                            v.row("btn_dir", ui.Box { style: glass_pill_s, w: .Hug, h: .Fixed { pt: 36.0 }, align: .Center, gap: 4.0 }) { mut v =>
+                                v.on_click(.ActionToast { label: "Instances Folder" })
+                                v.canvas_static("ic_dir", ui.Size { w: 17.0, h: 17.0 }) { mut c => draw_glyph(mut c, 17.0, .Folder, ico_ink) }
+                                v.canvas_static("ic_dir_c", ui.Size { w: 12.0, h: 12.0 }) { mut c => draw_glyph(mut c, 12.0, .ChevronDown, ico_dim) }
+                            }
+                            // 3-icon grouped utility capsule (Sliders / Cloud / Cat)
+                            v.row("btn_grp", ui.Box { style: glass_pill_s, w: .Hug, h: .Fixed { pt: 36.0 }, align: .Center, gap: 10.0 }) { mut v =>
+                                v.row("g_set", ui.Box { w: .Fixed { pt: 26.0 }, h: .Fixed { pt: 26.0 }, align: .Center, justify: .Center }) { mut v =>
+                                    v.on_click(.ActionToast { label: "Launcher Settings" })
+                                    v.canvas_static("ic_sl", ui.Size { w: 17.0, h: 17.0 }) { mut c => draw_glyph(mut c, 17.0, .Sliders, ico_ink) }
+                                }
+                                v.row("g_cld", ui.Box { w: .Fixed { pt: 26.0 }, h: .Fixed { pt: 26.0 }, align: .Center, justify: .Center }) { mut v =>
+                                    v.on_click(.ActionToast { label: "Cloud Sync" })
+                                    v.canvas_static("ic_cl", ui.Size { w: 17.0, h: 17.0 }) { mut c => draw_glyph(mut c, 17.0, .CloudDown, ico_ink) }
+                                }
+                                v.row("g_cat", ui.Box { w: .Fixed { pt: 26.0 }, h: .Fixed { pt: 26.0 }, align: .Center, justify: .Center }) { mut v =>
+                                    v.on_click(.CycleBloodMode)
+                                    v.canvas_static("ic_ct", ui.Size { w: 17.0, h: 17.0 }) { mut c => draw_glyph(mut c, 17.0, .Cat, ico_ink) }
+                                }
+                            }
+                            // Arterial Crimson Add Instance button
+                            v.row("btn_add", ui.Box { style: add_btn_s, w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 36.0 }, align: .Center, justify: .Center }) { mut v =>
+                                v.on_click(.AddInstance)
+                                v.canvas_static("ic_add", ui.Size { w: 19.0, h: 19.0 }) { mut c => draw_glyph(mut c, 19.0, .HexPlus, hex(0x1E0408u32)) }
                             }
                         }
                     }
 
-                    // Bottom-Right Playtime & Version Metadata
-                    v.col("insp_meta", ui.Box { w: .Fill, h: .Hug, align: .End, gap: 3.0 }) { mut v =>
-                        v.text("m_ver", mc_ver, meta_hi_s)
-                        v.text("m_last", "Last played: ${last_p}", meta_s)
-                        v.text("m_dur", "for ${last_d}", meta_s)
-                        v.text("m_tot", "Total played: ${tot_p}", meta_s)
-                        v.text("m_all", "Total playtime: ${tot_t}", meta_s)
+                    // Scrollable Collapsible Instance Groups (6-column GPU Grid)
+                    v.scroll("groups_scroll", ui.Box { w: .Fill, h: .Fill, gap: 18.0 }) { mut v =>
+                        draw_group_section(s, mut v, "grp_ung", "Ungrouped", .Ungrouped, s.open_ungrouped)
+                        draw_group_section(s, mut v, "grp_mod", "Modpacks", .Modpacks, s.open_modpacks)
+                        draw_group_section(s, mut v, "grp_van", "Vanilla-like", .VanillaLike, s.open_vanilla_like)
                     }
                 }
-                .None => {
-                    v.text("empty", "No instance selected", meta_s)
+
+                // Bottom-Left 3D Isometric Player Profile (`kdcMC >`) + Toasts
+                v.row("left_foot", ui.Box { w: .Fill, h: .Hug, align: .End, justify: .SpaceBetween }) { mut v =>
+                    v.col("profile", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 0.0 }) { mut v =>
+                        v.on_click(.CycleAccount)
+                        v.canvas_static("avatar_3d", ui.Size { w: 62.0, h: 58.0 }) { mut c =>
+                            draw_3d_avatar(mut c, 62.0)
+                        }
+                        v.row("acct_pill", ui.Box { style: profile_pill_s, w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+                            v.text("acct_lbl", s.account_name(), acct_txt_s)
+                            v.canvas_static("acct_chv", ui.Size { w: 12.0, h: 12.0 }) { mut c => draw_glyph(mut c, 12.0, .ChevronRight, ico_dim) }
+                        }
+                    }
+
+                    if !s.toasts.is_empty() {
+                        let dt_tok = myblood.DesignTokens.for_style_mode(.Glass, true)
+                        myblood.ds_toast_banner(mut v, "toast_box", s.toasts.clone(), dt_tok, .DismissToast)
+                    }
+                }
+            }
+
+            // RIGHT FROSTED LIQUID-GLASS INSPECTOR (254pt)
+            v.col("right_pane", ui.Box { style: right_s, w: .Fixed { pt: 254.0 }, h: .Fill, align: .Center, justify: .SpaceBetween }) { mut v =>
+                match sel {
+                    .Some(inst) => {
+                        let inst_icon = inst.icon
+                        let inst_name = inst.name.clone()
+                        let mc_ver = inst.mc_version.clone()
+                        let last_p = inst.last_played.clone()
+                        let last_d = inst.last_duration.clone()
+                        let tot_p = inst.total_played.clone()
+                        let tot_t = inst.total_playtime.clone()
+
+                        v.col("insp_top", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 16.0 }) { mut v =>
+                            v.canvas_static_styled("hero_icon", ui.Size { w: 98.0, h: 98.0 }, hero_icon_s) { mut c =>
+                                draw_instance_icon(mut c, 98.0, inst_icon)
+                            }
+                            v.col("hero_titles", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 2.0 }) { mut v =>
+                                v.text("hero_title", inst_name, title_s)
+                                if is_running {
+                                    v.text("hero_run", "● Running", run_s)
+                                }
+                            }
+
+                            // Launch trio: [...]  [HEX-SQUIRCLE BLOOD PLAY]  [HEX-X]
+                            v.row("launch_trio", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 14.0 }) { mut v =>
+                                v.row("btn_more", ui.Box { style: glass_circle_s, w: .Fixed { pt: 38.0 }, h: .Fixed { pt: 38.0 }, align: .Center, justify: .Center }) { mut v =>
+                                    v.on_click(.ActionToast { label: "Instance Options" })
+                                    v.canvas_static("ic_more", ui.Size { w: 18.0, h: 18.0 }) { mut c => draw_glyph(mut c, 18.0, .Dots, ico_ink) }
+                                }
+
+                                v.row("btn_play", ui.Box { style: play_wrap_s, w: .Fixed { pt: 78.0 }, h: .Fixed { pt: 78.0 }, align: .Center, justify: .Center }) { mut v =>
+                                    v.on_click(if is_running { .StopSelected } else { .LaunchSelected })
+                                    v.canvas_static("play_hex", ui.Size { w: 78.0, h: 78.0 }) { mut c =>
+                                        draw_crimson_play_button(mut c, 78.0, is_running)
+                                    }
+                                }
+
+                                v.row("btn_kill", ui.Box { style: glass_circle_s, w: .Fixed { pt: 38.0 }, h: .Fixed { pt: 38.0 }, align: .Center, justify: .Center }) { mut v =>
+                                    v.on_click(.StopSelected)
+                                    v.canvas_static("ic_kill", ui.Size { w: 18.0, h: 18.0 }) { mut c => draw_glyph(mut c, 18.0, .HexClose, ico_ink) }
+                                }
+                            }
+
+                            // 3x2 Vector Icon + Label Action Grid
+                            v.grid("actions_grid", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }, act_tracks) { mut v =>
+                                draw_action_tile(mut v, "a_edit", .EditHex, "Edit", "", false, .ActionToast { label: "Edit Instance" })
+                                draw_action_tile(mut v, "a_dir", .Folder, "Folder", "", false, .ActionToast { label: "Opened Folder" })
+                                draw_action_tile(mut v, "a_exp", .ExportUp, "Export", "", false, .ActionToast { label: "Exported .mrpack" })
+                                draw_action_tile(mut v, "a_dup", .DuplicateHex, "Duplicate", "", false, .DuplicateSelected)
+                                draw_action_tile(mut v, "a_sc", .ShortcutArrow, "Create", "shortcut", false, .ActionToast { label: "Shortcut Created" })
+                                draw_action_tile(mut v, "a_del", .Trash, "Delete", "", true, .DeleteSelected)
+                            }
+                        }
+
+                        // Bottom-Right Playtime & Version Metadata
+                        v.col("insp_meta", ui.Box { w: .Fill, h: .Hug, align: .End, gap: 3.0 }) { mut v =>
+                            v.text("m_ver", mc_ver, meta_hi_s)
+                            v.text("m_last", "Last played: ${last_p}", meta_s)
+                            v.text("m_dur", "for ${last_d}", meta_s)
+                            v.text("m_tot", "Total played: ${tot_p}", meta_s)
+                            v.text("m_all", "Total playtime: ${tot_t}", meta_s)
+                        }
+                    }
+                    .None => {
+                        v.text("empty", "No instance selected", meta_s)
+                    }
                 }
             }
         }
@@ -664,15 +1151,13 @@ fn on(mut s: LauncherState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
     if !s.started {
         s.started = true
         cmds.after(std.time.millis(50i64), .Tick)
-    } else {
-        cmds.after(std.time.millis(50i64), .Tick)
     }
 }
 
 pub fn main() -> u8 {
-    let app = myblood.AppBuilder.new("MyBlood Launcher — Crimson Edition")
-        .size(1060.0, 680.0)
-        .min_size(860.0, 560.0)
+    let app = myblood.AppBuilder.new("MyBlood Launcher — Arterial Glass")
+        .size(1024.0, 668.0)
+        .min_size(880.0, 580.0)
         .single_instance(true)
         .remember_bounds(true)
     provide { ui.WindowHost } {
