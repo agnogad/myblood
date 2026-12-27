@@ -247,11 +247,27 @@ pub fn gpu_code_pane<Msg>(
                     if tok_line.tokens.len() == 0u64 {
                         v.text("${key}_sp_${ln.line_no}", " ", st_plain)
                     } else {
+                        // Coalesce consecutive same-kind tokens to halve layout node count.
                         let ti = 0u64
-                        while ti < tok_line.tokens.len() {
-                            let tk = tok_line.tokens[ti].clone()
-                            let piece = gw_slice_str(ln.text, tk.start, tk.end)
-                            let sty = match tk.kind {
+                        let run_idx = 0u64
+                        let n_toks = tok_line.tokens.len()
+                        while ti < n_toks {
+                            let first = tok_line.tokens[ti].clone()
+                            let span_start = first.start
+                            let span_end = first.end
+                            let kind = first.kind
+                            ti += 1u64
+                            while ti < n_toks {
+                                let nxt = tok_line.tokens[ti].clone()
+                                if nxt.kind == kind && nxt.start == span_end {
+                                    span_end = nxt.end
+                                    ti += 1u64
+                                } else {
+                                    break
+                                }
+                            }
+                            let piece = gw_slice_str(ln.text, span_start, span_end)
+                            let sty = match kind {
                                 .Keyword => st_kw
                                 .TypeName => st_ty
                                 .StringLit => st_str
@@ -261,8 +277,8 @@ pub fn gpu_code_pane<Msg>(
                                 .Operator => st_op
                                 _ => st_plain
                             }
-                            v.text("${key}_t_${ln.line_no}_${ti}", piece, sty)
-                            ti += 1u64
+                            v.text("${key}_t_${ln.line_no}_${run_idx}", piece, sty)
+                            run_idx += 1u64
                         }
                     }
                 }

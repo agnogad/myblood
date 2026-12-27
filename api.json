@@ -8,8 +8,8 @@
     "modules": 133,
     "sourceFiles": 207,
     "testFiles": 74,
-    "publicFunctions": 1801,
-    "structs": 344,
+    "publicFunctions": 1805,
+    "structs": 345,
     "enums": 109,
     "constants": 11,
     "tests": 424
@@ -4970,17 +4970,17 @@
         {
           "name": "gpu_ide_status_bar",
           "signature": "pub fn gpu_ide_status_bar<Msg>( mut v: ui.View<Msg>, key: str, branch: str, repo: str, right_meta: str, th: GpuTheme, )",
-          "line": 278
+          "line": 294
         },
         {
           "name": "gpu_session_row",
           "signature": "pub fn gpu_session_row<Msg>( mut v: ui.View<Msg>, key: str, row: AgentSessionRow, th: GpuTheme, move on_select: Msg, )",
-          "line": 304
+          "line": 320
         },
         {
           "name": "gpu_agent_pane_card",
           "signature": "pub fn gpu_agent_pane_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, path_hint: str, agent_badge: str, th: GpuTheme, move on_close: Msg, body: |mut ui.View<Msg>| -> (), )",
-          "line": 352
+          "line": 368
         }
       ],
       "structs": [
@@ -5014,88 +5014,112 @@
       "path": "pkg/myblood/gpu_surfaces.blood",
       "functions": [
         {
+          "name": "GpuAnimClock.new",
+          "signature": "pub fn GpuAnimClock.new() -> GpuAnimClock",
+          "line": 16
+        },
+        {
+          "name": "GpuAnimClock.arm",
+          "signature": "pub fn GpuAnimClock.arm(mut clk: GpuAnimClock) -> Option<u64>",
+          "line": 21
+        },
+        {
+          "name": "GpuAnimClock.accept",
+          "signature": "pub fn GpuAnimClock.accept(mut clk: GpuAnimClock, gen: u64) -> bool",
+          "line": 31
+        },
+        {
+          "name": "GpuAnimClock.cancel",
+          "signature": "pub fn GpuAnimClock.cancel(mut clk: GpuAnimClock)",
+          "line": 41
+        },
+        {
           "name": "GpuTheme.arterial_dark",
           "signature": "pub fn GpuTheme.arterial_dark() -> GpuTheme",
-          "line": 31
+          "line": 68
         },
         {
           "name": "GpuTheme.rose_light",
           "signature": "pub fn GpuTheme.rose_light() -> GpuTheme",
-          "line": 54
+          "line": 91
         },
         {
           "name": "GpuTheme.midnight_ide",
           "signature": "pub fn GpuTheme.midnight_ide() -> GpuTheme",
-          "line": 77
+          "line": 114
         },
         {
           "name": "GpuTheme.pastel_glass",
           "signature": "pub fn GpuTheme.pastel_glass() -> GpuTheme",
-          "line": 100
+          "line": 137
         },
         {
           "name": "GpuTheme.fluent_mist",
           "signature": "pub fn GpuTheme.fluent_mist() -> GpuTheme",
-          "line": 123
+          "line": 160
         },
         {
           "name": "draw_media_artwork",
           "signature": "pub fn draw_media_artwork(mut c: ui.canvas.Ctx, sz: f32, seed: u64, is_collage: bool)",
-          "line": 172
+          "line": 209
         },
         {
           "name": "draw_wavy_scrubber",
           "signature": "pub fn draw_wavy_scrubber( mut c: ui.canvas.Ctx, w: f32, h: f32, progress: f32, phase: f32, wavy: bool, active_col: ui.Color, track_col: ui.Color, )",
-          "line": 215
+          "line": 252
         },
         {
           "name": "draw_hero_vinyl_stack",
           "signature": "pub fn draw_hero_vinyl_stack(mut c: ui.canvas.Ctx, w: f32, h: f32, seed: u64)",
-          "line": 275
+          "line": 312
         },
         {
           "name": "gpu_nav_rail",
           "signature": "pub fn gpu_nav_rail<Msg>( mut v: ui.View<Msg>, key: str, items: Vec<NavRailItem>, active_id: u64, th: GpuTheme, on_pick: |u64| -> Msg, move on_settings: Msg, )",
-          "line": 300
+          "line": 337
         },
         {
           "name": "gpu_media_shelf_header",
           "signature": "pub fn gpu_media_shelf_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, th: GpuTheme, move on_prev: Msg, move on_next: Msg, )",
-          "line": 373
+          "line": 408
         },
         {
           "name": "gpu_media_card",
           "signature": "pub fn gpu_media_card<Msg>( mut v: ui.View<Msg>, key: str, card: MediaCardData, art_pt: f32, selected: bool, th: GpuTheme, move on_select: Msg, )",
-          "line": 393
+          "line": 428
         },
         {
           "name": "gpu_hero_banner",
           "signature": "pub fn gpu_hero_banner<Msg>( mut v: ui.View<Msg>, key: str, eyebrow: str, title: str, subtitle: str, cta_label: str, grad_from: ui.Color, grad_to: ui.Color, seed: u64, move on_cta: Msg, )",
-          "line": 439
+          "line": 474
         },
         {
           "name": "gpu_track_tile",
           "signature": "pub fn gpu_track_tile<Msg>( mut v: ui.View<Msg>, key: str, title: str, artist: str, seed: u64, active: bool, liked: bool, th: GpuTheme, move on_play: Msg, move on_like: Msg, )",
-          "line": 497
+          "line": 532
         },
         {
           "name": "gpu_floating_player_bar",
           "signature": "pub fn gpu_floating_player_bar<Msg>( mut v: ui.View<Msg>, key: str, title: str, artist: str, seed: u64, elapsed_lbl: str, total_lbl: str, progress: f32, phase: f32, playing: bool, wavy: bool, th: GpuTheme, move on_prev: Msg, move on_toggle: Msg, move on_next: Msg, )",
-          "line": 547
+          "line": 582
         }
       ],
       "structs": [
         {
+          "name": "GpuAnimClock",
+          "line": 11
+        },
+        {
           "name": "GpuTheme",
-          "line": 10
+          "line": 47
         },
         {
           "name": "NavRailItem",
-          "line": 146
+          "line": 183
         },
         {
           "name": "MediaCardData",
-          "line": 153
+          "line": 190
         }
       ],
       "enums": [],

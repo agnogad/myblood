@@ -25,7 +25,7 @@
   <img src="https://img.shields.io/badge/design%20systems-5%20%C3%97%202%20modes-c8102e?style=flat-square" alt="5 Design Systems x 2 Modes" />
   <img src="https://img.shields.io/badge/modules-133-160a0e?style=flat-square" alt="133 Modules" />
   <img src="https://img.shields.io/badge/tests-424%2F424%20passing-c8102e?style=flat-square" alt="424/424 Tests Passing" />
-  <img src="https://img.shields.io/badge/public%20functions-1801-160a0e?style=flat-square" alt="1801 Public Functions" />
+  <img src="https://img.shields.io/badge/public%20functions-1805-160a0e?style=flat-square" alt="1805 Public Functions" />
 </p>
 
 <p align="center">
@@ -82,7 +82,7 @@ The public face of MyBlood is a hand-built static site with no web framework and
 | [`/demo/`](https://agnogad.github.io/myblood/demo/) | **Live Lab** — a domain-warped fluid rendered with WGSL on WebGPU and an adaptive low-resolution Canvas 2D fallback. Four Material 3 tonal schemes (Crimson, Venous, Plasma, Rose), pointer stirring, pulse on click or `Space`, `P` to pause, `T` to cycle, `1`–`4` to pick a scheme, `I` for the token sheet. |
 | [`/atlas/`](https://agnogad.github.io/myblood/atlas/) | **Component Atlas** — interactive specimens of every `ds_*` primitive across five design systems and two polarities, plus live Calendar, Picker, Color Studio and Number Field workbenches whose transitions mirror the Blood state machines, a measured 10-skin WCAG contrast matrix and AA/AAA table, and an API explorer reading `api.json`. |
 | [`/launcher/`](https://agnogad.github.io/myblood/launcher/) | **Crimson Launcher Specimen** — interactive Minecraft launcher UI rebuilt in MyBlood's Arterial Crimson & Venous Glass aesthetic with live `BloodPool` droplet physics, collapsible instance groups, frosted inspector, and matching native Blood app (`examples/blood_launcher/`). |
-| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 133 modules, 1801 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
+| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 133 modules, 1805 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
 | [`/llms.txt`](https://agnogad.github.io/myblood/llms.txt) · [`/llms-full.txt`](https://agnogad.github.io/myblood/llms-full.txt) | **Agent docs** — compact usage guide and full signature reference for coding agents, generated from the same source of truth. |
 
 All three pages self-host Instrument Serif, Instrument Sans and JetBrains Mono, honour `prefers-reduced-motion`, and work from any static file server.

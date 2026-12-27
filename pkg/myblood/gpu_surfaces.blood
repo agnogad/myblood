@@ -6,6 +6,43 @@ namespace myblood
 // in concise, declarative Blood code.
 // ==========================================================================
 
+/// Generation-guarded single-timer coordinator preventing duplicate `cmds.after` animation loops.
+@derive(Copy, Eq, Show)
+pub struct GpuAnimClock {
+    pub armed: bool
+    pub gen: u64
+}
+
+pub fn GpuAnimClock.new() -> GpuAnimClock {
+    GpuAnimClock { armed: false, gen: 0u64 }
+}
+
+/// Request a timer tick if none is currently in flight; returns `.Some(gen)` only when caller should schedule `cmds.after`.
+pub fn GpuAnimClock.arm(mut clk: GpuAnimClock) -> Option<u64> {
+    if clk.armed {
+        return .None
+    }
+    clk.armed = true
+    clk.gen += 1u64
+    .Some(clk.gen)
+}
+
+/// Validate an incoming tick generation and disarm; returns `true` only if this tick matches the active timer.
+pub fn GpuAnimClock.accept(mut clk: GpuAnimClock, gen: u64) -> bool {
+    if clk.armed && gen == clk.gen {
+        clk.armed = false
+        true
+    } else {
+        false
+    }
+}
+
+/// Cancel any pending timer generation so stale ticks are silently dropped.
+pub fn GpuAnimClock.cancel(mut clk: GpuAnimClock) {
+    clk.armed = false
+    clk.gen += 1u64
+}
+
 /// Curated GPU palette covering dark/light glass, pastel agent workspaces, media apps, and IDEs.
 pub struct GpuTheme {
     pub name: str
@@ -308,8 +345,6 @@ pub fn gpu_nav_rail<Msg>(
 ) {
     let rail_s = v.style(ui.Style {
         bg: .Some(th.sidebar_bg)
-        frost: th.frost_amount
-        glass: .Surface
         border: .Some(th.border)
         border_w: 1.0
         pad: ui.Insets { left: 8.0, top: 14.0, right: 8.0, bottom: 14.0 }
@@ -414,9 +449,9 @@ pub fn gpu_media_card<Msg>(
         clip_children: true
         border: .Some(if selected { th.accent } else { th.border })
         border_w: if selected { 2.0 } else { 1.0 }
-        shadow_blur: 16.0
-        shadow_dy: 6.0
-        shadow_alpha: if th.is_dark { 0.42 } else { 0.16 }
+        shadow_blur: 8.0
+        shadow_dy: 3.0
+        shadow_alpha: if th.is_dark { 0.34 } else { 0.12 }
     })
     let t_s = v.style(ui.Style { color: .Some(th.text), font: myblood.font_heading(12.2) })
     let sub_s = v.style(ui.Style { color: .Some(th.text_muted), font: myblood.font_body(11.0) })
@@ -561,10 +596,10 @@ pub fn gpu_floating_player_bar<Msg>(
     move on_toggle: Msg,
     move on_next: Msg,
 ) {
-    let rim = ui.GlassRim { width: 1.0, glow_spread: 14.0, glow: 0.08, prism: 0.0, sheen: 0.55, corner: 0.5, wash: 0.03 }
+    let rim = ui.GlassRim { width: 1.0, glow_spread: 10.0, glow: 0.06, prism: 0.0, sheen: 0.45, corner: 0.45, wash: 0.02 }
     let bar_s = v.style(ui.Style {
-        bg: .Some(ui.Color.with_alpha(th.surface, if th.is_dark { 0.82 } else { 0.88 }))
-        frost: th.frost_amount
+        bg: .Some(ui.Color.with_alpha(th.surface, if th.is_dark { 0.88 } else { 0.94 }))
+        frost: myblood.clamp_f32(th.frost_amount * 0.55, 0.0, 0.50)
         glass: .Surface
         glass_rim: .Some(rim)
         border: .Some(th.border)
@@ -573,9 +608,9 @@ pub fn gpu_floating_player_bar<Msg>(
         squircle: true
         corners: .Squircle
         pad: ui.Insets { left: 14.0, top: 10.0, right: 18.0, bottom: 10.0 }
-        shadow_blur: 28.0
-        shadow_dy: 10.0
-        shadow_alpha: if th.is_dark { 0.45 } else { 0.16 }
+        shadow_blur: 16.0
+        shadow_dy: 6.0
+        shadow_alpha: if th.is_dark { 0.36 } else { 0.12 }
     })
     let art_s = v.style(ui.Style { radius: 10.0, squircle: true, corners: .Squircle, clip_children: true })
     let play_s = v.style(ui.Style {
@@ -622,8 +657,16 @@ pub fn gpu_floating_player_bar<Msg>(
             }
             v.row("${key}_sc", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .Center, gap: 8.0 }) { mut v =>
                 v.text("${key}_e", elapsed_lbl, time_s)
-                v.canvas_static("${key}_wv", ui.Size { w: 280.0, h: 18.0 }) { mut c =>
-                    draw_wavy_scrubber(mut c, 280.0, 18.0, progress, phase, wavy, th.accent, track_col)
+                if playing && wavy {
+                    // Native GPU vsync time animation: zero app-level tick rebuilds!
+                    v.canvas("${key}_wv", ui.Size { w: 280.0, h: 18.0 }) { mut c, tm =>
+                        let live_phase: f32 = phase + tm.cycle_ms(2200u64) * myblood.TAU
+                        draw_wavy_scrubber(mut c, 280.0, 18.0, progress, live_phase, true, th.accent, track_col)
+                    }
+                } else {
+                    v.canvas_static("${key}_wv", ui.Size { w: 280.0, h: 18.0 }) { mut c =>
+                        draw_wavy_scrubber(mut c, 280.0, 18.0, progress, phase, wavy, th.accent, track_col)
+                    }
                 }
                 v.text("${key}_d", total_lbl, time_s)
             }

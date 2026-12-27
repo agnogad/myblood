@@ -18,4 +18,21 @@ test "GpuTheme provides all 5 curated dark, light, IDE, pastel, and fluent prese
 
     let card = MediaCardData { id: 1u64, title: "Ignition", subtitle: "Song · *Luna", seed: 0u64, is_circle: false, is_collage: false }
     assert card.title == "Ignition" && !card.is_circle
+
+    // GpuAnimClock guarantees strictly one active timer generation at a time
+    let clk = GpuAnimClock.new()
+    let g1 = match clk.arm() {
+        .Some(g) => g
+        .None => 0u64
+    }
+    assert g1 == 1u64 && clk.armed
+    assert clk.arm() is .None
+    assert !clk.accept(99u64)
+    assert clk.accept(g1) && !clk.armed
+    let g2 = match clk.arm() {
+        .Some(g) => g
+        .None => 0u64
+    }
+    clk.cancel()
+    assert !clk.accept(g2)
 }

@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-133 modules · 1801 public functions · 424 tests.
+133 modules · 1805 public functions · 424 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -922,8 +922,12 @@ Enums: `CodeDiffMark`, `AgentSessionStatus`
 - `pub fn gpu_session_row<Msg>( mut v: ui.View<Msg>, key: str, row: AgentSessionRow, th: GpuTheme, move on_select: Msg, )`
 - `pub fn gpu_agent_pane_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, path_hint: str, agent_badge: str, th: GpuTheme, move on_close: Msg, body: |mut ui.View<Msg>| -> (), )`
 
-### `pkg/myblood/gpu_surfaces.blood` (14 functions)
-Structs: `GpuTheme`, `NavRailItem`, `MediaCardData`
+### `pkg/myblood/gpu_surfaces.blood` (18 functions)
+Structs: `GpuAnimClock`, `GpuTheme`, `NavRailItem`, `MediaCardData`
+- `pub fn GpuAnimClock.new() -> GpuAnimClock`
+- `pub fn GpuAnimClock.arm(mut clk: GpuAnimClock) -> Option<u64>`
+- `pub fn GpuAnimClock.accept(mut clk: GpuAnimClock, gen: u64) -> bool`
+- `pub fn GpuAnimClock.cancel(mut clk: GpuAnimClock)`
 - `pub fn GpuTheme.arterial_dark() -> GpuTheme`
 - `pub fn GpuTheme.rose_light() -> GpuTheme`
 - `pub fn GpuTheme.midnight_ide() -> GpuTheme`

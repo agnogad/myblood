@@ -2,7 +2,7 @@
 
 > MyBlood is a multi-design-system desktop & WebGPU UI framework written in pure Blood (0.0.20). Write a view once, then switch the whole app live across Material 3, Liquid Glass, Fluent, Monochrome and Brutalist in dark and light mode — with headless state machines, canvas charts, typed IPC bridges and a browser showcase.
 
-Version 2.3.0 · 133 modules · 1801 public functions · 424 tests · 344 structs · 109 enums
+Version 2.3.0 · 133 modules · 1805 public functions · 424 tests · 345 structs · 109 enums
 
 ## Links
 
@@ -304,7 +304,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `glyph_atlas` — 12 fns, 4 structs — `pkg/myblood/glyph_atlas.blood`
 - `gpu_icons` — 3 fns — `pkg/myblood/gpu_icons.blood`
 - `gpu_ide_widgets` — 6 fns, 3 structs — `pkg/myblood/gpu_ide_widgets.blood`
-- `gpu_surfaces` — 14 fns, 3 structs — `pkg/myblood/gpu_surfaces.blood`
+- `gpu_surfaces` — 18 fns, 4 structs — `pkg/myblood/gpu_surfaces.blood`
 - `headless` — 23 fns, 4 structs — `pkg/myblood/headless.blood`
 - `hit_tree` — 25 fns, 4 structs — `pkg/myblood/hit_tree.blood`
 - `hotkeys` — 10 fns, 2 structs — `pkg/myblood/hotkeys.blood`
