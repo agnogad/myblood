@@ -1,0 +1,22 @@
+namespace demo_showcase_suite
+
+test "ShowcaseState cycles all 4 GPU UI archetypes, transport, likes, and sessions" {
+    let s = ShowcaseState.new()
+    assert s.mode == .RoseMusic
+    assert s.playing
+
+    let _ = s.apply_msg(.SetMode { mode: .MultiColIde })
+    assert s.mode == .MultiColIde
+    let _ = s.apply_msg(.SelectLine { line: 10u64 })
+    assert s.active_line == 10u64
+
+    let _ = s.apply_msg(.SetMode { mode: .AgentWorkspace })
+    let _ = s.apply_msg(.PickSession { id: 3u64 })
+    assert s.active_session == 3u64
+
+    let _ = s.apply_msg(.SetMode { mode: .FluentMusic })
+    let _ = s.apply_msg(.ToggleLike { id: 1u64 })
+    assert (s.liked_mask & 2u64) != 0u64
+    let _ = s.apply_msg(.TogglePlay)
+    assert !s.playing
+}

@@ -1,0 +1,413 @@
+namespace myblood
+
+// ==========================================================================
+// GPU IDE & MULTI-AGENT WORKSPACE WIDGETS
+// Enables Zed / Mayoi multi-column code IDEs and Kero / Warp multi-agent
+// tiled session workspaces natively in pure Blood wgpu.
+// ==========================================================================
+
+/// Descriptor for a single code editor tab.
+pub struct IdeTabItem {
+    pub id: u64
+    pub title: str
+    pub dirty: bool
+    pub active: bool
+}
+
+/// Diff gutter marker for a rendered code line.
+@derive(Copy, Eq, Show)
+pub enum CodeDiffMark {
+    None
+    Added
+    Modified
+    Deleted
+}
+
+/// Single line inside a GPU syntax-highlighted code pane with optional inline git blame.
+pub struct IdeCodeLine {
+    pub line_no: u64
+    pub text: str
+    pub blame: str
+    pub is_active: bool
+    pub diff: CodeDiffMark
+}
+
+/// Live session state badge for multi-agent workspace sidebars.
+@derive(Copy, Eq, Show)
+pub enum AgentSessionStatus {
+    Running
+    NeedsYou
+    Done
+    Idle
+}
+
+/// Descriptor for a single session item inside a multi-agent sidebar.
+pub struct AgentSessionRow {
+    pub id: u64
+    pub title: str
+    pub time_label: str
+    pub status: AgentSessionStatus
+    pub active: bool
+}
+
+priv fn gw_token_color(kind: SyntaxTokenKind, dark: bool) -> ui.Color {
+    if dark {
+        match kind {
+            .Keyword => ui.Color.from_rgb(0xC084FCu32, 1.0)
+            .TypeName => ui.Color.from_rgb(0x67E8F9u32, 1.0)
+            .StringLit => ui.Color.from_rgb(0x86EFACu32, 1.0)
+            .NumberLit => ui.Color.from_rgb(0xFDBA74u32, 1.0)
+            .Comment => ui.Color.from_rgb(0x6E6A7Cu32, 1.0)
+            .Function => ui.Color.from_rgb(0x93C5FDu32, 1.0)
+            .Operator => ui.Color.from_rgb(0xF472B6u32, 1.0)
+            .Attribute => ui.Color.from_rgb(0xFDE047u32, 1.0)
+            _ => ui.Color.from_rgb(0xE6E4ECu32, 1.0)
+        }
+    } else {
+        match kind {
+            .Keyword => ui.Color.from_rgb(0x7C3AEDu32, 1.0)
+            .TypeName => ui.Color.from_rgb(0x0284C7u32, 1.0)
+            .StringLit => ui.Color.from_rgb(0x15803Du32, 1.0)
+            .NumberLit => ui.Color.from_rgb(0xC2410Cu32, 1.0)
+            .Comment => ui.Color.from_rgb(0x8B8494u32, 1.0)
+            .Function => ui.Color.from_rgb(0x2563EBu32, 1.0)
+            .Operator => ui.Color.from_rgb(0xBE185Du32, 1.0)
+            .Attribute => ui.Color.from_rgb(0xB45309u32, 1.0)
+            _ => ui.Color.from_rgb(0x1E1B24u32, 1.0)
+        }
+    }
+}
+
+priv fn gw_slice_str(s: str, start: u64, end: u64) -> str {
+    let b = std.bytes.of_str(s)
+    let out: Vec<u8> = []
+    let i = start
+    while i < end && i < b.len() {
+        out.push(b[i])
+        i += 1u64
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Render a multi-tab IDE column header with file icon, dirty dot, close button, and split action.
+pub fn gpu_editor_tab_bar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    tabs: Vec<IdeTabItem>,
+    th: GpuTheme,
+    on_select: |u64| -> Msg,
+    on_close: |u64| -> Msg,
+    move on_split: Msg,
+) {
+    let bar_s = v.style(ui.Style {
+        bg: .Some(th.sidebar_bg)
+        border: .Some(th.border)
+        border_w: 1.0
+        pad: ui.Insets { left: 6.0, top: 4.0, right: 8.0, bottom: 4.0 }
+    })
+    let tab_on_s = v.style(ui.Style {
+        bg: .Some(th.surface_alt)
+        border: .Some(th.border)
+        border_w: 1.0
+        radius: 7.0
+        pad: ui.Insets { left: 9.0, top: 5.0, right: 7.0, bottom: 5.0 }
+    })
+    let tab_off_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(ui.Color.with_alpha(th.text, 0.05))
+        radius: 7.0
+        pad: ui.Insets { left: 9.0, top: 5.0, right: 7.0, bottom: 5.0 }
+    })
+    let txt_on_s = v.style(ui.Style { color: .Some(th.text), font: myblood.font_heading(11.8) })
+    let txt_off_s = v.style(ui.Style { color: .Some(th.text_muted), font: myblood.font_body(11.8) })
+    let dot_s = v.style(ui.Style { bg: .Some(th.accent), corners: .Circle, radius: 999.0 })
+
+    v.row(key, ui.Box { style: bar_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 6.0 }) { mut v =>
+        v.row("${key}_ts", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 4.0 }) { mut v =>
+            for tab in tabs {
+                let sel_msg = on_select(tab.id)
+                let cls_msg = on_close(tab.id)
+                let title = tab.title.clone()
+                v.row("${key}_t_${tab.id}", ui.Box { style: if tab.active { tab_on_s } else { tab_off_s }, w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+                    v.on_click(move sel_msg)
+                    v.canvas_static("${key}_fi_${tab.id}", ui.Size { w: 13.0, h: 13.0 }) { mut c =>
+                        draw_gpu_icon(mut c, 13.0, .FileCode, if tab.active { th.accent } else { th.text_muted })
+                    }
+                    v.text("${key}_tl_${tab.id}", title, if tab.active { txt_on_s } else { txt_off_s })
+                    if tab.dirty {
+                        v.rect("${key}_dt_${tab.id}", ui.Box { style: dot_s, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
+                    }
+                    if tab.active {
+                        v.row("${key}_cl_${tab.id}", ui.Box { w: .Fixed { pt: 14.0 }, h: .Fixed { pt: 14.0 }, align: .Center, justify: .Center }) { mut v =>
+                            v.on_click(move cls_msg)
+                            v.canvas_static("${key}_cx_${tab.id}", ui.Size { w: 10.0, h: 10.0 }) { mut c =>
+                                draw_gpu_icon(mut c, 10.0, .Close, th.text_muted)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        v.row("${key}_sp", ui.Box { w: .Fixed { pt: 22.0 }, h: .Fixed { pt: 22.0 }, align: .Center, justify: .Center }) { mut v =>
+            v.on_click(move on_split)
+            v.canvas_static("${key}_spi", ui.Size { w: 14.0, h: 14.0 }) { mut c =>
+                draw_gpu_icon(mut c, 14.0, .SplitH, th.text_muted)
+            }
+        }
+    }
+}
+
+/// Render a breadcrumb path bar (`cmd > mayoi > columns.go`) beneath an IDE tab strip.
+pub fn gpu_breadcrumb_bar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    segments: Vec<str>,
+    th: GpuTheme,
+) {
+    let bar_s = v.style(ui.Style {
+        bg: .Some(th.window_bg)
+        pad: ui.Insets { left: 12.0, top: 5.0, right: 12.0, bottom: 5.0 }
+    })
+    let dim_s = v.style(ui.Style { color: .Some(th.text_muted), font: myblood.font_body(11.2) })
+    let end_s = v.style(ui.Style { color: .Some(th.text), font: myblood.font_heading(11.2) })
+    let n = segments.len()
+    v.row(key, ui.Box { style: bar_s, w: .Fill, h: .Hug, align: .Center, gap: 5.0 }) { mut v =>
+        let i = 0u64
+        while i < n {
+            let seg = segments[i].clone()
+            let is_last = i + 1u64 == n
+            if is_last {
+                v.canvas_static("${key}_ic", ui.Size { w: 12.0, h: 12.0 }) { mut c =>
+                    draw_gpu_icon(mut c, 12.0, .FileCode, th.accent)
+                }
+            }
+            v.text("${key}_s_${i}", seg, if is_last { end_s } else { dim_s })
+            if !is_last {
+                v.text("${key}_g_${i}", ">", dim_s)
+            }
+            i += 1u64
+        }
+    }
+}
+
+/// Render a syntax-highlighted code editor pane with line gutter, diff bars, and inline git blame.
+pub fn gpu_code_pane<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    lines: Vec<IdeCodeLine>,
+    lang: SyntaxLang,
+    th: GpuTheme,
+    on_line_click: |u64| -> Msg,
+) {
+    let pane_s = v.style(ui.Style {
+        bg: .Some(th.window_bg)
+        pad: ui.Insets { left: 4.0, top: 6.0, right: 10.0, bottom: 10.0 }
+    })
+    let active_row_s = v.style(ui.Style {
+        bg: .Some(ui.Color.with_alpha(th.accent, 0.09))
+        radius: 4.0
+    })
+    let idle_row_s = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
+    let ln_s = v.style(ui.Style { color: .Some(ui.Color.with_alpha(th.text_muted, 0.65)), font: myblood.font_mono(11.8), text_align: .Some(.Right) })
+    let ln_act_s = v.style(ui.Style { color: .Some(th.text), font: myblood.font_mono(11.8), text_align: .Some(.Right) })
+    let blame_s = v.style(ui.Style { color: .Some(ui.Color.with_alpha(th.text_muted, 0.55)), font: myblood.font_mono(11.0) })
+    let diff_add_s = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x22C55Eu32, 1.0)), radius: 2.0 })
+    let diff_mod_s = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x3B82F6u32, 1.0)), radius: 2.0 })
+    let diff_del_s = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xEF4444u32, 1.0)), radius: 2.0 })
+    let diff_none_s = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
+
+    let st_plain = v.style(ui.Style { color: .Some(gw_token_color(.Plain, th.is_dark)), font: myblood.font_mono(12.0) })
+    let st_kw = v.style(ui.Style { color: .Some(gw_token_color(.Keyword, th.is_dark)), font: myblood.font_mono(12.0) })
+    let st_ty = v.style(ui.Style { color: .Some(gw_token_color(.TypeName, th.is_dark)), font: myblood.font_mono(12.0) })
+    let st_str = v.style(ui.Style { color: .Some(gw_token_color(.StringLit, th.is_dark)), font: myblood.font_mono(12.0) })
+    let st_num = v.style(ui.Style { color: .Some(gw_token_color(.NumberLit, th.is_dark)), font: myblood.font_mono(12.0) })
+    let st_cmt = v.style(ui.Style { color: .Some(gw_token_color(.Comment, th.is_dark)), font: myblood.font_mono(12.0) })
+    let st_fn = v.style(ui.Style { color: .Some(gw_token_color(.Function, th.is_dark)), font: myblood.font_mono(12.0) })
+    let st_op = v.style(ui.Style { color: .Some(gw_token_color(.Operator, th.is_dark)), font: myblood.font_mono(12.0) })
+
+    v.scroll(key, ui.Box { style: pane_s, w: .Fill, h: .Fill, gap: 2.0 }) { mut v =>
+        let state: SyntaxLineState = .Normal
+        for ln in lines {
+            let tok_line = tokenize_line(ln.text, lang, state)
+            state = tok_line.end_state
+            let click_msg = on_line_click(ln.line_no)
+            let d_s = match ln.diff {
+                .Added => diff_add_s
+                .Modified => diff_mod_s
+                .Deleted => diff_del_s
+                .None => diff_none_s
+            }
+            v.row("${key}_r_${ln.line_no}", ui.Box { style: if ln.is_active { active_row_s } else { idle_row_s }, w: .Fill, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+                v.on_click(move click_msg)
+                v.rect("${key}_df_${ln.line_no}", ui.Box { style: d_s, w: .Fixed { pt: 3.0 }, h: .Fixed { pt: 16.0 } })
+                v.row("${key}_gn_${ln.line_no}", ui.Box { w: .Fixed { pt: 28.0 }, h: .Hug, justify: .End }) { mut v =>
+                    v.text("${key}_n_${ln.line_no}", "${ln.line_no}", if ln.is_active { ln_act_s } else { ln_s })
+                }
+                v.row("${key}_tk_${ln.line_no}", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 0.0 }) { mut v =>
+                    if tok_line.tokens.len() == 0u64 {
+                        v.text("${key}_sp_${ln.line_no}", " ", st_plain)
+                    } else {
+                        let ti = 0u64
+                        while ti < tok_line.tokens.len() {
+                            let tk = tok_line.tokens[ti].clone()
+                            let piece = gw_slice_str(ln.text, tk.start, tk.end)
+                            let sty = match tk.kind {
+                                .Keyword => st_kw
+                                .TypeName => st_ty
+                                .StringLit => st_str
+                                .NumberLit => st_num
+                                .Comment => st_cmt
+                                .Function => st_fn
+                                .Operator => st_op
+                                _ => st_plain
+                            }
+                            v.text("${key}_t_${ln.line_no}_${ti}", piece, sty)
+                            ti += 1u64
+                        }
+                    }
+                }
+                if ln.blame.len() > 0u64 {
+                    v.text("${key}_bl_${ln.line_no}", "   ${ln.blame}", blame_s)
+                }
+            }
+        }
+    }
+}
+
+/// Render a compact bottom IDE status bar (`main · repo` left, `Ln 1, Col 1 · UTF-8 · LF` right).
+pub fn gpu_ide_status_bar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    branch: str,
+    repo: str,
+    right_meta: str,
+    th: GpuTheme,
+) {
+    let bar_s = v.style(ui.Style {
+        bg: .Some(th.sidebar_bg)
+        border: .Some(th.border)
+        border_w: 1.0
+        pad: ui.Insets { left: 12.0, top: 5.0, right: 12.0, bottom: 5.0 }
+    })
+    let txt_s = v.style(ui.Style { color: .Some(th.text_muted), font: myblood.font_mono(11.0) })
+    v.row(key, ui.Box { style: bar_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+        v.row("${key}_l", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+            v.canvas_static("${key}_gb", ui.Size { w: 13.0, h: 13.0 }) { mut c => draw_gpu_icon(mut c, 13.0, .GitBranch, th.accent) }
+            v.text("${key}_br", branch, txt_s)
+            v.text("${key}_rp", "·  ${repo}", txt_s)
+        }
+        v.text("${key}_r", right_meta, txt_s)
+    }
+}
+
+/// Render a multi-agent sidebar session row with live status icon (Running/NeedsYou/Done/Idle).
+pub fn gpu_session_row<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    row: AgentSessionRow,
+    th: GpuTheme,
+    move on_select: Msg,
+) {
+    let box_s = v.style(ui.Style {
+        bg: .Some(if row.active { th.surface } else { ui.Color.clear() })
+        hover_bg: .Some(if row.active { th.surface } else { ui.Color.with_alpha(th.text, 0.05) })
+        border: .Some(if row.active { th.border } else { ui.Color.clear() })
+        border_w: if row.active { 1.0 } else { 0.0 }
+        radius: 10.0
+        squircle: true
+        corners: .Squircle
+        pad: ui.Insets { left: 10.0, top: 8.0, right: 10.0, bottom: 8.0 }
+        shadow_blur: if row.active { 10.0 } else { 0.0 }
+        shadow_dy: if row.active { 2.0 } else { 0.0 }
+        shadow_alpha: if row.active { 0.08 } else { 0.0 }
+    })
+    let t_s = v.style(ui.Style { color: .Some(th.text), font: if row.active { myblood.font_heading(12.2) } else { myblood.font_body(12.2) } })
+    let tm_s = v.style(ui.Style { color: .Some(th.text_muted), font: myblood.font_mono(10.5) })
+    let icon = match row.status {
+        .Running => GpuIcon.Spinner
+        .NeedsYou => GpuIcon.AlertDot
+        .Done => GpuIcon.CheckCircle
+        .Idle => GpuIcon.Check
+    }
+    let ic_col = match row.status {
+        .NeedsYou => th.attention
+        .Running => th.text_muted
+        .Done => th.text
+        .Idle => th.text_muted
+    }
+
+    v.row(key, ui.Box { style: box_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 6.0 }) { mut v =>
+        v.on_click(move on_select)
+        v.text("${key}_t", row.title.clone(), t_s)
+        v.row("${key}_r", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+            v.text("${key}_tm", row.time_label.clone(), tm_s)
+            v.canvas_static("${key}_st", ui.Size { w: 14.0, h: 14.0 }) { mut c =>
+                draw_gpu_icon(mut c, 14.0, icon, ic_col)
+            }
+        }
+    }
+}
+
+/// Render an elevated multi-agent tiled pane card with header chip (`claude` / `snake`) and body slot.
+pub fn gpu_agent_pane_card<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    path_hint: str,
+    agent_badge: str,
+    th: GpuTheme,
+    move on_close: Msg,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    let card_s = v.style(ui.Style {
+        bg: .Some(th.surface)
+        border: .Some(th.border)
+        border_w: 1.0
+        radius: 14.0
+        squircle: true
+        corners: .Squircle
+        clip_children: true
+        shadow_blur: 18.0
+        shadow_dy: 6.0
+        shadow_alpha: if th.is_dark { 0.35 } else { 0.10 }
+    })
+    let hdr_s = v.style(ui.Style {
+        bg: .Some(th.surface)
+        border: .Some(th.border)
+        border_w: 1.0
+        pad: ui.Insets { left: 12.0, top: 8.0, right: 10.0, bottom: 8.0 }
+    })
+    let chip_s = v.style(ui.Style {
+        bg: .Some(th.surface_alt)
+        corners: .Capsule
+        radius: 999.0
+        pad: ui.Insets { left: 8.0, top: 2.0, right: 8.0, bottom: 2.0 }
+    })
+    let t_s = v.style(ui.Style { color: .Some(th.text), font: myblood.font_heading(12.2) })
+    let p_s = v.style(ui.Style { color: .Some(th.text_muted), font: myblood.font_mono(11.0) })
+    let body_s = v.style(ui.Style { pad: ui.Insets { left: 14.0, top: 12.0, right: 14.0, bottom: 12.0 } })
+
+    v.col(key, ui.Box { style: card_s, w: .Fill, h: .Fill }) { mut v =>
+        v.row("${key}_h", ui.Box { style: hdr_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 8.0 }) { mut v =>
+            v.row("${key}_hl", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                v.canvas_static("${key}_ti", ui.Size { w: 14.0, h: 14.0 }) { mut c => draw_gpu_icon(mut c, 14.0, .Terminal, th.text_muted) }
+                v.text("${key}_tt", title, t_s)
+                v.text("${key}_pt", path_hint, p_s)
+            }
+            v.row("${key}_hr", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                v.row("${key}_ch", ui.Box { style: chip_s, w: .Hug, h: .Hug, align: .Center }) { mut v =>
+                    v.text("${key}_cb", agent_badge, p_s)
+                }
+                v.canvas_static("${key}_sh", ui.Size { w: 13.0, h: 13.0 }) { mut c => draw_gpu_icon(mut c, 13.0, .SplitH, th.text_muted) }
+                v.canvas_static("${key}_mx", ui.Size { w: 13.0, h: 13.0 }) { mut c => draw_gpu_icon(mut c, 13.0, .Maximize, th.text_muted) }
+                v.row("${key}_cl", ui.Box { w: .Fixed { pt: 18.0 }, h: .Fixed { pt: 18.0 }, align: .Center, justify: .Center }) { mut v =>
+                    v.on_click(move on_close)
+                    v.canvas_static("${key}_cx", ui.Size { w: 12.0, h: 12.0 }) { mut c => draw_gpu_icon(mut c, 12.0, .Close, th.text_muted) }
+                }
+            }
+        }
+        v.col("${key}_body", ui.Box { style: body_s, w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
+            body(mut v)
+        }
+    }
+}

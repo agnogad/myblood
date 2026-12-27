@@ -23,9 +23,9 @@
   <img src="https://img.shields.io/badge/version-2.3.0-c8102e?style=flat-square" alt="Version 2.3.0" />
   <img src="https://img.shields.io/badge/blood-0.0.20-160a0e?style=flat-square" alt="Blood 0.0.20" />
   <img src="https://img.shields.io/badge/design%20systems-5%20%C3%97%202%20modes-c8102e?style=flat-square" alt="5 Design Systems x 2 Modes" />
-  <img src="https://img.shields.io/badge/modules-130-160a0e?style=flat-square" alt="130 Modules" />
-  <img src="https://img.shields.io/badge/tests-421%2F421%20passing-c8102e?style=flat-square" alt="421/421 Tests Passing" />
-  <img src="https://img.shields.io/badge/public%20functions-1775-160a0e?style=flat-square" alt="1775 Public Functions" />
+  <img src="https://img.shields.io/badge/modules-133-160a0e?style=flat-square" alt="133 Modules" />
+  <img src="https://img.shields.io/badge/tests-424%2F424%20passing-c8102e?style=flat-square" alt="424/424 Tests Passing" />
+  <img src="https://img.shields.io/badge/public%20functions-1801-160a0e?style=flat-square" alt="1801 Public Functions" />
 </p>
 
 <p align="center">
@@ -82,7 +82,7 @@ The public face of MyBlood is a hand-built static site with no web framework and
 | [`/demo/`](https://agnogad.github.io/myblood/demo/) | **Live Lab** — a domain-warped fluid rendered with WGSL on WebGPU and an adaptive low-resolution Canvas 2D fallback. Four Material 3 tonal schemes (Crimson, Venous, Plasma, Rose), pointer stirring, pulse on click or `Space`, `P` to pause, `T` to cycle, `1`–`4` to pick a scheme, `I` for the token sheet. |
 | [`/atlas/`](https://agnogad.github.io/myblood/atlas/) | **Component Atlas** — interactive specimens of every `ds_*` primitive across five design systems and two polarities, plus live Calendar, Picker, Color Studio and Number Field workbenches whose transitions mirror the Blood state machines, a measured 10-skin WCAG contrast matrix and AA/AAA table, and an API explorer reading `api.json`. |
 | [`/launcher/`](https://agnogad.github.io/myblood/launcher/) | **Crimson Launcher Specimen** — interactive Minecraft launcher UI rebuilt in MyBlood's Arterial Crimson & Venous Glass aesthetic with live `BloodPool` droplet physics, collapsible instance groups, frosted inspector, and matching native Blood app (`examples/blood_launcher/`). |
-| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 130 modules, 1775 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
+| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 133 modules, 1801 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
 | [`/llms.txt`](https://agnogad.github.io/myblood/llms.txt) · [`/llms-full.txt`](https://agnogad.github.io/myblood/llms-full.txt) | **Agent docs** — compact usage guide and full signature reference for coding agents, generated from the same source of truth. |
 
 All three pages self-host Instrument Serif, Instrument Sans and JetBrains Mono, honour `prefers-reduced-motion`, and work from any static file server.
@@ -122,7 +122,7 @@ Every row below is backed by zero-dependency, unit-tested Blood modules shipping
 | **IDE & Productivity Primitives** | `DockTree`, `SplitPaneState` (RK4 springs), `FileTreeState` + fuzzy finder, `TextEditorState` + `Syntax`, `DiffView` (unified & split), `TerminalBuffer` (ANSI/VT100), `IdeWorkbench` | Mostly external application-layer code |
 | **Data, Canvas & Collaboration** | 1M-row 2D `DataGridState`, `MasonryLayout`, infinite `GraphCanvasState` (DAG + Bézier), `CrdtTextDoc` (RGA collaborative text + presence), `ChatStreamState` (AI streaming + tool cards) | Built per application |
 | **Input, Layout & Accessibility** | Flexbox/Grid (`layout_engine`), z-ordered `HitTree` + `ViewCache`, floating flip/shift `overlay_layout`, `GestureRecognizer`, 2D spatial `A11yNavTree` + focus traps + live WCAG `UiInspector` | Partial focus/layout; rarely includes spatial nav, floating collision, or DevTools audit |
-| **Built-in Verification** | **437 automated tests** (421 core VM + 16 mobile) + **44 self-verifying native benchmark workloads** (`blood run demo_bench.main`) + live Component Atlas (13 live workbenches) | External test harnesses |
+| **Built-in Verification** | **440 automated tests** (424 core VM + 16 mobile) + **47 self-verifying native benchmark workloads** (`blood run demo_bench.main`) + live Component Atlas (13 live workbenches) | External test harnesses |
 
 ---
 
@@ -224,7 +224,9 @@ pub fn main() -> u8 {
 
 ```bash
 blood check
-blood test pkg/myblood --engine vm             # 421/421 passed
+blood test pkg/myblood --engine vm             # 424/424 passed
+blood test examples/showcase_suite --engine vm # 4-in-1 GPU UI Kit showcase state test
+blood test examples/blood_launcher --engine vm # Crimson Launcher state test
 blood test pkg/myblood-mobile --engine vm      # 9/9 passed (mobile tokens, seed themes & styles)
 blood test examples/mobile/src --engine native # 7/7 passed (Blood Native widget tests)
 blood run demo_sync_search_lab.main            # native zero-C BM25 + Keyed VDOM + Offline Sync + Spotlight Tour lab
@@ -232,7 +234,7 @@ blood run demo_enterprise_suite.main           # native zero-C RBAC + DAG + OLAP
 blood run demo_pro_suite.main                  # native zero-C Router + i18n + Kanban + Calendar + Gantt + Chart + RichText pipeline
 blood run demo_agent_lab.main                  # native zero-C AI agent + CRDT + flamegraph + DAG lab
 blood run demo_ide.main                        # native zero-C composite IDE workbench demo
-blood run demo_bench.main                      # native zero-C 44-workload benchmark suite
+blood run demo_bench.main                      # native zero-C 47-workload benchmark suite
 ./scripts/test-mobile.sh                       # sync check + blood check + mobile suites
 node scripts/gen-docs.mjs                      # refresh api.json, llms.txt, llms-full.txt
 ```
@@ -273,6 +275,10 @@ With `blood 0.0.20`, linking C FFI sources inside the external `ui` package (`li
 # MyBlood Studio (flagship multi-design-system app)
 nix-shell --run "./scripts/build-nixos.sh demo_studio.main -o ./bin/demo-studio-app"
 nix-shell --run "./bin/demo-studio-app"
+
+# MyBlood GPU Showcase Suite (4-in-1 Rose Music, Multi-Col IDE, Multi-Agent Glass, Fluent Music)
+nix-shell --run "./scripts/build-nixos.sh demo_showcase_suite.main -o ./bin/demo-showcase-app"
+nix-shell --run "./bin/demo-showcase-app"
 
 # MyBlood Crimson Launcher (Arterial Liquid Glass desktop launcher)
 nix-shell --run "./scripts/build-nixos.sh demo_launcher.main -o ./bin/demo-launcher-app"
@@ -337,12 +343,13 @@ nix-shell --run "./bin/demo-gui-app"
 | Directory | App | Highlights |
 |---|---|---|
 | [`examples/studio/`](examples/studio/) | **MyBlood Studio** *(Flagship)* | 100% `ds_*` app with live style switching (`Ctrl+T`), dark/light toggle (`Ctrl+L`), `Ctrl+K` command palette, `Ctrl+D` dialog, `Ctrl+1/2/3` navigation, dot-grid aurora charts, progress ring, slider, timeline, table, and toasts. |
+| [`examples/showcase_suite/`](examples/showcase_suite/) | **GPU UI Kit Showcase (4-in-1)** | High-level native `wgpu` UI Kit (`gpu_icons`, `gpu_surfaces`, `gpu_ide_widgets`) switching live between Material You Rose Music, 3-Column Zed/Mayoi Code IDE, Pastel Glass Multi-Agent Workspace, and Fluent Mist Music with animated wavy scrubber & stacked vinyl hero. |
 | [`examples/blood_launcher/`](examples/blood_launcher/) | **MyBlood Crimson Launcher** | Arterial Liquid Glass Minecraft launcher in pure Blood (`wgpu` + GPU `frost`/`glass`/`squircle`, 6-column `v.grid`, 8×8 pixel blocks, 16 custom 1.5px vector glyphs, 3D avatar, and rounded-hexagon Play button) paired with live web showcase at [`web/launcher/`](web/launcher/). |
 | [`examples/music/`](examples/music/) | **PulseWave** | Material 3 desktop music player with navigation rail, live search, genre chips, vinyl hero artwork, progress waveform, peak-hold equalizer, reorderable queue, shortcuts, and 4 themes. |
 | [`examples/gallery/`](examples/gallery/) | **M3 Gallery** | Interactive showcase of Material 3 widgets, `Router` back/forward, `History` undo/redo, `ToastQueue`, dialogs, canvas icons, and `Bridge` TypeScript client preview. |
 | [`examples/pulse/`](examples/pulse/) | **Crimson Pulse** | Original animated blood curtain, particle physics, and cardiac ECG monitor. |
 | [`examples/mobile/`](examples/mobile/) | **MyBlood Mobile** | Expo + Blood Native iOS/Android starter with `myblood.mobile` tokens, spring-animated pulse counter, native input/switch controls, and live 5-system × Dark/Light switching. |
-| [`examples/bench/`](examples/bench/) | **Engine Benchmark CLI** | Zero-C native runner (`blood run demo_bench.main`) executing all 44 self-verifying engine workloads. |
+| [`examples/bench/`](examples/bench/) | **Engine Benchmark CLI** | Zero-C native runner (`blood run demo_bench.main`) executing all 47 self-verifying engine workloads. |
 | [`examples/cli/`](examples/cli/) | **Terminal Demo** | Pure Blood zero-C native binary example. |
 | [`web/landing/`](web/landing/) | **Manifesto** | Circulation showcase: WebGL hero, token theatre, four interactive specimens, WCAG matrix, static and framework-free. |
 | [`web/demo/`](web/demo/) | **Live Lab** | WebGPU/WGSL fluid with adaptive Canvas 2D fallback, four tonal schemes, pulse, pause, keyboard shortcuts, and a Material 3 role sheet. |
@@ -351,7 +358,7 @@ nix-shell --run "./bin/demo-gui-app"
 
 ## Architecture & Modules (`pkg/myblood/`)
 
-MyBlood ships **130 framework modules** (201 `.blood` files including 71 test suites) organized into cohesive, independently testable units:
+MyBlood ships **133 framework modules** (207 `.blood` files including 74 test suites) organized into cohesive, independently testable units:
 
 ### App Shell, Config & IPC
 
@@ -475,6 +482,9 @@ MyBlood ships **130 framework modules** (201 `.blood` files including 71 test su
 
 | Module | Purpose |
 |---|---|
+| `gpu_icons.blood` | 45 crisp 1.5px resolution-independent GPU vector glyphs (`GpuIcon`, `draw_gpu_icon`, `gpu_icon_button`) for media, IDE, and agent UIs |
+| `gpu_surfaces.blood` | 5 curated GPU presets (`GpuTheme`: Arterial Glass, Rose Light, Midnight IDE, Pastel Agent, Fluent Mist), `gpu_nav_rail`, `gpu_media_card`, `gpu_hero_banner`, `gpu_track_tile`, `gpu_floating_player_bar`, procedural 2×2 collages, vinyl stack, and wavy sinusoidal scrubbers |
+| `gpu_ide_widgets.blood` | Multi-column IDE & agent-window GPU kit: `gpu_editor_tab_bar`, `gpu_breadcrumb_bar`, syntax-highlighted `gpu_code_pane` with diff gutters & inline git blame, `gpu_ide_status_bar`, `gpu_session_row`, and `gpu_agent_pane_card` |
 | `canvas_fx.blood` | Cross-style dot grid, aurora, bar/area/donut charts, sparkline, semi-gauge, heatmap row, ripple, spinner, and radar pulse |
 | `charts.blood` | M3 area chart, heatmap row, and semi-gauge visualizations |
 | `canvas_icons.blood` | Vector canvas icons (`play`, `pause`, `next`, `prev`, `check`, `search`, `disc`, `plus`, `minus`, `close`, `refresh`, `chevron_*`) |
@@ -546,7 +556,7 @@ MyBlood ships **130 framework modules** (201 `.blood` files including 71 test su
 
 ## Test Suite
 
-Run the full suite with `blood test pkg/myblood --engine vm` (**421 / 421 passing**, 0 refused):
+Run the full suite with `blood test pkg/myblood --engine vm` (**424 / 424 passing**, 0 refused):
 
 | Test File | Coverage |
 |---|---|
@@ -620,7 +630,10 @@ Run the full suite with `blood test pkg/myblood --engine vm` (**421 / 421 passin
 | `vdom_reconciler_tests.blood` | 1 test — keyed child diffing (`InsertChild`, `RemoveChild`, `MoveChild`), prop add/remove, text updates, and zero-patch identity check |
 | `sync_queue_tests.blood` | 1 test — idempotency deduplication, exponential backoff retry scheduling, `LastWriteWins` conflict resolution, and ack compaction |
 | `onboarding_tour_tests.blood` | 1 test — disabled-step skipping, progress ratio, viewport bottom-to-top spotlight popover auto-flip, and tour completion |
-| `perf_bench_tests.blood` | 1 test — runs all 44 self-verifying competitive benchmark workloads end-to-end |
+| `gpu_icons_tests.blood` | 1 test — verifies all 45 GPU vector icon variants and catalog enumeration |
+| `gpu_surfaces_tests.blood` | 1 test — validates all 5 curated GPU theme presets (`arterial_dark`, `rose_light`, `midnight_ide`, `pastel_glass`, `fluent_mist`) and media card descriptors |
+| `gpu_ide_widgets_tests.blood` | 1 test — verifies IDE tab/line/diff/blame & agent session descriptors composed with `SyntaxLang` tokenization |
+| `perf_bench_tests.blood` | 1 test — runs all 47 self-verifying competitive benchmark workloads end-to-end |
 
 ---
 
@@ -632,6 +645,7 @@ myblood/
 ├── examples/             # Runnable Blood apps
 │   ├── studio/           # Flagship multi-design-system desktop app (demo_studio)
 │   ├── blood_launcher/   # Crimson Minecraft Launcher native desktop app (`demo_launcher`, wgpu + BloodPool)
+│   ├── showcase_suite/   # 4-in-1 GPU UI Kit Showcase (`demo_showcase_suite`: Rose Music, 3-Col IDE, Agent Glass, Fluent Music)
 │   ├── music/            # PulseWave Material 3 music player (demo_music)
 │   ├── gallery/          # Material 3 kitchen sink gallery (demo_gallery)
 │   ├── pulse/            # Crimson Pulse ECG & particle monitor (demo)
@@ -645,7 +659,7 @@ myblood/
 │   ├── sync_search_lab/  # Zero-C native BM25 + Keyed VDOM + Offline Sync + Spotlight Tour lab (`blood run demo_sync_search_lab.main`)
 │   └── cli/              # Zero-C pure Blood terminal demo (demo_app)
 ├── pkg/
-│   ├── myblood/          # Core framework library & 421 unit tests (201 files, 130 modules + 71 test suites)
+│   ├── myblood/          # Core framework library & 424 unit tests (207 files, 133 modules + 74 test suites)
 │   └── myblood-mobile/   # Optional Blood Native mobile tokens, styles, ds_* widgets & tests
 ├── vendor/
 │   └── blood-native/     # Vendored MIT Blood Native `native` runtime for offline workspace checks

@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-130 modules · 1775 public functions · 421 tests.
+133 modules · 1801 public functions · 424 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -906,6 +906,39 @@ Constants: `GLYPH_ATLAS_DEFAULT_SIZE`, `GLYPH_ATLAS_BASE_TEXTURE_ID`
 - `pub fn quantize_font_size(font_size: f32) -> u32`
 - `pub fn GlyphAtlas.get_or_rasterize(mut atlas: GlyphAtlas, font_id: u64, face: FontFace, glyph_id: GlyphId, font_size: f32) -> GlyphAtlasTile`
 
+### `pkg/myblood/gpu_icons.blood` (3 functions)
+Enums: `GpuIcon`
+- `pub fn gpu_icon_count() -> u64`
+- `pub fn draw_gpu_icon(mut c: ui.canvas.Ctx, sz: f32, icon: GpuIcon, ink: ui.Color)`
+- `pub fn gpu_icon_button<Msg>( mut v: ui.View<Msg>, key: str, icon: GpuIcon, box_pt: f32, icon_pt: f32, bg: ui.Color, hover_bg: ui.Color, border: ui.Color, ink: ui.Color, move msg: Msg, )`
+
+### `pkg/myblood/gpu_ide_widgets.blood` (6 functions)
+Structs: `IdeTabItem`, `IdeCodeLine`, `AgentSessionRow`
+Enums: `CodeDiffMark`, `AgentSessionStatus`
+- `pub fn gpu_editor_tab_bar<Msg>( mut v: ui.View<Msg>, key: str, tabs: Vec<IdeTabItem>, th: GpuTheme, on_select: |u64| -> Msg, on_close: |u64| -> Msg, move on_split: Msg, )`
+- `pub fn gpu_breadcrumb_bar<Msg>( mut v: ui.View<Msg>, key: str, segments: Vec<str>, th: GpuTheme, )`
+- `pub fn gpu_code_pane<Msg>( mut v: ui.View<Msg>, key: str, lines: Vec<IdeCodeLine>, lang: SyntaxLang, th: GpuTheme, on_line_click: |u64| -> Msg, )`
+- `pub fn gpu_ide_status_bar<Msg>( mut v: ui.View<Msg>, key: str, branch: str, repo: str, right_meta: str, th: GpuTheme, )`
+- `pub fn gpu_session_row<Msg>( mut v: ui.View<Msg>, key: str, row: AgentSessionRow, th: GpuTheme, move on_select: Msg, )`
+- `pub fn gpu_agent_pane_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, path_hint: str, agent_badge: str, th: GpuTheme, move on_close: Msg, body: |mut ui.View<Msg>| -> (), )`
+
+### `pkg/myblood/gpu_surfaces.blood` (14 functions)
+Structs: `GpuTheme`, `NavRailItem`, `MediaCardData`
+- `pub fn GpuTheme.arterial_dark() -> GpuTheme`
+- `pub fn GpuTheme.rose_light() -> GpuTheme`
+- `pub fn GpuTheme.midnight_ide() -> GpuTheme`
+- `pub fn GpuTheme.pastel_glass() -> GpuTheme`
+- `pub fn GpuTheme.fluent_mist() -> GpuTheme`
+- `pub fn draw_media_artwork(mut c: ui.canvas.Ctx, sz: f32, seed: u64, is_collage: bool)`
+- `pub fn draw_wavy_scrubber( mut c: ui.canvas.Ctx, w: f32, h: f32, progress: f32, phase: f32, wavy: bool, active_col: ui.Color, track_col: ui.Color, )`
+- `pub fn draw_hero_vinyl_stack(mut c: ui.canvas.Ctx, w: f32, h: f32, seed: u64)`
+- `pub fn gpu_nav_rail<Msg>( mut v: ui.View<Msg>, key: str, items: Vec<NavRailItem>, active_id: u64, th: GpuTheme, on_pick: |u64| -> Msg, move on_settings: Msg, )`
+- `pub fn gpu_media_shelf_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, th: GpuTheme, move on_prev: Msg, move on_next: Msg, )`
+- `pub fn gpu_media_card<Msg>( mut v: ui.View<Msg>, key: str, card: MediaCardData, art_pt: f32, selected: bool, th: GpuTheme, move on_select: Msg, )`
+- `pub fn gpu_hero_banner<Msg>( mut v: ui.View<Msg>, key: str, eyebrow: str, title: str, subtitle: str, cta_label: str, grad_from: ui.Color, grad_to: ui.Color, seed: u64, move on_cta: Msg, )`
+- `pub fn gpu_track_tile<Msg>( mut v: ui.View<Msg>, key: str, title: str, artist: str, seed: u64, active: bool, liked: bool, th: GpuTheme, move on_play: Msg, move on_like: Msg, )`
+- `pub fn gpu_floating_player_bar<Msg>( mut v: ui.View<Msg>, key: str, title: str, artist: str, seed: u64, elapsed_lbl: str, total_lbl: str, progress: f32, phase: f32, playing: bool, wavy: bool, th: GpuTheme, move on_prev: Msg, move on_toggle: Msg, move on_next: Msg, )`
+
 ### `pkg/myblood/headless.blood` (23 functions)
 Structs: `Roving`, `Debouncer`, `ZoomPanState`, `TreeState`
 - `pub fn Roving.new(count: u64, wrap: bool) -> myblood.Roving`
@@ -1381,7 +1414,7 @@ Structs: `TonalRamp`
 - `pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color`
 - `pub fn generate_tokens_from_seed( style: DesignStyle, seed: ui.Color, is_dark: bool, ) -> DesignTokens`
 
-### `pkg/myblood/perf_bench.blood` (45 functions)
+### `pkg/myblood/perf_bench.blood` (48 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1427,6 +1460,9 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_vdom_reconcile(items: u64) -> BenchWorkloadResult`
 - `pub fn bench_offline_sync_queue(ops: u64) -> BenchWorkloadResult`
 - `pub fn bench_spotlight_tour(steps: u64) -> BenchWorkloadResult`
+- `pub fn bench_gpu_icon_catalog(iterations: u64) -> BenchWorkloadResult`
+- `pub fn bench_gpu_surface_presets(cards: u64) -> BenchWorkloadResult`
+- `pub fn bench_gpu_ide_syntax_pane(lines: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)

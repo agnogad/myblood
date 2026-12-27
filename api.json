@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 130,
-    "sourceFiles": 201,
-    "testFiles": 71,
-    "publicFunctions": 1775,
-    "structs": 338,
-    "enums": 106,
+    "modules": 133,
+    "sourceFiles": 207,
+    "testFiles": 74,
+    "publicFunctions": 1801,
+    "structs": 344,
+    "enums": 109,
     "constants": 11,
-    "tests": 421
+    "tests": 424
   },
   "featured": [
     "date",
@@ -4920,6 +4920,188 @@
       ]
     },
     {
+      "name": "gpu_icons",
+      "path": "pkg/myblood/gpu_icons.blood",
+      "functions": [
+        {
+          "name": "gpu_icon_count",
+          "signature": "pub fn gpu_icon_count() -> u64",
+          "line": 58
+        },
+        {
+          "name": "draw_gpu_icon",
+          "signature": "pub fn draw_gpu_icon(mut c: ui.canvas.Ctx, sz: f32, icon: GpuIcon, ink: ui.Color)",
+          "line": 91
+        },
+        {
+          "name": "gpu_icon_button",
+          "signature": "pub fn gpu_icon_button<Msg>( mut v: ui.View<Msg>, key: str, icon: GpuIcon, box_pt: f32, icon_pt: f32, bg: ui.Color, hover_bg: ui.Color, border: ui.Color, ink: ui.Color, move msg: Msg, )",
+          "line": 357
+        }
+      ],
+      "structs": [],
+      "enums": [
+        {
+          "name": "GpuIcon",
+          "line": 9
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "gpu_ide_widgets",
+      "path": "pkg/myblood/gpu_ide_widgets.blood",
+      "functions": [
+        {
+          "name": "gpu_editor_tab_bar",
+          "signature": "pub fn gpu_editor_tab_bar<Msg>( mut v: ui.View<Msg>, key: str, tabs: Vec<IdeTabItem>, th: GpuTheme, on_select: |u64| -> Msg, on_close: |u64| -> Msg, move on_split: Msg, )",
+          "line": 93
+        },
+        {
+          "name": "gpu_breadcrumb_bar",
+          "signature": "pub fn gpu_breadcrumb_bar<Msg>( mut v: ui.View<Msg>, key: str, segments: Vec<str>, th: GpuTheme, )",
+          "line": 161
+        },
+        {
+          "name": "gpu_code_pane",
+          "signature": "pub fn gpu_code_pane<Msg>( mut v: ui.View<Msg>, key: str, lines: Vec<IdeCodeLine>, lang: SyntaxLang, th: GpuTheme, on_line_click: |u64| -> Msg, )",
+          "line": 194
+        },
+        {
+          "name": "gpu_ide_status_bar",
+          "signature": "pub fn gpu_ide_status_bar<Msg>( mut v: ui.View<Msg>, key: str, branch: str, repo: str, right_meta: str, th: GpuTheme, )",
+          "line": 278
+        },
+        {
+          "name": "gpu_session_row",
+          "signature": "pub fn gpu_session_row<Msg>( mut v: ui.View<Msg>, key: str, row: AgentSessionRow, th: GpuTheme, move on_select: Msg, )",
+          "line": 304
+        },
+        {
+          "name": "gpu_agent_pane_card",
+          "signature": "pub fn gpu_agent_pane_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, path_hint: str, agent_badge: str, th: GpuTheme, move on_close: Msg, body: |mut ui.View<Msg>| -> (), )",
+          "line": 352
+        }
+      ],
+      "structs": [
+        {
+          "name": "IdeTabItem",
+          "line": 10
+        },
+        {
+          "name": "IdeCodeLine",
+          "line": 27
+        },
+        {
+          "name": "AgentSessionRow",
+          "line": 45
+        }
+      ],
+      "enums": [
+        {
+          "name": "CodeDiffMark",
+          "line": 19
+        },
+        {
+          "name": "AgentSessionStatus",
+          "line": 37
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "gpu_surfaces",
+      "path": "pkg/myblood/gpu_surfaces.blood",
+      "functions": [
+        {
+          "name": "GpuTheme.arterial_dark",
+          "signature": "pub fn GpuTheme.arterial_dark() -> GpuTheme",
+          "line": 31
+        },
+        {
+          "name": "GpuTheme.rose_light",
+          "signature": "pub fn GpuTheme.rose_light() -> GpuTheme",
+          "line": 54
+        },
+        {
+          "name": "GpuTheme.midnight_ide",
+          "signature": "pub fn GpuTheme.midnight_ide() -> GpuTheme",
+          "line": 77
+        },
+        {
+          "name": "GpuTheme.pastel_glass",
+          "signature": "pub fn GpuTheme.pastel_glass() -> GpuTheme",
+          "line": 100
+        },
+        {
+          "name": "GpuTheme.fluent_mist",
+          "signature": "pub fn GpuTheme.fluent_mist() -> GpuTheme",
+          "line": 123
+        },
+        {
+          "name": "draw_media_artwork",
+          "signature": "pub fn draw_media_artwork(mut c: ui.canvas.Ctx, sz: f32, seed: u64, is_collage: bool)",
+          "line": 172
+        },
+        {
+          "name": "draw_wavy_scrubber",
+          "signature": "pub fn draw_wavy_scrubber( mut c: ui.canvas.Ctx, w: f32, h: f32, progress: f32, phase: f32, wavy: bool, active_col: ui.Color, track_col: ui.Color, )",
+          "line": 215
+        },
+        {
+          "name": "draw_hero_vinyl_stack",
+          "signature": "pub fn draw_hero_vinyl_stack(mut c: ui.canvas.Ctx, w: f32, h: f32, seed: u64)",
+          "line": 275
+        },
+        {
+          "name": "gpu_nav_rail",
+          "signature": "pub fn gpu_nav_rail<Msg>( mut v: ui.View<Msg>, key: str, items: Vec<NavRailItem>, active_id: u64, th: GpuTheme, on_pick: |u64| -> Msg, move on_settings: Msg, )",
+          "line": 300
+        },
+        {
+          "name": "gpu_media_shelf_header",
+          "signature": "pub fn gpu_media_shelf_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, th: GpuTheme, move on_prev: Msg, move on_next: Msg, )",
+          "line": 373
+        },
+        {
+          "name": "gpu_media_card",
+          "signature": "pub fn gpu_media_card<Msg>( mut v: ui.View<Msg>, key: str, card: MediaCardData, art_pt: f32, selected: bool, th: GpuTheme, move on_select: Msg, )",
+          "line": 393
+        },
+        {
+          "name": "gpu_hero_banner",
+          "signature": "pub fn gpu_hero_banner<Msg>( mut v: ui.View<Msg>, key: str, eyebrow: str, title: str, subtitle: str, cta_label: str, grad_from: ui.Color, grad_to: ui.Color, seed: u64, move on_cta: Msg, )",
+          "line": 439
+        },
+        {
+          "name": "gpu_track_tile",
+          "signature": "pub fn gpu_track_tile<Msg>( mut v: ui.View<Msg>, key: str, title: str, artist: str, seed: u64, active: bool, liked: bool, th: GpuTheme, move on_play: Msg, move on_like: Msg, )",
+          "line": 497
+        },
+        {
+          "name": "gpu_floating_player_bar",
+          "signature": "pub fn gpu_floating_player_bar<Msg>( mut v: ui.View<Msg>, key: str, title: str, artist: str, seed: u64, elapsed_lbl: str, total_lbl: str, progress: f32, phase: f32, playing: bool, wavy: bool, th: GpuTheme, move on_prev: Msg, move on_toggle: Msg, move on_next: Msg, )",
+          "line": 547
+        }
+      ],
+      "structs": [
+        {
+          "name": "GpuTheme",
+          "line": 10
+        },
+        {
+          "name": "NavRailItem",
+          "line": 146
+        },
+        {
+          "name": "MediaCardData",
+          "line": 153
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
       "name": "headless",
       "path": "pkg/myblood/headless.blood",
       "functions": [
@@ -7789,9 +7971,24 @@
           "line": 1073
         },
         {
+          "name": "bench_gpu_icon_catalog",
+          "signature": "pub fn bench_gpu_icon_catalog(iterations: u64) -> BenchWorkloadResult",
+          "line": 1102
+        },
+        {
+          "name": "bench_gpu_surface_presets",
+          "signature": "pub fn bench_gpu_surface_presets(cards: u64) -> BenchWorkloadResult",
+          "line": 1128
+        },
+        {
+          "name": "bench_gpu_ide_syntax_pane",
+          "signature": "pub fn bench_gpu_ide_syntax_pane(lines: u64) -> BenchWorkloadResult",
+          "line": 1161
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 1102
+          "line": 1189
         }
       ],
       "structs": [
@@ -12075,6 +12272,9 @@
     "gantt_tests.blood": 2,
     "geometry_tests.blood": 4,
     "gesture_tests.blood": 1,
+    "gpu_icons_tests.blood": 1,
+    "gpu_ide_widgets_tests.blood": 1,
+    "gpu_surfaces_tests.blood": 1,
     "hit_tree_tests.blood": 2,
     "i18n_engine_tests.blood": 2,
     "ide_workbench_tests.blood": 1,

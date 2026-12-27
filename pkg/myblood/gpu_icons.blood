@@ -1,0 +1,384 @@
+namespace myblood
+
+// ==========================================================================
+// GPU VECTOR ICON SYSTEM (40+ crisp 1.5px SF-Symbols / Lucide-grade icons)
+// ==========================================================================
+
+/// Built-in resolution-independent GPU vector icons for desktop, IDE, agent, and media apps.
+@derive(Copy, Eq, Show)
+pub enum GpuIcon {
+    Home
+    Search
+    Compass
+    Library
+    ChartUp
+    Settings
+    Menu
+    Play
+    Pause
+    SkipPrev
+    SkipNext
+    Shuffle
+    Repeat
+    Volume
+    QueueList
+    Heart
+    HeartFilled
+    ChevronLeft
+    ChevronRight
+    ChevronDown
+    ChevronUp
+    Plus
+    Close
+    Check
+    CheckCircle
+    Spinner
+    AlertDot
+    Folder
+    FileCode
+    Terminal
+    SplitH
+    SplitV
+    Maximize
+    GitBranch
+    Sliders
+    CloudDown
+    Trash
+    Edit
+    Export
+    Duplicate
+    Share
+    Radio
+    Trophy
+    MusicNote
+    Refresh
+}
+
+/// Total number of built-in `GpuIcon` vector glyphs.
+pub fn gpu_icon_count() -> u64 {
+    45u64
+}
+
+priv fn gi_hex_outline(mut c: ui.canvas.Ctx, cx: f32, cy: f32, r: f32, st: ui.canvas.StrokeStyle) {
+    let dx: f32 = r * 0.866
+    let dy: f32 = r * 0.5
+    let p0 = ui.canvas.Pt.new(cx, cy - r)
+    let p1 = ui.canvas.Pt.new(cx + dx, cy - dy)
+    let p2 = ui.canvas.Pt.new(cx + dx, cy + dy)
+    let p3 = ui.canvas.Pt.new(cx, cy + r)
+    let p4 = ui.canvas.Pt.new(cx - dx, cy + dy)
+    let p5 = ui.canvas.Pt.new(cx - dx, cy - dy)
+    c.line(p0, p1, st)
+    c.line(p1, p2, st)
+    c.line(p2, p3, st)
+    c.line(p3, p4, st)
+    c.line(p4, p5, st)
+    c.line(p5, p0, st)
+}
+
+priv fn gi_rect_outline(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, st: ui.canvas.StrokeStyle) {
+    let tl = ui.canvas.Pt.new(x, y)
+    let tr = ui.canvas.Pt.new(x + w, y)
+    let br = ui.canvas.Pt.new(x + w, y + h)
+    let bl = ui.canvas.Pt.new(x, y + h)
+    c.line(tl, tr, st)
+    c.line(tr, br, st)
+    c.line(br, bl, st)
+    c.line(bl, tl, st)
+}
+
+/// Draw any `GpuIcon` cleanly onto a `ui.canvas.Ctx` at `sz x sz` logical points.
+pub fn draw_gpu_icon(mut c: ui.canvas.Ctx, sz: f32, icon: GpuIcon, ink: ui.Color) {
+    let s: f32 = sz / 24.0
+    let sw: f32 = myblood.clamp_f32(1.65 * s, 1.3, 2.4)
+    let st = ui.canvas.StrokeStyle { width: sw, ink, caps: 1u32 }
+
+    match icon {
+        .Home => {
+            c.line(ui.canvas.Pt.new(4.0 * s, 11.0 * s), ui.canvas.Pt.new(12.0 * s, 4.5 * s), st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 4.5 * s), ui.canvas.Pt.new(20.0 * s, 11.0 * s), st)
+            c.line(ui.canvas.Pt.new(6.0 * s, 10.5 * s), ui.canvas.Pt.new(6.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(18.0 * s, 10.5 * s), ui.canvas.Pt.new(18.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(6.0 * s, 19.0 * s), ui.canvas.Pt.new(18.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(10.0 * s, 19.0 * s), ui.canvas.Pt.new(10.0 * s, 13.5 * s), st)
+            c.line(ui.canvas.Pt.new(10.0 * s, 13.5 * s), ui.canvas.Pt.new(14.0 * s, 13.5 * s), st)
+            c.line(ui.canvas.Pt.new(14.0 * s, 13.5 * s), ui.canvas.Pt.new(14.0 * s, 19.0 * s), st)
+        }
+        .Search => {
+            c.arc(ui.canvas.Pt.new(10.8 * s, 10.8 * s), 6.2 * s, 0.0, myblood.TAU, st)
+            c.line(ui.canvas.Pt.new(15.4 * s, 15.4 * s), ui.canvas.Pt.new(19.6 * s, 19.6 * s), st)
+        }
+        .Compass => {
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 8.2 * s, 0.0, myblood.TAU, st)
+            c.tri_solid(ui.canvas.Pt.new(15.5 * s, 8.5 * s), ui.canvas.Pt.new(13.2 * s, 13.2 * s), ui.canvas.Pt.new(10.8 * s, 10.8 * s), ink, 0u32)
+            c.line(ui.canvas.Pt.new(10.8 * s, 10.8 * s), ui.canvas.Pt.new(8.5 * s, 15.5 * s), st)
+            c.line(ui.canvas.Pt.new(13.2 * s, 13.2 * s), ui.canvas.Pt.new(8.5 * s, 15.5 * s), st)
+        }
+        .Library => {
+            gi_rect_outline(mut c, 7.0 * s, 4.5 * s, 12.5 * s, 12.5 * s, st)
+            c.line(ui.canvas.Pt.new(4.5 * s, 8.5 * s), ui.canvas.Pt.new(4.5 * s, 19.5 * s), st)
+            c.line(ui.canvas.Pt.new(4.5 * s, 19.5 * s), ui.canvas.Pt.new(15.5 * s, 19.5 * s), st)
+            c.line(ui.canvas.Pt.new(11.5 * s, 12.8 * s), ui.canvas.Pt.new(11.5 * s, 8.2 * s), st)
+            c.line(ui.canvas.Pt.new(11.5 * s, 8.2 * s), ui.canvas.Pt.new(15.2 * s, 7.5 * s), st)
+        }
+        .ChartUp => {
+            c.line(ui.canvas.Pt.new(4.0 * s, 16.5 * s), ui.canvas.Pt.new(9.5 * s, 11.0 * s), st)
+            c.line(ui.canvas.Pt.new(9.5 * s, 11.0 * s), ui.canvas.Pt.new(13.5 * s, 14.5 * s), st)
+            c.line(ui.canvas.Pt.new(13.5 * s, 14.5 * s), ui.canvas.Pt.new(19.8 * s, 7.8 * s), st)
+            c.line(ui.canvas.Pt.new(15.5 * s, 7.8 * s), ui.canvas.Pt.new(19.8 * s, 7.8 * s), st)
+            c.line(ui.canvas.Pt.new(19.8 * s, 7.8 * s), ui.canvas.Pt.new(19.8 * s, 12.0 * s), st)
+        }
+        .Settings => {
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 3.4 * s, 0.0, myblood.TAU, st)
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 7.2 * s, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: sw * 1.15, ink, caps: 1u32 })
+            c.line(ui.canvas.Pt.new(12.0 * s, 3.2 * s), ui.canvas.Pt.new(12.0 * s, 5.2 * s), st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 18.8 * s), ui.canvas.Pt.new(12.0 * s, 20.8 * s), st)
+            c.line(ui.canvas.Pt.new(3.2 * s, 12.0 * s), ui.canvas.Pt.new(5.2 * s, 12.0 * s), st)
+            c.line(ui.canvas.Pt.new(18.8 * s, 12.0 * s), ui.canvas.Pt.new(20.8 * s, 12.0 * s), st)
+        }
+        .Menu => {
+            c.line(ui.canvas.Pt.new(4.5 * s, 7.0 * s), ui.canvas.Pt.new(19.5 * s, 7.0 * s), st)
+            c.line(ui.canvas.Pt.new(4.5 * s, 12.0 * s), ui.canvas.Pt.new(19.5 * s, 12.0 * s), st)
+            c.line(ui.canvas.Pt.new(4.5 * s, 17.0 * s), ui.canvas.Pt.new(19.5 * s, 17.0 * s), st)
+        }
+        .Play => {
+            myblood.draw_icon_play(mut c, sz, ink)
+        }
+        .Pause => {
+            myblood.draw_icon_pause(mut c, sz, ink)
+        }
+        .SkipPrev => {
+            myblood.draw_icon_prev(mut c, sz, ink)
+        }
+        .SkipNext => {
+            myblood.draw_icon_next(mut c, sz, ink)
+        }
+        .Shuffle => {
+            c.line(ui.canvas.Pt.new(4.5 * s, 7.5 * s), ui.canvas.Pt.new(10.0 * s, 7.5 * s), st)
+            c.line(ui.canvas.Pt.new(10.0 * s, 7.5 * s), ui.canvas.Pt.new(15.0 * s, 16.5 * s), st)
+            c.line(ui.canvas.Pt.new(15.0 * s, 16.5 * s), ui.canvas.Pt.new(19.5 * s, 16.5 * s), st)
+            c.line(ui.canvas.Pt.new(4.5 * s, 16.5 * s), ui.canvas.Pt.new(10.0 * s, 16.5 * s), st)
+            c.line(ui.canvas.Pt.new(10.0 * s, 16.5 * s), ui.canvas.Pt.new(15.0 * s, 7.5 * s), st)
+            c.line(ui.canvas.Pt.new(15.0 * s, 7.5 * s), ui.canvas.Pt.new(19.5 * s, 7.5 * s), st)
+            c.line(ui.canvas.Pt.new(17.5 * s, 5.5 * s), ui.canvas.Pt.new(19.5 * s, 7.5 * s), st)
+            c.line(ui.canvas.Pt.new(17.5 * s, 14.5 * s), ui.canvas.Pt.new(19.5 * s, 16.5 * s), st)
+        }
+        .Repeat => {
+            c.line(ui.canvas.Pt.new(5.5 * s, 8.0 * s), ui.canvas.Pt.new(18.5 * s, 8.0 * s), st)
+            c.line(ui.canvas.Pt.new(16.0 * s, 5.5 * s), ui.canvas.Pt.new(18.5 * s, 8.0 * s), st)
+            c.line(ui.canvas.Pt.new(18.5 * s, 8.0 * s), ui.canvas.Pt.new(18.5 * s, 13.0 * s), st)
+            c.line(ui.canvas.Pt.new(18.5 * s, 16.0 * s), ui.canvas.Pt.new(5.5 * s, 16.0 * s), st)
+            c.line(ui.canvas.Pt.new(8.0 * s, 18.5 * s), ui.canvas.Pt.new(5.5 * s, 16.0 * s), st)
+            c.line(ui.canvas.Pt.new(5.5 * s, 16.0 * s), ui.canvas.Pt.new(5.5 * s, 11.0 * s), st)
+        }
+        .Volume => {
+            c.tri_solid(ui.canvas.Pt.new(6.0 * s, 12.0 * s), ui.canvas.Pt.new(12.2 * s, 6.8 * s), ui.canvas.Pt.new(12.2 * s, 17.2 * s), ink, 0u32)
+            c.line(ui.canvas.Pt.new(5.0 * s, 10.0 * s), ui.canvas.Pt.new(5.0 * s, 14.0 * s), ui.canvas.StrokeStyle { width: 3.0 * s, ink, caps: 0u32 })
+            c.arc(ui.canvas.Pt.new(13.0 * s, 12.0 * s), 4.0 * s, -0.75, 0.75, st)
+            c.arc(ui.canvas.Pt.new(13.0 * s, 12.0 * s), 6.8 * s, -0.82, 0.82, st)
+        }
+        .QueueList => {
+            c.line(ui.canvas.Pt.new(4.5 * s, 7.0 * s), ui.canvas.Pt.new(18.5 * s, 7.0 * s), st)
+            c.line(ui.canvas.Pt.new(4.5 * s, 12.0 * s), ui.canvas.Pt.new(14.5 * s, 12.0 * s), st)
+            c.line(ui.canvas.Pt.new(4.5 * s, 17.0 * s), ui.canvas.Pt.new(12.0 * s, 17.0 * s), st)
+            c.tri_solid(ui.canvas.Pt.new(15.5 * s, 14.0 * s), ui.canvas.Pt.new(15.5 * s, 19.2 * s), ui.canvas.Pt.new(19.8 * s, 16.6 * s), ink, 0u32)
+        }
+        .Heart => {
+            c.arc(ui.canvas.Pt.new(8.8 * s, 9.2 * s), 3.6 * s, myblood.PI, myblood.TAU, st)
+            c.arc(ui.canvas.Pt.new(15.2 * s, 9.2 * s), 3.6 * s, myblood.PI, myblood.TAU, st)
+            c.line(ui.canvas.Pt.new(5.3 * s, 10.2 * s), ui.canvas.Pt.new(12.0 * s, 18.4 * s), st)
+            c.line(ui.canvas.Pt.new(18.7 * s, 10.2 * s), ui.canvas.Pt.new(12.0 * s, 18.4 * s), st)
+        }
+        .HeartFilled => {
+            c.arc(ui.canvas.Pt.new(8.8 * s, 9.4 * s), 3.0 * s, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: 4.5 * s, ink, caps: 1u32 })
+            c.arc(ui.canvas.Pt.new(15.2 * s, 9.4 * s), 3.0 * s, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: 4.5 * s, ink, caps: 1u32 })
+            c.tri_solid(ui.canvas.Pt.new(4.8 * s, 10.2 * s), ui.canvas.Pt.new(19.2 * s, 10.2 * s), ui.canvas.Pt.new(12.0 * s, 18.8 * s), ink, 0u32)
+        }
+        .ChevronLeft => {
+            c.line(ui.canvas.Pt.new(14.5 * s, 6.5 * s), ui.canvas.Pt.new(9.0 * s, 12.0 * s), st)
+            c.line(ui.canvas.Pt.new(9.0 * s, 12.0 * s), ui.canvas.Pt.new(14.5 * s, 17.5 * s), st)
+        }
+        .ChevronRight => {
+            c.line(ui.canvas.Pt.new(9.5 * s, 6.5 * s), ui.canvas.Pt.new(15.0 * s, 12.0 * s), st)
+            c.line(ui.canvas.Pt.new(15.0 * s, 12.0 * s), ui.canvas.Pt.new(9.5 * s, 17.5 * s), st)
+        }
+        .ChevronDown => {
+            c.line(ui.canvas.Pt.new(6.5 * s, 9.2 * s), ui.canvas.Pt.new(12.0 * s, 14.8 * s), st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 14.8 * s), ui.canvas.Pt.new(17.5 * s, 9.2 * s), st)
+        }
+        .ChevronUp => {
+            c.line(ui.canvas.Pt.new(6.5 * s, 14.8 * s), ui.canvas.Pt.new(12.0 * s, 9.2 * s), st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 9.2 * s), ui.canvas.Pt.new(17.5 * s, 14.8 * s), st)
+        }
+        .Plus => {
+            myblood.draw_icon_plus(mut c, sz, ink)
+        }
+        .Close => {
+            myblood.draw_icon_close(mut c, sz, ink)
+        }
+        .Check => {
+            myblood.draw_icon_check(mut c, sz, ink)
+        }
+        .CheckCircle => {
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 8.0 * s, 0.0, myblood.TAU, st)
+            c.line(ui.canvas.Pt.new(8.2 * s, 12.2 * s), ui.canvas.Pt.new(10.8 * s, 14.8 * s), st)
+            c.line(ui.canvas.Pt.new(10.8 * s, 14.8 * s), ui.canvas.Pt.new(16.0 * s, 9.4 * s), st)
+        }
+        .Spinner => {
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 7.2 * s, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: sw, ink: ui.Color.with_alpha(ink, 0.22), caps: 1u32 })
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 7.2 * s, -myblood.PI * 0.5, myblood.PI * 0.65, st)
+        }
+        .AlertDot => {
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 7.4 * s, 0.0, myblood.TAU, st)
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 2.8 * s, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: 3.2 * s, ink, caps: 1u32 })
+        }
+        .Folder => {
+            c.line(ui.canvas.Pt.new(4.0 * s, 6.8 * s), ui.canvas.Pt.new(9.8 * s, 6.8 * s), st)
+            c.line(ui.canvas.Pt.new(9.8 * s, 6.8 * s), ui.canvas.Pt.new(11.6 * s, 8.8 * s), st)
+            c.line(ui.canvas.Pt.new(11.6 * s, 8.8 * s), ui.canvas.Pt.new(20.0 * s, 8.8 * s), st)
+            c.line(ui.canvas.Pt.new(20.0 * s, 8.8 * s), ui.canvas.Pt.new(20.0 * s, 18.0 * s), st)
+            c.line(ui.canvas.Pt.new(20.0 * s, 18.0 * s), ui.canvas.Pt.new(4.0 * s, 18.0 * s), st)
+            c.line(ui.canvas.Pt.new(4.0 * s, 18.0 * s), ui.canvas.Pt.new(4.0 * s, 6.8 * s), st)
+        }
+        .FileCode => {
+            gi_rect_outline(mut c, 5.5 * s, 4.0 * s, 13.0 * s, 16.0 * s, st)
+            c.line(ui.canvas.Pt.new(10.0 * s, 10.5 * s), ui.canvas.Pt.new(8.0 * s, 12.5 * s), st)
+            c.line(ui.canvas.Pt.new(8.0 * s, 12.5 * s), ui.canvas.Pt.new(10.0 * s, 14.5 * s), st)
+            c.line(ui.canvas.Pt.new(14.0 * s, 10.5 * s), ui.canvas.Pt.new(16.0 * s, 12.5 * s), st)
+            c.line(ui.canvas.Pt.new(16.0 * s, 12.5 * s), ui.canvas.Pt.new(14.0 * s, 14.5 * s), st)
+        }
+        .Terminal => {
+            gi_rect_outline(mut c, 4.0 * s, 5.0 * s, 16.0 * s, 14.0 * s, st)
+            c.line(ui.canvas.Pt.new(7.5 * s, 9.5 * s), ui.canvas.Pt.new(10.5 * s, 12.0 * s), st)
+            c.line(ui.canvas.Pt.new(10.5 * s, 12.0 * s), ui.canvas.Pt.new(7.5 * s, 14.5 * s), st)
+            c.line(ui.canvas.Pt.new(12.5 * s, 14.5 * s), ui.canvas.Pt.new(16.5 * s, 14.5 * s), st)
+        }
+        .SplitH => {
+            gi_rect_outline(mut c, 4.5 * s, 5.0 * s, 15.0 * s, 14.0 * s, st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 5.0 * s), ui.canvas.Pt.new(12.0 * s, 19.0 * s), st)
+        }
+        .SplitV => {
+            gi_rect_outline(mut c, 4.5 * s, 5.0 * s, 15.0 * s, 14.0 * s, st)
+            c.line(ui.canvas.Pt.new(4.5 * s, 12.0 * s), ui.canvas.Pt.new(19.5 * s, 12.0 * s), st)
+        }
+        .Maximize => {
+            c.line(ui.canvas.Pt.new(14.0 * s, 5.5 * s), ui.canvas.Pt.new(18.5 * s, 5.5 * s), st)
+            c.line(ui.canvas.Pt.new(18.5 * s, 5.5 * s), ui.canvas.Pt.new(18.5 * s, 10.0 * s), st)
+            c.line(ui.canvas.Pt.new(18.5 * s, 5.5 * s), ui.canvas.Pt.new(13.5 * s, 10.5 * s), st)
+            c.line(ui.canvas.Pt.new(10.0 * s, 18.5 * s), ui.canvas.Pt.new(5.5 * s, 18.5 * s), st)
+            c.line(ui.canvas.Pt.new(5.5 * s, 18.5 * s), ui.canvas.Pt.new(5.5 * s, 14.0 * s), st)
+            c.line(ui.canvas.Pt.new(5.5 * s, 18.5 * s), ui.canvas.Pt.new(10.5 * s, 13.5 * s), st)
+        }
+        .GitBranch => {
+            c.arc(ui.canvas.Pt.new(7.5 * s, 6.8 * s), 2.2 * s, 0.0, myblood.TAU, st)
+            c.arc(ui.canvas.Pt.new(7.5 * s, 17.2 * s), 2.2 * s, 0.0, myblood.TAU, st)
+            c.arc(ui.canvas.Pt.new(16.5 * s, 8.8 * s), 2.2 * s, 0.0, myblood.TAU, st)
+            c.line(ui.canvas.Pt.new(7.5 * s, 9.0 * s), ui.canvas.Pt.new(7.5 * s, 15.0 * s), st)
+            c.line(ui.canvas.Pt.new(16.5 * s, 11.0 * s), ui.canvas.Pt.new(7.5 * s, 15.0 * s), st)
+        }
+        .Sliders => {
+            c.line(ui.canvas.Pt.new(4.5 * s, 7.5 * s), ui.canvas.Pt.new(19.5 * s, 7.5 * s), st)
+            c.line(ui.canvas.Pt.new(4.5 * s, 12.0 * s), ui.canvas.Pt.new(19.5 * s, 12.0 * s), st)
+            c.line(ui.canvas.Pt.new(4.5 * s, 16.5 * s), ui.canvas.Pt.new(19.5 * s, 16.5 * s), st)
+            let kn = ui.canvas.StrokeStyle { width: sw * 2.1, ink, caps: 1u32 }
+            c.line(ui.canvas.Pt.new(9.2 * s, 7.5 * s), ui.canvas.Pt.new(9.4 * s, 7.5 * s), kn)
+            c.line(ui.canvas.Pt.new(15.2 * s, 12.0 * s), ui.canvas.Pt.new(15.4 * s, 12.0 * s), kn)
+            c.line(ui.canvas.Pt.new(10.5 * s, 16.5 * s), ui.canvas.Pt.new(10.7 * s, 16.5 * s), kn)
+        }
+        .CloudDown => {
+            c.arc(ui.canvas.Pt.new(11.5 * s, 10.5 * s), 4.6 * s, myblood.PI, myblood.TAU, st)
+            c.arc(ui.canvas.Pt.new(16.2 * s, 12.5 * s), 3.2 * s, -myblood.PI * 0.5, myblood.PI * 0.5, st)
+            c.line(ui.canvas.Pt.new(6.8 * s, 14.5 * s), ui.canvas.Pt.new(16.2 * s, 14.5 * s), st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 12.0 * s), ui.canvas.Pt.new(12.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(9.5 * s, 16.6 * s), ui.canvas.Pt.new(12.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(14.5 * s, 16.6 * s), ui.canvas.Pt.new(12.0 * s, 19.0 * s), st)
+        }
+        .Trash => {
+            c.line(ui.canvas.Pt.new(5.0 * s, 7.2 * s), ui.canvas.Pt.new(19.0 * s, 7.2 * s), st)
+            c.line(ui.canvas.Pt.new(9.2 * s, 4.8 * s), ui.canvas.Pt.new(14.8 * s, 4.8 * s), st)
+            c.line(ui.canvas.Pt.new(7.0 * s, 7.2 * s), ui.canvas.Pt.new(8.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(8.0 * s, 19.0 * s), ui.canvas.Pt.new(16.0 * s, 19.0 * s), st)
+            c.line(ui.canvas.Pt.new(16.0 * s, 19.0 * s), ui.canvas.Pt.new(17.0 * s, 7.2 * s), st)
+            c.line(ui.canvas.Pt.new(10.4 * s, 10.8 * s), ui.canvas.Pt.new(10.4 * s, 15.8 * s), st)
+            c.line(ui.canvas.Pt.new(13.6 * s, 10.8 * s), ui.canvas.Pt.new(13.6 * s, 15.8 * s), st)
+        }
+        .Edit => {
+            gi_hex_outline(mut c, 12.0 * s, 12.0 * s, 7.6 * s, st)
+            c.line(ui.canvas.Pt.new(9.0 * s, 10.2 * s), ui.canvas.Pt.new(15.0 * s, 10.2 * s), st)
+            c.line(ui.canvas.Pt.new(9.0 * s, 13.8 * s), ui.canvas.Pt.new(13.2 * s, 13.8 * s), st)
+        }
+        .Export => {
+            c.line(ui.canvas.Pt.new(12.0 * s, 14.5 * s), ui.canvas.Pt.new(12.0 * s, 5.0 * s), st)
+            c.line(ui.canvas.Pt.new(8.8 * s, 8.2 * s), ui.canvas.Pt.new(12.0 * s, 5.0 * s), st)
+            c.line(ui.canvas.Pt.new(15.2 * s, 8.2 * s), ui.canvas.Pt.new(12.0 * s, 5.0 * s), st)
+            c.line(ui.canvas.Pt.new(5.5 * s, 13.5 * s), ui.canvas.Pt.new(5.5 * s, 18.5 * s), st)
+            c.line(ui.canvas.Pt.new(5.5 * s, 18.5 * s), ui.canvas.Pt.new(18.5 * s, 18.5 * s), st)
+            c.line(ui.canvas.Pt.new(18.5 * s, 18.5 * s), ui.canvas.Pt.new(18.5 * s, 13.5 * s), st)
+        }
+        .Duplicate => {
+            gi_hex_outline(mut c, 10.0 * s, 10.2 * s, 5.4 * s, st)
+            gi_hex_outline(mut c, 14.2 * s, 14.4 * s, 5.4 * s, st)
+        }
+        .Share => {
+            c.line(ui.canvas.Pt.new(5.5 * s, 18.0 * s), ui.canvas.Pt.new(9.5 * s, 12.2 * s), st)
+            c.line(ui.canvas.Pt.new(9.5 * s, 12.2 * s), ui.canvas.Pt.new(18.5 * s, 11.5 * s), st)
+            c.line(ui.canvas.Pt.new(14.5 * s, 7.4 * s), ui.canvas.Pt.new(18.5 * s, 11.5 * s), st)
+            c.line(ui.canvas.Pt.new(14.5 * s, 15.6 * s), ui.canvas.Pt.new(18.5 * s, 11.5 * s), st)
+        }
+        .Radio => {
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 2.2 * s, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: 2.5 * s, ink, caps: 1u32 })
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 5.6 * s, -0.9, 0.9, st)
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 5.6 * s, myblood.PI - 0.9, myblood.PI + 0.9, st)
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 8.6 * s, -0.9, 0.9, st)
+            c.arc(ui.canvas.Pt.new(12.0 * s, 12.0 * s), 8.6 * s, myblood.PI - 0.9, myblood.PI + 0.9, st)
+        }
+        .Trophy => {
+            c.line(ui.canvas.Pt.new(7.0 * s, 5.5 * s), ui.canvas.Pt.new(17.0 * s, 5.5 * s), st)
+            c.line(ui.canvas.Pt.new(7.5 * s, 5.5 * s), ui.canvas.Pt.new(8.5 * s, 12.5 * s), st)
+            c.line(ui.canvas.Pt.new(16.5 * s, 5.5 * s), ui.canvas.Pt.new(15.5 * s, 12.5 * s), st)
+            c.line(ui.canvas.Pt.new(8.5 * s, 12.5 * s), ui.canvas.Pt.new(15.5 * s, 12.5 * s), st)
+            c.line(ui.canvas.Pt.new(12.0 * s, 12.5 * s), ui.canvas.Pt.new(12.0 * s, 18.0 * s), st)
+            c.line(ui.canvas.Pt.new(8.5 * s, 18.0 * s), ui.canvas.Pt.new(15.5 * s, 18.0 * s), st)
+        }
+        .MusicNote => {
+            c.arc(ui.canvas.Pt.new(8.5 * s, 17.0 * s), 2.5 * s, 0.0, myblood.TAU, st)
+            c.arc(ui.canvas.Pt.new(16.5 * s, 15.5 * s), 2.5 * s, 0.0, myblood.TAU, st)
+            c.line(ui.canvas.Pt.new(11.0 * s, 17.0 * s), ui.canvas.Pt.new(11.0 * s, 6.5 * s), st)
+            c.line(ui.canvas.Pt.new(19.0 * s, 15.5 * s), ui.canvas.Pt.new(19.0 * s, 5.2 * s), st)
+            c.line(ui.canvas.Pt.new(11.0 * s, 6.5 * s), ui.canvas.Pt.new(19.0 * s, 5.2 * s), st)
+        }
+        .Refresh => {
+            myblood.draw_icon_refresh(mut c, sz, ink)
+        }
+    }
+}
+
+/// Render a circular Liquid Glass clickable vector icon button in one call.
+pub fn gpu_icon_button<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    icon: GpuIcon,
+    box_pt: f32,
+    icon_pt: f32,
+    bg: ui.Color,
+    hover_bg: ui.Color,
+    border: ui.Color,
+    ink: ui.Color,
+    move msg: Msg,
+) {
+    let s = v.style(ui.Style {
+        bg: .Some(bg)
+        hover_bg: .Some(hover_bg)
+        border: .Some(border)
+        border_w: 1.0
+        glass: .Pill
+        corners: .Circle
+        radius: 999.0
+    })
+    v.row(key, ui.Box { style: s, w: .Fixed { pt: box_pt }, h: .Fixed { pt: box_pt }, align: .Center, justify: .Center }) { mut v =>
+        v.on_click(move msg)
+        v.canvas_static("${key}_ic", ui.Size { w: icon_pt, h: icon_pt }) { mut c =>
+            draw_gpu_icon(mut c, icon_pt, icon, ink)
+        }
+    }
+}

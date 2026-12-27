@@ -1,0 +1,21 @@
+namespace myblood
+
+test "GpuTheme provides all 5 curated dark, light, IDE, pastel, and fluent presets" {
+    let art = GpuTheme.arterial_dark()
+    let rose = GpuTheme.rose_light()
+    let ide = GpuTheme.midnight_ide()
+    let pastel = GpuTheme.pastel_glass()
+    let fluent = GpuTheme.fluent_mist()
+
+    assert art.is_dark && ide.is_dark
+    assert !rose.is_dark && !pastel.is_dark && !fluent.is_dark
+    assert art.frost_amount >= 0.7 && pastel.frost_amount >= 0.8 && fluent.frost_amount >= 0.8
+    assert art.name == "Arterial Glass"
+    assert rose.name == "Rose Light"
+    assert ide.name == "Midnight IDE"
+    assert pastel.name == "Pastel Agent"
+    assert fluent.name == "Fluent Mist"
+
+    let card = MediaCardData { id: 1u64, title: "Ignition", subtitle: "Song · *Luna", seed: 0u64, is_circle: false, is_collage: false }
+    assert card.title == "Ignition" && !card.is_circle
+}

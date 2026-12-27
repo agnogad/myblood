@@ -2,7 +2,7 @@ namespace myblood
 
 test "run_all_perf_workloads executes and passes every competitive benchmark fixture" {
     let results = run_all_perf_workloads()
-    assert results.len() == 44u64
+    assert results.len() == 47u64
     for r in results {
         assert r.passed
         assert r.ops > 0u64
@@ -52,4 +52,7 @@ test "run_all_perf_workloads executes and passes every competitive benchmark fix
     assert results[41].name == "vdom_keyed_reconcile"
     assert results[42].name == "offline_sync_queue"
     assert results[43].name == "spotlight_tour_layout"
+    assert results[44].name == "gpu_icon_catalog"
+    assert results[45].name == "gpu_surface_presets"
+    assert results[46].name == "gpu_ide_syntax_pane"
 }

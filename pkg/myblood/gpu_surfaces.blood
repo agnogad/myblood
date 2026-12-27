@@ -1,0 +1,641 @@
+namespace myblood
+
+// ==========================================================================
+// GPU SURFACES, LIQUID GLASS CHROME, MEDIA SHELVES & FLOATING PLAYER BAR
+// Enables Material You Media, Fluent Mist Music, Pastel Agent & Crimson Glass apps
+// in concise, declarative Blood code.
+// ==========================================================================
+
+/// Curated GPU palette covering dark/light glass, pastel agent workspaces, media apps, and IDEs.
+pub struct GpuTheme {
+    pub name: str
+    pub is_dark: bool
+    pub window_bg: ui.Color
+    pub window_bg_end: ui.Color
+    pub sidebar_bg: ui.Color
+    pub surface: ui.Color
+    pub surface_alt: ui.Color
+    pub surface_tint: ui.Color
+    pub border: ui.Color
+    pub text: ui.Color
+    pub text_muted: ui.Color
+    pub accent: ui.Color
+    pub accent_hi: ui.Color
+    pub on_accent: ui.Color
+    pub accent_soft: ui.Color
+    pub attention: ui.Color
+    pub frost_amount: f32
+}
+
+/// Deep Arterial Crimson & Obsidian Glass theme (MyBlood signature).
+pub fn GpuTheme.arterial_dark() -> GpuTheme {
+    GpuTheme {
+        name: "Arterial Glass"
+        is_dark: true
+        window_bg: ui.Color.from_rgb(0x161416u32, 1.0)
+        window_bg_end: ui.Color.from_rgb(0x280D16u32, 1.0)
+        sidebar_bg: ui.Color.from_rgb(0x181014u32, 0.72)
+        surface: ui.Color.from_rgb(0x211D1Fu32, 1.0)
+        surface_alt: ui.Color.from_rgb(0x2B2528u32, 1.0)
+        surface_tint: ui.Color.from_rgb(0xE11D3Fu32, 0.16)
+        border: ui.Color.from_rgb(0xFFFFFFu32, 0.10)
+        text: ui.Color.from_rgb(0xF5EFF1u32, 1.0)
+        text_muted: ui.Color.from_rgb(0x9A8E92u32, 1.0)
+        accent: ui.Color.from_rgb(0xE11D3Fu32, 1.0)
+        accent_hi: ui.Color.from_rgb(0xFF3B58u32, 1.0)
+        on_accent: ui.Color.from_rgb(0xFFF6F7u32, 1.0)
+        accent_soft: ui.Color.from_rgb(0xE11D3Fu32, 0.22)
+        attention: ui.Color.from_rgb(0xF59E0Bu32, 1.0)
+        frost_amount: 0.80
+    }
+}
+
+/// Warm Material You Rose Light media theme (inspired by modern Apple/YT Music desktop apps).
+pub fn GpuTheme.rose_light() -> GpuTheme {
+    GpuTheme {
+        name: "Rose Light"
+        is_dark: false
+        window_bg: ui.Color.from_rgb(0xFFF9F9u32, 1.0)
+        window_bg_end: ui.Color.from_rgb(0xFCF1F2u32, 1.0)
+        sidebar_bg: ui.Color.from_rgb(0xFAF0F1u32, 0.92)
+        surface: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        surface_alt: ui.Color.from_rgb(0xF5E6E8u32, 1.0)
+        surface_tint: ui.Color.from_rgb(0xFBDCD9u32, 1.0)
+        border: ui.Color.from_rgb(0x7C2D41u32, 0.16)
+        text: ui.Color.from_rgb(0x1E1518u32, 1.0)
+        text_muted: ui.Color.from_rgb(0x6E5D62u32, 1.0)
+        accent: ui.Color.from_rgb(0x9E2A54u32, 1.0)
+        accent_hi: ui.Color.from_rgb(0xC23668u32, 1.0)
+        on_accent: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        accent_soft: ui.Color.from_rgb(0xFCE0DCu32, 1.0)
+        attention: ui.Color.from_rgb(0xD97706u32, 1.0)
+        frost_amount: 0.72
+    }
+}
+
+/// Ultra-clean Midnight Code IDE theme (Zed / Mayoi aesthetic).
+pub fn GpuTheme.midnight_ide() -> GpuTheme {
+    GpuTheme {
+        name: "Midnight IDE"
+        is_dark: true
+        window_bg: ui.Color.from_rgb(0x131217u32, 1.0)
+        window_bg_end: ui.Color.from_rgb(0x16141Cu32, 1.0)
+        sidebar_bg: ui.Color.from_rgb(0x100F14u32, 1.0)
+        surface: ui.Color.from_rgb(0x1A1820u32, 1.0)
+        surface_alt: ui.Color.from_rgb(0x23202Bu32, 1.0)
+        surface_tint: ui.Color.from_rgb(0x8B5CF6u32, 0.16)
+        border: ui.Color.from_rgb(0xFFFFFFu32, 0.08)
+        text: ui.Color.from_rgb(0xE6E4ECu32, 1.0)
+        text_muted: ui.Color.from_rgb(0x7C798Au32, 1.0)
+        accent: ui.Color.from_rgb(0xC084FCu32, 1.0)
+        accent_hi: ui.Color.from_rgb(0xE879F9u32, 1.0)
+        on_accent: ui.Color.from_rgb(0x131118u32, 1.0)
+        accent_soft: ui.Color.from_rgb(0xC084FCu32, 0.16)
+        attention: ui.Color.from_rgb(0xF59E0Bu32, 1.0)
+        frost_amount: 0.40
+    }
+}
+
+/// Soft Pastel Frosted Glass agent workspace theme (Kero / Warp multi-agent aesthetic).
+pub fn GpuTheme.pastel_glass() -> GpuTheme {
+    GpuTheme {
+        name: "Pastel Agent"
+        is_dark: false
+        window_bg: ui.Color.from_rgb(0xF5EEF6u32, 1.0)
+        window_bg_end: ui.Color.from_rgb(0xEFE8F5u32, 1.0)
+        sidebar_bg: ui.Color.from_rgb(0xF0E6F2u32, 0.78)
+        surface: ui.Color.from_rgb(0xFFFFFFu32, 0.96)
+        surface_alt: ui.Color.from_rgb(0xF4F2F6u32, 1.0)
+        surface_tint: ui.Color.from_rgb(0xDBEAFEu32, 1.0)
+        border: ui.Color.from_rgb(0x1E1824u32, 0.09)
+        text: ui.Color.from_rgb(0x1C1921u32, 1.0)
+        text_muted: ui.Color.from_rgb(0x787182u32, 1.0)
+        accent: ui.Color.from_rgb(0xD97706u32, 1.0)
+        accent_hi: ui.Color.from_rgb(0xEA580Cu32, 1.0)
+        on_accent: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        accent_soft: ui.Color.from_rgb(0xFEF3C7u32, 1.0)
+        attention: ui.Color.from_rgb(0xD97706u32, 1.0)
+        frost_amount: 0.85
+    }
+}
+
+/// Airy Fluent Mist light media theme (frosted sage/sky sidebar + vibrant cobalt hero).
+pub fn GpuTheme.fluent_mist() -> GpuTheme {
+    GpuTheme {
+        name: "Fluent Mist"
+        is_dark: false
+        window_bg: ui.Color.from_rgb(0xF8FAFBu32, 1.0)
+        window_bg_end: ui.Color.from_rgb(0xF2F6F8u32, 1.0)
+        sidebar_bg: ui.Color.from_rgb(0xEEF3F0u32, 0.84)
+        surface: ui.Color.from_rgb(0xFFFFFFu32, 0.96)
+        surface_alt: ui.Color.from_rgb(0xE8F3ECu32, 1.0)
+        surface_tint: ui.Color.from_rgb(0xDCF2E6u32, 1.0)
+        border: ui.Color.from_rgb(0x0F172Au32, 0.08)
+        text: ui.Color.from_rgb(0x161C24u32, 1.0)
+        text_muted: ui.Color.from_rgb(0x64707Du32, 1.0)
+        accent: ui.Color.from_rgb(0x1E40AFu32, 1.0)
+        accent_hi: ui.Color.from_rgb(0x2563EBu32, 1.0)
+        on_accent: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        accent_soft: ui.Color.from_rgb(0xDCF2E6u32, 1.0)
+        attention: ui.Color.from_rgb(0x16A34Au32, 1.0)
+        frost_amount: 0.86
+    }
+}
+
+/// Navigation rail item descriptor.
+pub struct NavRailItem {
+    pub id: u64
+    pub icon: GpuIcon
+    pub label: str
+}
+
+/// Media card artwork descriptor supporting squircle album covers, circular artist portraits, and 2x2 collages.
+pub struct MediaCardData {
+    pub id: u64
+    pub title: str
+    pub subtitle: str
+    pub seed: u64
+    pub is_circle: bool
+    pub is_collage: bool
+}
+
+priv fn gs_quad_grad(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, c0: ui.Color, c1: ui.Color, c2: ui.Color) {
+    let tl = ui.canvas.Pt.new(x, y)
+    let tr = ui.canvas.Pt.new(x + w, y)
+    let br = ui.canvas.Pt.new(x + w, y + h)
+    let bl = ui.canvas.Pt.new(x, y + h)
+    c.tri(tl, tr, br, c0, c1, c2, 0u32)
+    c.tri(tl, br, bl, c0, c2, c1, 0u32)
+}
+
+/// Procedural studio-grade album/media cover artwork rendered with per-vertex GPU gradients & geometric accents.
+pub fn draw_media_artwork(mut c: ui.canvas.Ctx, sz: f32, seed: u64, is_collage: bool) {
+    let pal_a = match seed % 7u64 {
+        0u64 => ui.Color.from_rgb(0x93C5FDu32, 1.0)
+        1u64 => ui.Color.from_rgb(0x60A5FAu32, 1.0)
+        2u64 => ui.Color.from_rgb(0xF9A8D4u32, 1.0)
+        3u64 => ui.Color.from_rgb(0x34D399u32, 1.0)
+        4u64 => ui.Color.from_rgb(0xFDE047u32, 1.0)
+        5u64 => ui.Color.from_rgb(0xC084FCu32, 1.0)
+        _ => ui.Color.from_rgb(0xFB7185u32, 1.0)
+    }
+    let pal_b = match seed % 7u64 {
+        0u64 => ui.Color.from_rgb(0x1D4ED8u32, 1.0)
+        1u64 => ui.Color.from_rgb(0x0284C7u32, 1.0)
+        2u64 => ui.Color.from_rgb(0x9D174Du32, 1.0)
+        3u64 => ui.Color.from_rgb(0x065F46u32, 1.0)
+        4u64 => ui.Color.from_rgb(0xEA580Cu32, 1.0)
+        5u64 => ui.Color.from_rgb(0x3730A3u32, 1.0)
+        _ => ui.Color.from_rgb(0x881337u32, 1.0)
+    }
+    let pal_mid = myblood.color_mix(pal_a, pal_b, 0.45)
+
+    if is_collage {
+        let half: f32 = sz * 0.5
+        gs_quad_grad(mut c, 0.0, 0.0, half, half, pal_a, pal_mid, pal_b)
+        gs_quad_grad(mut c, half, 0.0, half, half, ui.Color.from_rgb(0xFDE68Au32, 1.0), ui.Color.from_rgb(0xF59E0Bu32, 1.0), ui.Color.from_rgb(0xB45309u32, 1.0))
+        gs_quad_grad(mut c, 0.0, half, half, half, ui.Color.from_rgb(0xF9A8D4u32, 1.0), ui.Color.from_rgb(0xDB2777u32, 1.0), ui.Color.from_rgb(0x500724u32, 1.0))
+        gs_quad_grad(mut c, half, half, half, half, ui.Color.from_rgb(0x67E8F9u32, 1.0), ui.Color.from_rgb(0x0284C7u32, 1.0), ui.Color.from_rgb(0x1E3A8Au32, 1.0))
+        return
+    }
+
+    gs_quad_grad(mut c, 0.0, 0.0, sz, sz, pal_a, pal_mid, pal_b)
+    // Atmospheric horizon + glowing orb silhouette
+    let sun = ui.Color.from_rgb(0xFFFFFFu32, 0.36)
+    let orb_x: f32 = sz * (0.32 + ((seed * 19u64) % 40u64).to_f32() * 0.01)
+    let orb_y: f32 = sz * 0.36
+    c.arc(ui.canvas.Pt.new(orb_x, orb_y), sz * 0.22, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: sz * 0.18, ink: sun, caps: 1u32 })
+    c.tri_solid(ui.canvas.Pt.new(0.0, sz), ui.canvas.Pt.new(sz * 0.38, sz * 0.62), ui.canvas.Pt.new(sz * 0.85, sz), ui.Color.with_alpha(pal_b, 0.72), 0u32)
+    c.tri_solid(ui.canvas.Pt.new(sz * 0.35, sz), ui.canvas.Pt.new(sz * 0.76, sz * 0.56), ui.canvas.Pt.new(sz, sz), ui.Color.from_rgb(0x0F0B14u32, 0.42), 0u32)
+    // Top specular glass highlight
+    gs_quad_grad(mut c, 0.0, 0.0, sz, sz * 0.24, ui.Color.from_rgb(0xFFFFFFu32, 0.22), ui.Color.from_rgb(0xFFFFFFu32, 0.06), ui.Color.from_rgb(0xFFFFFFu32, 0.0))
+}
+
+/// Draw the Material/Fluent wavy sinusoidal media scrubber (as seen in modern music player docks).
+pub fn draw_wavy_scrubber(
+    mut c: ui.canvas.Ctx,
+    w: f32,
+    h: f32,
+    progress: f32,
+    phase: f32,
+    wavy: bool,
+    active_col: ui.Color,
+    track_col: ui.Color,
+) {
+    let p: f32 = myblood.clamp_f32(progress, 0.0, 1.0)
+    let cy: f32 = h * 0.5
+    let pad: f32 = 8.0
+    let usable: f32 = if w > pad * 2.0 { w - pad * 2.0 } else { w }
+    let split_x: f32 = pad + usable * p
+
+    // Inactive right track
+    if split_x < pad + usable {
+        c.line(
+            ui.canvas.Pt.new(split_x + 4.0, cy),
+            ui.canvas.Pt.new(pad + usable, cy),
+            ui.canvas.StrokeStyle { width: 3.0, ink: track_col, caps: 1u32 },
+        )
+    }
+
+    // Active left segment: smooth sine wave when `wavy == true`, crisp capsule bar otherwise
+    if wavy && split_x > pad + 6.0 {
+        let segs: u64 = 24u64
+        let span: f32 = split_x - pad
+        let px: f32 = pad
+        let py: f32 = cy + myblood.sin_approx(phase) * 3.4
+        for i in 1..=segs {
+            let f: f32 = i.to_f32() / segs.to_f32()
+            let nx: f32 = pad + f * span
+            let ny: f32 = cy + myblood.sin_approx(phase + f * 18.0) * 3.4
+            c.line(
+                ui.canvas.Pt.new(px, py),
+                ui.canvas.Pt.new(nx, ny),
+                ui.canvas.StrokeStyle { width: 2.8, ink: active_col, caps: 1u32 },
+            )
+            px = nx
+            py = ny
+        }
+    } else if split_x > pad {
+        c.line(
+            ui.canvas.Pt.new(pad, cy),
+            ui.canvas.Pt.new(split_x - 3.0, cy),
+            ui.canvas.StrokeStyle { width: 3.2, ink: active_col, caps: 1u32 },
+        )
+    }
+
+    // Modern vertical pill thumb (Material You / Apple Music style)
+    c.line(
+        ui.canvas.Pt.new(split_x, cy - 7.5),
+        ui.canvas.Pt.new(split_x, cy + 7.5),
+        ui.canvas.StrokeStyle { width: 3.6, ink: active_col, caps: 1u32 },
+    )
+}
+
+/// Draw the stacked album covers + vinyl disc graphic for Hero Feature Banners.
+pub fn draw_hero_vinyl_stack(mut c: ui.canvas.Ctx, w: f32, h: f32, seed: u64) {
+    let disc_r: f32 = h * 0.42
+    let disc_x: f32 = w * 0.72
+    let disc_y: f32 = h * 0.50
+    // Vinyl record peeking from behind right edge
+    c.arc(ui.canvas.Pt.new(disc_x, disc_y), disc_r * 0.72, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: disc_r * 0.56, ink: ui.Color.from_rgb(0x111216u32, 1.0), caps: 1u32 })
+    c.arc(ui.canvas.Pt.new(disc_x, disc_y), disc_r * 0.80, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: 1.4, ink: ui.Color.from_rgb(0xFFFFFFu32, 0.14), caps: 1u32 })
+    c.arc(ui.canvas.Pt.new(disc_x, disc_y), disc_r * 0.24, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: disc_r * 0.22, ink: ui.Color.from_rgb(0xE11D3Fu32, 0.85), caps: 1u32 })
+
+    // Back stacked sleeve cards
+    gs_quad_grad(mut c, w * 0.06, h * 0.14, h * 0.68, h * 0.72, ui.Color.from_rgb(0xE2E8F0u32, 0.88), ui.Color.from_rgb(0xCBD5E1u32, 0.90), ui.Color.from_rgb(0x94A3B8u32, 0.92))
+    gs_quad_grad(mut c, w * 0.16, h * 0.10, h * 0.72, h * 0.80, ui.Color.from_rgb(0xF8FAFCu32, 0.96), ui.Color.from_rgb(0xE2E8F0u32, 0.96), ui.Color.from_rgb(0xCBD5E1u32, 0.96))
+
+    // Front vibrant hero album cover
+    let fx: f32 = w * 0.28
+    let fy: f32 = h * 0.04
+    let fs: f32 = h * 0.92
+    let top_c = ui.Color.from_rgb(if seed % 2u64 == 0u64 { 0x60A5FAu32 } else { 0xFB7185u32 }, 1.0)
+    let bot_c = ui.Color.from_rgb(if seed % 2u64 == 0u64 { 0x1E3A8Au32 } else { 0x881337u32 }, 1.0)
+    gs_quad_grad(mut c, fx, fy, fs, fs, top_c, myblood.color_mix(top_c, bot_c, 0.45), bot_c)
+    c.arc(ui.canvas.Pt.new(fx + fs * 0.52, fy + fs * 0.40), fs * 0.26, 0.0, myblood.TAU, ui.canvas.StrokeStyle { width: fs * 0.16, ink: ui.Color.from_rgb(0xFFFFFFu32, 0.35), caps: 1u32 })
+    c.tri_solid(ui.canvas.Pt.new(fx, fy + fs), ui.canvas.Pt.new(fx + fs * 0.48, fy + fs * 0.56), ui.canvas.Pt.new(fx + fs, fy + fs), ui.Color.from_rgb(0x0F172Au32, 0.45), 0u32)
+}
+
+/// Render a vertical Material You Navigation Rail (`Home / Search / Explore / Library / Recap` + bottom Settings).
+pub fn gpu_nav_rail<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    items: Vec<NavRailItem>,
+    active_id: u64,
+    th: GpuTheme,
+    on_pick: |u64| -> Msg,
+    move on_settings: Msg,
+) {
+    let rail_s = v.style(ui.Style {
+        bg: .Some(th.sidebar_bg)
+        frost: th.frost_amount
+        glass: .Surface
+        border: .Some(th.border)
+        border_w: 1.0
+        pad: ui.Insets { left: 8.0, top: 14.0, right: 8.0, bottom: 14.0 }
+    })
+    let pill_on_s = v.style(ui.Style {
+        bg: .Some(th.accent_soft)
+        corners: .Capsule
+        radius: 999.0
+        pad: ui.Insets { left: 14.0, top: 6.0, right: 14.0, bottom: 6.0 }
+    })
+    let pill_off_s = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(ui.Color.with_alpha(th.text, 0.06))
+        corners: .Capsule
+        radius: 999.0
+        pad: ui.Insets { left: 14.0, top: 6.0, right: 14.0, bottom: 6.0 }
+    })
+    let lbl_on_s = v.style(ui.Style { color: .Some(th.text), font: myblood.font_heading(10.8) })
+    let lbl_off_s = v.style(ui.Style { color: .Some(th.text_muted), font: myblood.font_body(10.8) })
+    let dot_r = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xFF5F57u32, 1.0)), corners: .Circle, radius: 999.0 })
+    let dot_y = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xFEBC2Eu32, 1.0)), corners: .Circle, radius: 999.0 })
+    let dot_g = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x28C840u32, 1.0)), corners: .Circle, radius: 999.0 })
+
+    v.col(key, ui.Box { style: rail_s, w: .Fixed { pt: 76.0 }, h: .Fill, align: .Center, justify: .SpaceBetween }) { mut v =>
+        v.col("${key}_top", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 14.0 }) { mut v =>
+            v.row("${key}_tl", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+                v.rect("${key}_r", ui.Box { style: dot_r, w: .Fixed { pt: 11.0 }, h: .Fixed { pt: 11.0 } })
+                v.rect("${key}_y", ui.Box { style: dot_y, w: .Fixed { pt: 11.0 }, h: .Fixed { pt: 11.0 } })
+                v.rect("${key}_g", ui.Box { style: dot_g, w: .Fixed { pt: 11.0 }, h: .Fixed { pt: 11.0 } })
+            }
+            for it in items {
+                let is_on = it.id == active_id
+                let ic = it.icon
+                let lbl = it.label.clone()
+                let msg = on_pick(it.id)
+                let ink = if is_on { th.text } else { th.text_muted }
+                v.col("${key}_it_${it.id}", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 4.0 }) { mut v =>
+                    v.on_click(move msg)
+                    v.row("${key}_pl_${it.id}", ui.Box { style: if is_on { pill_on_s } else { pill_off_s }, w: .Hug, h: .Hug, align: .Center, justify: .Center }) { mut v =>
+                        v.canvas_static("${key}_ic_${it.id}", ui.Size { w: 18.0, h: 18.0 }) { mut c =>
+                            draw_gpu_icon(mut c, 18.0, ic, ink)
+                        }
+                    }
+                    v.text("${key}_lb_${it.id}", lbl, if is_on { lbl_on_s } else { lbl_off_s })
+                }
+            }
+        }
+        v.col("${key}_set", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 4.0 }) { mut v =>
+            v.on_click(move on_settings)
+            v.row("${key}_setp", ui.Box { style: pill_off_s, w: .Hug, h: .Hug, align: .Center, justify: .Center }) { mut v =>
+                v.canvas_static("${key}_seti", ui.Size { w: 18.0, h: 18.0 }) { mut c =>
+                    draw_gpu_icon(mut c, 18.0, .Settings, th.text_muted)
+                }
+            }
+            v.text("${key}_setl", "Settings", lbl_off_s)
+        }
+    }
+}
+
+/// Render a media shelf section header (`Listen again` + circular `<` `>` carousel arrows).
+pub fn gpu_media_shelf_header<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    th: GpuTheme,
+    move on_prev: Msg,
+    move on_next: Msg,
+) {
+    let ttl_s = v.style(ui.Style { color: .Some(th.text), font: myblood.font_display(18.0) })
+    let hover = ui.Color.with_alpha(th.text, 0.08)
+    v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+        v.text("${key}_t", title, ttl_s)
+        v.row("${key}_nav", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+            gpu_icon_button(mut v, "${key}_p", .ChevronLeft, 28.0, 14.0, th.surface_alt, hover, th.border, th.text_muted, move on_prev)
+            gpu_icon_button(mut v, "${key}_n", .ChevronRight, 28.0, 14.0, th.accent_soft, hover, th.border, th.text, move on_next)
+        }
+    }
+}
+
+/// Render a squircle album card or circular artist portrait with title & subtitle.
+pub fn gpu_media_card<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    card: MediaCardData,
+    art_pt: f32,
+    selected: bool,
+    th: GpuTheme,
+    move on_select: Msg,
+) {
+    let wrap_s = v.style(ui.Style {
+        bg: .Some(if selected { th.surface_tint } else { ui.Color.clear() })
+        hover_bg: .Some(ui.Color.with_alpha(th.text, 0.05))
+        radius: 14.0
+        squircle: true
+        corners: .Squircle
+        pad: ui.Insets { left: 4.0, top: 4.0, right: 4.0, bottom: 6.0 }
+    })
+    let art_s = v.style(ui.Style {
+        radius: if card.is_circle { 999.0 } else { 14.0 }
+        squircle: !card.is_circle
+        corners: if card.is_circle { .Circle } else { .Squircle }
+        clip_children: true
+        border: .Some(if selected { th.accent } else { th.border })
+        border_w: if selected { 2.0 } else { 1.0 }
+        shadow_blur: 16.0
+        shadow_dy: 6.0
+        shadow_alpha: if th.is_dark { 0.42 } else { 0.16 }
+    })
+    let t_s = v.style(ui.Style { color: .Some(th.text), font: myblood.font_heading(12.2) })
+    let sub_s = v.style(ui.Style { color: .Some(th.text_muted), font: myblood.font_body(11.0) })
+    let seed = card.seed
+    let col_flag = card.is_collage
+
+    v.col(key, ui.Box { style: wrap_s, w: .Fill, h: .Hug, align: .Start, gap: 7.0 }) { mut v =>
+        v.on_click(move on_select)
+        v.canvas_static_styled("${key}_art", ui.Size { w: art_pt, h: art_pt }, art_s) { mut c =>
+            draw_media_artwork(mut c, art_pt, seed, col_flag)
+        }
+        v.col("${key}_meta", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+            v.text("${key}_t", card.title.clone(), t_s)
+            v.text("${key}_s", card.subtitle.clone(), sub_s)
+        }
+    }
+}
+
+/// Render a vibrant horizontal Hero Feature Banner with stacked vinyl album sleeves on the right.
+pub fn gpu_hero_banner<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    eyebrow: str,
+    title: str,
+    subtitle: str,
+    cta_label: str,
+    grad_from: ui.Color,
+    grad_to: ui.Color,
+    seed: u64,
+    move on_cta: Msg,
+) {
+    let banner_s = v.style(ui.Style {
+        bg: .Some(grad_from)
+        gradient: .Some(ui.Gradient { from: grad_from, to: grad_to, vertical: false, rim_alpha: 0.18 })
+        radius: 18.0
+        squircle: true
+        corners: .Squircle
+        pad: ui.Insets { left: 26.0, top: 22.0, right: 26.0, bottom: 22.0 }
+        shadow_blur: 22.0
+        shadow_dy: 10.0
+        shadow_alpha: 0.24
+    })
+    let cta_s = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0xFFFFFFu32, 1.0))
+        hover_bg: .Some(ui.Color.from_rgb(0xF1F5F9u32, 1.0))
+        corners: .Capsule
+        radius: 999.0
+        pad: ui.Insets { left: 16.0, top: 8.0, right: 18.0, bottom: 8.0 }
+        shadow_blur: 10.0
+        shadow_dy: 3.0
+        shadow_alpha: 0.20
+    })
+    let eye_s = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.78)), font: myblood.font_body(11.5) })
+    let ttl_s = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xFFFFFFu32, 1.0)), font: myblood.font_display(24.0) })
+    let sub_s = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.80)), font: myblood.font_body(12.2) })
+    let cta_t_s = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0x111827u32, 1.0)), font: myblood.font_heading(12.5) })
+
+    v.row(key, ui.Box { style: banner_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 16.0 }) { mut v =>
+        v.col("${key}_l", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+            v.text("${key}_eye", eyebrow, eye_s)
+            v.text("${key}_ttl", title, ttl_s)
+            v.text("${key}_sub", subtitle, sub_s)
+            v.row("${key}_cta", ui.Box { style: cta_s, w: .Hug, h: .Hug, align: .Center, gap: 7.0 }) { mut v =>
+                v.on_click(move on_cta)
+                v.canvas_static("${key}_ic", ui.Size { w: 13.0, h: 13.0 }) { mut c =>
+                    draw_gpu_icon(mut c, 13.0, .Play, ui.Color.from_rgb(0x111827u32, 1.0))
+                }
+                v.text("${key}_ct", cta_label, cta_t_s)
+            }
+        }
+        v.canvas_static("${key}_art", ui.Size { w: 200.0, h: 132.0 }) { mut c =>
+            draw_hero_vinyl_stack(mut c, 200.0, 132.0, seed)
+        }
+    }
+}
+
+/// Render a compact horizontal track tile (artwork + title/artist + heart toggle), ideal for 3-col grids.
+pub fn gpu_track_tile<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    artist: str,
+    seed: u64,
+    active: bool,
+    liked: bool,
+    th: GpuTheme,
+    move on_play: Msg,
+    move on_like: Msg,
+) {
+    let row_s = v.style(ui.Style {
+        bg: .Some(if active { th.accent_soft } else { ui.Color.clear() })
+        hover_bg: .Some(if active { th.accent_soft } else { ui.Color.with_alpha(th.text, 0.05) })
+        radius: 12.0
+        squircle: true
+        corners: .Squircle
+        pad: ui.Insets { left: 8.0, top: 8.0, right: 10.0, bottom: 8.0 }
+    })
+    let art_s = v.style(ui.Style {
+        radius: 8.0
+        squircle: true
+        corners: .Squircle
+        clip_children: true
+    })
+    let t_s = v.style(ui.Style { color: .Some(th.text), font: myblood.font_heading(12.5) })
+    let a_s = v.style(ui.Style { color: .Some(th.text_muted), font: myblood.font_body(11.2) })
+
+    v.row(key, ui.Box { style: row_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+        v.row("${key}_main", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
+            v.on_click(move on_play)
+            v.canvas_static_styled("${key}_art", ui.Size { w: 42.0, h: 42.0 }, art_s) { mut c =>
+                draw_media_artwork(mut c, 42.0, seed, false)
+            }
+            v.col("${key}_meta", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+                v.text("${key}_t", title, t_s)
+                v.text("${key}_a", artist, a_s)
+            }
+        }
+        v.row("${key}_lk", ui.Box { w: .Fixed { pt: 26.0 }, h: .Fixed { pt: 26.0 }, align: .Center, justify: .Center }) { mut v =>
+            v.on_click(move on_like)
+            v.canvas_static("${key}_lki", ui.Size { w: 16.0, h: 16.0 }) { mut c =>
+                draw_gpu_icon(mut c, 16.0, if liked { .HeartFilled } else { .Heart }, if liked { th.accent } else { th.text_muted })
+            }
+        }
+    }
+}
+
+/// Render a floating frosted Liquid Glass player bar with transport controls and wavy/pill scrubber.
+pub fn gpu_floating_player_bar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    artist: str,
+    seed: u64,
+    elapsed_lbl: str,
+    total_lbl: str,
+    progress: f32,
+    phase: f32,
+    playing: bool,
+    wavy: bool,
+    th: GpuTheme,
+    move on_prev: Msg,
+    move on_toggle: Msg,
+    move on_next: Msg,
+) {
+    let rim = ui.GlassRim { width: 1.0, glow_spread: 14.0, glow: 0.08, prism: 0.0, sheen: 0.55, corner: 0.5, wash: 0.03 }
+    let bar_s = v.style(ui.Style {
+        bg: .Some(ui.Color.with_alpha(th.surface, if th.is_dark { 0.82 } else { 0.88 }))
+        frost: th.frost_amount
+        glass: .Surface
+        glass_rim: .Some(rim)
+        border: .Some(th.border)
+        border_w: 1.0
+        radius: 22.0
+        squircle: true
+        corners: .Squircle
+        pad: ui.Insets { left: 14.0, top: 10.0, right: 18.0, bottom: 10.0 }
+        shadow_blur: 28.0
+        shadow_dy: 10.0
+        shadow_alpha: if th.is_dark { 0.45 } else { 0.16 }
+    })
+    let art_s = v.style(ui.Style { radius: 10.0, squircle: true, corners: .Squircle, clip_children: true })
+    let play_s = v.style(ui.Style {
+        bg: .Some(th.accent)
+        hover_bg: .Some(th.accent_hi)
+        corners: .Circle
+        radius: 999.0
+        shadow_blur: 14.0
+        shadow_dy: 4.0
+        shadow_alpha: 0.34
+    })
+    let t_s = v.style(ui.Style { color: .Some(th.text), font: myblood.font_heading(12.8) })
+    let sub_s = v.style(ui.Style { color: .Some(th.text_muted), font: myblood.font_body(11.0) })
+    let time_s = v.style(ui.Style { color: .Some(th.text_muted), font: myblood.font_mono(10.8) })
+    let track_col = ui.Color.with_alpha(th.text_muted, 0.28)
+    let clear = ui.Color.clear()
+    let hover = ui.Color.with_alpha(th.text, 0.08)
+
+    v.row(key, ui.Box { style: bar_s, w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 16.0 }) { mut v =>
+        // Left: artwork + track metadata
+        v.row("${key}_l", ui.Box { w: .Fixed { pt: 210.0 }, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
+            v.canvas_static_styled("${key}_art", ui.Size { w: 46.0, h: 46.0 }, art_s) { mut c =>
+                draw_media_artwork(mut c, 46.0, seed, false)
+            }
+            v.col("${key}_m", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+                v.text("${key}_t", title, t_s)
+                v.text("${key}_a", artist, sub_s)
+            }
+        }
+
+        // Center: transport controls + wavy/pill scrubber
+        v.col("${key}_c", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 4.0 }) { mut v =>
+            v.row("${key}_tr", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 12.0 }) { mut v =>
+                v.canvas_static("${key}_sh", ui.Size { w: 16.0, h: 16.0 }) { mut c => draw_gpu_icon(mut c, 16.0, .Shuffle, th.text_muted) }
+                gpu_icon_button(mut v, "${key}_pr", .SkipPrev, 30.0, 16.0, clear, hover, clear, th.text, move on_prev)
+                v.row("${key}_pl", ui.Box { style: play_s, w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 40.0 }, align: .Center, justify: .Center }) { mut v =>
+                    v.on_click(move on_toggle)
+                    v.canvas_static("${key}_pli", ui.Size { w: 18.0, h: 18.0 }) { mut c =>
+                        draw_gpu_icon(mut c, 18.0, if playing { .Pause } else { .Play }, th.on_accent)
+                    }
+                }
+                gpu_icon_button(mut v, "${key}_nx", .SkipNext, 30.0, 16.0, clear, hover, clear, th.text, move on_next)
+                v.canvas_static("${key}_rp", ui.Size { w: 16.0, h: 16.0 }) { mut c => draw_gpu_icon(mut c, 16.0, .Repeat, th.text_muted) }
+            }
+            v.row("${key}_sc", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .Center, gap: 8.0 }) { mut v =>
+                v.text("${key}_e", elapsed_lbl, time_s)
+                v.canvas_static("${key}_wv", ui.Size { w: 280.0, h: 18.0 }) { mut c =>
+                    draw_wavy_scrubber(mut c, 280.0, 18.0, progress, phase, wavy, th.accent, track_col)
+                }
+                v.text("${key}_d", total_lbl, time_s)
+            }
+        }
+
+        // Right: volume & queue indicators
+        v.row("${key}_r", ui.Box { w: .Fixed { pt: 140.0 }, h: .Hug, align: .Center, justify: .End, gap: 10.0 }) { mut v =>
+            v.canvas_static("${key}_vo", ui.Size { w: 17.0, h: 17.0 }) { mut c => draw_gpu_icon(mut c, 17.0, .Volume, th.text_muted) }
+            v.canvas_static("${key}_vb", ui.Size { w: 62.0, h: 14.0 }) { mut c =>
+                draw_wavy_scrubber(mut c, 62.0, 14.0, 0.72, 0.0, false, th.accent, track_col)
+            }
+            v.canvas_static("${key}_ql", ui.Size { w: 17.0, h: 17.0 }) { mut c => draw_gpu_icon(mut c, 17.0, .QueueList, th.text_muted) }
+        }
+    }
+}

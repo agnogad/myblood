@@ -6,6 +6,7 @@ Workspace {
         "examples/mobile/src",
         "examples/studio",
         "examples/blood_launcher",
+        "examples/showcase_suite",
         "examples/music",
         "examples/gallery",
         "examples/pulse",

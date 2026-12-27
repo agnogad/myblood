@@ -1098,6 +1098,93 @@ pub fn bench_spotlight_tour(steps: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark GPU icon catalog enumeration and glyph dispatch.
+pub fn bench_gpu_icon_catalog(iterations: u64) -> BenchWorkloadResult {
+    let n = if iterations < 32u64 { 32u64 } else { iterations }
+    let glyphs: Vec<GpuIcon> = [
+        .Home, .Search, .Compass, .Library, .ChartUp, .Settings, .Play, .Pause,
+        .SkipPrev, .SkipNext, .Shuffle, .Repeat, .Heart, .HeartFilled, .Volume, .Terminal,
+        .GitBranch, .SplitH, .SplitV, .Radio, .Trophy, .CheckCircle, .AlertDot
+    ]
+    let matched = 0u64
+    let sum = 0u64
+    for i in 0..n {
+        let g = glyphs[i % glyphs.len()]
+        if g == .Home || g == .Terminal || g == .HeartFilled || g == .AlertDot {
+            matched += 1u64
+        }
+        sum += gpu_icon_count()
+    }
+    BenchWorkloadResult {
+        name: "gpu_icon_catalog"
+        items: gpu_icon_count()
+        ops: n + matched
+        checksum: sum + matched * 13u64
+        passed: gpu_icon_count() == 45u64 && matched > 0u64
+    }
+}
+
+/// Benchmark GPU theme preset instantiation and media/vinyl card descriptor synthesis.
+pub fn bench_gpu_surface_presets(cards: u64) -> BenchWorkloadResult {
+    let n = if cards < 24u64 { 24u64 } else { cards }
+    let themes = [
+        GpuTheme.arterial_dark(),
+        GpuTheme.rose_light(),
+        GpuTheme.midnight_ide(),
+        GpuTheme.pastel_glass(),
+        GpuTheme.fluent_mist(),
+    ]
+    let built: Vec<MediaCardData> = []
+    let frost_sum = 0u64
+    for i in 0..n {
+        let t = themes[i % themes.len()].clone()
+        if t.frost_amount >= 0.4 { frost_sum += 1u64 }
+        built.push(MediaCardData {
+            id: i + 1u64
+            title: "Track ${i}"
+            subtitle: "${t.name} · Mix"
+            seed: i
+            is_circle: i % 5u64 == 1u64
+            is_collage: i % 5u64 == 2u64
+        })
+    }
+    BenchWorkloadResult {
+        name: "gpu_surface_presets"
+        items: n
+        ops: built.len() + themes.len()
+        checksum: frost_sum * 17u64 + built.len() * 5u64
+        passed: built.len() == n && frost_sum == n && themes.len() == 5u64
+    }
+}
+
+/// Benchmark multi-column GPU IDE syntax tokenization, diff gutter, and agent session rows.
+pub fn bench_gpu_ide_syntax_pane(lines: u64) -> BenchWorkloadResult {
+    let n = if lines < 24u64 { 24u64 } else { lines }
+    let sample = [
+        "pub fn main() -> Result<(), String> {",
+        "    // Multi-column GPU IDE syntax + diff bench",
+        "    let pool = BloodPool.new(72u64)",
+        "    for i in 0..64 { pool.emit_splat(10.0, 20.0, 6u64) }",
+        "}",
+    ]
+    let total_tokens = 0u64
+    let diff_marks = 0u64
+    for i in 0..n {
+        let src = sample[i % sample.len()]
+        let tok = tokenize_line(src, .Blood, .Normal)
+        total_tokens += tok.tokens.len()
+        let diff: CodeDiffMark = if i % 4u64 == 0u64 { .Added } else if i % 4u64 == 1u64 { .Modified } else { .None }
+        if diff != .None { diff_marks += 1u64 }
+    }
+    BenchWorkloadResult {
+        name: "gpu_ide_syntax_pane"
+        items: n
+        ops: total_tokens + diff_marks
+        checksum: total_tokens * 7u64 + diff_marks * 11u64
+        passed: total_tokens >= n * 2u64 && diff_marks > 0u64
+    }
+}
+
 /// Execute all built-in MyBlood self-verifying performance workloads.
 pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     let out: Vec<BenchWorkloadResult> = []
@@ -1145,5 +1232,8 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_vdom_reconcile(20u64))
     out.push(bench_offline_sync_queue(24u64))
     out.push(bench_spotlight_tour(16u64))
+    out.push(bench_gpu_icon_catalog(48u64))
+    out.push(bench_gpu_surface_presets(36u64))
+    out.push(bench_gpu_ide_syntax_pane(36u64))
     out
 }

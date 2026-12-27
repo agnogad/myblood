@@ -1,0 +1,9 @@
+namespace myblood
+
+test "GpuIcon catalog exposes 45 distinct vector glyphs" {
+    assert gpu_icon_count() == 45u64
+    let a: GpuIcon = .Home
+    let b: GpuIcon = .Terminal
+    let c: GpuIcon = .HeartFilled
+    assert a != b && b != c && a == .Home
+}

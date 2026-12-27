@@ -1,0 +1,26 @@
+namespace myblood
+
+test "GPU IDE and Agent workspace data descriptors compose cleanly with SyntaxLang" {
+    let tab = IdeTabItem { id: 1u64, title: "columns.blood", dirty: true, active: true }
+    let line = IdeCodeLine {
+        line_no: 21u64
+        text: "pub struct Column { id: u64 }"
+        blame: "agno, 2 days ago · Initial commit"
+        is_active: true
+        diff: .Modified
+    }
+    let sess = AgentSessionRow {
+        id: 1u64
+        title: "Review --size flag"
+        time_label: "now"
+        status: .NeedsYou
+        active: true
+    }
+
+    assert tab.dirty && tab.active
+    assert line.diff == .Modified && line.is_active
+    assert sess.status == .NeedsYou && sess.active
+
+    let tok = tokenize_line(line.text, .Blood, .Normal)
+    assert tok.tokens.len() >= 4u64
+}
