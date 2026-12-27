@@ -1311,6 +1311,136 @@ pub fn bench_regex_pike_vm(iterations: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark JSON Schema validation across object, composition, and reference rules.
+pub fn bench_json_schema_rules(iterations: u64) -> BenchWorkloadResult {
+    let n = if iterations < 2u64 { 2u64 } else { iterations }
+    let schema = try {
+        parse_json_value("{\"type\":\"object\",\"required\":[\"id\",\"name\",\"tags\"],\"properties\":{\"id\":{\"type\":\"integer\",\"minimum\":1},\"name\":{\"type\":\"string\",\"minLength\":2,\"pattern\":\"^[A-Za-z]+$\"},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"minItems\":1,\"uniqueItems\":true},\"score\":{\"type\":\"number\",\"minimum\":0,\"maximum\":100}},\"additionalProperties\":false}")?
+    } catch {
+        _ => JsonValue.null()
+    }
+    let good = try {
+        parse_json_value("{\"id\":7,\"name\":\"Ada\",\"tags\":[\"ui\",\"core\",\"vm\"],\"score\":99.5}")?
+    } catch {
+        _ => JsonValue.null()
+    }
+    let bad = try {
+        parse_json_value("{\"id\":0,\"name\":\"A1\",\"tags\":[\"ui\",\"ui\"],\"extra\":true}")?
+    } catch {
+        _ => JsonValue.null()
+    }
+    let checksum = 0u64
+    let ops = 0u64
+    let ok = true
+    for i in 0..n {
+        let pass = validate_json_schema(schema.clone(), good.clone())
+        let fail = validate_json_schema(schema.clone(), bad.clone())
+        if !pass.valid || fail.valid || fail.issues.len() < 4u64 { ok = false }
+        let summary = fail.summary()
+        checksum += pass.issues.len() * 3u64 + fail.issues.len() * 7u64 + summary.len() + (i % 5u64)
+        ops += 2u64
+    }
+    BenchWorkloadResult {
+        name: "json_schema_validation"
+        items: n
+        ops
+        checksum
+        passed: ok && checksum > 0u64
+    }
+}
+
+/// Benchmark SemVer parsing, precedence ordering, range matching, and max-satisfying resolution.
+pub fn bench_semver_resolution(iterations: u64) -> BenchWorkloadResult {
+    let n = if iterations < 2u64 { 2u64 } else { iterations }
+    let texts = [
+        "1.0.0", "1.4.2", "1.9.0", "2.1.0", "1.4.3-beta.1",
+        "1.9.0+build.5", "2.0.0-rc.1", "0.4.7", "0.5.0", "3.0.0",
+    ]
+    let ranges = ["^1.0.0", ">=1.4.0 <1.5.0 || 2.x", "~0.4.0", "*", "^9.0.0"]
+    let checksum = 0u64
+    let ops = 0u64
+    let ok = true
+    for i in 0..n {
+        let parsed: Vec<SemVer> = []
+        for text in texts {
+            if parse_semver(text) is .Some(v) { parsed.push(v) } else { ok = false }
+        }
+        let sorted = semver_sort(parsed)
+        if sorted.len() != texts.len() { ok = false }
+        if sorted.len() > 1u64 && sorted[0u64].compare(sorted[sorted.len() - 1u64]) >= 0i32 { ok = false }
+        for range in ranges {
+            let best = semver_max_satisfying(sorted, range)
+            let found = best.is_some()
+            if range == "^9.0.0" {
+                if found { ok = false }
+            } else if range == "*" {
+                if !found { ok = false }
+            } else if !found {
+                ok = false
+            }
+            if best is .Some(v) {
+                checksum += v.major + v.minor + v.patch + v.to_string().len()
+            }
+            ops += 1u64
+        }
+        let bumped = sorted[0u64].bump_minor()
+        if bumped.major != 0u64 || bumped.minor != 5u64 || bumped.patch != 0u64 { ok = false }
+        checksum += bumped.to_string().len() + sorted.len()
+        ops += 1u64
+    }
+    BenchWorkloadResult {
+        name: "semver_range_resolution"
+        items: n
+        ops
+        checksum
+        passed: ok && checksum > 0u64
+    }
+}
+
+/// Benchmark cron expression parsing, schedule matching, and next-occurrence planning.
+pub fn bench_cron_schedule_planner(iterations: u64) -> BenchWorkloadResult {
+    let n = if iterations < 2u64 { 2u64 } else { iterations }
+    let expressions = [
+        "*/15 9-17 * * 1-5",
+        "0 0 1,15 * *",
+        "30 2 * * 0",
+        "0 12 * JAN-MAR MON-FRI",
+        "@hourly",
+    ]
+    let start_date = CivilDate { year: 2026i32, month: 1u8, day: 1u8 }
+    let start_time = CivilTime { hour: 0u8, minute: 0u8, second: 0u8 }
+    let checksum = 0u64
+    let ops = 0u64
+    let ok = true
+    for i in 0..n {
+        for expr in expressions {
+            if parse_cron_or_none(expr) is .Some(schedule) {
+                let next = schedule.next_n(start_date, start_time, 6u64)
+                if next.len() != 6u64 { ok = false }
+                let first = schedule.next_after(start_date, start_time)
+                if first is .Some(occ) {
+                    checksum += occ.format().len()
+                    if !schedule.matches(occ.date, occ.time) { ok = false }
+                } else {
+                    ok = false
+                }
+                checksum += next.len() + schedule.minutes.popcount() + schedule.hours.popcount()
+                ops += 2u64
+            } else {
+                ok = false
+            }
+        }
+        checksum += i % 7u64
+    }
+    BenchWorkloadResult {
+        name: "cron_schedule_planner"
+        items: n
+        ops
+        checksum
+        passed: ok && checksum > 0u64
+    }
+}
+
 priv fn bench_compile_re(pattern: str) -> Option<Regex> {
     try {
         .Some(Regex.compile(pattern)?)
@@ -1372,5 +1502,8 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_json_data_interop(4u64))
     out.push(bench_encoding_crypto(4u64))
     out.push(bench_regex_pike_vm(4u64))
+    out.push(bench_json_schema_rules(2u64))
+    out.push(bench_semver_resolution(2u64))
+    out.push(bench_cron_schedule_planner(2u64))
     out
 }

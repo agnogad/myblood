@@ -2,7 +2,7 @@
 
 > MyBlood is a multi-design-system desktop & WebGPU UI framework written in pure Blood (0.0.20). Write a view once, then switch the whole app live across Material 3, Liquid Glass, Fluent, Monochrome and Brutalist in dark and light mode — with headless state machines, canvas charts, typed IPC bridges and a browser showcase.
 
-Version 2.3.0 · 136 modules · 1874 public functions · 443 tests · 350 structs · 113 enums
+Version 2.3.0 · 139 modules · 1906 public functions · 461 tests · 357 structs · 116 enums
 
 ## Links
 
@@ -272,6 +272,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `component` — 15 fns, 1 struct — `pkg/myblood/component.blood`
 - `config` — 5 fns, 1 struct — `pkg/myblood/config.blood`
 - `crdt_doc` — 11 fns, 3 structs — `pkg/myblood/crdt_doc.blood`
+- `cron_schedule` — 7 fns, 2 structs — `pkg/myblood/cron_schedule.blood`
 - `cui_kit` — 15 fns — `pkg/myblood/cui_kit.blood`
 - `data_grid` — 22 fns, 7 structs — `pkg/myblood/data_grid.blood`
 - `date` — 77 fns, 6 structs — `pkg/myblood/date.blood`
@@ -314,6 +315,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `ide_workbench` — 15 fns, 3 structs — `pkg/myblood/ide_workbench.blood`
 - `input` — 8 fns, 12 structs — `pkg/myblood/input.blood`
 - `inspector` — 10 fns, 4 structs — `pkg/myblood/inspector.blood`
+- `json_schema` — 4 fns, 2 structs — `pkg/myblood/json_schema.blood`
 - `json_value` — 32 fns, 1 struct — `pkg/myblood/json_value.blood`
 - `kanban` — 8 fns — `pkg/myblood/kanban.blood`
 - `kanban_board` — 15 fns, 4 structs — `pkg/myblood/kanban_board.blood`
@@ -340,7 +342,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `overlay_layout` — 8 fns, 2 structs — `pkg/myblood/overlay_layout.blood`
 - `package` — 0 fns — `pkg/myblood/package.blood`
 - `palette_gen` — 3 fns, 1 struct — `pkg/myblood/palette_gen.blood`
-- `perf_bench` — 51 fns, 1 struct — `pkg/myblood/perf_bench.blood`
+- `perf_bench` — 54 fns, 1 struct — `pkg/myblood/perf_bench.blood`
 - `picker` — 37 fns, 2 structs — `pkg/myblood/picker.blood`
 - `pivot_table` — 7 fns, 5 structs — `pkg/myblood/pivot_table.blood`
 - `presets` — 5 fns — `pkg/myblood/presets.blood`
@@ -357,6 +359,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `scheduler` — 18 fns, 4 structs — `pkg/myblood/scheduler.blood`
 - `scroll` — 27 fns, 4 structs — `pkg/myblood/scroll.blood`
 - `selection` — 12 fns, 1 struct — `pkg/myblood/selection.blood`
+- `semver` — 18 fns, 3 structs — `pkg/myblood/semver.blood`
 - `session` — 5 fns, 1 struct — `pkg/myblood/session.blood`
 - `shared_string` — 9 fns, 1 struct — `pkg/myblood/shared_string.blood`
 - `spatial_index` — 8 fns, 4 structs — `pkg/myblood/spatial_index.blood`

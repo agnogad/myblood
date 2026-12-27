@@ -1,0 +1,277 @@
+namespace myblood
+
+priv fn cr_test_date(year: i32, month: u8, day: u8) -> CivilDate {
+    myblood.CivilDate { year, month, day }
+}
+
+priv fn cr_test_time(hour: u8, minute: u8) -> CivilTime {
+    myblood.CivilTime { hour, minute, second: 0u8 }
+}
+
+test "cron parses steps, ranges, lists and expands macros" {
+    let s = myblood.parse_cron("*/15 9-17 * * 1-5")?
+    assert s.expression == "*/15 9-17 * * 1-5"
+    assert !s.dom_restricted
+    assert s.dow_restricted
+    assert s.matches(myblood.cr_test_date(2026, 3, 6), myblood.cr_test_time(10, 30))
+    assert s.matches(myblood.cr_test_date(2026, 3, 6), myblood.cr_test_time(9, 0))
+    assert s.matches(myblood.cr_test_date(2026, 3, 6), myblood.cr_test_time(17, 45))
+    assert !s.matches(myblood.cr_test_date(2026, 3, 6), myblood.cr_test_time(10, 31))
+    assert !s.matches(myblood.cr_test_date(2026, 3, 6), myblood.cr_test_time(8, 0))
+    assert !s.matches(myblood.cr_test_date(2026, 3, 6), myblood.cr_test_time(18, 0))
+    assert !s.matches(myblood.cr_test_date(2026, 3, 7), myblood.cr_test_time(10, 30))
+    assert !s.matches(myblood.cr_test_date(2026, 3, 8), myblood.cr_test_time(10, 30))
+
+    let yearly_a = myblood.parse_cron("@yearly")?
+    let yearly_b = myblood.parse_cron("@annually")?
+    assert yearly_a.expression == "0 0 1 1 *"
+    assert yearly_b.expression == "0 0 1 1 *"
+    assert myblood.parse_cron("@monthly")?.expression == "0 0 1 * *"
+    assert myblood.parse_cron("@weekly")?.expression == "0 0 * * 0"
+    assert myblood.parse_cron("@daily")?.expression == "0 0 * * *"
+    assert myblood.parse_cron("@midnight")?.expression == "0 0 * * *"
+    assert myblood.parse_cron("@hourly")?.expression == "0 * * * *"
+
+    let spaced = myblood.parse_cron("  0\t12  * * MON  ")?.expression
+    assert spaced == "0 12 * * MON"
+    assert myblood.parse_cron_or_none("@hourly").is_some()
+    assert myblood.parse_cron_or_none("@sometimes").is_none()
+}
+
+test "cron rejects malformed fields with distinct diagnostics" {
+    let bad = [
+        "",
+        "   ",
+        "* * * *",
+        "* * * * * *",
+        "60 * * * *",
+        "0 24 * * *",
+        "* * 0 * *",
+        "* * 32 * *",
+        "* * * 13 *",
+        "* * * 0 *",
+        "* * * * 8",
+        "*/0 * * * *",
+        "5-2 * * * *",
+        "5-2/2 * * * *",
+        "a * * * *",
+        "* * * FOO *",
+        "* * * * FUN",
+        "1,,2 * * * *",
+        ", * * * *",
+        "5- * * * *",
+        "-5 * * * *",
+        "*/x * * * *",
+        "@sometimes",
+    ]
+    let rejected = 0u64
+    for text in bad {
+        if myblood.parse_cron_or_none(text).is_none() { rejected += 1u64 }
+    }
+    assert rejected == bad.len()
+
+    let range_message = myblood.cron_error_message(.InvalidRange)
+    assert range_message == "cron range start is greater than range end"
+    let caught = try {
+        let _ = myblood.parse_cron("5-2 * * * *")?
+        false
+    } catch {
+        myblood.CronError.InvalidRange => true
+        _ => false
+    }
+    assert caught
+    let step = try {
+        let _ = myblood.parse_cron("*/0 * * * *")?
+        false
+    } catch {
+        myblood.CronError.InvalidStep => true
+        _ => false
+    }
+    assert step
+    let macro = try {
+        let _ = myblood.parse_cron("@sometimes")?
+        false
+    } catch {
+        myblood.CronError.UnknownMacro => true
+        _ => false
+    }
+    assert macro
+    let out_of_range = try {
+        let _ = myblood.parse_cron("60 * * * *")?
+        false
+    } catch {
+        myblood.CronError.FieldOutOfRange => true
+        _ => false
+    }
+    assert out_of_range
+    assert myblood.cron_error_message(.EmptyExpression) == "empty cron expression"
+    assert myblood.cron_error_message(.WrongFieldCount) == "cron expression must contain 5 whitespace-separated fields"
+    assert myblood.cron_error_message(.FieldOutOfRange) == "cron value is outside the field's allowed range"
+    assert myblood.cron_error_message(.InvalidValue) == "invalid cron field value"
+    assert myblood.cron_error_message(.UnknownName) == "unknown month or weekday name in cron field"
+}
+
+test "cron supports month and weekday names, lists and stepped ranges" {
+    let weekday = myblood.parse_cron("10-20/3,45 8 * JAN-MAR MON-FRI")?
+    let friday = myblood.cr_test_date(2026, 1, 2)
+    assert weekday.matches(friday, myblood.cr_test_time(8, 10))
+    assert weekday.matches(friday, myblood.cr_test_time(8, 13))
+    assert weekday.matches(friday, myblood.cr_test_time(8, 16))
+    assert weekday.matches(friday, myblood.cr_test_time(8, 19))
+    assert weekday.matches(friday, myblood.cr_test_time(8, 45))
+    assert !weekday.matches(friday, myblood.cr_test_time(8, 20))
+    assert !weekday.matches(friday, myblood.cr_test_time(8, 11))
+    assert !weekday.matches(friday, myblood.cr_test_time(9, 10))
+
+    // January through March only; April 3 is a Friday but outside months.
+    let april = myblood.cr_test_date(2026, 4, 3)
+    assert !weekday.matches(april, myblood.cr_test_time(8, 10))
+    // Sunday January 4 matches day wildcard? No: MON-FRI excludes Sunday.
+    let sunday = myblood.cr_test_date(2026, 1, 4)
+    assert !weekday.matches(sunday, myblood.cr_test_time(8, 10))
+
+    let named = myblood.parse_cron("0 12 * january sunday")?
+    assert named.matches(sunday, myblood.cr_test_time(12, 0))
+    assert !named.matches(friday, myblood.cr_test_time(12, 0))
+
+    let singles = myblood.parse_cron("5/20 * * * *")?
+    assert singles.matches(myblood.cr_test_date(2026, 1, 2), myblood.cr_test_time(0, 5))
+    assert singles.matches(myblood.cr_test_date(2026, 1, 2), myblood.cr_test_time(0, 25))
+    assert singles.matches(myblood.cr_test_date(2026, 1, 2), myblood.cr_test_time(0, 45))
+    assert !singles.matches(myblood.cr_test_date(2026, 1, 2), myblood.cr_test_time(0, 0))
+
+    let seventh = myblood.parse_cron("7 * * * 7,6")?
+    assert seventh.matches(myblood.cr_test_date(2026, 1, 4), myblood.cr_test_time(0, 7))
+    assert seventh.matches(myblood.cr_test_date(2026, 1, 3), myblood.cr_test_time(0, 7))
+    assert !seventh.matches(friday, myblood.cr_test_time(0, 7))
+}
+
+test "cron day-of-month and day-of-week fields combine according to Vixie rules" {
+    // Both restricted: match when either the 13th OR a Friday.
+    let either = myblood.parse_cron("0 0 13 * 5")?
+    assert either.dom_restricted
+    assert either.dow_restricted
+    assert either.matches(myblood.cr_test_date(2026, 1, 2), myblood.cr_test_time(0, 0))
+    assert either.matches(myblood.cr_test_date(2026, 1, 13), myblood.cr_test_time(0, 0))
+    assert !either.matches(myblood.cr_test_date(2026, 1, 14), myblood.cr_test_time(0, 0))
+    assert !either.matches(myblood.cr_test_date(2026, 1, 12), myblood.cr_test_time(0, 0))
+
+    // Only day-of-month restricted: ignore weekday.
+    let dom_only = myblood.parse_cron("0 0 13 * *")?
+    assert dom_only.matches(myblood.cr_test_date(2026, 1, 13), myblood.cr_test_time(0, 0))
+    assert !dom_only.matches(myblood.cr_test_date(2026, 1, 2), myblood.cr_test_time(0, 0))
+
+    // Only day-of-week restricted: ignore day-of-month.
+    let dow_only = myblood.parse_cron("0 0 * * 5")?
+    assert dow_only.matches(myblood.cr_test_date(2026, 1, 2), myblood.cr_test_time(0, 0))
+    assert !dow_only.matches(myblood.cr_test_date(2026, 1, 13), myblood.cr_test_time(0, 0))
+
+    // `?` behaves like an unrestricted day field.
+    let question = myblood.parse_cron("0 0 ? * ?")?
+    assert !question.dom_restricted
+    assert !question.dow_restricted
+    assert question.matches(myblood.cr_test_date(2026, 1, 1), myblood.cr_test_time(0, 0))
+
+    // Both wildcard: any calendar day matches.
+    let any_day = myblood.parse_cron("0 0 * * *")?
+    assert any_day.matches(myblood.cr_test_date(2026, 2, 28), myblood.cr_test_time(0, 0))
+}
+
+test "cron next_after advances minutes, hours, days and months correctly" {
+    let quarter = myblood.parse_cron("*/15 * * * *")?
+    let first = quarter.next_after(
+        myblood.cr_test_date(2026, 3, 6),
+        myblood.cr_test_time(10, 7),
+    ) ?? myblood.CronOccurrence {
+        date: myblood.cr_test_date(1, 1, 1),
+        time: myblood.cr_test_time(0, 0),
+    }
+    assert first.format() == "2026-03-06 10:15"
+
+    let rollover = quarter.next_after(
+        myblood.cr_test_date(2026, 3, 6),
+        myblood.cr_test_time(23, 59),
+    ) ?? first
+    assert rollover.format() == "2026-03-07 00:00"
+
+    let midnight = myblood.parse_cron("0 0 * * *")?
+    let after_midnight = midnight.next_after(
+        myblood.cr_test_date(2026, 3, 6),
+        myblood.cr_test_time(0, 0),
+    ) ?? first
+    assert after_midnight.format() == "2026-03-07 00:00"
+
+    let monthly = myblood.parse_cron("0 0 1 * *")?
+    let next_month = monthly.next_after(
+        myblood.cr_test_date(2026, 1, 31),
+        myblood.cr_test_time(23, 0),
+    ) ?? first
+    assert next_month.format() == "2026-02-01 00:00"
+
+    let annual = myblood.parse_cron("0 0 1 1 *")?
+    let next_year = annual.next_after(
+        myblood.cr_test_date(2026, 6, 1),
+        myblood.cr_test_time(0, 0),
+    ) ?? first
+    assert next_year.format() == "2027-01-01 00:00"
+
+    let workday = myblood.parse_cron("0 9 * * 1-5")?
+    let monday = workday.next_after(
+        myblood.cr_test_date(2026, 3, 6),
+        myblood.cr_test_time(10, 0),
+    ) ?? first
+    assert monday.format() == "2026-03-09 09:00"
+
+    let leap = myblood.parse_cron("0 0 29 2 *")?
+    let leap_day = leap.next_after(
+        myblood.cr_test_date(2026, 3, 1),
+        myblood.cr_test_time(0, 0),
+    ) ?? first
+    assert leap_day.format() == "2028-02-29 00:00"
+
+    let impossible = myblood.parse_cron("0 0 31 2 *")?
+    assert impossible.next_after(
+        myblood.cr_test_date(2026, 1, 1),
+        myblood.cr_test_time(0, 0),
+    ).is_none()
+}
+
+test "cron next_n enumerates occurrences and honors dom/dow OR expansion" {
+    let noon = myblood.parse_cron("0 12 * * *")?
+    let dates = noon.next_n(
+        myblood.cr_test_date(2026, 1, 1),
+        myblood.cr_test_time(12, 0),
+        4u64,
+    )
+    assert dates.len() == 4u64
+    assert dates[0u64].format() == "2026-01-02 12:00"
+    assert dates[1u64].format() == "2026-01-03 12:00"
+    assert dates[2u64].format() == "2026-01-04 12:00"
+    assert dates[3u64].format() == "2026-01-05 12:00"
+
+    let either = myblood.parse_cron("0 0 13 * 5")?
+    let hits = either.next_n(
+        myblood.cr_test_date(2026, 1, 1),
+        myblood.cr_test_time(0, 0),
+        5u64,
+    )
+    assert hits.len() == 5u64
+    assert hits[0u64].format() == "2026-01-02 00:00"
+    assert hits[1u64].format() == "2026-01-09 00:00"
+    assert hits[2u64].format() == "2026-01-13 00:00"
+    assert hits[3u64].format() == "2026-01-16 00:00"
+    assert hits[4u64].format() == "2026-01-23 00:00"
+
+    let none = myblood.parse_cron("0 0 31 2 *")?
+    assert none.next_n(
+        myblood.cr_test_date(2026, 1, 1),
+        myblood.cr_test_time(0, 0),
+        3u64,
+    ).len() == 0u64
+
+    assert noon.next_n(
+        myblood.cr_test_date(2026, 1, 1),
+        myblood.cr_test_time(0, 0),
+        0u64,
+    ).len() == 0u64
+}

@@ -1,0 +1,722 @@
+namespace myblood
+
+/// Semantic Version 2.0.0 value (`major.minor.patch[-prerelease][+build]`).
+@derive(Eq)
+pub struct SemVer {
+    pub major: u64
+    pub minor: u64
+    pub patch: u64
+    pub prerelease: str
+    pub build: str
+}
+
+/// Comparison operator in a semantic version range.
+@derive(Copy, Eq)
+pub enum SemVerOp { Eq, Gt, Ge, Lt, Le }
+
+/// Failure returned when parsing a semantic version range or its comparators.
+@derive(Copy, Eq)
+pub enum SemVerError {
+    InvalidVersion
+    InvalidComparator
+    EmptyRange
+}
+
+/// Human-readable diagnostic for a `SemVerError`.
+pub fn semver_error_message(err: SemVerError) -> str {
+    match err {
+        .InvalidVersion => "invalid semantic version"
+        .InvalidComparator => "invalid semantic version comparator"
+        .EmptyRange => "empty semantic version range alternative"
+    }
+}
+
+/// Single primitive comparator against a semantic version.
+@derive(Eq)
+pub struct SemVerComparator {
+    pub op: SemVerOp
+    pub version: SemVer
+}
+
+/// Conjunction-disjunction range: any group matches and all comparators in that group hold.
+pub struct SemVerRange {
+    pub groups: Vec<Vec<SemVerComparator>>
+}
+
+priv fn sv_slice(bytes: Vec<u8>, start: u64, end: u64) -> str {
+    let out: Vec<u8> = Vec.with_capacity(end - start)
+    let i = start
+    while i < end && i < bytes.len() {
+        out.push(bytes[i])
+        i += 1u64
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn sv_is_digit(b: u8) -> bool {
+    b >= 48u8 && b <= 57u8
+}
+
+priv fn sv_is_id_char(b: u8) -> bool {
+    (b >= 48u8 && b <= 57u8)
+        || (b >= 65u8 && b <= 90u8)
+        || (b >= 97u8 && b <= 122u8)
+        || b == 45u8
+}
+
+priv fn sv_parse_num(bytes: Vec<u8>, start: u64, end: u64) -> Option<u64> {
+    if start >= end { return .None }
+    if end - start > 1u64 && bytes[start] == 48u8 { return .None }
+    let value: u64 = 0u64
+    let i = start
+    while i < end {
+        let b = bytes[i]
+        if !sv_is_digit(b) { return .None }
+        let d: u64 = (b - 48u8).to_u64()
+        if value > 1844674407370955161u64 { return .None }
+        if value == 1844674407370955161u64 && d > 5u64 { return .None }
+        value = value * 10u64 + d
+        i += 1u64
+    }
+    .Some(value)
+}
+
+priv fn sv_validate_ids(bytes: Vec<u8>, start: u64, end: u64, prerelease: bool) -> bool {
+    if start >= end { return false }
+    let part_start = start
+    let i = start
+    while i <= end {
+        if i == end || bytes[i] == 46u8 {
+            if i <= part_start { return false }
+            let all_digits = true
+            let j = part_start
+            while j < i {
+                let b = bytes[j]
+                if !sv_is_id_char(b) { return false }
+                if !sv_is_digit(b) { all_digits = false }
+                j += 1u64
+            }
+            if prerelease && all_digits && i - part_start > 1u64 && bytes[part_start] == 48u8 {
+                return false
+            }
+            if i == end { return true }
+            part_start = i + 1u64
+        }
+        i += 1u64
+    }
+    true
+}
+
+/// Parse a strict SemVer 2.0.0 string. Surrounding ASCII whitespace is trimmed.
+pub fn parse_semver(text: str) -> Option<SemVer> {
+    let s = myblood.trim_ascii(text)
+    let bytes = std.bytes.of_str(s)
+    let n = bytes.len()
+    if n == 0u64 { return .None }
+
+    let plus = n
+    let i0 = 0u64
+    while i0 < n {
+        if bytes[i0] == 43u8 {
+            plus = i0
+            break
+        }
+        i0 += 1u64
+    }
+    let dash = plus
+    let i1 = 0u64
+    while i1 < plus {
+        if bytes[i1] == 45u8 {
+            dash = i1
+            break
+        }
+        i1 += 1u64
+    }
+    if dash == 0u64 { return .None }
+
+    let c1 = dash
+    let c2 = n
+    let i2 = 0u64
+    while i2 < dash {
+        if bytes[i2] == 46u8 {
+            if c1 == dash { c1 = i2 }
+            else if c2 == n { c2 = i2 }
+            else { return .None }
+        }
+        i2 += 1u64
+    }
+    if c1 == dash || c2 == n { return .None }
+    if c2 + 1u64 >= dash { return .None }
+    if c1 + 1u64 >= c2 { return .None }
+
+    let major = match sv_parse_num(bytes, 0u64, c1) {
+        .Some(v) => v
+        .None => return .None
+    }
+    let minor = match sv_parse_num(bytes, c1 + 1u64, c2) {
+        .Some(v) => v
+        .None => return .None
+    }
+    let patch = match sv_parse_num(bytes, c2 + 1u64, dash) {
+        .Some(v) => v
+        .None => return .None
+    }
+    let pre = ""
+    if dash < plus {
+        if !sv_validate_ids(bytes, dash + 1u64, plus, true) { return .None }
+        pre = sv_slice(bytes, dash + 1u64, plus)
+    }
+    let build = ""
+    if plus < n {
+        if !sv_validate_ids(bytes, plus + 1u64, n, false) { return .None }
+        build = sv_slice(bytes, plus + 1u64, n)
+    }
+    .Some(SemVer { major, minor, patch, prerelease: pre, build })
+}
+
+/// Parse a SemVer string, returning `.None` instead of propagating errors.
+pub fn parse_semver_or_none(text: str) -> Option<SemVer> {
+    parse_semver(text)
+}
+
+/// Format a semantic version back to canonical text.
+pub fn SemVer.to_string(v: SemVer) -> str {
+    let out = "${v.major}.${v.minor}.${v.patch}"
+    if v.prerelease.len() > 0u64 {
+        out.push("-")
+        out.push(v.prerelease)
+    }
+    if v.build.len() > 0u64 {
+        out.push("+")
+        out.push(v.build)
+    }
+    move out
+}
+
+priv fn sv_clone(v: SemVer) -> SemVer {
+    SemVer {
+        major: v.major
+        minor: v.minor
+        patch: v.patch
+        prerelease: v.prerelease.clone()
+        build: v.build.clone()
+    }
+}
+
+priv fn sv_cmp_u64(a: u64, b: u64) -> i32 {
+    if a < b { -1i32 } else if a > b { 1i32 } else { 0i32 }
+}
+
+priv fn sv_cmp_bytes(a: Vec<u8>, b: Vec<u8>) -> i32 {
+    let n = if a.len() < b.len() { a.len() } else { b.len() }
+    let i = 0u64
+    while i < n {
+        if a[i] < b[i] { return -1i32 }
+        if a[i] > b[i] { return 1i32 }
+        i += 1u64
+    }
+    if a.len() < b.len() { -1i32 }
+    else if a.len() > b.len() { 1i32 }
+    else { 0i32 }
+}
+
+priv fn sv_cmp_str(a: str, b: str) -> i32 {
+    sv_cmp_bytes(std.bytes.of_str(a), std.bytes.of_str(b))
+}
+
+priv fn sv_split_ids(text: str) -> Vec<str> {
+    let bytes = std.bytes.of_str(text)
+    let out: Vec<str> = []
+    if bytes.len() == 0u64 { return out }
+    let start = 0u64
+    let i = 0u64
+    while i <= bytes.len() {
+        if i == bytes.len() || bytes[i] == 46u8 {
+            if i > start { out.push(sv_slice(bytes, start, i)) }
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    out
+}
+
+priv fn sv_is_numeric_id(id: str) -> bool {
+    let bytes = std.bytes.of_str(id)
+    if bytes.len() == 0u64 { return false }
+    for b in bytes {
+        if !sv_is_digit(b) { return false }
+    }
+    true
+}
+
+priv fn sv_cmp_prerelease(a: SemVer, b: SemVer) -> i32 {
+    if a.prerelease.len() == 0u64 && b.prerelease.len() == 0u64 { return 0i32 }
+    if a.prerelease.len() == 0u64 { return 1i32 }
+    if b.prerelease.len() == 0u64 { return -1i32 }
+    let aid = sv_split_ids(a.prerelease)
+    let bid = sv_split_ids(b.prerelease)
+    let n = if aid.len() < bid.len() { aid.len() } else { bid.len() }
+    let i = 0u64
+    while i < n {
+        let x = aid[i].clone()
+        let y = bid[i].clone()
+        let xn = sv_is_numeric_id(x)
+        let yn = sv_is_numeric_id(y)
+        let diff = if xn && yn {
+            let xb = std.bytes.of_str(x)
+            let yb = std.bytes.of_str(y)
+            if xb.len() < yb.len() { -1i32 }
+            else if xb.len() > yb.len() { 1i32 }
+            else { sv_cmp_bytes(xb, yb) }
+        } else if xn {
+            -1i32
+        } else if yn {
+            1i32
+        } else {
+            sv_cmp_str(x, y)
+        }
+        if diff != 0i32 { return diff }
+        i += 1u64
+    }
+    sv_cmp_u64(aid.len(), bid.len())
+}
+
+/// Compare two semantic versions by SemVer precedence (`build` metadata is ignored).
+pub fn SemVer.compare(a: SemVer, b: SemVer) -> i32 {
+    let major = sv_cmp_u64(a.major, b.major)
+    if major != 0i32 { return major }
+    let minor = sv_cmp_u64(a.minor, b.minor)
+    if minor != 0i32 { return minor }
+    let patch = sv_cmp_u64(a.patch, b.patch)
+    if patch != 0i32 { return patch }
+    sv_cmp_prerelease(a, b)
+}
+
+/// Return `true` when `a` has higher precedence than `b`.
+pub fn SemVer.gt(a: SemVer, b: SemVer) -> bool { a.compare(b) > 0i32 }
+/// Return `true` when `a` has lower precedence than `b`.
+pub fn SemVer.lt(a: SemVer, b: SemVer) -> bool { a.compare(b) < 0i32 }
+/// Return `true` when two versions have equal precedence (ignoring build metadata).
+pub fn SemVer.eq_precedence(a: SemVer, b: SemVer) -> bool { a.compare(b) == 0i32 }
+
+/// Increment the major component and clear minor, patch, prerelease and build.
+pub fn SemVer.bump_major(v: SemVer) -> SemVer {
+    SemVer { major: v.major + 1u64, minor: 0u64, patch: 0u64, prerelease: "", build: "" }
+}
+/// Increment the minor component and clear patch, prerelease and build.
+pub fn SemVer.bump_minor(v: SemVer) -> SemVer {
+    SemVer { major: v.major, minor: v.minor + 1u64, patch: 0u64, prerelease: "", build: "" }
+}
+/// Increment the patch component and clear prerelease and build.
+pub fn SemVer.bump_patch(v: SemVer) -> SemVer {
+    SemVer { major: v.major, minor: v.minor, patch: v.patch + 1u64, prerelease: "", build: "" }
+}
+
+priv struct SvPartial {
+    major: u64
+    minor: u64
+    patch: u64
+    given: u8
+    minor_wild: bool
+    patch_wild: bool
+    prerelease: str
+    build: str
+}
+
+priv fn sv_partial_from_token(token: str, allow_partial: bool) -> Option<SvPartial> {
+    let bytes = std.bytes.of_str(token)
+    let n = bytes.len()
+    if n == 0u64 { return .None }
+    // Strip build then prerelease metadata.
+    let plus = n
+    let i0 = 0u64
+    while i0 < n {
+        if bytes[i0] == 43u8 { plus = i0; break }
+        i0 += 1u64
+    }
+    let dash = plus
+    let i1 = 0u64
+    while i1 < plus {
+        if bytes[i1] == 45u8 { dash = i1; break }
+        i1 += 1u64
+    }
+    let core_end = dash
+    if core_end == 0u64 { return .None }
+    let pre = if dash < plus { sv_slice(bytes, dash + 1u64, plus) } else { "" }
+    let build = if plus < n { sv_slice(bytes, plus + 1u64, n) } else { "" }
+    if dash < plus && !sv_validate_ids(bytes, dash + 1u64, plus, true) { return .None }
+    if plus < n && !sv_validate_ids(bytes, plus + 1u64, n, false) { return .None }
+
+    let c1 = core_end
+    let c2 = core_end
+    let dots = 0u64
+    let i2 = 0u64
+    while i2 < core_end {
+        if bytes[i2] == 46u8 {
+            if dots == 0u64 { c1 = i2 }
+            else if dots == 1u64 { c2 = i2 }
+            else { return .None }
+            dots += 1u64
+        }
+        i2 += 1u64
+    }
+    if dots > 2u64 { return .None }
+    let given = dots + 1u64
+    if given < 3u64 && (pre.len() > 0u64 || build.len() > 0u64) { return .None }
+    if !allow_partial && given < 3u64 { return .None }
+
+    let end0 = if dots == 0u64 { core_end } else { c1 }
+    let start1 = if dots >= 1u64 { c1 + 1u64 } else { core_end }
+    let end1 = if dots == 2u64 { c2 } else { core_end }
+    let start2 = if dots == 2u64 { c2 + 1u64 } else { core_end }
+
+    let major = match sv_parse_num(bytes, 0u64, end0) {
+        .Some(v) => v
+        .None => return .None
+    }
+    let minor = 0u64
+    let patch = 0u64
+    let minor_wild = false
+    let patch_wild = false
+    if dots >= 1u64 {
+        if end1 - start1 == 1u64 {
+            let b = bytes[start1]
+            if b == 120u8 || b == 88u8 || b == 42u8 {
+                minor_wild = true
+            } else {
+                minor = match sv_parse_num(bytes, start1, end1) {
+                    .Some(v) => v
+                    .None => return .None
+                }
+            }
+        } else {
+            minor = match sv_parse_num(bytes, start1, end1) {
+                .Some(v) => v
+                .None => return .None
+            }
+        }
+    } else {
+        minor_wild = true
+    }
+    if dots >= 2u64 {
+        if end1 - start1 == 0u64 || minor_wild { return .None }
+        if core_end - start2 == 1u64 {
+            let b = bytes[start2]
+            if b == 120u8 || b == 88u8 || b == 42u8 {
+                patch_wild = true
+            } else {
+                patch = match sv_parse_num(bytes, start2, core_end) {
+                    .Some(v) => v
+                    .None => return .None
+                }
+            }
+        } else {
+            patch = match sv_parse_num(bytes, start2, core_end) {
+                .Some(v) => v
+                .None => return .None
+            }
+        }
+    } else {
+        patch_wild = true
+    }
+    .Some(SvPartial {
+        major
+        minor
+        patch
+        given: given.to_u8()
+        minor_wild
+        patch_wild
+        prerelease: pre
+        build
+    })
+}
+
+priv fn sv_partial_lower(p: SvPartial) -> SemVer {
+    SemVer {
+        major: p.major
+        minor: if p.minor_wild && p.given == 1u8 { 0u64 } else { p.minor }
+        patch: if p.patch_wild { 0u64 } else { p.patch }
+        prerelease: p.prerelease.clone()
+        build: ""
+    }
+}
+
+priv fn sv_make_version(major: u64, minor: u64, patch: u64) -> SemVer {
+    SemVer { major, minor, patch, prerelease: "", build: "" }
+}
+
+priv fn sv_add_cmp(mut out: Vec<SemVerComparator>, op: SemVerOp, version: SemVer) {
+    out.push(SemVerComparator { op, version: sv_clone(version) })
+}
+
+priv fn sv_append_token(mut out: Vec<SemVerComparator>, raw_token: str) -> bool {
+    let token = myblood.trim_ascii(raw_token)
+    if token.len() == 0u64 { return true }
+    let bytes = std.bytes.of_str(token)
+    let op_text = ""
+    let rest = token.clone()
+    if bytes.len() >= 2u64 && bytes[0] == 62u8 && bytes[1] == 61u8 {
+        op_text = ">="
+        rest = sv_slice(bytes, 2u64, bytes.len())
+    } else if bytes.len() >= 2u64 && bytes[0] == 60u8 && bytes[1] == 61u8 {
+        op_text = "<="
+        rest = sv_slice(bytes, 2u64, bytes.len())
+    } else if bytes.len() >= 1u64 && bytes[0] == 94u8 {
+        op_text = "^"
+        rest = sv_slice(bytes, 1u64, bytes.len())
+    } else if bytes.len() >= 1u64 && bytes[0] == 126u8 {
+        op_text = "~"
+        rest = sv_slice(bytes, 1u64, bytes.len())
+    } else if bytes.len() >= 1u64 && bytes[0] == 62u8 {
+        op_text = ">"
+        rest = sv_slice(bytes, 1u64, bytes.len())
+    } else if bytes.len() >= 1u64 && bytes[0] == 60u8 {
+        op_text = "<"
+        rest = sv_slice(bytes, 1u64, bytes.len())
+    } else if bytes.len() >= 1u64 && bytes[0] == 61u8 {
+        op_text = "="
+        rest = sv_slice(bytes, 1u64, bytes.len())
+    }
+    let rtrim = myblood.trim_ascii(rest)
+    if rtrim.len() == 0u64 { return false }
+    if rtrim == "*" || rtrim == "x" || rtrim == "X" {
+        return op_text.len() == 0u64 || op_text == "="
+    }
+    if op_text.len() == 0u64 {
+        let p = match sv_partial_from_token(rtrim, true) {
+            .Some(v) => v
+            .None => return false
+        }
+        let all_wild = p.minor_wild && p.patch_wild && p.given == 1u8
+        if all_wild { return true }
+        if !p.minor_wild && !p.patch_wild {
+            let lower = sv_partial_lower(p)
+            sv_add_cmp(mut out, .Eq, lower)
+            return true
+        }
+        let lower = sv_partial_lower(p)
+        sv_add_cmp(mut out, .Ge, sv_clone(lower))
+        let upper = if p.given == 1u8 || p.minor_wild {
+            sv_make_version(p.major + 1u64, 0u64, 0u64)
+        } else {
+            sv_make_version(p.major, p.minor + 1u64, 0u64)
+        }
+        sv_add_cmp(mut out, .Lt, upper)
+        return true
+    }
+    if op_text == "^" || op_text == "~" {
+        let p = match sv_partial_from_token(rtrim, true) {
+            .Some(v) => v
+            .None => return false
+        }
+        let lower = sv_partial_lower(p)
+        sv_add_cmp(mut out, .Ge, sv_clone(lower))
+        if op_text == "~" {
+            let upper = if p.given == 1u8 {
+                sv_make_version(p.major + 1u64, 0u64, 0u64)
+            } else {
+                sv_make_version(p.major, p.minor + 1u64, 0u64)
+            }
+            sv_add_cmp(mut out, .Lt, upper)
+        } else {
+            let upper = if p.major > 0u64 {
+                sv_make_version(p.major + 1u64, 0u64, 0u64)
+            } else if p.given == 1u8 {
+                sv_make_version(1u64, 0u64, 0u64)
+            } else if p.minor > 0u64 {
+                sv_make_version(0u64, p.minor + 1u64, 0u64)
+            } else if p.given == 2u8 {
+                sv_make_version(0u64, 1u64, 0u64)
+            } else if p.patch > 0u64 {
+                sv_make_version(0u64, 0u64, p.patch + 1u64)
+            } else {
+                sv_make_version(0u64, 0u64, 1u64)
+            }
+            sv_add_cmp(mut out, .Lt, upper)
+        }
+        return true
+    }
+    let p = match sv_partial_from_token(rtrim, true) {
+        .Some(v) => v
+        .None => return false
+    }
+    if p.minor_wild || p.patch_wild { return false }
+    let version = sv_partial_lower(p)
+    if op_text == ">=" { sv_add_cmp(mut out, .Ge, version) }
+    else if op_text == "<=" { sv_add_cmp(mut out, .Le, version) }
+    else if op_text == ">" { sv_add_cmp(mut out, .Gt, version) }
+    else if op_text == "<" { sv_add_cmp(mut out, .Lt, version) }
+    else { sv_add_cmp(mut out, .Eq, version) }
+    true
+}
+
+priv fn sv_split_alternatives(text: str) -> Vec<str> {
+    let bytes = std.bytes.of_str(text)
+    let out: Vec<str> = []
+    let start = 0u64
+    let i = 0u64
+    while i < bytes.len() {
+        if bytes[i] == 124u8 && i + 1u64 < bytes.len() && bytes[i + 1u64] == 124u8 {
+            out.push(sv_slice(bytes, start, i))
+            start = i + 2u64
+            i += 2u64
+        } else {
+            i += 1u64
+        }
+    }
+    out.push(sv_slice(bytes, start, bytes.len()))
+    out
+}
+
+priv fn sv_split_group_tokens(text: str) -> Vec<str> {
+    let bytes = std.bytes.of_str(text)
+    let out: Vec<str> = []
+    let start = 0u64
+    let i = 0u64
+    while i <= bytes.len() {
+        let b = if i < bytes.len() { bytes[i] } else { 32u8 }
+        if i == bytes.len() || b == 32u8 || b == 9u8 || b == 44u8 || b == 10u8 || b == 13u8 {
+            if i > start { out.push(sv_slice(bytes, start, i)) }
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    out
+}
+
+/// Parse an npm-style semantic version range (`^`, `~`, comparison, wildcard, `||`, hyphen ranges).
+pub fn parse_semver_range(text: str) -> SemVerRange fails { SemVerError } {
+    let trimmed = myblood.trim_ascii(text)
+    let groups: Vec<Vec<SemVerComparator>> = []
+    if trimmed.len() == 0u64 {
+        let empty: Vec<SemVerComparator> = []
+        groups.push(empty)
+        return SemVerRange { groups }
+    }
+    let alternatives = sv_split_alternatives(trimmed)
+    for alt in alternatives {
+        let a = myblood.trim_ascii(alt)
+        if a.len() == 0u64 { fail .EmptyRange }
+        let tokens = sv_split_group_tokens(a)
+        let comps: Vec<SemVerComparator> = []
+        let i = 0u64
+        while i < tokens.len() {
+            let tok = tokens[i].clone()
+            if tok == "-" {
+                fail .InvalidComparator
+            }
+            if i + 2u64 < tokens.len() && tokens[i + 1u64] == "-" {
+                let low_ok = sv_partial_from_token(tok, false).is_some()
+                let high_ok = sv_partial_from_token(tokens[i + 2u64].clone(), false).is_some()
+                if !low_ok || !high_ok { fail .InvalidComparator }
+                if !sv_append_token(mut comps, ">=${tok}") { fail .InvalidComparator }
+                if !sv_append_token(mut comps, "<=${tokens[i + 2u64]}") { fail .InvalidComparator }
+                i += 3u64
+            } else {
+                if !sv_append_token(mut comps, tok) { fail .InvalidComparator }
+                i += 1u64
+            }
+        }
+        groups.push(comps)
+    }
+    SemVerRange { groups }
+}
+
+/// Parse a semantic version range and return `.None` on syntax errors.
+pub fn parse_semver_range_or_none(text: str) -> Option<SemVerRange> {
+    try {
+        .Some(parse_semver_range(text)?)
+    } catch {
+        _ => .None
+    }
+}
+
+priv fn sv_comparator_matches(c: SemVerComparator, v: SemVer) -> bool {
+    let diff = v.compare(c.version)
+    if c.op == .Eq { diff == 0i32 }
+    else if c.op == .Gt { diff > 0i32 }
+    else if c.op == .Ge { diff >= 0i32 }
+    else if c.op == .Lt { diff < 0i32 }
+    else { diff <= 0i32 }
+}
+
+priv fn sv_group_allows_prerelease(group: Vec<SemVerComparator>, v: SemVer) -> bool {
+    if v.prerelease.len() == 0u64 { return true }
+    for c in group {
+        if c.version.major == v.major && c.version.minor == v.minor && c.version.patch == v.patch
+            && c.version.prerelease.len() > 0u64 {
+            return true
+        }
+    }
+    false
+}
+
+/// Test whether a version satisfies one parsed range.
+pub fn SemVerRange.matches(range: SemVerRange, v: SemVer) -> bool {
+    for group in range.groups {
+        if !sv_group_allows_prerelease(group.clone(), v) { continue }
+        let all = true
+        for c in group {
+            if !sv_comparator_matches(c, v) { all = false; break }
+        }
+        if all { return true }
+    }
+    false
+}
+
+/// Test whether a version string satisfies a range string.
+pub fn SemVer.satisfies(v: SemVer, range_text: str) -> bool {
+    if parse_semver_range_or_none(range_text) is .Some(range) {
+        range.matches(v)
+    } else {
+        false
+    }
+}
+
+/// Return the highest version satisfying `range_text`, or `.None`.
+pub fn semver_max_satisfying(versions: Vec<SemVer>, range_text: str) -> Option<SemVer> {
+    if parse_semver_range_or_none(range_text) is .Some(range) {
+        let found = false
+        let best = SemVer { major: 0u64, minor: 0u64, patch: 0u64, prerelease: "", build: "" }
+        for v in versions {
+            if range.matches(v) {
+                if !found || v.compare(best) >= 0i32 {
+                    best = sv_clone(v)
+                    found = true
+                }
+            }
+        }
+        if found { return .Some(best) }
+    }
+    .None
+}
+
+/// Parse version strings and return the highest satisfying `range_text`.
+pub fn semver_max_satisfying_text(versions: Vec<str>, range_text: str) -> Option<SemVer> {
+    let parsed: Vec<SemVer> = []
+    for text in versions {
+        if parse_semver(text) is .Some(v) {
+            parsed.push(v)
+        }
+    }
+    semver_max_satisfying(parsed, range_text)
+}
+
+/// Return versions sorted in ascending SemVer precedence order.
+pub fn semver_sort(versions: Vec<SemVer>) -> Vec<SemVer> {
+    let out: Vec<SemVer> = []
+    for v in versions {
+        let placed = false
+        let next: Vec<SemVer> = []
+        for item in out {
+            if !placed && v.compare(item) < 0i32 {
+                next.push(sv_clone(v))
+                placed = true
+            }
+            next.push(sv_clone(item))
+        }
+        if !placed { next.push(sv_clone(v)) }
+        out = next
+    }
+    out
+}

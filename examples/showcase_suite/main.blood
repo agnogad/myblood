@@ -340,7 +340,7 @@ priv fn draw_ide_mode(s: ShowcaseState, mut v: ui.View<Msg>, th: myblood.GpuThem
             }
         }
 
-        myblood.gpu_ide_status_bar(mut v, "ide_st", "feat/mobile-blood-native", "myblood", "Ln ${s.active_line}, Col 1   136 modules   Spaces: 4   UTF-8   LF   Blood", th)
+        myblood.gpu_ide_status_bar(mut v, "ide_st", "feat/mobile-blood-native", "myblood", "Ln ${s.active_line}, Col 1   139 modules   Spaces: 4   UTF-8   LF   Blood", th)
     }
 }
 

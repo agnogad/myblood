@@ -1,0 +1,210 @@
+namespace myblood
+
+priv fn js_test_parse(text: str) -> JsonValue {
+    myblood.parse_json_value(text) ?? myblood.JsonValue.null()
+}
+
+priv fn js_test_keywords(result: SchemaResult) -> str {
+    let out = ""
+    for issue in result.issues {
+        if out.len() > 0u64 { out.push(",") }
+        out.push(issue.keyword.clone())
+    }
+    out
+}
+
+test "json_schema validates types, required properties and additionalProperties" {
+    let schema = myblood.js_test_parse("{\"type\":\"object\",\"required\":[\"id\",\"name\"],\"properties\":{\"id\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"active\":{\"type\":\"boolean\"}},\"additionalProperties\":false}")
+    let ok = myblood.js_test_parse("{\"id\":7,\"name\":\"Ada\",\"active\":true}")
+    let good = myblood.validate_json_schema(schema.clone(), ok)
+    assert good.valid
+    assert good.issues.len() == 0u64
+    assert good.summary() == "valid"
+
+    let missing = myblood.js_test_parse("{\"id\":\"seven\"}")
+    let bad = myblood.validate_json_schema(schema.clone(), missing)
+    assert !bad.valid
+    assert bad.issues.len() == 2u64
+    let keywords = myblood.js_test_keywords(bad)
+    assert keywords.contains("type")
+    assert keywords.contains("required")
+
+    let extra = myblood.js_test_parse("{\"id\":1,\"name\":\"Grace\",\"extra\":true}")
+    let rejected = myblood.validate_json_schema(schema.clone(), extra)
+    assert !rejected.valid
+    assert rejected.issues.len() == 1u64
+    assert rejected.issues[0].keyword == "additionalProperties"
+    assert rejected.issues[0].path == "/extra"
+
+    let typed = myblood.js_test_parse("{\"type\":[\"string\",\"null\"]}")
+    assert myblood.json_schema_valid(typed.clone(), myblood.js_test_parse("\"hello\""))
+    assert myblood.json_schema_valid(typed.clone(), myblood.js_test_parse("null"))
+    assert !myblood.json_schema_valid(typed, myblood.js_test_parse("42"))
+}
+
+test "json_schema enforces enum, const and numeric bounds" {
+    let schema = myblood.js_test_parse("{\"type\":\"number\",\"minimum\":1,\"maximum\":10,\"multipleOf\":0.5}")
+    assert myblood.json_schema_valid(schema.clone(), myblood.js_test_parse("1"))
+    assert myblood.json_schema_valid(schema.clone(), myblood.js_test_parse("10"))
+    assert myblood.json_schema_valid(schema.clone(), myblood.js_test_parse("4.5"))
+    let low = myblood.validate_json_schema(schema.clone(), myblood.js_test_parse("0.5"))
+    assert !low.valid
+    assert low.issues[0].keyword == "minimum"
+    let high = myblood.validate_json_schema(schema.clone(), myblood.js_test_parse("11"))
+    assert !high.valid
+    assert high.issues[0].keyword == "maximum"
+    let off_grid = myblood.validate_json_schema(schema.clone(), myblood.js_test_parse("4.3"))
+    assert !off_grid.valid
+    assert off_grid.issues[0].keyword == "multipleOf"
+
+    let exclusive = myblood.js_test_parse("{\"exclusiveMinimum\":0,\"exclusiveMaximum\":5}")
+    assert myblood.json_schema_valid(exclusive.clone(), myblood.js_test_parse("4"))
+    assert !myblood.json_schema_valid(exclusive.clone(), myblood.js_test_parse("0"))
+    assert !myblood.json_schema_valid(exclusive.clone(), myblood.js_test_parse("5"))
+
+    let integer = myblood.js_test_parse("{\"type\":\"integer\"}")
+    assert myblood.json_schema_valid(integer.clone(), myblood.js_test_parse("12"))
+    assert !myblood.json_schema_valid(integer.clone(), myblood.js_test_parse("12.5"))
+
+    let status = myblood.js_test_parse("{\"enum\":[\"open\",\"closed\",1,true,null]}")
+    assert myblood.json_schema_valid(status.clone(), myblood.js_test_parse("\"open\""))
+    assert myblood.json_schema_valid(status.clone(), myblood.js_test_parse("1"))
+    assert !myblood.json_schema_valid(status.clone(), myblood.js_test_parse("\"pending\""))
+    assert myblood.json_schema_valid(status.clone(), myblood.js_test_parse("1.0"))
+    assert !myblood.json_schema_valid(status.clone(), myblood.js_test_parse("2"))
+
+    let const_schema = myblood.js_test_parse("{\"const\":{\"ok\":true}}")
+    assert myblood.json_schema_valid(const_schema.clone(), myblood.js_test_parse("{\"ok\":true}"))
+    assert !myblood.json_schema_valid(const_schema.clone(), myblood.js_test_parse("{\"ok\":false}"))
+}
+
+test "json_schema validates string length, UTF-8 codepoints and regex patterns" {
+    let schema = myblood.js_test_parse("{\"type\":\"string\",\"minLength\":2,\"maxLength\":5,\"pattern\":\"^[a-z]+-[0-9]+$\"}")
+    assert myblood.json_schema_valid(schema.clone(), myblood.js_test_parse("\"ab-12\""))
+    assert !myblood.json_schema_valid(schema.clone(), myblood.js_test_parse("\"abcde-1\""))
+    assert !myblood.json_schema_valid(schema.clone(), myblood.js_test_parse("\"A-12\""))
+    let too_long = myblood.validate_json_schema(schema.clone(), myblood.js_test_parse("\"abcdef-1\""))
+    assert !too_long.valid
+    assert too_long.issues[0].keyword == "maxLength"
+
+    let short = myblood.validate_json_schema(schema.clone(), myblood.js_test_parse("\"a\""))
+    assert !short.valid
+    assert short.issues[0].keyword == "minLength"
+
+    // Length counts Unicode codepoints, not UTF-8 bytes.
+    let unicode_schema = myblood.js_test_parse("{\"minLength\":2,\"maxLength\":3}")
+    assert myblood.json_schema_valid(unicode_schema.clone(), myblood.js_test_parse("\"éé\""))
+    assert myblood.json_schema_valid(unicode_schema.clone(), myblood.js_test_parse("\"漢字\""))
+    assert !myblood.json_schema_valid(unicode_schema.clone(), myblood.js_test_parse("\"é\""))
+
+    let invalid_pattern = myblood.js_test_parse("{\"pattern\":\"[\"}")
+    let pattern_result = myblood.validate_json_schema(invalid_pattern, myblood.js_test_parse("\"x\""))
+    assert !pattern_result.valid
+    assert pattern_result.issues[0].keyword == "pattern"
+
+    let ignored = myblood.js_test_parse("{\"minLength\":5,\"minItems\":3}")
+    assert myblood.json_schema_valid(ignored, myblood.js_test_parse("3"))
+    let ignored_num = myblood.js_test_parse("{\"minimum\":9,\"minItems\":3}")
+    assert myblood.json_schema_valid(ignored_num, myblood.js_test_parse("\"hello\""))
+}
+
+test "json_schema validates arrays with items, prefixItems and uniqueness" {
+    let schema = myblood.js_test_parse("{\"type\":\"array\",\"prefixItems\":[{\"type\":\"string\"},{\"type\":\"integer\"}],\"items\":{\"type\":\"boolean\"},\"minItems\":2,\"maxItems\":4,\"uniqueItems\":true}")
+    let good = myblood.js_test_parse("[\"x\",1,true,false]")
+    assert myblood.validate_json_schema(schema.clone(), good.clone()).valid
+
+    let bad_prefix = myblood.validate_json_schema(schema.clone(), myblood.js_test_parse("[1,\"x\",true]"))
+    assert !bad_prefix.valid
+    assert bad_prefix.issues.len() == 2u64
+    assert bad_prefix.issues[0].path == "/0"
+    assert bad_prefix.issues[1].path == "/1"
+
+    let bad_tail = myblood.validate_json_schema(schema.clone(), myblood.js_test_parse("[\"x\",1,\"nope\"]"))
+    assert !bad_tail.valid
+    assert bad_tail.issues[0].path == "/2"
+    assert bad_tail.issues[0].keyword == "type"
+
+    let too_short = myblood.validate_json_schema(schema.clone(), myblood.js_test_parse("[\"x\"]"))
+    assert !too_short.valid
+    assert too_short.issues[0].keyword == "minItems"
+
+    let too_long = myblood.validate_json_schema(schema.clone(), myblood.js_test_parse("[\"x\",1,true,false,true]"))
+    assert !too_long.valid
+    assert too_long.issues[0].keyword == "maxItems"
+
+    let dup = myblood.js_test_parse("[\"x\",1,true,true]")
+    let duplicated = myblood.validate_json_schema(schema.clone(), dup)
+    // maxItems 4 passes, but uniqueItems rejects.
+    assert !duplicated.valid
+    assert duplicated.issues[0].keyword == "uniqueItems"
+}
+
+test "json_schema composes allOf, anyOf, oneOf, not and if/then/else" {
+    let all_schema = myblood.js_test_parse("{\"allOf\":[{\"type\":\"object\",\"required\":[\"a\"]},{\"type\":\"object\",\"required\":[\"b\"]}]}")
+    assert myblood.json_schema_valid(all_schema.clone(), myblood.js_test_parse("{\"a\":1,\"b\":2}"))
+    assert !myblood.json_schema_valid(all_schema.clone(), myblood.js_test_parse("{\"a\":1}"))
+
+    let any_schema = myblood.js_test_parse("{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"number\",\"minimum\":10}]}")
+    assert myblood.json_schema_valid(any_schema.clone(), myblood.js_test_parse("\"x\""))
+    assert myblood.json_schema_valid(any_schema.clone(), myblood.js_test_parse("12"))
+    assert !myblood.json_schema_valid(any_schema.clone(), myblood.js_test_parse("3"))
+    let any_bad = myblood.validate_json_schema(any_schema, myblood.js_test_parse("true"))
+    assert !any_bad.valid
+    assert any_bad.issues[0].keyword == "anyOf"
+
+    let one_schema = myblood.js_test_parse("{\"oneOf\":[{\"type\":\"integer\",\"minimum\":0},{\"minimum\":10}]}")
+    assert myblood.json_schema_valid(one_schema.clone(), myblood.js_test_parse("5"))
+    assert myblood.json_schema_valid(one_schema.clone(), myblood.js_test_parse("10.5"))
+    let both = myblood.validate_json_schema(one_schema.clone(), myblood.js_test_parse("15"))
+    assert !both.valid
+    assert both.issues[0].keyword == "oneOf"
+
+    let not_schema = myblood.js_test_parse("{\"not\":{\"type\":\"string\"}}")
+    assert myblood.json_schema_valid(not_schema.clone(), myblood.js_test_parse("4"))
+    assert !myblood.json_schema_valid(not_schema.clone(), myblood.js_test_parse("\"nope\""))
+
+    let conditional = myblood.js_test_parse("{\"if\":{\"properties\":{\"country\":{\"const\":\"US\"}},\"required\":[\"country\"]},\"then\":{\"required\":[\"zip\"]},\"else\":{\"required\":[\"postal\"]}}")
+    assert myblood.json_schema_valid(conditional.clone(), myblood.js_test_parse("{\"country\":\"US\",\"zip\":\"10001\"}"))
+    assert !myblood.json_schema_valid(conditional.clone(), myblood.js_test_parse("{\"country\":\"US\"}"))
+    assert myblood.json_schema_valid(conditional.clone(), myblood.js_test_parse("{\"country\":\"TR\",\"postal\":\"34000\"}"))
+    assert !myblood.json_schema_valid(conditional, myblood.js_test_parse("{\"country\":\"TR\"}"))
+}
+
+test "json_schema resolves local refs and reports readable diagnostics" {
+    let schema = myblood.js_test_parse("{\"$$defs\":{\"point\":{\"type\":\"object\",\"required\":[\"x\",\"y\"],\"properties\":{\"x\":{\"type\":\"integer\"},\"y\":{\"type\":\"integer\"}}}},\"type\":\"object\",\"required\":[\"origin\",\"target\"],\"properties\":{\"origin\":{\"$$ref\":\"#/$$defs/point\"},\"target\":{\"$$ref\":\"#/$$defs/point\"}}}")
+    let valid = myblood.js_test_parse("{\"origin\":{\"x\":0,\"y\":0},\"target\":{\"x\":3,\"y\":4}}")
+    assert myblood.validate_json_schema(schema.clone(), valid).valid
+
+    let invalid = myblood.js_test_parse("{\"origin\":{\"x\":0},\"target\":{\"x\":\"three\",\"y\":4}}")
+    let result = myblood.validate_json_schema(schema.clone(), invalid)
+    assert !result.valid
+    assert result.issues.len() == 2u64
+    assert result.issues[0].keyword == "required"
+    assert result.issues[0].path == "/origin/y"
+    assert result.issues[1].keyword == "type"
+    assert result.issues[1].path == "/target/x"
+    assert result.summary() == "2 error(s)"
+
+    let missing_ref = myblood.js_test_parse("{\"$$ref\":\"#/$$defs/missing\"}")
+    let unresolved = myblood.validate_json_schema(missing_ref, myblood.js_test_parse("1"))
+    assert !unresolved.valid
+    assert unresolved.issues[0].keyword == "$$ref"
+
+    let remote_ref = myblood.js_test_parse("{\"$$ref\":\"https://example.com/schema.json\"}")
+    let remote = myblood.validate_json_schema(remote_ref, myblood.js_test_parse("1"))
+    assert !remote.valid
+    assert remote.issues[0].message.contains("local")
+
+    let false_schema = myblood.js_test_parse("false")
+    let rejected = myblood.validate_json_schema(false_schema, myblood.js_test_parse("1"))
+    assert !rejected.valid
+    assert rejected.issues[0].keyword == "false"
+    assert myblood.json_schema_valid(myblood.js_test_parse("true"), myblood.js_test_parse("{\"anything\":[1,2]}"))
+
+    let root_path = myblood.js_test_parse("{\"type\":\"string\"}")
+    let root_fail = myblood.validate_json_schema(root_path, myblood.js_test_parse("1"))
+    let text = myblood.schema_issue_text(root_fail.issues[0])
+    assert text.contains("(root)")
+    assert text.contains("type")
+    assert text.contains("number")
+}

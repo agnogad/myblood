@@ -1,0 +1,398 @@
+namespace myblood
+
+/// Failure returned when parsing a cron expression.
+@derive(Copy, Eq)
+pub enum CronError {
+    EmptyExpression
+    WrongFieldCount
+    FieldOutOfRange
+    InvalidRange
+    InvalidStep
+    InvalidValue
+    UnknownName
+    UnknownMacro
+}
+
+/// Human-readable diagnostic for a `CronError`.
+pub fn cron_error_message(err: CronError) -> str {
+    match err {
+        .EmptyExpression => "empty cron expression"
+        .WrongFieldCount => "cron expression must contain 5 whitespace-separated fields"
+        .FieldOutOfRange => "cron value is outside the field's allowed range"
+        .InvalidRange => "cron range start is greater than range end"
+        .InvalidStep => "cron step must be a positive integer"
+        .InvalidValue => "invalid cron field value"
+        .UnknownName => "unknown month or weekday name in cron field"
+        .UnknownMacro => "unknown cron macro"
+    }
+}
+
+/// Parsed cron expression represented as per-field bit masks.
+/// Supports `*`, lists, `a-b` ranges, `/step`, month/weekday names, `?`, and macros.
+pub struct CronSchedule {
+    pub expression: str
+    pub minutes: u64
+    pub hours: u64
+    pub days_of_month: u64
+    pub months: u64
+    pub days_of_week: u64
+    pub dom_restricted: bool
+    pub dow_restricted: bool
+}
+
+/// A concrete civil date/time occurrence produced by a cron schedule.
+@derive(Copy, Eq)
+pub struct CronOccurrence {
+    pub date: CivilDate
+    pub time: CivilTime
+}
+
+/// Format an occurrence as `YYYY-MM-DD HH:MM`.
+pub fn CronOccurrence.format(occ: CronOccurrence) -> str {
+    "${occ.date.format_iso()} ${occ.time.format(false)}"
+}
+
+priv fn cr_slice(bytes: Vec<u8>, start: u64, end: u64) -> str {
+    let out: Vec<u8> = Vec.with_capacity(end - start)
+    let i = start
+    while i < end && i < bytes.len() {
+        out.push(bytes[i])
+        i += 1u64
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn cr_lower(text: str) -> str {
+    let out: Vec<u8> = Vec.with_capacity(text.len())
+    for b in std.bytes.of_str(text) {
+        if b >= 65u8 && b <= 90u8 { out.push(b + 32u8) } else { out.push(b) }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn cr_is_digit(b: u8) -> bool { b >= 48u8 && b <= 57u8 }
+
+priv fn cr_prefix3(full: str) -> str {
+    let bytes = std.bytes.of_str(full)
+    if bytes.len() < 3u64 { return full.clone() }
+    cr_slice(bytes, 0u64, 3u64)
+}
+
+priv fn cr_lookup_month(token: str) -> Option<u64> {
+    let names = [
+        "january", "february", "march", "april", "may", "june",
+        "july", "august", "september", "october", "november", "december",
+    ]
+    let i = 0u64
+    while i < 12u64 {
+        let full = names[i].clone()
+        if token == full || token == cr_prefix3(full) {
+            return .Some(i + 1u64)
+        }
+        i += 1u64
+    }
+    .None
+}
+
+priv fn cr_lookup_weekday(token: str) -> Option<u64> {
+    let names = [
+        "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+    ]
+    let i = 0u64
+    while i < 7u64 {
+        let full = names[i].clone()
+        if token == full || token == cr_prefix3(full) {
+            return .Some(i)
+        }
+        i += 1u64
+    }
+    .None
+}
+
+priv fn cr_parse_atom(text: str, kind: u8) -> Option<u64> fails { CronError } {
+    if text.len() == 0u64 { fail .InvalidValue }
+    let bytes = std.bytes.of_str(text)
+    let b0 = bytes[0]
+    if cr_is_digit(b0) {
+        let value: u64 = 0u64
+        for b in bytes {
+            if !cr_is_digit(b) { fail .InvalidValue }
+            let d = (b - 48u8).to_u64()
+            if value > 1844674407370955161u64 { fail .FieldOutOfRange }
+            if value == 1844674407370955161u64 && d > 5u64 { fail .FieldOutOfRange }
+            value = value * 10u64 + d
+        }
+        return .Some(value)
+    }
+    let token = cr_lower(text)
+    if kind == 1u8 {
+        if cr_lookup_month(token) is .Some(v) { return .Some(v) }
+        fail .UnknownName
+    }
+    if kind == 2u8 {
+        if cr_lookup_weekday(token) is .Some(v) { return .Some(v) }
+        fail .UnknownName
+    }
+    fail .InvalidValue
+}
+
+priv fn cr_parse_field(field: str, minv: u64, maxv: u64, kind: u8) -> u64 fails { CronError } {
+    if field.len() == 0u64 { fail .InvalidValue }
+    let bytes = std.bytes.of_str(field)
+    let items: Vec<str> = []
+    let start = 0u64
+    let i = 0u64
+    while i <= bytes.len() {
+        if i == bytes.len() || bytes[i] == 44u8 {
+            if i == start { fail .InvalidValue }
+            items.push(cr_slice(bytes, start, i))
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    let mask: u64 = 0u64
+    for item in items {
+        let ib = std.bytes.of_str(item)
+        let slash: u64 = ib.len()
+        let j = 0u64
+        while j < ib.len() {
+            if ib[j] == 47u8 {
+                slash = j
+                break
+            }
+            j += 1u64
+        }
+        let base = cr_slice(ib, 0u64, slash)
+        let has_slash = slash < ib.len()
+        let step: u64 = 1u64
+        if has_slash {
+            let step_text = cr_slice(ib, slash + 1u64, ib.len())
+            if step_text.len() == 0u64 { fail .InvalidStep }
+            let sb = std.bytes.of_str(step_text)
+            let num: u64 = 0u64
+            for b in sb {
+                if !cr_is_digit(b) { fail .InvalidStep }
+                let d = (b - 48u8).to_u64()
+                if num > 1844674407370955161u64 { fail .InvalidStep }
+                num = num * 10u64 + d
+            }
+            if num == 0u64 { fail .InvalidStep }
+            step = num
+        }
+        let start_val: u64 = minv
+        let end_val: u64 = maxv
+        if base == "*" || base == "?" {
+            start_val = minv
+            end_val = maxv
+        } else {
+            let bb = std.bytes.of_str(base)
+            let dash: u64 = bb.len()
+            let k = 0u64
+            while k < bb.len() {
+                if bb[k] == 45u8 {
+                    dash = k
+                    break
+                }
+                k += 1u64
+            }
+            if dash == 0u64 { fail .InvalidValue }
+            if dash < bb.len() {
+                let left_text = cr_slice(bb, 0u64, dash)
+                let right_text = cr_slice(bb, dash + 1u64, bb.len())
+                if right_text.len() == 0u64 { fail .InvalidValue }
+                let left = match cr_parse_atom(left_text, kind)? { .Some(v) => v, .None => fail .InvalidValue }
+                let right = match cr_parse_atom(right_text, kind)? { .Some(v) => v, .None => fail .InvalidValue }
+                if left > maxv || left < minv || right > maxv || right < minv { fail .FieldOutOfRange }
+                if left > right { fail .InvalidRange }
+                start_val = left
+                end_val = right
+            } else {
+                let single = match cr_parse_atom(base, kind)? { .Some(v) => v, .None => fail .InvalidValue }
+                if single > maxv || single < minv { fail .FieldOutOfRange }
+                start_val = single
+                end_val = if has_slash { maxv } else { single }
+            }
+        }
+        let v = start_val
+        while v <= end_val {
+            let bit = if kind == 2u8 && v == 7u64 { 0u64 } else { v }
+            mask = mask | (1u64 << bit)
+            if step > end_val - v {
+                // Avoid u64 wraparound at the end of the range.
+                v = end_val + 1u64
+            } else {
+                v = v + step
+            }
+        }
+    }
+    mask
+}
+
+priv fn cr_split_ws(text: str) -> Vec<str> {
+    let bytes = std.bytes.of_str(text)
+    let out: Vec<str> = []
+    let start = 0u64
+    let i = 0u64
+    while i <= bytes.len() {
+        let is_sep = i == bytes.len() || bytes[i] == 32u8 || bytes[i] == 9u8
+            || bytes[i] == 10u8 || bytes[i] == 13u8
+        if is_sep {
+            if i > start { out.push(cr_slice(bytes, start, i)) }
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    out
+}
+
+priv fn cr_expand_macro(trimmed: str) -> str fails { CronError } {
+    if trimmed.byte(0u64) != 64u8 { return trimmed.clone() }
+    let macro = cr_lower(trimmed)
+    if macro == "@yearly" || macro == "@annually" { return "0 0 1 1 *" }
+    if macro == "@monthly" { return "0 0 1 * *" }
+    if macro == "@weekly" { return "0 0 * * 0" }
+    if macro == "@daily" || macro == "@midnight" { return "0 0 * * *" }
+    if macro == "@hourly" { return "0 * * * *" }
+    fail .UnknownMacro
+}
+
+/// Parse a 5-field cron expression (minute hour day-of-month month day-of-week).
+pub fn parse_cron(expression: str) -> CronSchedule fails { CronError } {
+    let trimmed = myblood.trim_ascii(expression)
+    if trimmed.len() == 0u64 { fail .EmptyExpression }
+    let expanded = cr_expand_macro(trimmed)?
+    let fields = cr_split_ws(expanded)
+    if fields.len() != 5u64 { fail .WrongFieldCount }
+    let minute_field = fields[0u64].clone()
+    let hour_field = fields[1u64].clone()
+    let dom_field = fields[2u64].clone()
+    let month_field = fields[3u64].clone()
+    let dow_field = fields[4u64].clone()
+    let minutes = cr_parse_field(minute_field.clone(), 0u64, 59u64, 0u8)?
+    let hours = cr_parse_field(hour_field.clone(), 0u64, 23u64, 0u8)?
+    let days_of_month = cr_parse_field(dom_field.clone(), 1u64, 31u64, 0u8)?
+    let months = cr_parse_field(month_field.clone(), 1u64, 12u64, 1u8)?
+    let days_of_week = cr_parse_field(dow_field.clone(), 0u64, 7u64, 2u8)?
+    let dom_restricted = !(dom_field == "*" || dom_field == "?")
+    let dow_restricted = !(dow_field == "*" || dow_field == "?")
+    let canonical = "${minute_field} ${hour_field} ${dom_field} ${month_field} ${dow_field}"
+    CronSchedule {
+        expression: canonical
+        minutes
+        hours
+        days_of_month
+        months
+        days_of_week
+        dom_restricted
+        dow_restricted
+    }
+}
+
+/// Parse a cron expression, returning `.None` instead of propagating parse errors.
+pub fn parse_cron_or_none(expression: str) -> Option<CronSchedule> {
+    try {
+        .Some(parse_cron(expression)?)
+    } catch {
+        _ => .None
+    }
+}
+
+priv fn cr_has(mask: u64, value: u64) -> bool {
+    if value >= 64u64 { return false }
+    ((mask >> value) & 1u64) == 1u64
+}
+
+priv fn cr_day_matches(schedule: CronSchedule, date: CivilDate) -> bool {
+    let dom_match = cr_has(schedule.days_of_month, date.day.to_u64())
+    let iso = date.weekday()
+    let cron_dow = (iso + 1u64) % 7u64
+    let dow_match = cr_has(schedule.days_of_week, cron_dow)
+    if !schedule.dom_restricted && !schedule.dow_restricted {
+        return true
+    }
+    if schedule.dom_restricted && schedule.dow_restricted {
+        return dom_match || dow_match
+    }
+    if schedule.dom_restricted { dom_match } else { dow_match }
+}
+
+/// Return `true` when `date` and `time` satisfy the cron schedule.
+pub fn CronSchedule.matches(schedule: CronSchedule, date: CivilDate, time: CivilTime) -> bool {
+    let total_minutes = time.to_seconds() / 60u64
+    let hour = total_minutes / 60u64
+    let minute = total_minutes % 60u64
+    if !cr_has(schedule.minutes, minute) { return false }
+    if !cr_has(schedule.hours, hour) { return false }
+    if !cr_has(schedule.months, date.month.to_u64()) { return false }
+    cr_day_matches(schedule, date)
+}
+
+/// Find the earliest occurrence strictly after `date`/`time`, searching up to 12 years ahead.
+pub fn CronSchedule.next_after(
+    schedule: CronSchedule,
+    date: CivilDate,
+    time: CivilTime,
+) -> Option<CronOccurrence> {
+    let total_minutes = time.to_seconds() / 60u64
+    let hour0 = total_minutes / 60u64
+    let minute0 = total_minutes % 60u64
+    let minute_next = minute0 + 1u64
+    let m0 = if minute_next >= 60u64 { 0u64 } else { minute_next }
+    let h0 = hour0 + if minute_next >= 60u64 { 1u64 } else { 0u64 }
+    let carry_day = h0 >= 24u64
+    let hour_start = if carry_day { 0u64 } else { h0 }
+    let base_days = date.to_days() + if carry_day { 1i64 } else { 0i64 }
+    let max_days: i64 = 366i64 * 12i64
+    let offset: i64 = 0i64
+    while offset < max_days {
+        let z = base_days + offset
+        if CivilDate.from_days(z) is .Some(day) {
+            if cr_has(schedule.months, day.month.to_u64()) && cr_day_matches(schedule, day) {
+                let day_hour_start = if offset == 0i64 { hour_start } else { 0u64 }
+                let day_min_start = if offset == 0i64 { m0 } else { 0u64 }
+                let hh = day_hour_start
+                while hh < 24u64 {
+                    if cr_has(schedule.hours, hh) {
+                        let mm_from = if hh == day_hour_start { day_min_start } else { 0u64 }
+                        let mm = mm_from
+                        while mm < 60u64 {
+                            if cr_has(schedule.minutes, mm) {
+                                if CivilTime.new(hh.to_u8(), mm.to_u8(), 0u8) is .Some(ctime) {
+                                    return .Some(CronOccurrence { date: day, time: ctime })
+                                }
+                            }
+                            mm += 1u64
+                        }
+                    }
+                    hh += 1u64
+                }
+            }
+        }
+        offset += 1i64
+    }
+    .None
+}
+
+/// Collect up to `count` consecutive occurrences strictly after `date`/`time`.
+pub fn CronSchedule.next_n(
+    schedule: CronSchedule,
+    date: CivilDate,
+    time: CivilTime,
+    count: u64,
+) -> Vec<CronOccurrence> {
+    let out: Vec<CronOccurrence> = []
+    let cur_date = date
+    let cur_time = time
+    let i = 0u64
+    while i < count {
+        if schedule.next_after(cur_date, cur_time) is .Some(occ) {
+            out.push(occ)
+            cur_date = occ.date
+            cur_time = occ.time
+        } else {
+            break
+        }
+        i += 1u64
+    }
+    out
+}

@@ -4,10 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Component Atlas — MyBlood</title>
-  <meta name="description" content="The MyBlood Component Atlas: every primitive across five design systems and two polarities, plus fourteen live workbenches spanning calendar, picker, editors, search, JSON and regex, a WCAG readout and the full API catalog." />
+  <meta name="description" content="The MyBlood Component Atlas: every primitive across five design systems and two polarities, plus fifteen live workbenches spanning calendar, picker, editors, search, JSON, regex, schemas, SemVer and cron, a WCAG readout and the full API catalog." />
   <meta name="theme-color" content="#070203" />
   <meta property="og:title" content="Component Atlas — MyBlood" />
-  <meta property="og:description" content="Every primitive under glass: 5 design systems × 2 polarities, fourteen live workbenches, WCAG readouts and the full public API." />
+  <meta property="og:description" content="Every primitive under glass: 5 design systems × 2 polarities, fifteen live workbenches, WCAG readouts and the full public API." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://agnogad.github.io/myblood/atlas/" />
   <meta property="og:image" content="https://agnogad.github.io/myblood/assets/banner.jpg" />
@@ -74,7 +74,7 @@
   <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
     <nav class="mm-links" aria-label="Mobile">
       <a href="#gallery"><span>01</span>Gallery<em>Every primitive under glass</em></a>
-      <a href="#workbenches"><span>02</span>Workbenches<em>Fourteen live workbenches</em></a>
+      <a href="#workbenches"><span>02</span>Workbenches<em>Fifteen live workbenches</em></a>
       <a href="#matrix"><span>03</span>Matrix<em>Ten skins, one row</em></a>
       <a href="#a11y"><span>04</span>Accessibility<em>Measured WCAG contrast</em></a>
       <a href="#api"><span>05</span>API<em>Every public signature</em></a>
@@ -101,7 +101,7 @@
             <h1 class="at-hero-title" id="atlas-title">Every primitive,<br /><em>under glass.</em></h1>
           </div>
           <div class="at-hero-copy">
-            <p class="lede">One gallery for the whole MyBlood surface: <strong>18 specimens</strong> that re-skin live across five design languages and two polarities, <strong>fourteen live workbenches</strong> driven by the same logic as the Blood modules, a measured WCAG table, and the complete public API.</p>
+            <p class="lede">One gallery for the whole MyBlood surface: <strong>18 specimens</strong> that re-skin live across five design languages and two polarities, <strong>fifteen live workbenches</strong> driven by the same logic as the Blood modules, a measured WCAG table, and the complete public API.</p>
             <div class="at-hero-actions">
               <a class="btn btn-blood" href="#gallery">Browse gallery <svg><use href="#i-arrow"/></svg></a>
               <a class="btn btn-ghost" href="#workbenches">Try the workbenches <svg><use href="#i-out"/></svg></a>
@@ -109,9 +109,9 @@
           </div>
         </div>
         <dl class="at-stats" aria-label="Atlas totals">
-          <div><dt><span data-api-count="modules">136</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
-          <div><dt><span data-api-count="publicFunctions">1874</span></dt><dd>Public functions<br />documented live</dd></div>
-          <div><dt><span data-api-count="tests">443</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
+          <div><dt><span data-api-count="modules">139</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
+          <div><dt><span data-api-count="publicFunctions">1906</span></dt><dd>Public functions<br />documented live</dd></div>
+          <div><dt><span data-api-count="tests">461</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
           <div><dt>5<i>×</i>2</dt><dd>Design systems<br />and polarities</dd></div>
         </dl>
       </div>
@@ -1386,6 +1386,53 @@ let hit = Regex.compile("([a-z]+)=([0-9]+)").find(subject) // Pike VM captures</
             </div>
           </article>
 
+
+          <!-- B.15 JSON Schema, SemVer & Cron Planner -->
+          <article class="at-bench at-bench--wide ds-scope ds-stage" id="bench-schema-semver-cron" data-ds="material3" data-mode="dark">
+            <span class="at-stage-tag" data-stage-tag>Material 3 · Dark</span>
+            <header class="at-bench-head">
+              <div>
+                <span class="at-bench-k">B.15 · JSON Schema, SemVer Ranges &amp; Cron Planner</span>
+                <h3>Validate instances, resolve versions &amp; plan schedules</h3>
+                <p>Live mirror of <code>json_schema.blood</code>, <code>semver.blood</code>, and <code>cron_schedule.blood</code>: validate a JSON document with path-aware issues, test a version against an npm-style range, and expand a cron expression into upcoming occurrences.</p>
+              </div>
+              <div class="at-fg-tools">
+                <button type="button" class="btn-ds btn-ghost at-sm" id="ssc-example">Next sample</button>
+              </div>
+            </header>
+            <div class="at-ssc-grid">
+              <div class="at-ssc-panel">
+                <span class="at-ide-label">JSON Schema + Instance</span>
+                <textarea class="at-jr-area at-ssc-area" id="ssc-schema" rows="5" spellcheck="false" aria-label="JSON Schema"></textarea>
+                <textarea class="at-jr-area at-ssc-area at-ssc-area--sm" id="ssc-instance" rows="3" spellcheck="false" aria-label="JSON instance"></textarea>
+                <div class="at-ssc-status" id="ssc-schema-status" role="status"></div>
+                <ul class="at-ssc-list" id="ssc-schema-issues" aria-label="Schema validation issues"></ul>
+              </div>
+              <div class="at-ssc-panel">
+                <span class="at-ide-label">SemVer Version + Range</span>
+                <input class="at-input at-ssc-input" id="ssc-version" type="text" value="1.4.2" spellcheck="false" aria-label="Semantic version" />
+                <input class="at-input at-ssc-input" id="ssc-range" type="text" value="^1.2.0" spellcheck="false" aria-label="Semantic version range" />
+                <div class="at-ssc-status" id="ssc-semver-status" role="status"></div>
+                <ul class="at-ssc-list" id="ssc-semver-results" aria-label="SemVer results"></ul>
+              </div>
+              <div class="at-ssc-panel">
+                <span class="at-ide-label">Cron Expression + Start</span>
+                <input class="at-input at-ssc-input at-ssc-mono" id="ssc-cron" type="text" value="*/15 9-17 * * 1-5" spellcheck="false" aria-label="Cron expression" />
+                <div class="at-ssc-row">
+                  <input class="at-input at-ssc-input" id="ssc-cron-date" type="date" value="2026-03-06" aria-label="Cron start date" />
+                  <input class="at-input at-ssc-input" id="ssc-cron-time" type="time" value="10:07" aria-label="Cron start time" />
+                </div>
+                <div class="at-ssc-status" id="ssc-cron-status" role="status"></div>
+                <ul class="at-ssc-list" id="ssc-cron-results" aria-label="Upcoming cron occurrences"></ul>
+              </div>
+            </div>
+            <div class="at-code-wrap">
+              <pre class="at-code"><code id="snip-ssc">let result = validate_json_schema(schema, instance) // path-aware issues
+let next = parse_cron("*/15 9-17 * * 1-5").next_n(date, time, 6u64)</code></pre>
+              <button type="button" class="at-copy" data-copy-target="snip-ssc" aria-label="Copy schema, semver and cron snippet"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+            </div>
+          </article>
+
         </div>
       </div>
     </section>
@@ -1600,7 +1647,7 @@ let hit = Regex.compile("([a-z]+)=([0-9]+)").find(subject) // Pike VM captures</
         <div class="foot-brand">
           <a class="brand" href="../" aria-label="MyBlood — back to manifesto"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
-          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 136 modules · 443 tests</span>
+          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 139 modules · 461 tests</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div><span class="micro">Atlas</span><a href="#gallery">Gallery</a><a href="#workbenches">Workbenches</a><a href="#matrix">Skin matrix</a><a href="#a11y">Accessibility</a><a href="#api">API index</a></div>

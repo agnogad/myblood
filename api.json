@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 136,
-    "sourceFiles": 213,
-    "testFiles": 77,
-    "publicFunctions": 1874,
-    "structs": 350,
-    "enums": 113,
+    "modules": 139,
+    "sourceFiles": 219,
+    "testFiles": 80,
+    "publicFunctions": 1906,
+    "structs": 357,
+    "enums": 116,
     "constants": 11,
-    "tests": 443
+    "tests": 461
   },
   "featured": [
     "date",
@@ -2126,6 +2126,64 @@
         {
           "name": "CrdtOp",
           "line": 12
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "cron_schedule",
+      "path": "pkg/myblood/cron_schedule.blood",
+      "functions": [
+        {
+          "name": "cron_error_message",
+          "signature": "pub fn cron_error_message(err: CronError) -> str",
+          "line": 17
+        },
+        {
+          "name": "CronOccurrence.format",
+          "signature": "pub fn CronOccurrence.format(occ: CronOccurrence) -> str",
+          "line": 51
+        },
+        {
+          "name": "parse_cron",
+          "signature": "pub fn parse_cron(expression: str) -> CronSchedule fails",
+          "line": 260
+        },
+        {
+          "name": "parse_cron_or_none",
+          "signature": "pub fn parse_cron_or_none(expression: str) -> Option<CronSchedule>",
+          "line": 292
+        },
+        {
+          "name": "CronSchedule.matches",
+          "signature": "pub fn CronSchedule.matches(schedule: CronSchedule, date: CivilDate, time: CivilTime) -> bool",
+          "line": 320
+        },
+        {
+          "name": "CronSchedule.next_after",
+          "signature": "pub fn CronSchedule.next_after( schedule: CronSchedule, date: CivilDate, time: CivilTime, ) -> Option<CronOccurrence>",
+          "line": 331
+        },
+        {
+          "name": "CronSchedule.next_n",
+          "signature": "pub fn CronSchedule.next_n( schedule: CronSchedule, date: CivilDate, time: CivilTime, count: u64, ) -> Vec<CronOccurrence>",
+          "line": 377
+        }
+      ],
+      "structs": [
+        {
+          "name": "CronSchedule",
+          "line": 32
+        },
+        {
+          "name": "CronOccurrence",
+          "line": 45
+        }
+      ],
+      "enums": [
+        {
+          "name": "CronError",
+          "line": 5
         }
       ],
       "constants": []
@@ -6080,6 +6138,44 @@
       "constants": []
     },
     {
+      "name": "json_schema",
+      "path": "pkg/myblood/json_schema.blood",
+      "functions": [
+        {
+          "name": "schema_issue_text",
+          "signature": "pub fn schema_issue_text(issue: SchemaIssue) -> str",
+          "line": 17
+        },
+        {
+          "name": "SchemaResult.summary",
+          "signature": "pub fn SchemaResult.summary(result: SchemaResult) -> str",
+          "line": 23
+        },
+        {
+          "name": "validate_json_schema",
+          "signature": "pub fn validate_json_schema(schema: JsonValue, instance: JsonValue) -> SchemaResult",
+          "line": 524
+        },
+        {
+          "name": "json_schema_valid",
+          "signature": "pub fn json_schema_valid(schema: JsonValue, instance: JsonValue) -> bool",
+          "line": 531
+        }
+      ],
+      "structs": [
+        {
+          "name": "SchemaIssue",
+          "line": 4
+        },
+        {
+          "name": "SchemaResult",
+          "line": 11
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
       "name": "json_value",
       "path": "pkg/myblood/json_value.blood",
       "functions": [
@@ -8327,9 +8423,24 @@
           "line": 1265
         },
         {
+          "name": "bench_json_schema_rules",
+          "signature": "pub fn bench_json_schema_rules(iterations: u64) -> BenchWorkloadResult",
+          "line": 1315
+        },
+        {
+          "name": "bench_semver_resolution",
+          "signature": "pub fn bench_semver_resolution(iterations: u64) -> BenchWorkloadResult",
+          "line": 1353
+        },
+        {
+          "name": "bench_cron_schedule_planner",
+          "signature": "pub fn bench_cron_schedule_planner(iterations: u64) -> BenchWorkloadResult",
+          "line": 1401
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 1323
+          "line": 1453
         }
       ],
       "structs": [
@@ -9829,6 +9940,127 @@
         }
       ],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "semver",
+      "path": "pkg/myblood/semver.blood",
+      "functions": [
+        {
+          "name": "semver_error_message",
+          "signature": "pub fn semver_error_message(err: SemVerError) -> str",
+          "line": 26
+        },
+        {
+          "name": "parse_semver",
+          "signature": "pub fn parse_semver(text: str) -> Option<SemVer>",
+          "line": 111
+        },
+        {
+          "name": "parse_semver_or_none",
+          "signature": "pub fn parse_semver_or_none(text: str) -> Option<SemVer>",
+          "line": 178
+        },
+        {
+          "name": "SemVer.to_string",
+          "signature": "pub fn SemVer.to_string(v: SemVer) -> str",
+          "line": 183
+        },
+        {
+          "name": "SemVer.compare",
+          "signature": "pub fn SemVer.compare(a: SemVer, b: SemVer) -> i32",
+          "line": 285
+        },
+        {
+          "name": "SemVer.gt",
+          "signature": "pub fn SemVer.gt(a: SemVer, b: SemVer) -> bool",
+          "line": 296
+        },
+        {
+          "name": "SemVer.lt",
+          "signature": "pub fn SemVer.lt(a: SemVer, b: SemVer) -> bool",
+          "line": 298
+        },
+        {
+          "name": "SemVer.eq_precedence",
+          "signature": "pub fn SemVer.eq_precedence(a: SemVer, b: SemVer) -> bool",
+          "line": 300
+        },
+        {
+          "name": "SemVer.bump_major",
+          "signature": "pub fn SemVer.bump_major(v: SemVer) -> SemVer",
+          "line": 303
+        },
+        {
+          "name": "SemVer.bump_minor",
+          "signature": "pub fn SemVer.bump_minor(v: SemVer) -> SemVer",
+          "line": 307
+        },
+        {
+          "name": "SemVer.bump_patch",
+          "signature": "pub fn SemVer.bump_patch(v: SemVer) -> SemVer",
+          "line": 311
+        },
+        {
+          "name": "parse_semver_range",
+          "signature": "pub fn parse_semver_range(text: str) -> SemVerRange fails",
+          "line": 588
+        },
+        {
+          "name": "parse_semver_range_or_none",
+          "signature": "pub fn parse_semver_range_or_none(text: str) -> Option<SemVerRange>",
+          "line": 626
+        },
+        {
+          "name": "SemVerRange.matches",
+          "signature": "pub fn SemVerRange.matches(range: SemVerRange, v: SemVer) -> bool",
+          "line": 655
+        },
+        {
+          "name": "SemVer.satisfies",
+          "signature": "pub fn SemVer.satisfies(v: SemVer, range_text: str) -> bool",
+          "line": 668
+        },
+        {
+          "name": "semver_max_satisfying",
+          "signature": "pub fn semver_max_satisfying(versions: Vec<SemVer>, range_text: str) -> Option<SemVer>",
+          "line": 677
+        },
+        {
+          "name": "semver_max_satisfying_text",
+          "signature": "pub fn semver_max_satisfying_text(versions: Vec<str>, range_text: str) -> Option<SemVer>",
+          "line": 695
+        },
+        {
+          "name": "semver_sort",
+          "signature": "pub fn semver_sort(versions: Vec<SemVer>) -> Vec<SemVer>",
+          "line": 706
+        }
+      ],
+      "structs": [
+        {
+          "name": "SemVer",
+          "line": 5
+        },
+        {
+          "name": "SemVerComparator",
+          "line": 36
+        },
+        {
+          "name": "SemVerRange",
+          "line": 42
+        }
+      ],
+      "enums": [
+        {
+          "name": "SemVerOp",
+          "line": 15
+        },
+        {
+          "name": "SemVerError",
+          "line": 19
+        }
+      ],
       "constants": []
     },
     {
@@ -12695,6 +12927,7 @@
     "color_tests.blood": 4,
     "command_bus_tests.blood": 2,
     "crdt_doc_tests.blood": 1,
+    "cron_schedule_tests.blood": 6,
     "data_grid_tests.blood": 2,
     "date_tests.blood": 11,
     "diff_view_tests.blood": 2,
@@ -12717,6 +12950,7 @@
     "i18n_engine_tests.blood": 2,
     "ide_workbench_tests.blood": 1,
     "inspector_tests.blood": 1,
+    "json_schema_tests.blood": 6,
     "json_value_tests.blood": 7,
     "kanban_board_tests.blood": 2,
     "layout_engine_tests.blood": 11,
@@ -12740,6 +12974,7 @@
     "scene_tests.blood": 2,
     "scheduler_tests.blood": 2,
     "scroll_tests.blood": 4,
+    "semver_tests.blood": 6,
     "session_tests.blood": 1,
     "spatial_index_tests.blood": 1,
     "split_pane_tests.blood": 2,

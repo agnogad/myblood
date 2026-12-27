@@ -3433,4 +3433,746 @@
     renderJson();
     renderRegex();
   }
+
+  /* ==========================================================================
+     B.15 — JSON SCHEMA, SEMVER RANGES & CRON PLANNER
+     ========================================================================== */
+  const sscSchemaEl = $('#ssc-schema');
+  if (sscSchemaEl) {
+    const sscInstanceEl = $('#ssc-instance');
+    const sscSchemaStatusEl = $('#ssc-schema-status');
+    const sscSchemaIssuesEl = $('#ssc-schema-issues');
+    const sscVersionEl = $('#ssc-version');
+    const sscRangeEl = $('#ssc-range');
+    const sscSemverStatusEl = $('#ssc-semver-status');
+    const sscSemverResultsEl = $('#ssc-semver-results');
+    const sscCronEl = $('#ssc-cron');
+    const sscCronDateEl = $('#ssc-cron-date');
+    const sscCronTimeEl = $('#ssc-cron-time');
+    const sscCronStatusEl = $('#ssc-cron-status');
+    const sscCronResultsEl = $('#ssc-cron-results');
+    const sscSnipEl = $('#snip-ssc');
+    let sscSchemaSummary = '0 issues';
+    let sscSemverSummary = 'satisfied';
+    let sscCronSummary = '6 occurrences';
+
+    const sscUpdateSnip = () => {
+      if (!sscSnipEl) return;
+      sscSnipEl.textContent = `let result = validate_json_schema(schema, instance) // ${sscSchemaSummary}\nlet next = parse_cron("${sscCronEl.value.replace(/"/g, '\\"')}").next_n(date, time, 6u64) // ${sscCronSummary}`;
+    };
+
+    /* ---------- JSON Schema subset validator ---------- */
+    const sscDeepEqual = (a, b) => {
+      if (a === b) return true;
+      if (a === null || b === null || typeof a !== typeof b) return false;
+      if (Array.isArray(a) || Array.isArray(b)) {
+        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+        return a.every((v, i) => sscDeepEqual(v, b[i]));
+      }
+      if (typeof a === 'object') {
+        const ak = Object.keys(a);
+        const bk = Object.keys(b);
+        if (ak.length !== bk.length) return false;
+        return ak.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sscDeepEqual(a[k], b[k]));
+      }
+      return false;
+    };
+    const sscTypeMatches = (type, v) => {
+      if (Array.isArray(type)) return type.some((t) => sscTypeMatches(t, v));
+      if (type === 'null') return v === null;
+      if (type === 'boolean') return typeof v === 'boolean';
+      if (type === 'number') return typeof v === 'number' && Number.isFinite(v);
+      if (type === 'integer') return typeof v === 'number' && Number.isFinite(v) && Math.floor(v) === v;
+      if (type === 'string') return typeof v === 'string';
+      if (type === 'array') return Array.isArray(v);
+      if (type === 'object') return v !== null && typeof v === 'object' && !Array.isArray(v);
+      return false;
+    };
+    const sscKind = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
+    const sscChildPath = (path, token) => `${path}/${String(token).replace(/~/g, '~0').replace(/\//g, '~1')}`;
+    const sscResolveRef = (root, ref) => {
+      if (typeof ref !== 'string' || !ref.startsWith('#')) return { ok: false };
+      const ptr = ref.slice(1);
+      if (ptr === '') return { ok: true, value: root };
+      if (!ptr.startsWith('/')) return { ok: false };
+      let cur = root;
+      for (const raw of ptr.slice(1).split('/')) {
+        const token = raw.replace(/~1/g, '/').replace(/~0/g, '~');
+        if (Array.isArray(cur)) {
+          if (!/^(0|[1-9][0-9]*)$/.test(token) || Number(token) >= cur.length) return { ok: false };
+          cur = cur[Number(token)];
+        } else if (cur !== null && typeof cur === 'object' && Object.prototype.hasOwnProperty.call(cur, token)) {
+          cur = cur[token];
+        } else {
+          return { ok: false };
+        }
+      }
+      return { ok: true, value: cur };
+    };
+    const sscValidate = (schema, instance) => {
+      const issues = [];
+      const push = (path, keyword, message) => issues.push({ path, keyword, message });
+      const rec = (sub, val, root, path, depth) => {
+        if (depth > 64) { push(path, 'depth', 'schema recursion limit exceeded'); return; }
+        if (typeof sub === 'boolean') {
+          if (!sub) push(path, 'false', 'schema false rejects every value');
+          return;
+        }
+        if (sub === null || typeof sub !== 'object' || Array.isArray(sub)) {
+          push(path, 'schema', 'schema must be a boolean or object');
+          return;
+        }
+        if (Object.prototype.hasOwnProperty.call(sub, '$ref')) {
+          const ref = sub.$ref;
+          if (typeof ref !== 'string') push(path, '$ref', '$ref must be a string');
+          else if (!ref.startsWith('#')) push(path, '$ref', 'only local # references are supported');
+          else {
+            const res = sscResolveRef(root, ref);
+            if (res.ok) rec(res.value, val, root, path, depth + 1);
+            else push(path, '$ref', `unresolved local schema reference "${ref}"`);
+          }
+        }
+        if (Object.prototype.hasOwnProperty.call(sub, 'type') && !sscTypeMatches(sub.type, val)) {
+          push(path, 'type', `expected type ${JSON.stringify(sub.type)}, got ${sscKind(val)}`);
+        }
+        if (Object.prototype.hasOwnProperty.call(sub, 'enum')) {
+          if (!Array.isArray(sub.enum)) push(path, 'enum', 'enum keyword must be an array');
+          else if (!sub.enum.some((opt) => sscDeepEqual(val, opt))) push(path, 'enum', 'value is not one of the allowed enum values');
+        }
+        if (Object.prototype.hasOwnProperty.call(sub, 'const') && !sscDeepEqual(val, sub.const)) {
+          push(path, 'const', 'value does not equal the required const');
+        }
+        if (typeof val === 'number') {
+          if (typeof sub.minimum === 'number' && val < sub.minimum) push(path, 'minimum', `number ${val} is less than minimum ${sub.minimum}`);
+          if (typeof sub.maximum === 'number' && val > sub.maximum) push(path, 'maximum', `number ${val} is greater than maximum ${sub.maximum}`);
+          if (typeof sub.exclusiveMinimum === 'number' && val <= sub.exclusiveMinimum) push(path, 'exclusiveMinimum', `number ${val} must be greater than ${sub.exclusiveMinimum}`);
+          if (typeof sub.exclusiveMaximum === 'number' && val >= sub.exclusiveMaximum) push(path, 'exclusiveMaximum', `number ${val} must be less than ${sub.exclusiveMaximum}`);
+          if (typeof sub.multipleOf === 'number') {
+            if (sub.multipleOf <= 0) push(path, 'multipleOf', 'multipleOf must be positive');
+            else {
+              const q = val / sub.multipleOf;
+              const frac = q - Math.floor(q);
+              if (Math.abs(frac) > 1e-6 && Math.abs(1 - frac) > 1e-6) push(path, 'multipleOf', `number ${val} is not a multiple of ${sub.multipleOf}`);
+            }
+          }
+        }
+        if (typeof val === 'string') {
+          const len = [...val].length;
+          if (typeof sub.minLength === 'number' && len < sub.minLength) push(path, 'minLength', `string length ${len} is less than ${sub.minLength}`);
+          if (typeof sub.maxLength === 'number' && len > sub.maxLength) push(path, 'maxLength', `string length ${len} exceeds ${sub.maxLength}`);
+          if (Object.prototype.hasOwnProperty.call(sub, 'pattern')) {
+            if (typeof sub.pattern !== 'string') push(path, 'pattern', 'pattern keyword must be a string');
+            else {
+              try {
+                if (!new RegExp(sub.pattern).test(val)) push(path, 'pattern', `string does not match pattern "${sub.pattern}"`);
+              } catch (err) {
+                push(path, 'pattern', `invalid regular expression pattern "${sub.pattern}"`);
+              }
+            }
+          }
+        }
+        if (Array.isArray(val)) {
+          if (typeof sub.minItems === 'number' && val.length < sub.minItems) push(path, 'minItems', `array has ${val.length} items, fewer than ${sub.minItems}`);
+          if (typeof sub.maxItems === 'number' && val.length > sub.maxItems) push(path, 'maxItems', `array has ${val.length} items, more than ${sub.maxItems}`);
+          if (sub.uniqueItems === true && val.length > 1) {
+            let dup = false;
+            for (let i = 0; i < val.length && !dup; i++) {
+              for (let j = i + 1; j < val.length; j++) {
+                if (sscDeepEqual(val[i], val[j])) { dup = true; break; }
+              }
+            }
+            if (dup) push(path, 'uniqueItems', 'array items must be unique');
+          }
+          let prefixCount = 0;
+          if (Object.prototype.hasOwnProperty.call(sub, 'prefixItems')) {
+            if (!Array.isArray(sub.prefixItems)) push(path, 'prefixItems', 'prefixItems must be an array of schemas');
+            else {
+              prefixCount = sub.prefixItems.length;
+              const limit = Math.min(val.length, prefixCount);
+              for (let i = 0; i < limit; i++) rec(sub.prefixItems[i], val[i], root, `${path}/${i}`, depth + 1);
+            }
+          }
+          if (Object.prototype.hasOwnProperty.call(sub, 'items')) {
+            for (let i = prefixCount; i < val.length; i++) rec(sub.items, val[i], root, `${path}/${i}`, depth + 1);
+          }
+        }
+        const isObj = val !== null && typeof val === 'object' && !Array.isArray(val);
+        if (isObj) {
+          const propMap = sub.properties && typeof sub.properties === 'object' && !Array.isArray(sub.properties) ? sub.properties : null;
+          if (Object.prototype.hasOwnProperty.call(sub, 'properties') && !propMap) push(path, 'properties', 'properties must be an object');
+          if (Object.prototype.hasOwnProperty.call(sub, 'required')) {
+            if (!Array.isArray(sub.required)) push(path, 'required', 'required must be an array of property names');
+            else {
+              for (const key of sub.required) {
+                if (typeof key === 'string' && !Object.prototype.hasOwnProperty.call(val, key)) {
+                  push(sscChildPath(path, key), 'required', `required property "${key}" is missing`);
+                }
+              }
+            }
+          }
+          if (propMap) {
+            for (const key of Object.keys(propMap)) {
+              if (Object.prototype.hasOwnProperty.call(val, key)) rec(propMap[key], val[key], root, sscChildPath(path, key), depth + 1);
+            }
+          }
+          if (Object.prototype.hasOwnProperty.call(sub, 'additionalProperties')) {
+            const ap = sub.additionalProperties;
+            for (const key of Object.keys(val)) {
+              if (propMap && Object.prototype.hasOwnProperty.call(propMap, key)) continue;
+              const childPath = sscChildPath(path, key);
+              if (typeof ap === 'boolean') {
+                if (!ap) push(childPath, 'additionalProperties', `additional property "${key}" is not allowed`);
+              } else if (ap && typeof ap === 'object') {
+                rec(ap, val[key], root, childPath, depth + 1);
+              } else {
+                push(path, 'additionalProperties', 'additionalProperties must be a boolean or schema');
+              }
+            }
+          }
+          const count = Object.keys(val).length;
+          if (typeof sub.minProperties === 'number' && count < sub.minProperties) push(path, 'minProperties', `object has ${count} properties, fewer than ${sub.minProperties}`);
+          if (typeof sub.maxProperties === 'number' && count > sub.maxProperties) push(path, 'maxProperties', `object has ${count} properties, more than ${sub.maxProperties}`);
+        }
+        if (Object.prototype.hasOwnProperty.call(sub, 'allOf')) {
+          if (!Array.isArray(sub.allOf)) push(path, 'allOf', 'allOf must be an array of schemas');
+          else sub.allOf.forEach((branch) => rec(branch, val, root, path, depth + 1));
+        }
+        if (Object.prototype.hasOwnProperty.call(sub, 'anyOf')) {
+          if (!Array.isArray(sub.anyOf)) push(path, 'anyOf', 'anyOf must be an array of schemas');
+          else {
+            const matched = sub.anyOf.some((branch) => {
+              const before = issues.length;
+              rec(branch, val, root, path, depth + 1);
+              const ok = issues.length === before;
+              if (!ok) issues.length = before;
+              return ok;
+            });
+            if (!matched) push(path, 'anyOf', 'value does not match any schema in anyOf');
+          }
+        }
+        if (Object.prototype.hasOwnProperty.call(sub, 'oneOf')) {
+          if (!Array.isArray(sub.oneOf)) push(path, 'oneOf', 'oneOf must be an array of schemas');
+          else {
+            let matches = 0;
+            sub.oneOf.forEach((branch) => {
+              const before = issues.length;
+              rec(branch, val, root, path, depth + 1);
+              if (issues.length === before) matches += 1;
+              else issues.length = before;
+            });
+            if (matches !== 1) push(path, 'oneOf', `value matched ${matches} schemas in oneOf, expected exactly 1`);
+          }
+        }
+        if (Object.prototype.hasOwnProperty.call(sub, 'not')) {
+          const before = issues.length;
+          rec(sub.not, val, root, path, depth + 1);
+          if (issues.length === before) push(path, 'not', 'value must not match the not schema');
+          else issues.length = before;
+        }
+        if (Object.prototype.hasOwnProperty.call(sub, 'if')) {
+          const before = issues.length;
+          rec(sub.if, val, root, path, depth + 1);
+          const cond = issues.length === before;
+          if (!cond) issues.length = before;
+          if (cond && Object.prototype.hasOwnProperty.call(sub, 'then')) rec(sub.then, val, root, path, depth + 1);
+          if (!cond && Object.prototype.hasOwnProperty.call(sub, 'else')) rec(sub.else, val, root, path, depth + 1);
+        }
+      };
+      rec(schema, instance, schema, '', 0);
+      return { valid: issues.length === 0, issues };
+    };
+
+    const sscRenderSchema = () => {
+      let schema;
+      let instance;
+      try {
+        schema = JSON.parse(sscSchemaEl.value);
+      } catch (err) {
+        sscSchemaStatusEl.innerHTML = `<span class="at-jr-bad">schema JSON error</span> · ${esc(err.message)}`;
+        sscSchemaIssuesEl.innerHTML = '<li><span>Fix the schema JSON to validate.</span></li>';
+        sscSchemaSummary = 'schema parse error';
+        sscUpdateSnip();
+        return;
+      }
+      try {
+        instance = JSON.parse(sscInstanceEl.value);
+      } catch (err) {
+        sscSchemaStatusEl.innerHTML = `<span class="at-jr-bad">instance JSON error</span> · ${esc(err.message)}`;
+        sscSchemaIssuesEl.innerHTML = '<li><span>Fix the instance JSON to validate.</span></li>';
+        sscSchemaSummary = 'instance parse error';
+        sscUpdateSnip();
+        return;
+      }
+      const result = sscValidate(schema, instance);
+      sscSchemaStatusEl.innerHTML = result.valid
+        ? '<span class="at-jr-ok">valid</span> · 0 issues'
+        : `<span class="at-jr-bad">invalid</span> · ${result.issues.length} issue${result.issues.length === 1 ? '' : 's'}`;
+      sscSchemaIssuesEl.innerHTML = result.valid
+        ? '<li><span class="at-jr-ok">✓</span><span>instance conforms to schema</span></li>'
+        : result.issues.slice(0, 24).map((issue) => `<li><b>${esc(issue.path || '(root)')}</b><small>[${esc(issue.keyword)}]</small><span>${esc(issue.message)}</span></li>`).join('');
+      sscSchemaSummary = result.valid ? 'valid · 0 issues' : `${result.issues.length} issue(s)`;
+      sscUpdateSnip();
+    };
+
+    /* ---------- SemVer parser, precedence and ranges ---------- */
+    const sscParseIdentifiers = (text) => text.split('.').every((id) => id.length > 0 && /^[0-9A-Za-z-]+$/.test(id));
+    const sscParseSemVer = (text) => {
+      const s = String(text).trim();
+      const m = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$/.exec(s);
+      if (!m) return null;
+      const nums = [Number(m[1]), Number(m[2]), Number(m[3])];
+      if (nums.some((n) => !Number.isSafeInteger(n))) return null;
+      const prerelease = m[4] || '';
+      const build = m[5] || '';
+      if (prerelease) {
+        if (!sscParseIdentifiers(prerelease)) return null;
+        for (const id of prerelease.split('.')) {
+          if (/^[0-9]+$/.test(id) && id.length > 1 && id[0] === '0') return null;
+        }
+      }
+      if (build && !sscParseIdentifiers(build)) return null;
+      return { major: nums[0], minor: nums[1], patch: nums[2], prerelease, build };
+    };
+    const sscCompareIds = (a, b) => {
+      const xa = a.split('.');
+      const xb = b.split('.');
+      const n = Math.min(xa.length, xb.length);
+      for (let i = 0; i < n; i++) {
+        const x = xa[i];
+        const y = xb[i];
+        const xn = /^[0-9]+$/.test(x);
+        const yn = /^[0-9]+$/.test(y);
+        if (xn && yn) {
+          if (x.length !== y.length) return x.length < y.length ? -1 : 1;
+          if (x !== y) return x < y ? -1 : 1;
+        } else if (xn) return -1;
+        else if (yn) return 1;
+        else if (x !== y) return x < y ? -1 : 1;
+      }
+      return xa.length === xb.length ? 0 : xa.length < xb.length ? -1 : 1;
+    };
+    const sscCompare = (a, b) => {
+      for (const key of ['major', 'minor', 'patch']) {
+        if (a[key] !== b[key]) return a[key] < b[key] ? -1 : 1;
+      }
+      if (!a.prerelease && !b.prerelease) return 0;
+      if (!a.prerelease) return 1;
+      if (!b.prerelease) return -1;
+      return sscCompareIds(a.prerelease, b.prerelease);
+    };
+    const sscVersionText = (v) => `${v.major}.${v.minor}.${v.patch}${v.prerelease ? `-${v.prerelease}` : ''}${v.build ? `+${v.build}` : ''}`;
+    const sscParsePartial = (token, allowPartial) => {
+      let s = token;
+      let build = '';
+      const plus = s.indexOf('+');
+      if (plus >= 0) { build = s.slice(plus + 1); s = s.slice(0, plus); }
+      let pre = '';
+      const dash = s.indexOf('-');
+      if (dash >= 0) { pre = s.slice(dash + 1); s = s.slice(0, dash); }
+      if (!s) return null;
+      if (pre && !sscParseIdentifiers(pre)) return null;
+      if (pre.split('.').some((id) => /^[0-9]+$/.test(id) && id.length > 1 && id[0] === '0')) return null;
+      if (build && !sscParseIdentifiers(build)) return null;
+      const parts = s.split('.');
+      if (parts.length < 1 || parts.length > 3) return null;
+      const given = parts.length;
+      if (given < 3 && (pre || build)) return null;
+      if (!allowPartial && given < 3) return null;
+      const parseNum = (t) => {
+        if (!/^(0|[1-9][0-9]*)$/.test(t)) return null;
+        const n = Number(t);
+        return Number.isSafeInteger(n) ? n : null;
+      };
+      const isWild = (t) => t === 'x' || t === 'X' || t === '*';
+      const major = parseNum(parts[0]);
+      if (major === null) return null;
+      let minor = 0;
+      let patch = 0;
+      let minorWild = false;
+      let patchWild = false;
+      if (given >= 2) {
+        if (isWild(parts[1])) minorWild = true;
+        else { minor = parseNum(parts[1]); if (minor === null) return null; }
+      } else {
+        minorWild = true;
+      }
+      if (given === 3) {
+        if (minorWild) return null;
+        if (isWild(parts[2])) patchWild = true;
+        else { patch = parseNum(parts[2]); if (patch === null) return null; }
+      } else {
+        patchWild = true;
+      }
+      return { major, minor, patch, given, minorWild, patchWild, prerelease: pre, build };
+    };
+    const sscMakeVersion = (major, minor, patch, prerelease = '') => ({ major, minor, patch, prerelease, build: '' });
+    const sscRangeParse = (text) => {
+      const trimmed = String(text).trim();
+      const groups = [];
+      if (!trimmed) return { groups: [[]] };
+      const alternatives = trimmed.split('||');
+      const addComparator = (comps, op, version) => comps.push({ op, version });
+      const addToken = (comps, rawToken) => {
+        const token = rawToken.trim();
+        if (!token) return true;
+        let op = '';
+        let rest = token;
+        if (token.startsWith('>=')) { op = '>='; rest = token.slice(2); }
+        else if (token.startsWith('<=')) { op = '<='; rest = token.slice(2); }
+        else if (token.startsWith('^')) { op = '^'; rest = token.slice(1); }
+        else if (token.startsWith('~')) { op = '~'; rest = token.slice(1); }
+        else if (token.startsWith('>')) { op = '>'; rest = token.slice(1); }
+        else if (token.startsWith('<')) { op = '<'; rest = token.slice(1); }
+        else if (token.startsWith('=')) { op = '='; rest = token.slice(1); }
+        rest = rest.trim();
+        if (!rest) return false;
+        if (rest === '*' || rest === 'x' || rest === 'X') return op === '' || op === '=';
+        if (op === '') {
+          const p = sscParsePartial(rest, true);
+          if (!p) return false;
+          if (p.minorWild && p.patchWild && p.given === 1) return true;
+          const lower = sscMakeVersion(p.major, p.minorWild && p.given === 1 ? 0 : p.minor, p.patchWild ? 0 : p.patch, p.prerelease);
+          if (!p.minorWild && !p.patchWild) { addComparator(comps, '=', lower); return true; }
+          addComparator(comps, '>=', lower);
+          const upper = (p.given === 1 || p.minorWild)
+            ? sscMakeVersion(p.major + 1, 0, 0)
+            : sscMakeVersion(p.major, p.minor + 1, 0);
+          addComparator(comps, '<', upper);
+          return true;
+        }
+        if (op === '^' || op === '~') {
+          const p = sscParsePartial(rest, true);
+          if (!p) return false;
+          const lower = sscMakeVersion(p.major, p.minorWild && p.given === 1 ? 0 : p.minor, p.patchWild ? 0 : p.patch, p.prerelease);
+          addComparator(comps, '>=', lower);
+          let upper;
+          if (op === '~') {
+            upper = p.given === 1 ? sscMakeVersion(p.major + 1, 0, 0) : sscMakeVersion(p.major, p.minor + 1, 0);
+          } else if (p.major > 0) upper = sscMakeVersion(p.major + 1, 0, 0);
+          else if (p.given === 1) upper = sscMakeVersion(1, 0, 0);
+          else if (p.minor > 0) upper = sscMakeVersion(0, p.minor + 1, 0);
+          else if (p.given === 2) upper = sscMakeVersion(0, 1, 0);
+          else if (p.patch > 0) upper = sscMakeVersion(0, 0, p.patch + 1);
+          else upper = sscMakeVersion(0, 0, 1);
+          addComparator(comps, '<', upper);
+          return true;
+        }
+        const p = sscParsePartial(rest, true);
+        if (!p || p.minorWild || p.patchWild) return false;
+        const version = sscMakeVersion(p.major, p.minor, p.patch, p.prerelease);
+        const map = { '>=': '>=', '<=': '<=', '>': '>', '<': '<', '=': '=' };
+        addComparator(comps, map[op], version);
+        return true;
+      };
+      for (const alt of alternatives) {
+        const a = alt.trim();
+        if (!a) throw new Error('empty semantic version range alternative');
+        const tokens = a.split(/[\s,]+/).filter((t) => t.length > 0);
+        const comps = [];
+        let i = 0;
+        while (i < tokens.length) {
+          if (tokens[i] === '-') throw new Error('invalid semantic version comparator');
+          if (i + 2 < tokens.length && tokens[i + 1] === '-') {
+            if (!sscParsePartial(tokens[i], false) || !sscParsePartial(tokens[i + 2], false)) throw new Error('invalid semantic version comparator');
+            if (!addToken(comps, `>=${tokens[i]}`) || !addToken(comps, `<=${tokens[i + 2]}`)) throw new Error('invalid semantic version comparator');
+            i += 3;
+          } else {
+            if (!addToken(comps, tokens[i])) throw new Error('invalid semantic version comparator');
+            i += 1;
+          }
+        }
+        groups.push(comps);
+      }
+      return { groups };
+    };
+    const sscComparatorMatches = (c, v) => {
+      const d = sscCompare(v, c.version);
+      if (c.op === '=') return d === 0;
+      if (c.op === '>') return d > 0;
+      if (c.op === '>=') return d >= 0;
+      if (c.op === '<') return d < 0;
+      return d <= 0;
+    };
+    const sscRangeMatches = (range, v) => {
+      for (const group of range.groups) {
+        if (v.prerelease) {
+          const allowed = group.some((c) => c.version.major === v.major && c.version.minor === v.minor && c.version.patch === v.patch && c.version.prerelease);
+          if (!allowed) continue;
+        }
+        if (group.every((c) => sscComparatorMatches(c, v))) return true;
+      }
+      return false;
+    };
+
+    const sscRenderSemver = () => {
+      const versionText = sscVersionEl.value;
+      const rangeText = sscRangeEl.value;
+      const v = sscParseSemVer(versionText);
+      if (!v) {
+        sscSemverStatusEl.innerHTML = `<span class="at-jr-bad">invalid version</span> · expected strict SemVer 2.0.0`;
+        sscSemverResultsEl.innerHTML = '<li><span>Example: <code>1.4.2-beta.1+build.7</code></span></li>';
+        sscSemverSummary = 'invalid version';
+        sscUpdateSnip();
+        return;
+      }
+      let range;
+      try {
+        range = sscRangeParse(rangeText);
+      } catch (err) {
+        sscSemverStatusEl.innerHTML = `<span class="at-jr-bad">invalid range</span> · ${esc(err.message)}`;
+        sscSemverResultsEl.innerHTML = '<li><span>Example: <code>^1.2.0 || ~2.3.0</code></span></li>';
+        sscSemverSummary = 'invalid range';
+        sscUpdateSnip();
+        return;
+      }
+      const satisfies = sscRangeMatches(range, v);
+      sscSemverStatusEl.innerHTML = satisfies
+        ? '<span class="at-ssc-yes">satisfies</span> · range accepted'
+        : '<span class="at-ssc-no">does not satisfy</span> · comparator rejected';
+      const candidates = ['0.4.7', '0.5.0', '1.0.0', '1.2.0', '1.4.2', '1.4.3-beta.1', '1.8.9', '2.0.0', '2.1.0', '3.0.0'];
+      let best = null;
+      const matching = [];
+      for (const text of candidates) {
+        const cv = sscParseSemVer(text);
+        if (cv && sscRangeMatches(range, cv)) {
+          matching.push(text);
+          if (!best || sscCompare(cv, best) > 0) best = cv;
+        }
+      }
+      const bump = (major, minor, patch) => sscVersionText(sscMakeVersion(major, minor, patch));
+      const rows = [
+        `<li><b>parsed</b><code>${v.major}.${v.minor}.${v.patch}</code>${v.prerelease ? `<small>pre ${esc(v.prerelease)}</small>` : '<small>release</small>'}${v.build ? `<small>build ${esc(v.build)}</small>` : ''}</li>`,
+        `<li><b>bump</b><small>patch</small><code>${bump(v.major, v.minor, v.patch + 1)}</code><small>minor</small><code>${bump(v.major, v.minor + 1, 0)}</code><small>major</small><code>${bump(v.major + 1, 0, 0)}</code></li>`,
+        `<li><b>max satisfying</b>${best ? `<code>${esc(sscVersionText(best))}</code>` : '<span class="at-ssc-no">none</span>'}<small>from ${matching.length} candidate${matching.length === 1 ? '' : 's'}</small></li>`,
+        `<li><b>matches</b><span>${matching.length ? matching.map((m) => `<code>${esc(m)}</code>`).join(' ') : '<span class="at-ssc-no">∅</span>'}</span></li>`,
+      ];
+      sscSemverResultsEl.innerHTML = rows.join('');
+      sscSemverSummary = `${satisfies ? 'satisfied' : 'rejected'} · max ${best ? sscVersionText(best) : 'none'}`;
+      sscUpdateSnip();
+    };
+
+    /* ---------- Cron parser and next-occurrence planner ---------- */
+    const sscCronMacros = {
+      '@yearly': '0 0 1 1 *', '@annually': '0 0 1 1 *', '@monthly': '0 0 1 * *',
+      '@weekly': '0 0 * * 0', '@daily': '0 0 * * *', '@midnight': '0 0 * * *', '@hourly': '0 * * * *',
+    };
+    const sscMonthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+    const sscWeekdayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const sscCronLookup = (token, names, base) => {
+      const t = token.toLowerCase();
+      for (let i = 0; i < names.length; i++) {
+        if (t === names[i] || t === names[i].slice(0, 3)) return base + i;
+      }
+      return null;
+    };
+    const sscCronAtom = (token, kind) => {
+      if (!token) throw new Error('invalid cron field value');
+      if (/^[0-9]+$/.test(token)) {
+        const n = Number(token);
+        if (!Number.isSafeInteger(n)) throw new Error("cron value is outside the field's allowed range");
+        return n;
+      }
+      if (!/^[a-zA-Z]+$/.test(token)) throw new Error('invalid cron field value');
+      if (kind === 1) {
+        const m = sscCronLookup(token, sscMonthNames, 1);
+        if (m !== null) return m;
+        throw new Error('unknown month or weekday name in cron field');
+      }
+      if (kind === 2) {
+        const d = sscCronLookup(token, sscWeekdayNames, 0);
+        if (d !== null) return d;
+        throw new Error('unknown month or weekday name in cron field');
+      }
+      throw new Error('invalid cron field value');
+    };
+    const sscCronParseField = (field, minv, maxv, kind) => {
+      if (!field) throw new Error('invalid cron field value');
+      const out = new Set();
+      for (const item of field.split(',')) {
+        if (!item) throw new Error('invalid cron field value');
+        const slash = item.indexOf('/');
+        const base = slash >= 0 ? item.slice(0, slash) : item;
+        let step = 1;
+        if (slash >= 0) {
+          const stepText = item.slice(slash + 1);
+          if (!/^[0-9]+$/.test(stepText)) throw new Error('cron step must be a positive integer');
+          step = Number(stepText);
+          if (!Number.isSafeInteger(step) || step <= 0) throw new Error('cron step must be a positive integer');
+        }
+        let start;
+        let end;
+        if (base === '*' || base === '?') { start = minv; end = maxv; }
+        else {
+          const dash = base.indexOf('-');
+          if (dash === 0) throw new Error('invalid cron field value');
+          if (dash > 0) {
+            const left = sscCronAtom(base.slice(0, dash), kind);
+            const rightText = base.slice(dash + 1);
+            if (!rightText) throw new Error('invalid cron field value');
+            const right = sscCronAtom(rightText, kind);
+            if (left < minv || left > maxv || right < minv || right > maxv) throw new Error("cron value is outside the field's allowed range");
+            if (left > right) throw new Error('cron range start is greater than range end');
+            start = left; end = right;
+          } else {
+            const single = sscCronAtom(base, kind);
+            if (single < minv || single > maxv) throw new Error("cron value is outside the field's allowed range");
+            start = single; end = slash >= 0 ? maxv : single;
+          }
+        }
+        for (let v = start; v <= end; v += step) {
+          out.add(kind === 2 && v === 7 ? 0 : v);
+        }
+      }
+      return out;
+    };
+    const sscParseCron = (text) => {
+      let trimmed = String(text).trim();
+      if (!trimmed) throw new Error('empty cron expression');
+      if (trimmed.startsWith('@')) {
+        const expanded = sscCronMacros[trimmed.toLowerCase()];
+        if (!expanded) throw new Error('unknown cron macro');
+        trimmed = expanded;
+      }
+      const fields = trimmed.split(/\s+/);
+      if (fields.length !== 5) throw new Error('cron expression must contain 5 whitespace-separated fields');
+      const minutes = sscCronParseField(fields[0], 0, 59, 0);
+      const hours = sscCronParseField(fields[1], 0, 23, 0);
+      const dom = sscCronParseField(fields[2], 1, 31, 0);
+      const months = sscCronParseField(fields[3], 1, 12, 1);
+      const dow = sscCronParseField(fields[4], 0, 7, 2);
+      return {
+        minutes, hours, days: dom, months, dows: dow,
+        domRestricted: !(fields[2] === '*' || fields[2] === '?'),
+        dowRestricted: !(fields[4] === '*' || fields[4] === '?'),
+        canonical: fields.join(' '),
+      };
+    };
+    const sscCronDayMatches = (sched, day) => {
+      const domMatch = sched.days.has(day.getUTCDate());
+      const dowMatch = sched.dows.has(day.getUTCDay());
+      if (!sched.domRestricted && !sched.dowRestricted) return true;
+      if (sched.domRestricted && sched.dowRestricted) return domMatch || dowMatch;
+      return sched.domRestricted ? domMatch : dowMatch;
+    };
+    const sscCronNext = (sched, startMs) => {
+      const cursor = new Date(startMs + 60000);
+      const baseDay = Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), cursor.getUTCDate());
+      const startHour = cursor.getUTCHours();
+      const startMinute = cursor.getUTCMinutes();
+      for (let offset = 0; offset < 366 * 12; offset++) {
+        const day = new Date(baseDay + offset * 86400000);
+        if (!sched.months.has(day.getUTCMonth() + 1)) continue;
+        if (!sscCronDayMatches(sched, day)) continue;
+        const hStart = offset === 0 ? startHour : 0;
+        for (let hh = hStart; hh < 24; hh++) {
+          if (!sched.hours.has(hh)) continue;
+          const mStart = offset === 0 && hh === startHour ? startMinute : 0;
+          for (let mm = mStart; mm < 60; mm++) {
+            if (sched.minutes.has(mm)) {
+              return Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hh, mm);
+            }
+          }
+        }
+      }
+      return null;
+    };
+    const sscPad = (n, width = 2) => String(n).padStart(width, '0');
+    const sscFormatMs = (ms) => {
+      const d = new Date(ms);
+      return `${sscPad(d.getUTCFullYear(), 4)}-${sscPad(d.getUTCMonth() + 1)}-${sscPad(d.getUTCDate())} ${sscPad(d.getUTCHours())}:${sscPad(d.getUTCMinutes())}`;
+    };
+
+    const sscRenderCron = () => {
+      let sched;
+      try {
+        sched = sscParseCron(sscCronEl.value);
+      } catch (err) {
+        sscCronStatusEl.innerHTML = `<span class="at-jr-bad">cron error</span> · ${esc(err.message)}`;
+        sscCronResultsEl.innerHTML = '<li><span>Try <code>*/15 9-17 * * 1-5</code> or <code>@daily</code>.</span></li>';
+        sscCronSummary = 'parse error';
+        sscUpdateSnip();
+        return;
+      }
+      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(sscCronDateEl.value || '');
+      const tm = /^(\d{2}):(\d{2})$/.exec(sscCronTimeEl.value || '');
+      if (!dm || !tm) {
+        sscCronStatusEl.innerHTML = '<span class="at-jr-bad">invalid start</span> · pick a date and HH:MM time';
+        sscCronResultsEl.innerHTML = '<li><span>Start date/time required.</span></li>';
+        sscCronSummary = 'invalid start';
+        sscUpdateSnip();
+        return;
+      }
+      const startMs = Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), Number(tm[1]), Number(tm[2]));
+      const occurrences = [];
+      let cursor = startMs;
+      for (let i = 0; i < 6; i++) {
+        const next = sscCronNext(sched, cursor);
+        if (next === null) break;
+        occurrences.push(next);
+        cursor = next;
+      }
+      sscCronStatusEl.innerHTML = `<span class="at-ssc-yes">${esc(sched.canonical)}</span> · ${occurrences.length} upcoming${occurrences.length < 6 ? ' (search capped at 12 years)' : ''}`;
+      sscCronResultsEl.innerHTML = occurrences.length
+        ? occurrences.map((ms, i) => `<li><b>#${i + 1}</b><code>${sscFormatMs(ms)}</code></li>`).join('')
+        : '<li><span class="at-ssc-no">No occurrence within 12 years</span></li>';
+      sscCronSummary = `${occurrences.length} occurrence${occurrences.length === 1 ? '' : 's'}`;
+      sscUpdateSnip();
+    };
+
+    const sscSamples = [
+      {
+        schema: '{"type":"object","required":["id","name","tags"],"properties":{"id":{"type":"integer","minimum":1},"name":{"type":"string","minLength":2,"pattern":"^[A-Za-z]+$"},"tags":{"type":"array","items":{"type":"string"},"minItems":1,"uniqueItems":true},"score":{"type":"number","minimum":0,"maximum":100}},"additionalProperties":false}',
+        instance: '{"id":7,"name":"Ada","tags":["ui","core","vm"],"score":99.5}',
+        version: '1.4.2', range: '^1.2.0',
+        cron: '*/15 9-17 * * 1-5', date: '2026-03-06', time: '10:07',
+      },
+      {
+        schema: '{"type":"object","required":["id","email","role"],"properties":{"id":{"type":"integer","minimum":1},"email":{"type":"string","pattern":"^[^@]+@[^@]+\\\\.[a-z]{2,}$"},"role":{"enum":["admin","editor","viewer"]}},"additionalProperties":false}',
+        instance: '{"id":0,"email":"not-an-email","role":"owner","extra":true}',
+        version: '2.0.0-rc.1', range: '^1.5.0 || 2.x',
+        cron: '0 0 13 * 5', date: '2026-01-01', time: '00:00',
+      },
+      {
+        schema: '{"allOf":[{"type":"array","prefixItems":[{"type":"string"},{"type":"integer"}],"items":{"type":"boolean"},"minItems":2,"maxItems":4,"uniqueItems":true},{"not":{"const":[1,2]}}]}',
+        instance: '["x",1,true,true,false]',
+        version: '0.0.4', range: '^0.0.3',
+        cron: '0 0 29 2 *', date: '2026-03-01', time: '00:00',
+      },
+      {
+        schema: '{"$defs":{"point":{"type":"object","required":["x","y"],"properties":{"x":{"type":"number"},"y":{"type":"number"}}}},"type":"object","required":["origin","target"],"properties":{"origin":{"$ref":"#/$defs/point"},"target":{"$ref":"#/$defs/point"}}}',
+        instance: '{"origin":{"x":0,"y":0},"target":{"x":3}}',
+        version: '1.0.0-alpha.1+build.9', range: '>=1.0.0-alpha.1 <1.0.0',
+        cron: '@monthly', date: '2026-06-15', time: '12:00',
+      },
+    ];
+    let sscSampleIdx = 1;
+    const sscRenderAll = () => {
+      sscRenderSchema();
+      sscRenderSemver();
+      sscRenderCron();
+    };
+    $('#ssc-example')?.addEventListener('click', () => {
+      const sample = sscSamples[sscSampleIdx % sscSamples.length];
+      sscSampleIdx += 1;
+      sscSchemaEl.value = sample.schema;
+      sscInstanceEl.value = sample.instance;
+      sscVersionEl.value = sample.version;
+      sscRangeEl.value = sample.range;
+      sscCronEl.value = sample.cron;
+      sscCronDateEl.value = sample.date;
+      sscCronTimeEl.value = sample.time;
+      sscRenderAll();
+    });
+    [sscSchemaEl, sscInstanceEl].forEach((el) => el.addEventListener('input', sscRenderSchema));
+    [sscVersionEl, sscRangeEl].forEach((el) => el.addEventListener('input', sscRenderSemver));
+    [sscCronEl, sscCronDateEl, sscCronTimeEl].forEach((el) => el.addEventListener('input', sscRenderCron));
+    // Start on sample 0 content rather than blank fields.
+    if (!sscSchemaEl.value.trim()) {
+      const sample = sscSamples[0];
+      sscSchemaEl.value = sample.schema;
+      sscInstanceEl.value = sample.instance;
+    }
+    sscRenderAll();
+  }
+
 })();

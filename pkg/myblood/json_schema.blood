@@ -1,0 +1,533 @@
+namespace myblood
+
+/// One validation failure produced by `validate_json_schema`.
+pub struct SchemaIssue {
+    pub path: str
+    pub keyword: str
+    pub message: str
+}
+
+/// Aggregate result of validating a JSON instance against a JSON Schema.
+pub struct SchemaResult {
+    pub valid: bool
+    pub issues: Vec<SchemaIssue>
+}
+
+/// Human-readable single-line diagnostic for a `SchemaIssue`.
+pub fn schema_issue_text(issue: SchemaIssue) -> str {
+    let at = if issue.path.len() == 0u64 { "(root)" } else { issue.path.clone() }
+    "${at}: ${issue.message} [${issue.keyword}]"
+}
+
+/// Compact summary of a `SchemaResult` (`"valid"` or `"N error(s)"`).
+pub fn SchemaResult.summary(result: SchemaResult) -> str {
+    if result.valid {
+        "valid"
+    } else {
+        "${result.issues.len()} error(s)"
+    }
+}
+
+priv fn js_push_issue(mut issues: Vec<SchemaIssue>, path: str, keyword: str, message: str) {
+    issues.push(SchemaIssue { path: path.clone(), keyword: keyword.clone(), message: message.clone() })
+}
+
+priv fn js_child_path(path: str, token: str) -> str {
+    let out: Vec<u8> = Vec.with_capacity(path.len() + token.len() + 1u64)
+    for b in std.bytes.of_str(path) { out.push(b) }
+    out.push(47u8)
+    for b in std.bytes.of_str(token) {
+        if b == 126u8 {
+            out.push(126u8)
+            out.push(48u8)
+        } else if b == 47u8 {
+            out.push(126u8)
+            out.push(49u8)
+        } else {
+            out.push(b)
+        }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn js_utf8_len(text: str) -> u64 {
+    let count: u64 = 0u64
+    for b in std.bytes.of_str(text) {
+        if (b & 0xC0u8) != 0x80u8 { count += 1u64 }
+    }
+    count
+}
+
+priv fn js_pattern_match(pattern: str, text: str) -> Option<bool> {
+    try {
+        let re = Regex.compile_options(pattern.clone(), RegexOptions {})?
+        .Some(re.is_match(text))
+    } catch {
+        _ => .None
+    }
+}
+
+priv fn js_has_type(type_name: str, instance: JsonValue) -> bool {
+    if type_name == "null" { return instance.is_null() }
+    if type_name == "boolean" { return instance.as_bool().is_some() }
+    if type_name == "number" { return instance.as_number().is_some() }
+    if type_name == "integer" {
+        if instance.as_number() is .Some(n) {
+            return n.is_finite() && n.floor() == n
+        }
+        return false
+    }
+    if type_name == "string" { return instance.as_string().is_some() }
+    if type_name == "array" { return instance.kind() == "array" }
+    if type_name == "object" { return instance.kind() == "object" }
+    false
+}
+
+priv fn js_type_allowed(type_schema: JsonValue, instance: JsonValue) -> bool {
+    if type_schema.as_string() is .Some(name) {
+        return js_has_type(name, instance)
+    }
+    if type_schema.kind() == "array" {
+        match type_schema.clone() {
+            .Array(types) => {
+                for t in types {
+                    if t.as_string() is .Some(name) {
+                        if js_has_type(name, instance) { return true }
+                    }
+                }
+                false
+            }
+            _ => false
+        }
+    } else {
+        false
+    }
+}
+
+priv fn js_schema_number(schema: JsonValue, key: str) -> Option<f64> {
+    if schema.object_get(key) is .Some(v) {
+        return v.as_number()
+    }
+    .None
+}
+
+priv fn js_schema_u64(schema: JsonValue, key: str) -> Option<u64> {
+    if schema.object_get(key) is .Some(v) {
+        if v.as_number() is .Some(n) {
+            if n >= 0.0 { return .Some(n.to_u64()) }
+        }
+    }
+    .None
+}
+
+priv fn js_validate(
+    schema: JsonValue,
+    instance: JsonValue,
+    root: JsonValue,
+    path: str,
+    depth: u64,
+    mut issues: Vec<SchemaIssue>,
+) {
+    if depth > 64u64 {
+        js_push_issue(mut issues, path, "depth", "schema recursion limit exceeded")
+        return
+    }
+    let skind = schema.kind()
+    if skind == "boolean" {
+        let allowed = schema.as_bool() ?? false
+        if !allowed {
+            js_push_issue(mut issues, path, "false", "schema false rejects every value")
+        }
+        return
+    }
+    if skind != "object" {
+        js_push_issue(mut issues, path, "schema", "schema must be a boolean or object")
+        return
+    }
+
+    // Local references (`#`, `#/$defs/...`) resolve against the root schema.
+    if schema.object_get("$$ref") is .Some(ref_value) {
+        if ref_value.as_string() is .Some(ref_text) {
+            if ref_text.len() > 0u64 && ref_text.byte(0u64) == 35u8 {
+                let pointer = if ref_text.len() == 1u64 { "" } else {
+                    let bytes = std.bytes.of_str(ref_text)
+                    let out: Vec<u8> = Vec.with_capacity(bytes.len() - 1u64)
+                    let i = 1u64
+                    while i < bytes.len() {
+                        out.push(bytes[i])
+                        i += 1u64
+                    }
+                    std.text.from_utf8_lossy(out)
+                }
+                if json_pointer_get(root.clone(), pointer) is .Some(target) {
+                    js_validate(target.clone(), instance.clone(), root.clone(), path, depth + 1u64, mut issues)
+                } else {
+                    js_push_issue(mut issues, path, "$$ref", "unresolved local schema reference \"${ref_text}\"")
+                }
+            } else {
+                js_push_issue(mut issues, path, "$$ref", "only local # references are supported")
+            }
+        } else {
+            js_push_issue(mut issues, path, "$$ref", "$$ref must be a string")
+        }
+    }
+
+    // Type / enum / const.
+    if schema.object_get("type") is .Some(type_schema) {
+        let allowed = js_type_allowed(type_schema.clone(), instance.clone())
+        if !allowed {
+            js_push_issue(mut issues, path, "type", "expected type ${type_schema.to_json()}, got ${instance.kind()}")
+        }
+    }
+    if schema.object_get("enum") is .Some(enum_schema) {
+        if enum_schema.kind() == "array" {
+            let found = false
+            match enum_schema.clone() {
+                .Array(options) => {
+                    for option in options {
+                        if json_equal(instance.clone(), option) {
+                            found = true
+                            break
+                        }
+                    }
+                }
+                _ => ()
+            }
+            if !found {
+                js_push_issue(mut issues, path, "enum", "value is not one of the allowed enum values")
+            }
+        } else {
+            js_push_issue(mut issues, path, "enum", "enum keyword must be an array")
+        }
+    }
+    if schema.object_get("const") is .Some(const_value) {
+        if !json_equal(instance.clone(), const_value.clone()) {
+            js_push_issue(mut issues, path, "const", "value does not equal the required const")
+        }
+    }
+
+    // Numeric constraints apply only to JSON numbers.
+    if instance.as_number() is .Some(num) {
+        if js_schema_number(schema.clone(), "minimum") is .Some(minimum) {
+            if num < minimum {
+                js_push_issue(mut issues, path, "minimum", "number ${num} is less than minimum ${minimum}")
+            }
+        }
+        if js_schema_number(schema.clone(), "maximum") is .Some(maximum) {
+            if num > maximum {
+                js_push_issue(mut issues, path, "maximum", "number ${num} is greater than maximum ${maximum}")
+            }
+        }
+        if js_schema_number(schema.clone(), "exclusiveMinimum") is .Some(minimum) {
+            if num <= minimum {
+                js_push_issue(mut issues, path, "exclusiveMinimum", "number ${num} must be greater than ${minimum}")
+            }
+        }
+        if js_schema_number(schema.clone(), "exclusiveMaximum") is .Some(maximum) {
+            if num >= maximum {
+                js_push_issue(mut issues, path, "exclusiveMaximum", "number ${num} must be less than ${maximum}")
+            }
+        }
+        if js_schema_number(schema.clone(), "multipleOf") is .Some(divisor) {
+            if divisor <= 0.0 {
+                js_push_issue(mut issues, path, "multipleOf", "multipleOf must be positive")
+            } else {
+                let q = num / divisor
+                let frac = q - q.floor()
+                if frac.abs() > 0.000001 && (1.0 - frac).abs() > 0.000001 {
+                    js_push_issue(mut issues, path, "multipleOf", "number ${num} is not a multiple of ${divisor}")
+                }
+            }
+        }
+    }
+
+    // String constraints apply only to JSON strings.
+    if instance.as_string() is .Some(text) {
+        let char_len = js_utf8_len(text)
+        if js_schema_u64(schema.clone(), "minLength") is .Some(limit) {
+            if char_len < limit {
+                js_push_issue(mut issues, path, "minLength", "string length ${char_len} is less than ${limit}")
+            }
+        }
+        if js_schema_u64(schema.clone(), "maxLength") is .Some(limit) {
+            if char_len > limit {
+                js_push_issue(mut issues, path, "maxLength", "string length ${char_len} exceeds ${limit}")
+            }
+        }
+        if schema.object_get("pattern") is .Some(pattern_schema) {
+            if pattern_schema.as_string() is .Some(pattern) {
+                if js_pattern_match(pattern.clone(), text.clone()) is .Some(matched) {
+                    if !matched {
+                        js_push_issue(mut issues, path, "pattern", "string does not match pattern \"${pattern}\"")
+                    }
+                } else {
+                    js_push_issue(mut issues, path, "pattern", "invalid regular expression pattern \"${pattern}\"")
+                }
+            } else {
+                js_push_issue(mut issues, path, "pattern", "pattern keyword must be a string")
+            }
+        }
+    }
+
+    // Array constraints apply only to JSON arrays.
+    if instance.kind() == "array" {
+        match instance.clone() {
+            .Array(items) => {
+                let len = items.len()
+                if js_schema_u64(schema.clone(), "minItems") is .Some(limit) {
+                    if len < limit {
+                        js_push_issue(mut issues, path, "minItems", "array has ${len} items, fewer than ${limit}")
+                    }
+                }
+                if js_schema_u64(schema.clone(), "maxItems") is .Some(limit) {
+                    if len > limit {
+                        js_push_issue(mut issues, path, "maxItems", "array has ${len} items, more than ${limit}")
+                    }
+                }
+                if schema.object_get("uniqueItems") is .Some(unique_schema) {
+                    if (unique_schema.as_bool() ?? false) && len > 1u64 {
+                        let duplicate = false
+                        let a = 0u64
+                        while a < len && !duplicate {
+                            let b = a + 1u64
+                            while b < len {
+                                if json_equal(items[a].clone(), items[b].clone()) {
+                                    duplicate = true
+                                    break
+                                }
+                                b += 1u64
+                            }
+                            a += 1u64
+                        }
+                        if duplicate {
+                            js_push_issue(mut issues, path, "uniqueItems", "array items must be unique")
+                        }
+                    }
+                }
+                let prefix_count = 0u64
+                if schema.object_get("prefixItems") is .Some(prefix_schema) {
+                    if prefix_schema.kind() == "array" {
+                        match prefix_schema.clone() {
+                            .Array(schemas) => {
+                                prefix_count = schemas.len()
+                                let limit = if len < prefix_count { len } else { prefix_count }
+                                let i = 0u64
+                                while i < limit {
+                                    let child = "${path}/${i}"
+                                    js_validate(
+                                        schemas[i].clone(),
+                                        items[i].clone(),
+                                        root.clone(),
+                                        child,
+                                        depth + 1u64,
+                                        mut issues,
+                                    )
+                                    i += 1u64
+                                }
+                            }
+                            _ => ()
+                        }
+                    } else {
+                        js_push_issue(mut issues, path, "prefixItems", "prefixItems must be an array of schemas")
+                    }
+                }
+                if schema.object_get("items") is .Some(item_schema) {
+                    let i = prefix_count
+                    while i < len {
+                        let child = "${path}/${i}"
+                        js_validate(
+                            item_schema.clone(),
+                            items[i].clone(),
+                            root.clone(),
+                            child,
+                            depth + 1u64,
+                            mut issues,
+                        )
+                        i += 1u64
+                    }
+                }
+            }
+            _ => ()
+        }
+    }
+
+    // Object constraints apply only to JSON objects.
+    if instance.kind() == "object" {
+        if schema.object_get("required") is .Some(required_schema) {
+            if required_schema.kind() == "array" {
+                match required_schema.clone() {
+                    .Array(required_keys) => {
+                        for key_value in required_keys {
+                            if key_value.as_string() is .Some(key) {
+                                if !instance.object_has(key) {
+                                    let child = js_child_path(path, key)
+                                    js_push_issue(mut issues, child, "required", "required property \"${key}\" is missing")
+                                }
+                            }
+                        }
+                    }
+                    _ => ()
+                }
+            } else {
+                js_push_issue(mut issues, path, "required", "required must be an array of property names")
+            }
+        }
+        let props = schema.object_get("properties") ?? JsonValue.object()
+        let props_ok = props.kind() == "object"
+        if schema.object_get("properties") is .Some(raw_props) {
+            if !props_ok {
+                js_push_issue(mut issues, path, "properties", "properties must be an object")
+            } else {
+                match raw_props.clone() {
+                    .Object(prop_entries) => {
+                        for entry in prop_entries {
+                            if instance.object_get(entry.key) is .Some(value) {
+                                let child = js_child_path(path, entry.key)
+                                js_validate(
+                                    entry.value.clone(),
+                                    value.clone(),
+                                    root.clone(),
+                                    child,
+                                    depth + 1u64,
+                                    mut issues,
+                                )
+                            }
+                        }
+                    }
+                    _ => ()
+                }
+            }
+        }
+        if schema.object_get("additionalProperties") is .Some(additional) {
+            match instance.clone() {
+                .Object(instance_entries) => {
+                    for entry in instance_entries {
+                        if !props_ok || !props.object_has(entry.key) {
+                            let child = js_child_path(path, entry.key)
+                            let akind = additional.kind()
+                            if akind == "boolean" {
+                                if !(additional.as_bool() ?? true) {
+                                    js_push_issue(mut issues, child, "additionalProperties", "additional property \"${entry.key}\" is not allowed")
+                                }
+                            } else if akind == "object" {
+                                js_validate(
+                                    additional.clone(),
+                                    entry.value.clone(),
+                                    root.clone(),
+                                    child,
+                                    depth + 1u64,
+                                    mut issues,
+                                )
+                            } else {
+                                js_push_issue(mut issues, path, "additionalProperties", "additionalProperties must be a boolean or schema")
+                            }
+                        }
+                    }
+                }
+                _ => ()
+            }
+        }
+        let obj_len = instance.object_len()
+        if js_schema_u64(schema.clone(), "minProperties") is .Some(limit) {
+            if obj_len < limit {
+                js_push_issue(mut issues, path, "minProperties", "object has ${obj_len} properties, fewer than ${limit}")
+            }
+        }
+        if js_schema_u64(schema.clone(), "maxProperties") is .Some(limit) {
+            if obj_len > limit {
+                js_push_issue(mut issues, path, "maxProperties", "object has ${obj_len} properties, more than ${limit}")
+            }
+        }
+    }
+
+    // Boolean composition keywords.
+    if schema.object_get("allOf") is .Some(all_schema) {
+        if all_schema.kind() == "array" {
+            match all_schema.clone() {
+                .Array(schemas) => {
+                    for sub in schemas {
+                        js_validate(sub.clone(), instance.clone(), root.clone(), path, depth + 1u64, mut issues)
+                    }
+                }
+                _ => ()
+            }
+        } else {
+            js_push_issue(mut issues, path, "allOf", "allOf must be an array of schemas")
+        }
+    }
+    if schema.object_get("anyOf") is .Some(any_schema) {
+        if any_schema.kind() == "array" {
+            let matched = false
+            match any_schema.clone() {
+                .Array(schemas) => {
+                    for sub in schemas {
+                        let tmp: Vec<SchemaIssue> = []
+                        js_validate(sub.clone(), instance.clone(), root.clone(), path, depth + 1u64, mut tmp)
+                        if tmp.len() == 0u64 {
+                            matched = true
+                            break
+                        }
+                    }
+                }
+                _ => ()
+            }
+            if !matched {
+                js_push_issue(mut issues, path, "anyOf", "value does not match any schema in anyOf")
+            }
+        } else {
+            js_push_issue(mut issues, path, "anyOf", "anyOf must be an array of schemas")
+        }
+    }
+    if schema.object_get("oneOf") is .Some(one_schema) {
+        if one_schema.kind() == "array" {
+            let matches = 0u64
+            match one_schema.clone() {
+                .Array(schemas) => {
+                    for sub in schemas {
+                        let tmp: Vec<SchemaIssue> = []
+                        js_validate(sub.clone(), instance.clone(), root.clone(), path, depth + 1u64, mut tmp)
+                        if tmp.len() == 0u64 { matches += 1u64 }
+                    }
+                }
+                _ => ()
+            }
+            if matches != 1u64 {
+                js_push_issue(mut issues, path, "oneOf", "value matched ${matches} schemas in oneOf, expected exactly 1")
+            }
+        } else {
+            js_push_issue(mut issues, path, "oneOf", "oneOf must be an array of schemas")
+        }
+    }
+    if schema.object_get("not") is .Some(not_schema) {
+        let tmp: Vec<SchemaIssue> = []
+        js_validate(not_schema.clone(), instance.clone(), root.clone(), path, depth + 1u64, mut tmp)
+        if tmp.len() == 0u64 {
+            js_push_issue(mut issues, path, "not", "value must not match the not schema")
+        }
+    }
+    if schema.object_get("if") is .Some(if_schema) {
+        let tmp: Vec<SchemaIssue> = []
+        js_validate(if_schema.clone(), instance.clone(), root.clone(), path, depth + 1u64, mut tmp)
+        if tmp.len() == 0u64 {
+            if schema.object_get("then") is .Some(then_schema) {
+                js_validate(then_schema.clone(), instance.clone(), root.clone(), path, depth + 1u64, mut issues)
+            }
+        } else {
+            if schema.object_get("else") is .Some(else_schema) {
+                js_validate(else_schema.clone(), instance.clone(), root.clone(), path, depth + 1u64, mut issues)
+            }
+        }
+    }
+}
+
+/// Validate a `JsonValue` instance against a supported JSON Schema subset.
+pub fn validate_json_schema(schema: JsonValue, instance: JsonValue) -> SchemaResult {
+    let issues: Vec<SchemaIssue> = []
+    js_validate(schema.clone(), instance, schema, "", 0u64, mut issues)
+    SchemaResult { valid: issues.len() == 0u64, issues }
+}
+
+/// Return `true` when `instance` conforms to `schema`.
+pub fn json_schema_valid(schema: JsonValue, instance: JsonValue) -> bool {
+    validate_json_schema(schema, instance).valid
+}

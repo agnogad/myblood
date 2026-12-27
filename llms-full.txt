@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-136 modules · 1874 public functions · 443 tests.
+139 modules · 1906 public functions · 461 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -390,6 +390,17 @@ Enums: `CrdtOp`
 - `pub fn CrdtTextDoc.local_delete(mut doc: CrdtTextDoc, visible_pos: u64, count: u64) -> Vec<CrdtOp>`
 - `pub fn CrdtTextDoc.set_remote_cursor( mut doc: CrdtTextDoc, replica: u64, name: str, color_hex: u32, anchor: u64, head: u64, )`
 - `pub fn CrdtTextDoc.remote_cursors(doc: CrdtTextDoc) -> Vec<RemoteCursor>`
+
+### `pkg/myblood/cron_schedule.blood` (7 functions)
+Structs: `CronSchedule`, `CronOccurrence`
+Enums: `CronError`
+- `pub fn cron_error_message(err: CronError) -> str`
+- `pub fn CronOccurrence.format(occ: CronOccurrence) -> str`
+- `pub fn parse_cron(expression: str) -> CronSchedule fails`
+- `pub fn parse_cron_or_none(expression: str) -> Option<CronSchedule>`
+- `pub fn CronSchedule.matches(schedule: CronSchedule, date: CivilDate, time: CivilTime) -> bool`
+- `pub fn CronSchedule.next_after( schedule: CronSchedule, date: CivilDate, time: CivilTime, ) -> Option<CronOccurrence>`
+- `pub fn CronSchedule.next_n( schedule: CronSchedule, date: CivilDate, time: CivilTime, count: u64, ) -> Vec<CronOccurrence>`
 
 ### `pkg/myblood/cui_kit.blood` (15 functions)
 - `pub fn password_strength_score(pwd: str) -> u64`
@@ -1110,6 +1121,13 @@ Structs: `BoxModelReadout`, `TokenContrastReport`, `InspectorSnapshot`, `UiInspe
 - `pub fn UiInspector.snapshot( ins: UiInspector, a11y: A11yNavTree, perf: PerfMonitor, dt: DesignTokens, ) -> InspectorSnapshot`
 - `pub fn format_inspector_hud(snap: InspectorSnapshot) -> str`
 
+### `pkg/myblood/json_schema.blood` (4 functions)
+Structs: `SchemaIssue`, `SchemaResult`
+- `pub fn schema_issue_text(issue: SchemaIssue) -> str`
+- `pub fn SchemaResult.summary(result: SchemaResult) -> str`
+- `pub fn validate_json_schema(schema: JsonValue, instance: JsonValue) -> SchemaResult`
+- `pub fn json_schema_valid(schema: JsonValue, instance: JsonValue) -> bool`
+
 ### `pkg/myblood/json_value.blood` (32 functions)
 Structs: `JsonEntry`
 Enums: `JsonValue`, `JsonError`
@@ -1478,7 +1496,7 @@ Structs: `TonalRamp`
 - `pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color`
 - `pub fn generate_tokens_from_seed( style: DesignStyle, seed: ui.Color, is_dark: bool, ) -> DesignTokens`
 
-### `pkg/myblood/perf_bench.blood` (51 functions)
+### `pkg/myblood/perf_bench.blood` (54 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1530,6 +1548,9 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_json_data_interop(iterations: u64) -> BenchWorkloadResult`
 - `pub fn bench_encoding_crypto(iterations: u64) -> BenchWorkloadResult`
 - `pub fn bench_regex_pike_vm(iterations: u64) -> BenchWorkloadResult`
+- `pub fn bench_json_schema_rules(iterations: u64) -> BenchWorkloadResult`
+- `pub fn bench_semver_resolution(iterations: u64) -> BenchWorkloadResult`
+- `pub fn bench_cron_schedule_planner(iterations: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -1797,6 +1818,28 @@ Structs: `SelectionSet`
 - `pub fn SelectionSet.toggle_all<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, items: Vec<T>) -> bool`
 - `pub fn SelectionSet.clear<T>(mut sel: myblood.SelectionSet<T>)`
 - `pub fn SelectionSet.snapshot<T: std.Clone>(sel: myblood.SelectionSet<T>) -> Vec<T>`
+
+### `pkg/myblood/semver.blood` (18 functions)
+Structs: `SemVer`, `SemVerComparator`, `SemVerRange`
+Enums: `SemVerOp`, `SemVerError`
+- `pub fn semver_error_message(err: SemVerError) -> str`
+- `pub fn parse_semver(text: str) -> Option<SemVer>`
+- `pub fn parse_semver_or_none(text: str) -> Option<SemVer>`
+- `pub fn SemVer.to_string(v: SemVer) -> str`
+- `pub fn SemVer.compare(a: SemVer, b: SemVer) -> i32`
+- `pub fn SemVer.gt(a: SemVer, b: SemVer) -> bool`
+- `pub fn SemVer.lt(a: SemVer, b: SemVer) -> bool`
+- `pub fn SemVer.eq_precedence(a: SemVer, b: SemVer) -> bool`
+- `pub fn SemVer.bump_major(v: SemVer) -> SemVer`
+- `pub fn SemVer.bump_minor(v: SemVer) -> SemVer`
+- `pub fn SemVer.bump_patch(v: SemVer) -> SemVer`
+- `pub fn parse_semver_range(text: str) -> SemVerRange fails`
+- `pub fn parse_semver_range_or_none(text: str) -> Option<SemVerRange>`
+- `pub fn SemVerRange.matches(range: SemVerRange, v: SemVer) -> bool`
+- `pub fn SemVer.satisfies(v: SemVer, range_text: str) -> bool`
+- `pub fn semver_max_satisfying(versions: Vec<SemVer>, range_text: str) -> Option<SemVer>`
+- `pub fn semver_max_satisfying_text(versions: Vec<str>, range_text: str) -> Option<SemVer>`
+- `pub fn semver_sort(versions: Vec<SemVer>) -> Vec<SemVer>`
 
 ### `pkg/myblood/session.blood` (5 functions)
 Structs: `WorkspaceSession`
