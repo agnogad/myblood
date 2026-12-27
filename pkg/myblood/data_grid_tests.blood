@@ -1,0 +1,51 @@
+namespace myblood
+
+test "DataGridState 2D virtualizes 1,000,000 rows with pinned left/right columns" {
+    let grid = DataGridState.new(1_000_000u64, 32.0).with_overscan(2u64)
+    grid.add_column("id", "ID", 80.0, .Left)
+    for i in 0..20 {
+        grid.add_column("c_$i", "Col $i", 120.0, .None)
+    }
+    grid.add_column("actions", "Actions", 100.0, .Right)
+    assert grid.col_count() == 22u64
+
+    // Scroll halfway down 1M rows and horizontally across unpinned columns.
+    let win = grid.visible_window(300.0, 16_000_000.0, 800.0, 320.0)
+    assert win.row_start == 499_998u64
+    assert win.row_end == 500_013u64
+    assert win.pinned_left.len() == 1u64
+    assert win.pinned_left[0].x == 0.0 && win.pinned_left[0].width == 80.0
+    assert win.pinned_right.len() == 1u64
+    assert win.pinned_right[0].x == 700.0 && win.pinned_right[0].width == 100.0
+    // Center viewport is 620px wide (800 - 80 - 100), so ~6 scrollable 120px columns are visible.
+    assert win.scrollable.len() >= 5u64 && win.scrollable.len() <= 7u64
+    assert win.total_width == 80.0 + 20.0 * 120.0 + 100.0
+}
+
+test "DataGridState sorting, column resize/reorder, and keyboard range selection" {
+    let grid = DataGridState.new(100u64, 30.0)
+    grid.add_column("name", "Name", 160.0, .None)
+    grid.add_column("status", "Status", 120.0, .None)
+    grid.add_column("amount", "Amount", 100.0, .None)
+
+    assert grid.resize_column(0u64, 10.0)
+    assert grid.column_width(0u64) == 48.0
+    assert grid.resize_column(0u64, 9999.0)
+    assert grid.column_width(0u64) == 640.0
+
+    assert grid.move_column(2u64, 0u64)
+    assert grid.column_id(0u64) == "amount"
+
+    assert grid.toggle_sort(0u64, false)
+    assert grid.sort_at(0u64) == .Some(GridSort { col: 0u64, dir: .Asc })
+    assert grid.toggle_sort(0u64, false)
+    assert grid.sort_at(0u64) == .Some(GridSort { col: 0u64, dir: .Desc })
+    assert grid.toggle_sort(1u64, true)
+    assert grid.sort_count() == 2u64
+
+    assert grid.focus_cell(4u64, 0u64, false)
+    assert grid.move_focus(3i64, 2i64, true)
+    assert grid.is_selected(5u64, 1u64)
+    assert !grid.is_selected(2u64, 0u64)
+    assert grid.selection() == .Some(GridRange { start_row: 4u64, end_row: 7u64, start_col: 0u64, end_col: 2u64 })
+}

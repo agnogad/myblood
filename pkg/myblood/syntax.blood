@@ -1,0 +1,476 @@
+namespace myblood
+
+/// Languages supported by MyBlood's zero-dependency incremental syntax tokenizer.
+@derive(Copy, Eq, Show)
+pub enum SyntaxLang {
+    Blood
+    Rust
+    TypeScript
+    Json
+    Plain
+}
+
+/// Semantic syntax token categories.
+@derive(Copy, Eq, Show)
+pub enum SyntaxTokenKind {
+    Keyword
+    TypeName
+    Function
+    StringLit
+    NumberLit
+    Comment
+    Attribute
+    Operator
+    Punctuation
+    Plain
+}
+
+/// Multi-line lexer state carried from one line to the next.
+@derive(Copy, Eq)
+pub enum SyntaxLineState {
+    Normal
+    InBlockComment
+}
+
+/// Byte span `[start, end)` and semantic kind for a syntax token within a line.
+@derive(Copy, Eq)
+pub struct SyntaxToken {
+    pub start: u64
+    pub end: u64
+    pub kind: SyntaxTokenKind
+}
+
+/// Result of tokenizing a single line, including end-of-line block-comment state.
+pub struct TokenizedLine {
+    pub tokens: Vec<SyntaxToken>
+    pub end_state: SyntaxLineState
+}
+
+/// Syntax color palette mapping every `SyntaxTokenKind` to an `Rgba` color.
+@derive(Copy)
+pub struct SyntaxTheme {
+    pub keyword: Rgba
+    pub type_name: Rgba
+    pub function: Rgba
+    pub string_lit: Rgba
+    pub number_lit: Rgba
+    pub comment: Rgba
+    pub attribute: Rgba
+    pub operator: Rgba
+    pub punctuation: Rgba
+    pub plain: Rgba
+}
+
+pub fn SyntaxTheme.color_for(theme: SyntaxTheme, kind: SyntaxTokenKind) -> Rgba {
+    match kind {
+        .Keyword => theme.keyword
+        .TypeName => theme.type_name
+        .Function => theme.function
+        .StringLit => theme.string_lit
+        .NumberLit => theme.number_lit
+        .Comment => theme.comment
+        .Attribute => theme.attribute
+        .Operator => theme.operator
+        .Punctuation => theme.punctuation
+        .Plain => theme.plain
+    }
+}
+
+/// Resolve a cohesive syntax palette tailored to any of MyBlood's 5 design systems × Dark/Light.
+pub fn SyntaxTheme.for_design(ds: DesignStyle, dark: bool) -> SyntaxTheme {
+    match ds {
+        .Material3 => if dark {
+            SyntaxTheme {
+                keyword: rgb(0xFFB3B8u32)
+                type_name: rgb(0xE5C18Du32)
+                function: rgb(0xF8B1CEu32)
+                string_lit: rgb(0xA8DFB0u32)
+                number_lit: rgb(0xFFCC99u32)
+                comment: rgb(0x9F8C8Du32)
+                attribute: rgb(0xC6B8FFu32)
+                operator: rgb(0xE6BDBFu32)
+                punctuation: rgb(0xD7C1C2u32)
+                plain: rgb(0xF0DEDFu32)
+            }
+        } else {
+            SyntaxTheme {
+                keyword: rgb(0xB31D3Au32)
+                type_name: rgb(0x76592Fu32)
+                function: rgb(0x7D1B54u32)
+                string_lit: rgb(0x1E6B3Au32)
+                number_lit: rgb(0x9A4400u32)
+                comment: rgb(0x766263u32)
+                attribute: rgb(0x4E349Eu32)
+                operator: rgb(0x765658u32)
+                punctuation: rgb(0x524344u32)
+                plain: rgb(0x23191Au32)
+            }
+        }
+        .Glass => if dark {
+            SyntaxTheme {
+                keyword: rgb(0x7CC4FFu32)
+                type_name: rgb(0xB39DFFu32)
+                function: rgb(0x6EE7E0u32)
+                string_lit: rgb(0x9AE6B4u32)
+                number_lit: rgb(0xFBD38Du32)
+                comment: rgb(0x7A8BA8u32)
+                attribute: rgb(0xF6AD55u32)
+                operator: rgb(0xCBD5E1u32)
+                punctuation: rgb(0xA9B6CCu32)
+                plain: rgb(0xF3F6FCu32)
+            }
+        } else {
+            SyntaxTheme {
+                keyword: rgb(0x00335Cu32)
+                type_name: rgb(0x5B21B6u32)
+                function: rgb(0x0E7490u32)
+                string_lit: rgb(0x166534u32)
+                number_lit: rgb(0x9A3412u32)
+                comment: rgb(0x64748Bu32)
+                attribute: rgb(0x92400Eu32)
+                operator: rgb(0x334155u32)
+                punctuation: rgb(0x475569u32)
+                plain: rgb(0x0F172Au32)
+            }
+        }
+        .Fluent => if dark {
+            SyntaxTheme {
+                keyword: rgb(0x60CDFFu32)
+                type_name: rgb(0x4EC9B0u32)
+                function: rgb(0xDCDCAAu32)
+                string_lit: rgb(0xCE9178u32)
+                number_lit: rgb(0xB5CEA8u32)
+                comment: rgb(0x8A8A96u32)
+                attribute: rgb(0xC586C0u32)
+                operator: rgb(0xD4D4DCu32)
+                punctuation: rgb(0xB4B4BEu32)
+                plain: rgb(0xF5F5F7u32)
+            }
+        } else {
+            SyntaxTheme {
+                keyword: rgb(0x003266u32)
+                type_name: rgb(0x167E6Eu32)
+                function: rgb(0x795E26u32)
+                string_lit: rgb(0xA31515u32)
+                number_lit: rgb(0x098658u32)
+                comment: rgb(0x6E6E78u32)
+                attribute: rgb(0x881391u32)
+                operator: rgb(0x3F3F46u32)
+                punctuation: rgb(0x52525Bu32)
+                plain: rgb(0x18181Bu32)
+            }
+        }
+        .Monochrome => if dark {
+            SyntaxTheme {
+                keyword: rgb(0xFFFFFFu32)
+                type_name: rgb(0xE4E4E7u32)
+                function: rgb(0xF4F4F5u32)
+                string_lit: rgb(0xD4D4D8u32)
+                number_lit: rgb(0xE4E4E7u32)
+                comment: rgb(0x71717Au32)
+                attribute: rgb(0xD4D4D8u32)
+                operator: rgb(0xA1A1AAu32)
+                punctuation: rgb(0xA1A1AAu32)
+                plain: rgb(0xFAFAFAu32)
+            }
+        } else {
+            SyntaxTheme {
+                keyword: rgb(0x000000u32)
+                type_name: rgb(0x27272Au32)
+                function: rgb(0x18181Bu32)
+                string_lit: rgb(0x3F3F46u32)
+                number_lit: rgb(0x27272Au32)
+                comment: rgb(0x71717Au32)
+                attribute: rgb(0x3F3F46u32)
+                operator: rgb(0x52525Bu32)
+                punctuation: rgb(0x52525Bu32)
+                plain: rgb(0x111111u32)
+            }
+        }
+        .Brutalist => if dark {
+            SyntaxTheme {
+                keyword: rgb(0xFFE500u32)
+                type_name: rgb(0x00F5D4u32)
+                function: rgb(0xFF6B6Bu32)
+                string_lit: rgb(0xA3FF00u32)
+                number_lit: rgb(0xFF9F1Cu32)
+                comment: rgb(0x9CA3AFu32)
+                attribute: rgb(0xF472B6u32)
+                operator: rgb(0xF4F4F5u32)
+                punctuation: rgb(0xD4D4D8u32)
+                plain: rgb(0xF4F4F5u32)
+            }
+        } else {
+            SyntaxTheme {
+                keyword: rgb(0xB00020u32)
+                type_name: rgb(0x0047ABu32)
+                function: rgb(0x7A0066u32)
+                string_lit: rgb(0x005F2Eu32)
+                number_lit: rgb(0x8F3F00u32)
+                comment: rgb(0x52525Bu32)
+                attribute: rgb(0x4338CAu32)
+                operator: rgb(0x111111u32)
+                punctuation: rgb(0x27272Au32)
+                plain: rgb(0x111111u32)
+            }
+        }
+    }
+}
+
+priv fn syn_is_alpha(b: u8) -> bool {
+    (b >= 65u8 && b <= 90u8) || (b >= 97u8 && b <= 122u8) || b == 95u8
+}
+
+priv fn syn_is_digit(b: u8) -> bool {
+    b >= 48u8 && b <= 57u8
+}
+
+priv fn syn_is_ident(b: u8) -> bool {
+    syn_is_alpha(b) || syn_is_digit(b)
+}
+
+priv fn syn_is_hex(b: u8) -> bool {
+    syn_is_digit(b) || (b >= 65u8 && b <= 70u8) || (b >= 97u8 && b <= 102u8) || b == 95u8
+}
+
+priv fn syn_is_op(b: u8) -> bool {
+    b == 43u8 || b == 45u8 || b == 42u8 || b == 47u8 || b == 37u8 ||
+    b == 61u8 || b == 33u8 || b == 60u8 || b == 62u8 || b == 38u8 ||
+    b == 124u8 || b == 94u8 || b == 63u8 || b == 58u8
+}
+
+priv fn syn_is_punct(b: u8) -> bool {
+    b == 40u8 || b == 41u8 || b == 91u8 || b == 93u8 || b == 123u8 ||
+    b == 125u8 || b == 44u8 || b == 46u8 || b == 59u8
+}
+
+priv fn syn_slice(raw: Vec<u8>, start: u64, end: u64) -> str {
+    let out: Vec<u8> = Vec.with_capacity(end - start)
+    for i in start..end { out.push(raw[i]) }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn is_blood_kw(w: str) -> bool {
+    w == "namespace" || w == "pub" || w == "priv" || w == "fn" || w == "struct" ||
+    w == "enum" || w == "let" || w == "mut" || w == "move" || w == "const" ||
+    w == "if" || w == "else" || w == "match" || w == "for" || w == "in" ||
+    w == "while" || w == "return" || w == "break" || w == "continue" || w == "defer" ||
+    w == "is" || w == "true" || w == "false" || w == "try" || w == "catch" ||
+    w == "fail" || w == "fails" || w == "provide" || w == "test" || w == "assert" ||
+    w == "view" || w == "trait" || w == "impl" || w == "service"
+}
+
+priv fn is_rust_kw(w: str) -> bool {
+    w == "pub" || w == "fn" || w == "struct" || w == "enum" || w == "impl" ||
+    w == "trait" || w == "let" || w == "mut" || w == "const" || w == "use" ||
+    w == "mod" || w == "if" || w == "else" || w == "match" || w == "for" ||
+    w == "in" || w == "while" || w == "loop" || w == "return" || w == "break" ||
+    w == "continue" || w == "true" || w == "false" || w == "async" || w == "await" ||
+    w == "where" || w == "type" || w == "self" || w == "Self" || w == "move"
+}
+
+priv fn is_ts_kw(w: str) -> bool {
+    w == "import" || w == "export" || w == "from" || w == "function" || w == "const" ||
+    w == "let" || w == "var" || w == "class" || w == "interface" || w == "type" ||
+    w == "enum" || w == "if" || w == "else" || w == "switch" || w == "case" ||
+    w == "for" || w == "of" || w == "in" || w == "while" || w == "return" ||
+    w == "break" || w == "continue" || w == "true" || w == "false" || w == "null" ||
+    w == "undefined" || w == "async" || w == "await" || w == "new" || w == "try" ||
+    w == "catch" || w == "throw"
+}
+
+priv fn is_json_kw(w: str) -> bool {
+    w == "true" || w == "false" || w == "null"
+}
+
+priv fn is_keyword(lang: SyntaxLang, w: str) -> bool {
+    match lang {
+        .Blood => is_blood_kw(w)
+        .Rust => is_rust_kw(w)
+        .TypeScript => is_ts_kw(w)
+        .Json => is_json_kw(w)
+        .Plain => false
+    }
+}
+
+/// Tokenize a single source line incrementally, carrying multi-line block-comment state.
+pub fn tokenize_line(line: str, lang: SyntaxLang, start_state: SyntaxLineState) -> TokenizedLine {
+    let tokens: Vec<SyntaxToken> = []
+    if lang == .Plain {
+        if line.len() > 0u64 {
+            tokens.push(SyntaxToken { start: 0u64, end: line.len(), kind: .Plain })
+        }
+        return TokenizedLine { tokens, end_state: .Normal }
+    }
+
+    let raw = std.bytes.of_str(line)
+    let n = raw.len()
+    let i: u64 = 0u64
+    let state = start_state
+
+    while i < n {
+        if state == .InBlockComment {
+            let start = i
+            let closed = false
+            while i < n {
+                if i + 1u64 < n && raw[i] == 42u8 && raw[i + 1u64] == 47u8 {
+                    i += 2u64
+                    closed = true
+                    break
+                }
+                i += 1u64
+            }
+            tokens.push(SyntaxToken { start, end: i, kind: .Comment })
+            if closed { state = .Normal }
+            continue
+        }
+
+        let b = raw[i]
+        if b == 32u8 || b == 9u8 || b == 13u8 {
+            i += 1u64
+            continue
+        }
+
+        // Line comment //
+        if lang != .Json && i + 1u64 < n && b == 47u8 && raw[i + 1u64] == 47u8 {
+            tokens.push(SyntaxToken { start: i, end: n, kind: .Comment })
+            break
+        }
+
+        // Block comment /* ... */
+        if lang != .Json && i + 1u64 < n && b == 47u8 && raw[i + 1u64] == 42u8 {
+            let start = i
+            i += 2u64
+            let closed = false
+            while i < n {
+                if i + 1u64 < n && raw[i] == 42u8 && raw[i + 1u64] == 47u8 {
+                    i += 2u64
+                    closed = true
+                    break
+                }
+                i += 1u64
+            }
+            tokens.push(SyntaxToken { start, end: i, kind: .Comment })
+            if !closed { state = .InBlockComment }
+            continue
+        }
+
+        // String literal "..." or '...'
+        if b == 34u8 || (lang != .Json && b == 39u8) {
+            let quote = b
+            let start = i
+            i += 1u64
+            while i < n {
+                if raw[i] == 92u8 && i + 1u64 < n {
+                    i += 2u64
+                } else if raw[i] == quote {
+                    i += 1u64
+                    break
+                } else {
+                    i += 1u64
+                }
+            }
+            tokens.push(SyntaxToken { start, end: i, kind: .StringLit })
+            continue
+        }
+
+        // Attributes: @derive (Blood/TS) or #[...] (Rust)
+        if (lang == .Blood || lang == .TypeScript) && b == 64u8 {
+            let start = i
+            i += 1u64
+            while i < n && syn_is_ident(raw[i]) { i += 1u64 }
+            tokens.push(SyntaxToken { start, end: i, kind: .Attribute })
+            continue
+        }
+        if lang == .Rust && b == 35u8 && i + 1u64 < n && raw[i + 1u64] == 91u8 {
+            let start = i
+            i += 2u64
+            while i < n && raw[i] != 93u8 { i += 1u64 }
+            if i < n { i += 1u64 }
+            tokens.push(SyntaxToken { start, end: i, kind: .Attribute })
+            continue
+        }
+
+        // Number literals (decimal, float, hex, typed suffixes like 0u64 / 1.0f32)
+        if syn_is_digit(b) {
+            let start = i
+            if b == 48u8 && i + 1u64 < n && (raw[i + 1u64] == 120u8 || raw[i + 1u64] == 88u8) {
+                i += 2u64
+                while i < n && syn_is_hex(raw[i]) { i += 1u64 }
+            } else {
+                while i < n && (syn_is_digit(raw[i]) || raw[i] == 95u8) { i += 1u64 }
+                if i + 1u64 < n && raw[i] == 46u8 && syn_is_digit(raw[i + 1u64]) {
+                    i += 1u64
+                    while i < n && (syn_is_digit(raw[i]) || raw[i] == 95u8) { i += 1u64 }
+                }
+            }
+            while i < n && syn_is_ident(raw[i]) { i += 1u64 }
+            tokens.push(SyntaxToken { start, end: i, kind: .NumberLit })
+            continue
+        }
+
+        // Identifiers, keywords, types, and function calls
+        if syn_is_alpha(b) {
+            let start = i
+            i += 1u64
+            while i < n && syn_is_ident(raw[i]) { i += 1u64 }
+            let word = syn_slice(raw, start, i)
+            let kind: SyntaxTokenKind = if is_keyword(lang, word) {
+                .Keyword
+            } else if i < n && raw[i] == 40u8 {
+                .Function
+            } else if raw[start] >= 65u8 && raw[start] <= 90u8 {
+                .TypeName
+            } else {
+                .Plain
+            }
+            tokens.push(SyntaxToken { start, end: i, kind })
+            continue
+        }
+
+        if syn_is_op(b) {
+            let start = i
+            i += 1u64
+            while i < n && syn_is_op(raw[i]) { i += 1u64 }
+            tokens.push(SyntaxToken { start, end: i, kind: .Operator })
+            continue
+        }
+
+        if syn_is_punct(b) {
+            tokens.push(SyntaxToken { start: i, end: i + 1u64, kind: .Punctuation })
+            i += 1u64
+            continue
+        }
+
+        tokens.push(SyntaxToken { start: i, end: i + 1u64, kind: .Plain })
+        i += 1u64
+    }
+
+    TokenizedLine { tokens, end_state: state }
+}
+
+/// Tokenize an entire multi-line document, threading block-comment state across lines.
+pub fn tokenize_document(text: str, lang: SyntaxLang) -> Vec<TokenizedLine> {
+    let out: Vec<TokenizedLine> = []
+    let state: SyntaxLineState = .Normal
+    for part in text.split("\n") {
+        let tok = tokenize_line(part, lang, state)
+        state = tok.end_state
+        out.push(move tok)
+    }
+    out
+}
+
+/// Convert tokenized spans into `TextHighlight` spans ready for `TextSystem` rendering.
+pub fn tokens_to_highlights(tokens: Vec<SyntaxToken>, theme: SyntaxTheme) -> Vec<TextHighlight> {
+    let out: Vec<TextHighlight> = Vec.with_capacity(tokens.len())
+    for tok in tokens {
+        out.push(TextHighlight {
+            start: tok.start
+            end: tok.end
+            color: .Some(theme.color_for(tok.kind))
+            underline: false
+        })
+    }
+    out
+}

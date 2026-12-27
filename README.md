@@ -23,9 +23,9 @@
   <img src="https://img.shields.io/badge/version-2.3.0-c8102e?style=flat-square" alt="Version 2.3.0" />
   <img src="https://img.shields.io/badge/blood-0.0.20-160a0e?style=flat-square" alt="Blood 0.0.20" />
   <img src="https://img.shields.io/badge/design%20systems-5%20%C3%97%202%20modes-c8102e?style=flat-square" alt="5 Design Systems x 2 Modes" />
-  <img src="https://img.shields.io/badge/modules-84-160a0e?style=flat-square" alt="84 Modules" />
-  <img src="https://img.shields.io/badge/tests-347%2F347%20passing-c8102e?style=flat-square" alt="347/347 Tests Passing" />
-  <img src="https://img.shields.io/badge/public%20functions-1205-160a0e?style=flat-square" alt="1205 Public Functions" />
+  <img src="https://img.shields.io/badge/modules-88-160a0e?style=flat-square" alt="88 Modules" />
+  <img src="https://img.shields.io/badge/tests-355%2F355%20passing-c8102e?style=flat-square" alt="355/355 Tests Passing" />
+  <img src="https://img.shields.io/badge/public%20functions-1260-160a0e?style=flat-square" alt="1260 Public Functions" />
 </p>
 
 <p align="center">
@@ -60,8 +60,11 @@ Inspired by **[mygo.run](https://mygo.run)**, MyBlood keeps getting started effo
 | Clipped z-order hit tree & marquee selection | Yes | Yes | Yes | Basic | **Yes (`HitTree`)** |
 | Multi-line UTF-8 caret/word/soft-wrap editor + undo | Yes | Yes | No | Partial | **Yes (`TextEditorState`)** |
 | Sub-stepped RK4 spring physics & collapsible split panes | Split panes | Yes | No | No | **Yes (`SpringPhysics`, `SplitPaneState`)** |
+| Recursive IDE dock tree (tabs, drop zones, pane zoom) | App-level | No | No | No | **Yes (`DockTree`)** |
+| Incremental multi-language syntax highlighter (5 skins) | App-level | No | No | No | **Yes (`tokenize_document`, `SyntaxTheme`)** |
+| 2D virtualized 1M-row data grid with pinned columns | No | Grid bench | No | No | **Yes (`DataGridState`)** |
 | Generational entities + topological reactive signals | Entities | Signals | Entities | No | **Yes (`EntityPool`, `SignalGraph`)** |
-| Native iOS & Android mobile target | No | No | No | No | **Yes (`myblood.mobile` + Blood Native)** |
+| Native iOS & Android mobile target + one-cmd scaffold | No | No | No | No | **Yes (`myblood.mobile` + `--mobile`)** |
 | Embedded WebView + typed TS JSON-RPC bridge | No | No | No | Yes | **Yes (`webview.blood` + `bridge.blood`)** |
 
 ---
@@ -75,7 +78,7 @@ The public face of MyBlood is a hand-built static site with no web framework and
 | [`/`](https://agnogad.github.io/myblood/) | **Manifesto** — WebGL arterial-flow hero with a live ECG HUD, scroll-driven chapters, a five-skin token theatre, four interactive browser specimens, live code tabs, and a WCAG contrast matrix computed in the browser from the same tokens. |
 | [`/demo/`](https://agnogad.github.io/myblood/demo/) | **Live Lab** — a domain-warped fluid rendered with WGSL on WebGPU and an adaptive low-resolution Canvas 2D fallback. Four Material 3 tonal schemes (Crimson, Venous, Plasma, Rose), pointer stirring, pulse on click or `Space`, `P` to pause, `T` to cycle, `1`–`4` to pick a scheme, `I` for the token sheet. |
 | [`/atlas/`](https://agnogad.github.io/myblood/atlas/) | **Component Atlas** — interactive specimens of every `ds_*` primitive across five design systems and two polarities, plus live Calendar, Picker, Color Studio and Number Field workbenches whose transitions mirror the Blood state machines, a measured 10-skin WCAG contrast matrix and AA/AAA table, and an API explorer reading `api.json`. |
-| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 84 modules, 1205 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
+| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 88 modules, 1260 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
 | [`/llms.txt`](https://agnogad.github.io/myblood/llms.txt) · [`/llms-full.txt`](https://agnogad.github.io/myblood/llms-full.txt) | **Agent docs** — compact usage guide and full signature reference for coding agents, generated from the same source of truth. |
 
 All three pages self-host Instrument Serif, Instrument Sans and JetBrains Mono, honour `prefers-reduced-motion`, and work from any static file server.
@@ -111,6 +114,7 @@ Generate a runnable project in one command (add `--ds` for a multi-design-system
 
 ```bash
 ./scripts/new-app.sh --ds my_notes "My Notes"
+./scripts/new-app.sh --mobile my_mobile "My Mobile"   # Expo + Blood Native starter
 ```
 
 ### 2. Multi-Design-System UI (`ds_*`)
@@ -200,7 +204,7 @@ pub fn main() -> u8 {
 
 ```bash
 blood check
-blood test pkg/myblood --engine vm             # 347/347 passed
+blood test pkg/myblood --engine vm             # 355/355 passed
 blood test pkg/myblood-mobile --engine vm      # 4/4 passed (mobile tokens & styles)
 blood test examples/mobile/src --engine native # 5/5 passed (Blood Native widget tests)
 ./scripts/test-mobile.sh                       # sync check + blood check + mobile suites
@@ -310,7 +314,7 @@ nix-shell --run "./bin/demo-gui-app"
 
 ## Architecture & Modules (`pkg/myblood/`)
 
-MyBlood ships **84 framework modules** (109 `.blood` files including 25 test suites) organized into cohesive, independently testable units:
+MyBlood ships **88 framework modules** (117 `.blood` files including 29 test suites) organized into cohesive, independently testable units:
 
 ### App Shell, Config & IPC
 
@@ -343,6 +347,10 @@ MyBlood ships **84 framework modules** (109 `.blood` files including 25 test sui
 | `text_editor.blood` | UTF-8-safe multi-line `TextEditorState` with selection, word/line/soft-wrap caret navigation, sticky columns, auto-indent, IME commit, find/replace, and bounded undo/redo |
 | `split_pane.blood` | Sub-stepped RK4 `SpringPhysics` (`Snappy`/`Bouncy`/`Gentle`/`Stiff`/`Critical`), `Spring2D`, and resizable/collapsible `SplitPaneState` with spring animations |
 | `reactive.blood` | Generational ABA-proof `EntityPool` with coalescing subscriptions and cycle-rejecting topological `SignalGraph` |
+| `dock.blood` | Recursive IDE `DockTree` with binary splits, tabbed panes, drag-and-drop zones, pane zoom, and empty-leaf auto-collapse |
+| `syntax.blood` | Multi-language incremental syntax tokenizer (`Blood`/`Rust`/`TypeScript`/`Json`) with 5-design-system `SyntaxTheme` and `TextHighlight` bridge |
+| `data_grid.blood` | 2D virtualized 1M-row `DataGridState` with left/right pinned columns, resize/reorder, multi-sort, and keyboard range selection |
+| `perf_bench.blood` | Self-verifying framework benchmark workloads (`hit_tree_spatial`, `view_cache_scroll`, `data_grid_1m_scroll`, `spring_split_120hz`, `text_editor_syntax_burst`, `signal_graph_cascade`) |
 | `input.blood` | Hitboxes, pointer/keyboard modifiers, keystroke parsing, mouse/scroll/key event models, and topmost `hit_test` |
 | `focus.blood` | Hierarchical focus tree, focus paths, key contexts, and capture/bubble `ActionDispatch` with stop-propagation |
 | `keymap.blood` | Contextual `Keymap` with predicate scoring, multi-stroke sequences, and pending/action matching |
@@ -459,7 +467,7 @@ MyBlood ships **84 framework modules** (109 `.blood` files including 25 test sui
 
 ## Test Suite
 
-Run the full suite with `blood test pkg/myblood --engine vm` (**347 / 347 passing**, 0 refused):
+Run the full suite with `blood test pkg/myblood --engine vm` (**355 / 355 passing**, 0 refused):
 
 | Test File | Coverage |
 |---|---|
@@ -488,6 +496,10 @@ Run the full suite with `blood test pkg/myblood --engine vm` (**347 / 347 passin
 | `hit_test_tests.blood` | 2 tests — `HitTree` z-order/clipping/opaque stopping/marquee selection and `ViewCache` reuse, scroll translation, rebuild, and frame eviction |
 | `split_pane_tests.blood` | 2 tests — RK4 `SpringPhysics` presets, `Spring2D` convergence, and `SplitPaneState` min/max drag clamping & spring-animated collapse |
 | `reactive_tests.blood` | 2 tests — `EntityPool` generational ABA prevention & notification coalescing, and `SignalGraph` cycle rejection & diamond topological flush |
+| `dock_tests.blood` | 2 tests — recursive `DockTree` splits, pane zoom, drag-and-drop docking zones, tab moves, and empty-pane collapse |
+| `syntax_tests.blood` | 3 tests — Blood/Rust/TypeScript/JSON tokenization, multi-line block comments, 5-system `SyntaxTheme`, and `TextHighlight` conversion |
+| `data_grid_tests.blood` | 2 tests — 1M-row × 22-column 2D viewport virtualization with pinned edges, resize/reorder, multi-sort, and range selection |
+| `perf_bench_tests.blood` | 1 test — runs all 6 self-verifying competitive benchmark workloads end-to-end |
 
 ---
 
@@ -505,7 +517,7 @@ myblood/
 │   ├── mobile/           # Blood Native + Expo iOS/Android starter (5 design systems × dark/light)
 │   └── cli/              # Zero-C pure Blood terminal demo (demo_app)
 ├── pkg/
-│   ├── myblood/          # Core framework library & 347 unit tests (109 files, 84 modules + 25 test suites)
+│   ├── myblood/          # Core framework library & 355 unit tests (117 files, 88 modules + 29 test suites)
 │   └── myblood-mobile/   # Optional Blood Native mobile tokens, styles, ds_* widgets & tests
 ├── vendor/
 │   └── blood-native/     # Vendored MIT Blood Native `native` runtime for offline workspace checks

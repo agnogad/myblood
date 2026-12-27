@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-84 modules · 1205 public functions · 347 tests.
+88 modules · 1260 public functions · 355 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -263,6 +263,32 @@ Structs: `AppPrefs`
 - `pub fn draw_m3_bar_chart( mut c: ui.canvas.Ctx, w: f32, h: f32, values: Vec<f32>, s: myblood.M3Scheme, )`
 - `pub fn draw_m3_donut_chart( mut c: ui.canvas.Ctx, size: f32, a: f32, b: f32, d: f32, s: myblood.M3Scheme, )`
 
+### `pkg/myblood/data_grid.blood` (22 functions)
+Structs: `GridColumn`, `GridCell`, `GridRange`, `GridSort`, `VisibleColumn`, `VisibleGridWindow`, `DataGridState`
+Enums: `ColumnPin`, `GridSortDir`
+- `pub fn GridRange.contains(r: GridRange, row: u64, col: u64) -> bool`
+- `pub fn DataGridState.new(row_count: u64, row_height: f32) -> DataGridState`
+- `pub fn DataGridState.with_overscan(move g: DataGridState, overscan: u64) -> DataGridState`
+- `pub fn DataGridState.row_count(g: DataGridState) -> u64`
+- `pub fn DataGridState.col_count(g: DataGridState) -> u64`
+- `pub fn DataGridState.focused_cell(g: DataGridState) -> Option<GridCell>`
+- `pub fn DataGridState.sort_count(g: DataGridState) -> u64`
+- `pub fn DataGridState.sort_at(g: DataGridState, idx: u64) -> Option<GridSort>`
+- `pub fn DataGridState.set_row_count(mut g: DataGridState, row_count: u64)`
+- `pub fn DataGridState.add_column(mut g: DataGridState, id: str, title: str, width: f32, pin: ColumnPin)`
+- `pub fn DataGridState.column_width(g: DataGridState, col: u64) -> f32`
+- `pub fn DataGridState.column_id(g: DataGridState, col: u64) -> str`
+- `pub fn DataGridState.resize_column(mut g: DataGridState, col: u64, width: f32) -> bool`
+- `pub fn DataGridState.set_column_pin(mut g: DataGridState, col: u64, pin: ColumnPin) -> bool`
+- `pub fn DataGridState.set_column_visible(mut g: DataGridState, col: u64, visible: bool) -> bool`
+- `pub fn DataGridState.move_column(mut g: DataGridState, from: u64, to: u64) -> bool`
+- `pub fn DataGridState.toggle_sort(mut g: DataGridState, col: u64, multi: bool) -> bool`
+- `pub fn DataGridState.focus_cell(mut g: DataGridState, row: u64, col: u64, extend: bool) -> bool`
+- `pub fn DataGridState.move_focus(mut g: DataGridState, drow: i64, dcol: i64, extend: bool) -> bool`
+- `pub fn DataGridState.selection(g: DataGridState) -> Option<GridRange>`
+- `pub fn DataGridState.is_selected(g: DataGridState, row: u64, col: u64) -> bool`
+- `pub fn DataGridState.visible_window( g: DataGridState, scroll_x: f32, scroll_y: f32, viewport_w: f32, viewport_h: f32, ) -> VisibleGridWindow`
+
 ### `pkg/myblood/date.blood` (77 functions)
 Structs: `CivilDate`, `MonthGrid`, `CalendarState`, `DateRange`, `RangePickerState`, `CivilTime`
 - `pub fn is_leap_year(year: i32) -> bool`
@@ -389,6 +415,31 @@ Structs: `PerfMonitor`, `Knob`, `KnobRegistry`
 - `pub fn KnobRegistry.set(mut kr: myblood.KnobRegistry, name: str, value: f32) -> bool`
 - `pub fn KnobRegistry.nudge(mut kr: myblood.KnobRegistry, name: str, dir: f32)`
 - `pub fn m3_perf_overlay<Msg>( mut v: ui.View<Msg>, key: str, pm: myblood.PerfMonitor, s: myblood.M3Scheme, )`
+
+### `pkg/myblood/dock.blood` (21 functions)
+Structs: `DockId`, `DockTab`, `DockSplit`, `DockLeafRect`, `DockDividerRect`, `DockDropTarget`, `DockTree`
+Enums: `DockZone`
+- `pub fn DockTree.new(tab_id: str, title: str) -> DockTree`
+- `pub fn DockTree.with_divider_px(move tree: DockTree, divider_px: f32) -> DockTree`
+- `pub fn DockTree.root(tree: DockTree) -> DockId`
+- `pub fn DockTree.active_pane(tree: DockTree) -> DockId`
+- `pub fn DockTree.zoomed_pane(tree: DockTree) -> Option<DockId>`
+- `pub fn DockTree.is_leaf(tree: DockTree, id: DockId) -> bool`
+- `pub fn DockTree.leaf_count(tree: DockTree) -> u64`
+- `pub fn DockTree.total_tabs(tree: DockTree) -> u64`
+- `pub fn DockTree.pane_tab_count(tree: DockTree, id: DockId) -> u64`
+- `pub fn DockTree.active_tab_id(tree: DockTree, id: DockId) -> Option<str>`
+- `pub fn DockTree.focus_pane(mut tree: DockTree, id: DockId) -> bool`
+- `pub fn DockTree.toggle_zoom(mut tree: DockTree, id: DockId) -> bool`
+- `pub fn DockTree.add_tab(mut tree: DockTree, pane_id: DockId, move tab: DockTab) -> bool`
+- `pub fn DockTree.activate_tab(mut tree: DockTree, pane_id: DockId, tab_id: str) -> bool`
+- `pub fn DockTree.split_pane( mut tree: DockTree, target_id: DockId, zone: DockZone, move tab: DockTab, ratio: f32, ) -> Option<DockId>`
+- `pub fn DockTree.resize_split(mut tree: DockTree, split_id: DockId, ratio: f32) -> bool`
+- `pub fn DockTree.close_tab(mut tree: DockTree, pane_id: DockId, tab_id: str) -> bool`
+- `pub fn DockTree.move_tab( mut tree: DockTree, from_pane: DockId, tab_id: str, to_pane: DockId, zone: DockZone, ) -> bool`
+- `pub fn DockTree.layout_leaves(tree: DockTree, bounds: Bounds<Pixels>) -> Vec<DockLeafRect>`
+- `pub fn DockTree.layout_dividers(tree: DockTree, bounds: Bounds<Pixels>) -> Vec<DockDividerRect>`
+- `pub fn DockTree.hit_drop_zone(tree: DockTree, bounds: Bounds<Pixels>, pos: Point<Pixels>) -> Option<DockDropTarget>`
 
 ### `pkg/myblood/ds_controls.blood` (5 functions)
 - `pub fn ds_icon_button<Msg>( mut v: ui.View<Msg>, key: str, glyph: str, active: bool, dt: myblood.DesignTokens, move msg: Msg, )`
@@ -955,6 +1006,16 @@ Enums: `OsMenuItem`, `ImeError`, `A11yRole`
 
 ### `pkg/myblood/package.blood` (0 functions)
 
+### `pkg/myblood/perf_bench.blood` (7 functions)
+Structs: `BenchWorkloadResult`
+- `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
+- `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
+- `pub fn bench_data_grid_1m_scroll(steps: u64) -> BenchWorkloadResult`
+- `pub fn bench_spring_split_120hz(frames: u64) -> BenchWorkloadResult`
+- `pub fn bench_text_editor_burst(edits: u64) -> BenchWorkloadResult`
+- `pub fn bench_signal_graph_cascade(width: u64) -> BenchWorkloadResult`
+- `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
+
 ### `pkg/myblood/picker.blood` (37 functions)
 Structs: `PickerOption`, `PickerState`
 Enums: `PickerMode`, `PickerEvent`
@@ -1211,6 +1272,15 @@ Enums: `ToastTone`
 Structs: `BoxShadow`, `Style`
 Enums: `CursorStyle`, `StyleRefinement`
 - `pub fn Style.refine(mut style: Style, move refinement: StyleRefinement)`
+
+### `pkg/myblood/syntax.blood` (5 functions)
+Structs: `SyntaxToken`, `TokenizedLine`, `SyntaxTheme`
+Enums: `SyntaxLang`, `SyntaxTokenKind`, `SyntaxLineState`
+- `pub fn SyntaxTheme.color_for(theme: SyntaxTheme, kind: SyntaxTokenKind) -> Rgba`
+- `pub fn SyntaxTheme.for_design(ds: DesignStyle, dark: bool) -> SyntaxTheme`
+- `pub fn tokenize_line(line: str, lang: SyntaxLang, start_state: SyntaxLineState) -> TokenizedLine`
+- `pub fn tokenize_document(text: str, lang: SyntaxLang) -> Vec<TokenizedLine>`
+- `pub fn tokens_to_highlights(tokens: Vec<SyntaxToken>, theme: SyntaxTheme) -> Vec<TextHighlight>`
 
 ### `pkg/myblood/table.blood` (14 functions)
 Structs: `TableState`

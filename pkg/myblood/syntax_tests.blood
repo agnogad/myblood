@@ -1,0 +1,54 @@
+namespace myblood
+
+test "tokenize_line classifies Blood attributes, keywords, types, functions, strings, numbers, and comments" {
+    let line = "@derive(Copy) pub fn foo(x: MyType) -> u64 { let s = \"hi \\\"ok\\\"\"; 0xFFu32 } // note"
+    let res = tokenize_line(line, .Blood, .Normal)
+    assert res.end_state == .Normal
+    assert res.tokens[0].kind == .Attribute
+    assert res.tokens[2].kind == .TypeName
+    assert res.tokens[4].kind == .Keyword
+    assert res.tokens[5].kind == .Keyword
+    assert res.tokens[6].kind == .Function
+
+    let has_string = false
+    let has_number = false
+    let has_comment = false
+    for tok in res.tokens {
+        if tok.kind == .StringLit { has_string = true }
+        if tok.kind == .NumberLit { has_number = true }
+        if tok.kind == .Comment { has_comment = true }
+    }
+    assert has_string && has_number && has_comment
+}
+
+test "tokenize_document threads multi-line block comments across lines and builds TextHighlights" {
+    let doc = "let a = 1 /* start\nstill comment\nend */ + bar(2)"
+    let lines = tokenize_document(doc, .Blood)
+    assert lines.len() == 3u64
+    assert lines[0].end_state == .InBlockComment
+    assert lines[1].end_state == .InBlockComment
+    assert lines[1].tokens.len() == 1u64 && lines[1].tokens[0].kind == .Comment
+    assert lines[2].end_state == .Normal
+    assert lines[2].tokens[0].kind == .Comment
+    assert lines[2].tokens[2].kind == .Function
+
+    let theme_m3 = SyntaxTheme.for_design(.Material3, true)
+    let theme_brutal = SyntaxTheme.for_design(.Brutalist, false)
+    assert theme_m3.keyword != theme_brutal.keyword
+
+    let hl = tokens_to_highlights(lines[2].tokens, theme_m3)
+    assert hl.len() == lines[2].tokens.len()
+    assert hl[0].color == .Some(theme_m3.comment)
+}
+
+test "tokenize_line supports Rust attributes, TypeScript, and JSON" {
+    let rust = tokenize_line("#[inline] fn run() -> i32 { 42 }", .Rust, .Normal)
+    assert rust.tokens[0].kind == .Attribute
+    assert rust.tokens[1].kind == .Keyword
+    assert rust.tokens[2].kind == .Function
+
+    let json = tokenize_line("{\"ok\": true, \"n\": 3.14}", .Json, .Normal)
+    assert json.tokens[1].kind == .StringLit
+    assert json.tokens[3].kind == .Keyword
+    assert json.tokens[7].kind == .NumberLit
+}

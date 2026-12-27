@@ -1,0 +1,351 @@
+namespace myblood
+
+/// Horizontal pinning mode for a `DataGridState` column.
+@derive(Copy, Eq, Show)
+pub enum ColumnPin {
+    None
+    Left
+    Right
+}
+
+/// Sort direction for a grid column.
+@derive(Copy, Eq, Show)
+pub enum GridSortDir {
+    Asc
+    Desc
+}
+
+/// Column definition inside a 2D virtualized `DataGridState`.
+pub struct GridColumn {
+    pub id: str
+    pub title: str
+    pub width: f32 = 120.0
+    pub min_width: f32 = 48.0
+    pub max_width: f32 = 640.0
+    pub pin: ColumnPin = .None
+    pub sortable: bool = true
+    pub visible: bool = true
+}
+
+/// Zero-based cell coordinate.
+@derive(Copy, Eq)
+pub struct GridCell {
+    pub row: u64
+    pub col: u64
+}
+
+/// Normalized inclusive rectangular cell selection range.
+@derive(Copy, Eq)
+pub struct GridRange {
+    pub start_row: u64
+    pub end_row: u64
+    pub start_col: u64
+    pub end_col: u64
+}
+
+pub fn GridRange.contains(r: GridRange, row: u64, col: u64) -> bool {
+    row >= r.start_row && row <= r.end_row && col >= r.start_col && col <= r.end_col
+}
+
+/// Active sort rule on a column index.
+@derive(Copy, Eq)
+pub struct GridSort {
+    pub col: u64
+    pub dir: GridSortDir
+}
+
+/// Viewport-positioned visible column returned by `DataGridState.visible_window`.
+@derive(Copy)
+pub struct VisibleColumn {
+    pub col: u64
+    pub x: f32
+    pub width: f32
+    pub pin: ColumnPin
+}
+
+/// Result of 2D viewport culling (O(1) row range + pinned/unpinned column slices).
+pub struct VisibleGridWindow {
+    pub row_start: u64
+    pub row_end: u64
+    pub first_row_y: f32
+    pub pinned_left: Vec<VisibleColumn>
+    pub scrollable: Vec<VisibleColumn>
+    pub pinned_right: Vec<VisibleColumn>
+    pub pinned_left_width: f32
+    pub pinned_right_width: f32
+    pub total_width: f32
+    pub total_height: f32
+}
+
+/// High-scale 2D virtualized data grid state with pinned left/right columns,
+/// resizable/reorderable columns, multi-column sorting, cell focus, and range selection.
+pub struct DataGridState {
+    priv rows: u64 = 0u64
+    pub row_height: f32 = 32.0
+    pub overscan_rows: u64 = 3u64
+    priv cols: Vec<GridColumn> = []
+    priv sorts: Vec<GridSort> = []
+    priv anchor: Option<GridCell> = .None
+    priv focus: Option<GridCell> = .None
+}
+
+pub fn DataGridState.new(row_count: u64, row_height: f32) -> DataGridState {
+    let rh = if row_height < 12.0 { 12.0 } else { row_height }
+    DataGridState { rows: row_count, row_height: rh }
+}
+
+pub fn DataGridState.with_overscan(move g: DataGridState, overscan: u64) -> DataGridState {
+    DataGridState {
+        rows: g.rows
+        row_height: g.row_height
+        overscan_rows: overscan
+        cols: g.cols
+        sorts: g.sorts
+        anchor: g.anchor
+        focus: g.focus
+    }
+}
+
+pub fn DataGridState.row_count(g: DataGridState) -> u64 { g.rows }
+pub fn DataGridState.col_count(g: DataGridState) -> u64 { g.cols.len() }
+pub fn DataGridState.focused_cell(g: DataGridState) -> Option<GridCell> { g.focus }
+pub fn DataGridState.sort_count(g: DataGridState) -> u64 { g.sorts.len() }
+
+pub fn DataGridState.sort_at(g: DataGridState, idx: u64) -> Option<GridSort> {
+    if idx >= g.sorts.len() { return .None }
+    .Some(g.sorts[idx])
+}
+
+pub fn DataGridState.set_row_count(mut g: DataGridState, row_count: u64) {
+    g.rows = row_count
+    if row_count == 0u64 {
+        g.focus = .None
+        g.anchor = .None
+    } else if g.focus is .Some(f) && f.row >= row_count {
+        g.focus = .Some(GridCell { row: row_count - 1u64, col: f.col })
+    }
+}
+
+pub fn DataGridState.add_column(mut g: DataGridState, id: str, title: str, width: f32, pin: ColumnPin) {
+    let w = clamp_f32(width, 48.0, 640.0)
+    g.cols.push(GridColumn { id: id.clone(), title: title.clone(), width: w, pin })
+}
+
+pub fn DataGridState.column_width(g: DataGridState, col: u64) -> f32 {
+    if col >= g.cols.len() { return 0.0 }
+    g.cols[col].width
+}
+
+pub fn DataGridState.column_id(g: DataGridState, col: u64) -> str {
+    if col >= g.cols.len() { return "" }
+    g.cols[col].id.clone()
+}
+
+pub fn DataGridState.resize_column(mut g: DataGridState, col: u64, width: f32) -> bool {
+    if col >= g.cols.len() { return false }
+    g.cols[col].width = clamp_f32(width, g.cols[col].min_width, g.cols[col].max_width)
+    true
+}
+
+pub fn DataGridState.set_column_pin(mut g: DataGridState, col: u64, pin: ColumnPin) -> bool {
+    if col >= g.cols.len() { return false }
+    g.cols[col].pin = pin
+    true
+}
+
+pub fn DataGridState.set_column_visible(mut g: DataGridState, col: u64, visible: bool) -> bool {
+    if col >= g.cols.len() { return false }
+    g.cols[col].visible = visible
+    true
+}
+
+/// Reorder column `from` to index `to`, remapping sort indices accordingly.
+pub fn DataGridState.move_column(mut g: DataGridState, from: u64, to: u64) -> bool {
+    let n = g.cols.len()
+    if from >= n || to >= n || from == to { return false }
+    let moved = GridColumn {
+        id: g.cols[from].id.clone()
+        title: g.cols[from].title.clone()
+        width: g.cols[from].width
+        min_width: g.cols[from].min_width
+        max_width: g.cols[from].max_width
+        pin: g.cols[from].pin
+        sortable: g.cols[from].sortable
+        visible: g.cols[from].visible
+    }
+    try { let _ = g.cols.remove(from)? } catch { std.NotFound { .. } => return false }
+    let rebuilt: Vec<GridColumn> = Vec.with_capacity(n)
+    let inserted = false
+    for i in 0..g.cols.len() {
+        if i == to {
+            rebuilt.push(GridColumn {
+                id: moved.id.clone()
+                title: moved.title.clone()
+                width: moved.width
+                min_width: moved.min_width
+                max_width: moved.max_width
+                pin: moved.pin
+                sortable: moved.sortable
+                visible: moved.visible
+            })
+            inserted = true
+        }
+        rebuilt.push(GridColumn {
+            id: g.cols[i].id.clone()
+            title: g.cols[i].title.clone()
+            width: g.cols[i].width
+            min_width: g.cols[i].min_width
+            max_width: g.cols[i].max_width
+            pin: g.cols[i].pin
+            sortable: g.cols[i].sortable
+            visible: g.cols[i].visible
+        })
+    }
+    if !inserted { rebuilt.push(move moved) }
+    g.cols = rebuilt
+    true
+}
+
+/// Toggle sort on `col` (`None -> Asc -> Desc -> None`). Pass `multi: true` to preserve other sort keys.
+pub fn DataGridState.toggle_sort(mut g: DataGridState, col: u64, multi: bool) -> bool {
+    if col >= g.cols.len() || !g.cols[col].sortable { return false }
+    let found: Option<u64> = .None
+    for i in 0..g.sorts.len() {
+        if g.sorts[i].col == col { found = .Some(i); break }
+    }
+    if found is .Some(idx) {
+        let cur = g.sorts[idx].dir
+        if !multi {
+            g.sorts.clear()
+            if cur == .Asc { g.sorts.push(GridSort { col, dir: .Desc }) }
+        } else if cur == .Asc {
+            g.sorts[idx].dir = .Desc
+        } else {
+            try { let _ = g.sorts.remove(idx)? } catch { std.NotFound { .. } => {} }
+        }
+    } else {
+        if !multi { g.sorts.clear() }
+        g.sorts.push(GridSort { col, dir: .Asc })
+    }
+    true
+}
+
+pub fn DataGridState.focus_cell(mut g: DataGridState, row: u64, col: u64, extend: bool) -> bool {
+    if g.rows == 0u64 || g.cols.len() == 0u64 { return false }
+    let r = if row >= g.rows { g.rows - 1u64 } else { row }
+    let c = if col >= g.cols.len() { g.cols.len() - 1u64 } else { col }
+    let cell = GridCell { row: r, col: c }
+    g.focus = .Some(cell)
+    if !extend || g.anchor.is_none() {
+        g.anchor = .Some(cell)
+    }
+    true
+}
+
+pub fn DataGridState.move_focus(mut g: DataGridState, drow: i64, dcol: i64, extend: bool) -> bool {
+    if g.rows == 0u64 || g.cols.len() == 0u64 { return false }
+    let cur = if g.focus is .Some(f) { f } else { GridCell { row: 0u64, col: 0u64 } }
+    let nr = cur.row.to_i64() + drow
+    let nc = cur.col.to_i64() + dcol
+    let cr = if nr < 0i64 { 0u64 } else if nr.to_u64() >= g.rows { g.rows - 1u64 } else { nr.to_u64() }
+    let cc = if nc < 0i64 { 0u64 } else if nc.to_u64() >= g.cols.len() { g.cols.len() - 1u64 } else { nc.to_u64() }
+    g.focus_cell(cr, cc, extend)
+}
+
+pub fn DataGridState.selection(g: DataGridState) -> Option<GridRange> {
+    let .Some(a) = g.anchor else { return .None }
+    let .Some(b) = g.focus else { return .None }
+    .Some(GridRange {
+        start_row: if a.row <= b.row { a.row } else { b.row }
+        end_row: if a.row >= b.row { a.row } else { b.row }
+        start_col: if a.col <= b.col { a.col } else { b.col }
+        end_col: if a.col >= b.col { a.col } else { b.col }
+    })
+}
+
+pub fn DataGridState.is_selected(g: DataGridState, row: u64, col: u64) -> bool {
+    let .Some(sel) = g.selection() else { return false }
+    sel.contains(row, col)
+}
+
+/// Compute exact 2D visible rows and pinned/scrollable columns for a viewport.
+pub fn DataGridState.visible_window(
+    g: DataGridState,
+    scroll_x: f32,
+    scroll_y: f32,
+    viewport_w: f32,
+    viewport_h: f32,
+) -> VisibleGridWindow {
+    let sx = if scroll_x < 0.0 { 0.0 } else { scroll_x }
+    let sy = if scroll_y < 0.0 { 0.0 } else { scroll_y }
+    let vw = if viewport_w < 0.0 { 0.0 } else { viewport_w }
+    let vh = if viewport_h < 0.0 { 0.0 } else { viewport_h }
+
+    let total_height = g.rows.to_f32() * g.row_height
+    let row_start: u64 = 0u64
+    let row_end: u64 = 0u64
+    if g.rows > 0u64 && vh > 0.0 {
+        let raw_first = (sy / g.row_height).floor().to_u64()
+        let first = if raw_first > g.overscan_rows { raw_first - g.overscan_rows } else { 0u64 }
+        let vis_count = (vh / g.row_height).ceil().to_u64() + 1u64 + g.overscan_rows * 2u64
+        row_start = if first >= g.rows { g.rows - 1u64 } else { first }
+        let raw_end = row_start + vis_count
+        row_end = if raw_end > g.rows { g.rows } else { raw_end }
+    }
+
+    let pinned_left: Vec<VisibleColumn> = []
+    let pinned_right: Vec<VisibleColumn> = []
+    let scrollable: Vec<VisibleColumn> = []
+
+    let left_w: f32 = 0.0
+    let right_w: f32 = 0.0
+    let scroll_total_w: f32 = 0.0
+
+    for i in 0..g.cols.len() {
+        if !g.cols[i].visible { continue }
+        let w = g.cols[i].width
+        if g.cols[i].pin == .Left {
+            pinned_left.push(VisibleColumn { col: i, x: left_w, width: w, pin: .Left })
+            left_w += w
+        } else if g.cols[i].pin == .Right {
+            right_w += w
+        } else {
+            scroll_total_w += w
+        }
+    }
+
+    let right_cursor = if vw > right_w { vw - right_w } else { left_w }
+    for i in 0..g.cols.len() {
+        if !g.cols[i].visible || g.cols[i].pin != .Right { continue }
+        let w = g.cols[i].width
+        pinned_right.push(VisibleColumn { col: i, x: right_cursor, width: w, pin: .Right })
+        right_cursor += w
+    }
+
+    let center_w = if vw > left_w + right_w { vw - left_w - right_w } else { 0.0 }
+    let vis_lo = sx
+    let vis_hi = sx + center_w
+    let x_cur: f32 = 0.0
+    for i in 0..g.cols.len() {
+        if !g.cols[i].visible || g.cols[i].pin != .None { continue }
+        let w = g.cols[i].width
+        let x_end = x_cur + w
+        if center_w > 0.0 && x_end > vis_lo && x_cur < vis_hi {
+            scrollable.push(VisibleColumn { col: i, x: left_w + (x_cur - sx), width: w, pin: .None })
+        }
+        x_cur = x_end
+    }
+
+    VisibleGridWindow {
+        row_start
+        row_end
+        first_row_y: row_start.to_f32() * g.row_height
+        pinned_left
+        scrollable
+        pinned_right
+        pinned_left_width: left_w
+        pinned_right_width: right_w
+        total_width: left_w + scroll_total_w + right_w
+        total_height
+    }
+}

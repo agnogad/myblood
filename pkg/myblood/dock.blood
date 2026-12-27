@@ -1,0 +1,473 @@
+namespace myblood
+
+/// Stable arena identifier for a node inside a `DockTree`.
+@derive(Copy, Eq, Hash)
+pub struct DockId { pub value: u64 }
+
+/// Drop/split target region within a dock leaf pane.
+@derive(Copy, Eq)
+pub enum DockZone {
+    Center
+    Left
+    Right
+    Top
+    Bottom
+}
+
+/// Tab descriptor living inside a dock leaf pane.
+pub struct DockTab {
+    pub id: str
+    pub title: str
+    pub closable: bool = true
+    pub dirty: bool = false
+}
+
+/// Binary split descriptor dividing space along `axis` by `ratio`.
+@derive(Copy)
+pub struct DockSplit {
+    pub axis: SplitAxis = .Horizontal
+    pub ratio: f32 = 0.5
+    pub first: DockId = DockId { value: 0u64 }
+    pub second: DockId = DockId { value: 0u64 }
+}
+
+@derive(Copy, Eq)
+priv enum DockNodeTag {
+    Empty
+    Leaf
+    Split
+}
+
+priv struct DockNode {
+    priv tag: DockNodeTag = .Empty
+    priv tabs: Vec<DockTab> = []
+    priv active: u64 = 0u64
+    priv split: DockSplit = DockSplit {}
+    priv parent: Option<DockId> = .None
+}
+
+/// Computed layout bounds for a visible leaf pane.
+pub struct DockLeafRect {
+    pub node: DockId
+    pub bounds: Bounds<Pixels>
+    pub active_tab_id: str
+    pub tab_count: u64
+}
+
+/// Computed layout bounds for a resizable split divider.
+@derive(Copy)
+pub struct DockDividerRect {
+    pub split_node: DockId
+    pub axis: SplitAxis
+    pub bounds: Bounds<Pixels>
+}
+
+/// Drop target and preview rectangle resolved during tab drag-and-drop.
+@derive(Copy)
+pub struct DockDropTarget {
+    pub node: DockId
+    pub zone: DockZone
+    pub preview: Bounds<Pixels>
+}
+
+/// Recursive IDE workspace dock tree with binary splits, tabbed panes, drag-and-drop
+/// docking zones, pane zoom/maximize, and automatic empty-pane collapse.
+pub struct DockTree {
+    priv nodes: Vec<DockNode>
+    priv root_id: DockId
+    priv active_id: DockId
+    priv zoomed_id: Option<DockId> = .None
+    pub divider_px: f32 = 4.0
+}
+
+pub fn DockTree.new(tab_id: str, title: str) -> DockTree {
+    let tabs: Vec<DockTab> = []
+    tabs.push(DockTab { id: tab_id.clone(), title: title.clone() })
+    let nodes: Vec<DockNode> = []
+    nodes.push(DockNode { tag: .Leaf, tabs, active: 0u64 })
+    let root_id = DockId { value: 0u64 }
+    DockTree { nodes, root_id, active_id: root_id }
+}
+
+pub fn DockTree.with_divider_px(move tree: DockTree, divider_px: f32) -> DockTree {
+    let d = if divider_px < 0.0 { 0.0 } else { divider_px }
+    DockTree {
+        nodes: tree.nodes
+        root_id: tree.root_id
+        active_id: tree.active_id
+        zoomed_id: tree.zoomed_id
+        divider_px: d
+    }
+}
+
+pub fn DockTree.root(tree: DockTree) -> DockId { tree.root_id }
+pub fn DockTree.active_pane(tree: DockTree) -> DockId { tree.active_id }
+pub fn DockTree.zoomed_pane(tree: DockTree) -> Option<DockId> { tree.zoomed_id }
+
+pub fn DockTree.is_leaf(tree: DockTree, id: DockId) -> bool {
+    if id.value >= tree.nodes.len() { return false }
+    tree.nodes[id.value].tag == .Leaf
+}
+
+pub fn DockTree.leaf_count(tree: DockTree) -> u64 {
+    let count: u64 = 0u64
+    for n in tree.nodes {
+        if n.tag == .Leaf { count += 1u64 }
+    }
+    count
+}
+
+pub fn DockTree.total_tabs(tree: DockTree) -> u64 {
+    let count: u64 = 0u64
+    for n in tree.nodes {
+        if n.tag == .Leaf { count += n.tabs.len() }
+    }
+    count
+}
+
+pub fn DockTree.pane_tab_count(tree: DockTree, id: DockId) -> u64 {
+    if !tree.is_leaf(id) { return 0u64 }
+    tree.nodes[id.value].tabs.len()
+}
+
+pub fn DockTree.active_tab_id(tree: DockTree, id: DockId) -> Option<str> {
+    if !tree.is_leaf(id) { return .None }
+    let tabs = tree.nodes[id.value].tabs
+    if tabs.len() == 0u64 { return .None }
+    let idx = if tree.nodes[id.value].active < tabs.len() { tree.nodes[id.value].active } else { 0u64 }
+    .Some(tabs[idx].id.clone())
+}
+
+pub fn DockTree.focus_pane(mut tree: DockTree, id: DockId) -> bool {
+    if !tree.is_leaf(id) { return false }
+    tree.active_id = id
+    true
+}
+
+pub fn DockTree.toggle_zoom(mut tree: DockTree, id: DockId) -> bool {
+    if !tree.is_leaf(id) { return false }
+    if tree.zoomed_id is .Some(cur) && cur == id {
+        tree.zoomed_id = .None
+    } else {
+        tree.zoomed_id = .Some(id)
+        tree.active_id = id
+    }
+    true
+}
+
+/// Add or focus `tab` inside leaf `pane_id` (deduplicates by `tab.id`).
+pub fn DockTree.add_tab(mut tree: DockTree, pane_id: DockId, move tab: DockTab) -> bool {
+    if !tree.is_leaf(pane_id) { return false }
+    for i in 0..tree.nodes[pane_id.value].tabs.len() {
+        if tree.nodes[pane_id.value].tabs[i].id == tab.id {
+            tree.nodes[pane_id.value].active = i
+            tree.active_id = pane_id
+            return true
+        }
+    }
+    let idx = tree.nodes[pane_id.value].tabs.len()
+    tree.nodes[pane_id.value].tabs.push(move tab)
+    tree.nodes[pane_id.value].active = idx
+    tree.active_id = pane_id
+    true
+}
+
+/// Activate an existing tab by `tab_id` inside leaf `pane_id`.
+pub fn DockTree.activate_tab(mut tree: DockTree, pane_id: DockId, tab_id: str) -> bool {
+    if !tree.is_leaf(pane_id) { return false }
+    for i in 0..tree.nodes[pane_id.value].tabs.len() {
+        if tree.nodes[pane_id.value].tabs[i].id == tab_id {
+            tree.nodes[pane_id.value].active = i
+            tree.active_id = pane_id
+            return true
+        }
+    }
+    false
+}
+
+priv fn DockTree.first_leaf_under(tree: DockTree, id: DockId) -> DockId {
+    let cur = id
+    let guard: u64 = 0u64
+    while cur.value < tree.nodes.len() && guard < 1024u64 {
+        guard += 1u64
+        if tree.nodes[cur.value].tag == .Split {
+            cur = tree.nodes[cur.value].split.first
+        } else {
+            return cur
+        }
+    }
+    tree.root_id
+}
+
+/// Split leaf `target_id` along `zone` (`Left`/`Right`/`Top`/`Bottom`), placing `tab` in the new leaf.
+/// Returns the `DockId` of the newly created leaf pane.
+pub fn DockTree.split_pane(
+    mut tree: DockTree,
+    target_id: DockId,
+    zone: DockZone,
+    move tab: DockTab,
+    ratio: f32,
+) -> Option<DockId> {
+    if !tree.is_leaf(target_id) { return .None }
+    if zone == .Center {
+        let _ = tree.add_tab(target_id, move tab)
+        return .Some(target_id)
+    }
+
+    let clamped_ratio = clamp_f32(ratio, 0.1, 0.9)
+    let axis: SplitAxis = if zone == .Left || zone == .Right { .Horizontal } else { .Vertical }
+    let new_first = zone == .Left || zone == .Top
+
+    let parent_opt = tree.nodes[target_id.value].parent
+    let new_leaf_id = DockId { value: tree.nodes.len() }
+    let new_tabs: Vec<DockTab> = []
+    new_tabs.push(move tab)
+    tree.nodes.push(DockNode { tag: .Leaf, tabs: new_tabs, active: 0u64 })
+
+    let split_id = DockId { value: tree.nodes.len() }
+    let first = if new_first { new_leaf_id } else { target_id }
+    let second = if new_first { target_id } else { new_leaf_id }
+    tree.nodes.push(DockNode {
+        tag: .Split
+        split: DockSplit { axis, ratio: clamped_ratio, first, second }
+        parent: parent_opt
+    })
+
+    tree.nodes[target_id.value].parent = .Some(split_id)
+    tree.nodes[new_leaf_id.value].parent = .Some(split_id)
+
+    if parent_opt is .Some(pid) {
+        if tree.nodes[pid.value].tag == .Split {
+            if tree.nodes[pid.value].split.first == target_id {
+                tree.nodes[pid.value].split.first = split_id
+            } else if tree.nodes[pid.value].split.second == target_id {
+                tree.nodes[pid.value].split.second = split_id
+            }
+        }
+    } else {
+        tree.root_id = split_id
+    }
+
+    tree.active_id = new_leaf_id
+    tree.zoomed_id = .None
+    .Some(new_leaf_id)
+}
+
+/// Resize an existing split node, clamping `ratio` to `[0.1, 0.9]`.
+pub fn DockTree.resize_split(mut tree: DockTree, split_id: DockId, ratio: f32) -> bool {
+    if split_id.value >= tree.nodes.len() || tree.nodes[split_id.value].tag != .Split { return false }
+    tree.nodes[split_id.value].split.ratio = clamp_f32(ratio, 0.1, 0.9)
+    true
+}
+
+priv fn DockTree.collapse_empty_leaf(mut tree: DockTree, leaf_id: DockId) {
+    let .Some(split_id) = tree.nodes[leaf_id.value].parent else { return }
+    if tree.nodes[split_id.value].tag != .Split { return }
+    let sp = tree.nodes[split_id.value].split
+    let sib = if sp.first == leaf_id { sp.second } else { sp.first }
+    let grand_opt = tree.nodes[split_id.value].parent
+
+    tree.nodes[sib.value].parent = grand_opt
+    if grand_opt is .Some(gid) {
+        if tree.nodes[gid.value].tag == .Split {
+            if tree.nodes[gid.value].split.first == split_id {
+                tree.nodes[gid.value].split.first = sib
+            } else if tree.nodes[gid.value].split.second == split_id {
+                tree.nodes[gid.value].split.second = sib
+            }
+        }
+    } else {
+        tree.root_id = sib
+    }
+
+    tree.nodes[leaf_id.value].tag = .Empty
+    tree.nodes[leaf_id.value].tabs.clear()
+    tree.nodes[leaf_id.value].parent = .None
+    tree.nodes[split_id.value].tag = .Empty
+    tree.nodes[split_id.value].parent = .None
+
+    if tree.active_id == leaf_id {
+        tree.active_id = tree.first_leaf_under(sib)
+    }
+    if tree.zoomed_id is .Some(z) && z == leaf_id {
+        tree.zoomed_id = .None
+    }
+}
+
+/// Close `tab_id` inside `pane_id`. Automatically collapses the pane if it becomes empty
+/// and is not the sole remaining root leaf.
+pub fn DockTree.close_tab(mut tree: DockTree, pane_id: DockId, tab_id: str) -> bool {
+    if !tree.is_leaf(pane_id) { return false }
+    let found: Option<u64> = .None
+    for i in 0..tree.nodes[pane_id.value].tabs.len() {
+        if tree.nodes[pane_id.value].tabs[i].id == tab_id {
+            if !tree.nodes[pane_id.value].tabs[i].closable { return false }
+            found = .Some(i)
+            break
+        }
+    }
+    let .Some(idx) = found else { return false }
+    try { let _ = tree.nodes[pane_id.value].tabs.remove(idx)? } catch { std.NotFound { .. } => return false }
+    let remaining = tree.nodes[pane_id.value].tabs.len()
+    if remaining == 0u64 {
+        tree.nodes[pane_id.value].active = 0u64
+        if tree.leaf_count() > 1u64 {
+            tree.collapse_empty_leaf(pane_id)
+        }
+    } else if tree.nodes[pane_id.value].active >= remaining {
+        tree.nodes[pane_id.value].active = remaining - 1u64
+    }
+    true
+}
+
+/// Drag-and-drop `tab_id` from `from_pane` into `to_pane` at `zone`.
+pub fn DockTree.move_tab(
+    mut tree: DockTree,
+    from_pane: DockId,
+    tab_id: str,
+    to_pane: DockId,
+    zone: DockZone,
+) -> bool {
+    if !tree.is_leaf(from_pane) || !tree.is_leaf(to_pane) { return false }
+    if from_pane == to_pane && zone == .Center { return tree.activate_tab(to_pane, tab_id) }
+    if from_pane == to_pane && tree.nodes[from_pane.value].tabs.len() <= 1u64 { return false }
+
+    let found: Option<u64> = .None
+    for i in 0..tree.nodes[from_pane.value].tabs.len() {
+        if tree.nodes[from_pane.value].tabs[i].id == tab_id {
+            found = .Some(i)
+            break
+        }
+    }
+    let .Some(idx) = found else { return false }
+    let src_tab = tree.nodes[from_pane.value].tabs[idx]
+    let tab = DockTab {
+        id: src_tab.id.clone()
+        title: src_tab.title.clone()
+        closable: src_tab.closable
+        dirty: src_tab.dirty
+    }
+    try { let _ = tree.nodes[from_pane.value].tabs.remove(idx)? } catch { std.NotFound { .. } => return false }
+    let remaining = tree.nodes[from_pane.value].tabs.len()
+    if remaining == 0u64 {
+        tree.nodes[from_pane.value].active = 0u64
+    } else if tree.nodes[from_pane.value].active >= remaining {
+        tree.nodes[from_pane.value].active = remaining - 1u64
+    }
+
+    if zone == .Center {
+        let _ = tree.add_tab(to_pane, move tab)
+    } else {
+        let _ = tree.split_pane(to_pane, zone, move tab, 0.5)
+    }
+
+    if remaining == 0u64 && tree.leaf_count() > 1u64 {
+        tree.collapse_empty_leaf(from_pane)
+    }
+    true
+}
+
+priv fn DockTree.collect_layout(
+    tree: DockTree,
+    id: DockId,
+    bounds: Bounds<Pixels>,
+    mut leaves: Vec<DockLeafRect>,
+    mut dividers: Vec<DockDividerRect>,
+) {
+    if id.value >= tree.nodes.len() { return }
+    let tag = tree.nodes[id.value].tag
+    if tag == .Leaf {
+        let tabs = tree.nodes[id.value].tabs
+        let active_id = if tabs.len() == 0u64 {
+            ""
+        } else {
+            let idx = if tree.nodes[id.value].active < tabs.len() { tree.nodes[id.value].active } else { 0u64 }
+            tabs[idx].id.clone()
+        }
+        leaves.push(DockLeafRect {
+            node: id
+            bounds
+            active_tab_id: active_id
+            tab_count: tabs.len()
+        })
+        return
+    }
+    if tag == .Split {
+        let sp = tree.nodes[id.value].split
+        let org = bounds.origin()
+        let sz = bounds.size()
+        let div = tree.divider_px
+        if sp.axis == .Horizontal {
+            let usable = if sz.width.value > div { sz.width.value - div } else { 0.0 }
+            let w1 = usable * sp.ratio
+            let w2 = usable - w1
+            let b1 = Bounds.new(org, size(px(w1), sz.height))
+            let bdiv = Bounds.new(point(px(org.x.value + w1), org.y), size(px(div), sz.height))
+            let b2 = Bounds.new(point(px(org.x.value + w1 + div), org.y), size(px(w2), sz.height))
+            dividers.push(DockDividerRect { split_node: id, axis: .Horizontal, bounds: bdiv })
+            tree.collect_layout(sp.first, b1, mut leaves, mut dividers)
+            tree.collect_layout(sp.second, b2, mut leaves, mut dividers)
+        } else {
+            let usable = if sz.height.value > div { sz.height.value - div } else { 0.0 }
+            let h1 = usable * sp.ratio
+            let h2 = usable - h1
+            let b1 = Bounds.new(org, size(sz.width, px(h1)))
+            let bdiv = Bounds.new(point(org.x, px(org.y.value + h1)), size(sz.width, px(div)))
+            let b2 = Bounds.new(point(org.x, px(org.y.value + h1 + div)), size(sz.width, px(h2)))
+            dividers.push(DockDividerRect { split_node: id, axis: .Vertical, bounds: bdiv })
+            tree.collect_layout(sp.first, b1, mut leaves, mut dividers)
+            tree.collect_layout(sp.second, b2, mut leaves, mut dividers)
+        }
+    }
+}
+
+/// Compute layout bounds for every visible leaf pane (honoring any zoomed pane).
+pub fn DockTree.layout_leaves(tree: DockTree, bounds: Bounds<Pixels>) -> Vec<DockLeafRect> {
+    let leaves: Vec<DockLeafRect> = []
+    let dividers: Vec<DockDividerRect> = []
+    let start = if tree.zoomed_id is .Some(z) { z } else { tree.root_id }
+    tree.collect_layout(start, bounds, mut leaves, mut dividers)
+    leaves
+}
+
+/// Compute layout bounds for every visible split divider.
+pub fn DockTree.layout_dividers(tree: DockTree, bounds: Bounds<Pixels>) -> Vec<DockDividerRect> {
+    let leaves: Vec<DockLeafRect> = []
+    let dividers: Vec<DockDividerRect> = []
+    let start = if tree.zoomed_id is .Some(z) { z } else { tree.root_id }
+    tree.collect_layout(start, bounds, mut leaves, mut dividers)
+    dividers
+}
+
+/// Resolve the drag-and-drop docking zone and ghost preview rectangle under `pos`.
+pub fn DockTree.hit_drop_zone(tree: DockTree, bounds: Bounds<Pixels>, pos: Point<Pixels>) -> Option<DockDropTarget> {
+    let leaves = tree.layout_leaves(bounds)
+    for leaf in leaves {
+        if !leaf.bounds.contains(pos) { continue }
+        let org = leaf.bounds.origin()
+        let sz = leaf.bounds.size()
+        if sz.width.value <= 0.0 || sz.height.value <= 0.0 { continue }
+        let rx = (pos.x.value - org.x.value) / sz.width.value
+        let ry = (pos.y.value - org.y.value) / sz.height.value
+        let zone: DockZone = if rx < 0.25 {
+            .Left
+        } else if rx > 0.75 {
+            .Right
+        } else if ry < 0.25 {
+            .Top
+        } else if ry > 0.75 {
+            .Bottom
+        } else {
+            .Center
+        }
+        let preview = match zone {
+            .Center => leaf.bounds
+            .Left => Bounds.new(org, size(px(sz.width.value * 0.5), sz.height))
+            .Right => Bounds.new(point(px(org.x.value + sz.width.value * 0.5), org.y), size(px(sz.width.value * 0.5), sz.height))
+            .Top => Bounds.new(org, size(sz.width, px(sz.height.value * 0.5)))
+            .Bottom => Bounds.new(point(org.x, px(org.y.value + sz.height.value * 0.5)), size(sz.width, px(sz.height.value * 0.5)))
+        }
+        return .Some(DockDropTarget { node: leaf.node, zone, preview })
+    }
+    .None
+}

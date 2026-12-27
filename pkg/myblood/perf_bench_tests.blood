@@ -1,0 +1,17 @@
+namespace myblood
+
+test "run_all_perf_workloads executes and passes every competitive benchmark fixture" {
+    let results = run_all_perf_workloads()
+    assert results.len() == 6u64
+    for r in results {
+        assert r.passed
+        assert r.ops > 0u64
+        assert r.items > 0u64
+    }
+    assert results[0].name == "hit_tree_spatial"
+    assert results[1].name == "view_cache_scroll"
+    assert results[2].name == "data_grid_1m_scroll"
+    assert results[3].name == "spring_split_120hz"
+    assert results[4].name == "text_editor_syntax_burst"
+    assert results[5].name == "signal_graph_cascade"
+}

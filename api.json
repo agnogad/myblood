@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 84,
-    "sourceFiles": 109,
-    "testFiles": 25,
-    "publicFunctions": 1205,
-    "structs": 164,
-    "enums": 54,
+    "modules": 88,
+    "sourceFiles": 117,
+    "testFiles": 29,
+    "publicFunctions": 1260,
+    "structs": 182,
+    "enums": 60,
     "constants": 11,
-    "tests": 347
+    "tests": 355
   },
   "featured": [
     "date",
@@ -1382,6 +1382,163 @@
       "constants": []
     },
     {
+      "name": "data_grid",
+      "path": "pkg/myblood/data_grid.blood",
+      "functions": [
+        {
+          "name": "GridRange.contains",
+          "signature": "pub fn GridRange.contains(r: GridRange, row: u64, col: u64) -> bool",
+          "line": 46
+        },
+        {
+          "name": "DataGridState.new",
+          "signature": "pub fn DataGridState.new(row_count: u64, row_height: f32) -> DataGridState",
+          "line": 92
+        },
+        {
+          "name": "DataGridState.with_overscan",
+          "signature": "pub fn DataGridState.with_overscan(move g: DataGridState, overscan: u64) -> DataGridState",
+          "line": 97
+        },
+        {
+          "name": "DataGridState.row_count",
+          "signature": "pub fn DataGridState.row_count(g: DataGridState) -> u64",
+          "line": 109
+        },
+        {
+          "name": "DataGridState.col_count",
+          "signature": "pub fn DataGridState.col_count(g: DataGridState) -> u64",
+          "line": 110
+        },
+        {
+          "name": "DataGridState.focused_cell",
+          "signature": "pub fn DataGridState.focused_cell(g: DataGridState) -> Option<GridCell>",
+          "line": 111
+        },
+        {
+          "name": "DataGridState.sort_count",
+          "signature": "pub fn DataGridState.sort_count(g: DataGridState) -> u64",
+          "line": 112
+        },
+        {
+          "name": "DataGridState.sort_at",
+          "signature": "pub fn DataGridState.sort_at(g: DataGridState, idx: u64) -> Option<GridSort>",
+          "line": 114
+        },
+        {
+          "name": "DataGridState.set_row_count",
+          "signature": "pub fn DataGridState.set_row_count(mut g: DataGridState, row_count: u64)",
+          "line": 119
+        },
+        {
+          "name": "DataGridState.add_column",
+          "signature": "pub fn DataGridState.add_column(mut g: DataGridState, id: str, title: str, width: f32, pin: ColumnPin)",
+          "line": 129
+        },
+        {
+          "name": "DataGridState.column_width",
+          "signature": "pub fn DataGridState.column_width(g: DataGridState, col: u64) -> f32",
+          "line": 134
+        },
+        {
+          "name": "DataGridState.column_id",
+          "signature": "pub fn DataGridState.column_id(g: DataGridState, col: u64) -> str",
+          "line": 139
+        },
+        {
+          "name": "DataGridState.resize_column",
+          "signature": "pub fn DataGridState.resize_column(mut g: DataGridState, col: u64, width: f32) -> bool",
+          "line": 144
+        },
+        {
+          "name": "DataGridState.set_column_pin",
+          "signature": "pub fn DataGridState.set_column_pin(mut g: DataGridState, col: u64, pin: ColumnPin) -> bool",
+          "line": 150
+        },
+        {
+          "name": "DataGridState.set_column_visible",
+          "signature": "pub fn DataGridState.set_column_visible(mut g: DataGridState, col: u64, visible: bool) -> bool",
+          "line": 156
+        },
+        {
+          "name": "DataGridState.move_column",
+          "signature": "pub fn DataGridState.move_column(mut g: DataGridState, from: u64, to: u64) -> bool",
+          "line": 163
+        },
+        {
+          "name": "DataGridState.toggle_sort",
+          "signature": "pub fn DataGridState.toggle_sort(mut g: DataGridState, col: u64, multi: bool) -> bool",
+          "line": 210
+        },
+        {
+          "name": "DataGridState.focus_cell",
+          "signature": "pub fn DataGridState.focus_cell(mut g: DataGridState, row: u64, col: u64, extend: bool) -> bool",
+          "line": 233
+        },
+        {
+          "name": "DataGridState.move_focus",
+          "signature": "pub fn DataGridState.move_focus(mut g: DataGridState, drow: i64, dcol: i64, extend: bool) -> bool",
+          "line": 245
+        },
+        {
+          "name": "DataGridState.selection",
+          "signature": "pub fn DataGridState.selection(g: DataGridState) -> Option<GridRange>",
+          "line": 255
+        },
+        {
+          "name": "DataGridState.is_selected",
+          "signature": "pub fn DataGridState.is_selected(g: DataGridState, row: u64, col: u64) -> bool",
+          "line": 266
+        },
+        {
+          "name": "DataGridState.visible_window",
+          "signature": "pub fn DataGridState.visible_window( g: DataGridState, scroll_x: f32, scroll_y: f32, viewport_w: f32, viewport_h: f32, ) -> VisibleGridWindow",
+          "line": 272
+        }
+      ],
+      "structs": [
+        {
+          "name": "GridColumn",
+          "line": 19
+        },
+        {
+          "name": "GridCell",
+          "line": 32
+        },
+        {
+          "name": "GridRange",
+          "line": 39
+        },
+        {
+          "name": "GridSort",
+          "line": 52
+        },
+        {
+          "name": "VisibleColumn",
+          "line": 59
+        },
+        {
+          "name": "VisibleGridWindow",
+          "line": 67
+        },
+        {
+          "name": "DataGridState",
+          "line": 82
+        }
+      ],
+      "enums": [
+        {
+          "name": "ColumnPin",
+          "line": 5
+        },
+        {
+          "name": "GridSortDir",
+          "line": 13
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "date",
       "path": "pkg/myblood/date.blood",
       "functions": [
@@ -2038,6 +2195,154 @@
         }
       ],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "dock",
+      "path": "pkg/myblood/dock.blood",
+      "functions": [
+        {
+          "name": "DockTree.new",
+          "signature": "pub fn DockTree.new(tab_id: str, title: str) -> DockTree",
+          "line": 83
+        },
+        {
+          "name": "DockTree.with_divider_px",
+          "signature": "pub fn DockTree.with_divider_px(move tree: DockTree, divider_px: f32) -> DockTree",
+          "line": 92
+        },
+        {
+          "name": "DockTree.root",
+          "signature": "pub fn DockTree.root(tree: DockTree) -> DockId",
+          "line": 103
+        },
+        {
+          "name": "DockTree.active_pane",
+          "signature": "pub fn DockTree.active_pane(tree: DockTree) -> DockId",
+          "line": 104
+        },
+        {
+          "name": "DockTree.zoomed_pane",
+          "signature": "pub fn DockTree.zoomed_pane(tree: DockTree) -> Option<DockId>",
+          "line": 105
+        },
+        {
+          "name": "DockTree.is_leaf",
+          "signature": "pub fn DockTree.is_leaf(tree: DockTree, id: DockId) -> bool",
+          "line": 107
+        },
+        {
+          "name": "DockTree.leaf_count",
+          "signature": "pub fn DockTree.leaf_count(tree: DockTree) -> u64",
+          "line": 112
+        },
+        {
+          "name": "DockTree.total_tabs",
+          "signature": "pub fn DockTree.total_tabs(tree: DockTree) -> u64",
+          "line": 120
+        },
+        {
+          "name": "DockTree.pane_tab_count",
+          "signature": "pub fn DockTree.pane_tab_count(tree: DockTree, id: DockId) -> u64",
+          "line": 128
+        },
+        {
+          "name": "DockTree.active_tab_id",
+          "signature": "pub fn DockTree.active_tab_id(tree: DockTree, id: DockId) -> Option<str>",
+          "line": 133
+        },
+        {
+          "name": "DockTree.focus_pane",
+          "signature": "pub fn DockTree.focus_pane(mut tree: DockTree, id: DockId) -> bool",
+          "line": 141
+        },
+        {
+          "name": "DockTree.toggle_zoom",
+          "signature": "pub fn DockTree.toggle_zoom(mut tree: DockTree, id: DockId) -> bool",
+          "line": 147
+        },
+        {
+          "name": "DockTree.add_tab",
+          "signature": "pub fn DockTree.add_tab(mut tree: DockTree, pane_id: DockId, move tab: DockTab) -> bool",
+          "line": 159
+        },
+        {
+          "name": "DockTree.activate_tab",
+          "signature": "pub fn DockTree.activate_tab(mut tree: DockTree, pane_id: DockId, tab_id: str) -> bool",
+          "line": 176
+        },
+        {
+          "name": "DockTree.split_pane",
+          "signature": "pub fn DockTree.split_pane( mut tree: DockTree, target_id: DockId, zone: DockZone, move tab: DockTab, ratio: f32, ) -> Option<DockId>",
+          "line": 204
+        },
+        {
+          "name": "DockTree.resize_split",
+          "signature": "pub fn DockTree.resize_split(mut tree: DockTree, split_id: DockId, ratio: f32) -> bool",
+          "line": 257
+        },
+        {
+          "name": "DockTree.close_tab",
+          "signature": "pub fn DockTree.close_tab(mut tree: DockTree, pane_id: DockId, tab_id: str) -> bool",
+          "line": 299
+        },
+        {
+          "name": "DockTree.move_tab",
+          "signature": "pub fn DockTree.move_tab( mut tree: DockTree, from_pane: DockId, tab_id: str, to_pane: DockId, zone: DockZone, ) -> bool",
+          "line": 324
+        },
+        {
+          "name": "DockTree.layout_leaves",
+          "signature": "pub fn DockTree.layout_leaves(tree: DockTree, bounds: Bounds<Pixels>) -> Vec<DockLeafRect>",
+          "line": 425
+        },
+        {
+          "name": "DockTree.layout_dividers",
+          "signature": "pub fn DockTree.layout_dividers(tree: DockTree, bounds: Bounds<Pixels>) -> Vec<DockDividerRect>",
+          "line": 434
+        },
+        {
+          "name": "DockTree.hit_drop_zone",
+          "signature": "pub fn DockTree.hit_drop_zone(tree: DockTree, bounds: Bounds<Pixels>, pos: Point<Pixels>) -> Option<DockDropTarget>",
+          "line": 443
+        }
+      ],
+      "structs": [
+        {
+          "name": "DockId",
+          "line": 5
+        },
+        {
+          "name": "DockTab",
+          "line": 18
+        },
+        {
+          "name": "DockSplit",
+          "line": 27
+        },
+        {
+          "name": "DockLeafRect",
+          "line": 50
+        },
+        {
+          "name": "DockDividerRect",
+          "line": 59
+        },
+        {
+          "name": "DockDropTarget",
+          "line": 67
+        },
+        {
+          "name": "DockTree",
+          "line": 75
+        }
+      ],
+      "enums": [
+        {
+          "name": "DockZone",
+          "line": 9
+        }
+      ],
       "constants": []
     },
     {
@@ -5121,6 +5426,55 @@
       "constants": []
     },
     {
+      "name": "perf_bench",
+      "path": "pkg/myblood/perf_bench.blood",
+      "functions": [
+        {
+          "name": "bench_hit_tree_workload",
+          "signature": "pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult",
+          "line": 13
+        },
+        {
+          "name": "bench_view_cache_scroll",
+          "signature": "pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult",
+          "line": 41
+        },
+        {
+          "name": "bench_data_grid_1m_scroll",
+          "signature": "pub fn bench_data_grid_1m_scroll(steps: u64) -> BenchWorkloadResult",
+          "line": 72
+        },
+        {
+          "name": "bench_spring_split_120hz",
+          "signature": "pub fn bench_spring_split_120hz(frames: u64) -> BenchWorkloadResult",
+          "line": 101
+        },
+        {
+          "name": "bench_text_editor_burst",
+          "signature": "pub fn bench_text_editor_burst(edits: u64) -> BenchWorkloadResult",
+          "line": 126
+        },
+        {
+          "name": "bench_signal_graph_cascade",
+          "signature": "pub fn bench_signal_graph_cascade(width: u64) -> BenchWorkloadResult",
+          "line": 148
+        },
+        {
+          "name": "run_all_perf_workloads",
+          "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
+          "line": 171
+        }
+      ],
+      "structs": [
+        {
+          "name": "BenchWorkloadResult",
+          "line": 4
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
       "name": "picker",
       "path": "pkg/myblood/picker.blood",
       "functions": [
@@ -6500,6 +6854,66 @@
       "constants": []
     },
     {
+      "name": "syntax",
+      "path": "pkg/myblood/syntax.blood",
+      "functions": [
+        {
+          "name": "SyntaxTheme.color_for",
+          "signature": "pub fn SyntaxTheme.color_for(theme: SyntaxTheme, kind: SyntaxTokenKind) -> Rgba",
+          "line": 64
+        },
+        {
+          "name": "SyntaxTheme.for_design",
+          "signature": "pub fn SyntaxTheme.for_design(ds: DesignStyle, dark: bool) -> SyntaxTheme",
+          "line": 80
+        },
+        {
+          "name": "tokenize_line",
+          "signature": "pub fn tokenize_line(line: str, lang: SyntaxLang, start_state: SyntaxLineState) -> TokenizedLine",
+          "line": 297
+        },
+        {
+          "name": "tokenize_document",
+          "signature": "pub fn tokenize_document(text: str, lang: SyntaxLang) -> Vec<TokenizedLine>",
+          "line": 453
+        },
+        {
+          "name": "tokens_to_highlights",
+          "signature": "pub fn tokens_to_highlights(tokens: Vec<SyntaxToken>, theme: SyntaxTheme) -> Vec<TextHighlight>",
+          "line": 465
+        }
+      ],
+      "structs": [
+        {
+          "name": "SyntaxToken",
+          "line": 37
+        },
+        {
+          "name": "TokenizedLine",
+          "line": 44
+        },
+        {
+          "name": "SyntaxTheme",
+          "line": 51
+        }
+      ],
+      "enums": [
+        {
+          "name": "SyntaxLang",
+          "line": 5
+        },
+        {
+          "name": "SyntaxTokenKind",
+          "line": 15
+        },
+        {
+          "name": "SyntaxLineState",
+          "line": 30
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "table",
       "path": "pkg/myblood/table.blood",
       "functions": [
@@ -7807,7 +8221,9 @@
     "bench_harness_tests.blood": 2,
     "color_picker_tests.blood": 6,
     "color_tests.blood": 4,
+    "data_grid_tests.blood": 2,
     "date_tests.blood": 11,
+    "dock_tests.blood": 2,
     "ds_tests.blood": 43,
     "extra_tests.blood": 49,
     "focus_keymap_tests.blood": 3,
@@ -7817,12 +8233,14 @@
     "myblood_tests.blood": 33,
     "number_field_tests.blood": 3,
     "os_integration_tests.blood": 4,
+    "perf_bench_tests.blood": 1,
     "picker_tests.blood": 5,
     "reactive_tests.blood": 2,
     "scene_tests.blood": 2,
     "scroll_tests.blood": 4,
     "split_pane_tests.blood": 2,
     "studio_tests.blood": 45,
+    "syntax_tests.blood": 3,
     "taffy_conformance_tests.blood": 9,
     "text_editor_tests.blood": 5,
     "text_system_tests.blood": 8,

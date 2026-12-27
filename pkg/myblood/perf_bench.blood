@@ -1,0 +1,180 @@
+namespace myblood
+
+/// Deterministic summary emitted by a MyBlood self-verifying performance workload.
+pub struct BenchWorkloadResult {
+    pub name: str
+    pub items: u64
+    pub ops: u64
+    pub checksum: u64
+    pub passed: bool
+}
+
+/// Benchmark spatial point and marquee hit-testing across `count` clipped boxes.
+pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult {
+    let n = if count < 10u64 { 10u64 } else { count }
+    let tree = HitTree.new()
+    tree.push_clip(ContentMask { bounds: Bounds.new(point(px(0.0), px(0.0)), size(px(1920.0), px(1080.0))) })
+    for i in 0..n {
+        let col = (i % 40u64).to_f32()
+        let row = (i / 40u64).to_f32()
+        let b = Bounds.new(point(px(col * 44.0), px(row * 28.0)), size(px(40.0), px(24.0)))
+        tree.push(HitboxId { value: i + 1u64 }, .None, b, (i % 4u64).to_i32(), .Opaque, .Pointer)
+    }
+    tree.pop_clip()
+
+    let checksum: u64 = 0u64
+    let ops: u64 = 0u64
+    for s in 0..24u64 {
+        let p = point(px((s % 12u64).to_f32() * 44.0 + 10.0), px((s / 12u64).to_f32() * 28.0 + 10.0))
+        if tree.hit_point(p) is .Some(h) {
+            checksum = checksum ^ (h.id.value * 31u64 + s)
+        }
+        ops += 1u64
+    }
+    let rect_hits = tree.hit_rect(Bounds.new(point(px(0.0), px(0.0)), size(px(200.0), px(120.0))))
+    checksum = checksum ^ rect_hits.len()
+    ops += 1u64
+    BenchWorkloadResult { name: "hit_tree_spatial", items: n, ops, checksum, passed: rect_hits.len() > 0u64 }
+}
+
+/// Benchmark `ViewCache` (`PaintKeep`) reuse and pure scroll-translation hit ratio.
+pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult {
+    let r = if rows < 8u64 { 8u64 } else { rows }
+    let f = if frames < 3u64 { 3u64 } else { frames }
+    let cache = ViewCache.new()
+    let ops: u64 = 0u64
+
+    for frame in 0..f {
+        cache.begin_frame()
+        let scroll_y = frame.to_f32() * 12.0
+        for i in 0..r {
+            let b = Bounds.new(point(px(0.0), px(i.to_f32() * 34.0 - scroll_y)), size(px(800.0), px(34.0)))
+            let hash = (i + 1u64) * 2654435761u64
+            let dec = cache.probe(i + 1u64, hash, b)
+            if dec == .Rebuild {
+                cache.store(i + 1u64, hash, b, hash)
+            }
+            ops += 1u64
+        }
+        let _ = cache.end_frame()
+    }
+    let checksum = cache.hit_count() * 7u64 + cache.translate_count() * 13u64 + cache.miss_count()
+    BenchWorkloadResult {
+        name: "view_cache_scroll"
+        items: r
+        ops
+        checksum
+        passed: cache.translate_count() == r * (f - 1u64) && cache.hit_rate() > 0.6
+    }
+}
+
+/// Benchmark 2D virtualized scrolling across 1,000,000 rows × 32 columns with pinned edges.
+pub fn bench_data_grid_1m_scroll(steps: u64) -> BenchWorkloadResult {
+    let s = if steps < 5u64 { 5u64 } else { steps }
+    let grid = DataGridState.new(1_000_000u64, 32.0)
+    grid.add_column("id", "ID", 72.0, .Left)
+    for c in 0..30 {
+        grid.add_column("col_$c", "Col $c", 110.0, .None)
+    }
+    grid.add_column("act", "Act", 90.0, .Right)
+
+    let checksum: u64 = 0u64
+    let bounded = true
+    for i in 0..s {
+        let sy = (i * 250_000u64).to_f32()
+        let sx = ((i % 10u64) * 180u64).to_f32()
+        let win = grid.visible_window(sx, sy, 1280.0, 800.0)
+        let vis_rows = win.row_end - win.row_start
+        if vis_rows > 40u64 || win.scrollable.len() > 14u64 { bounded = false }
+        checksum = checksum ^ (win.row_start + vis_rows * 17u64 + win.scrollable.len())
+    }
+    BenchWorkloadResult {
+        name: "data_grid_1m_scroll"
+        items: 1_000_000u64
+        ops: s
+        checksum
+        passed: bounded
+    }
+}
+
+/// Benchmark 120Hz RK4 spring-animated split-pane sidebar collapse and expand.
+pub fn bench_spring_split_120hz(frames: u64) -> BenchWorkloadResult {
+    let f = if frames < 30u64 { 30u64 } else { frames }
+    let sp = SplitPaneState.new(.Horizontal).with_divider_px(4.0)
+    sp.add_pane("nav", 0.22, 160.0, 340.0, true)
+    sp.add_pane("main", 0.78, 320.0, 0.0, false)
+    let vp = Bounds.new(point(px(0.0), px(0.0)), size(px(1440.0), px(900.0)))
+
+    let _ = sp.toggle_collapse(0u64)
+    let checksum: u64 = 0u64
+    for i in 0..f {
+        if i == f / 2u64 { let _ = sp.toggle_collapse(0u64) }
+        let _ = sp.step_animations(1.0 / 120.0)
+        let rects = sp.compute_rects(vp)
+        checksum = checksum ^ (rects[0].size().width.value.to_u64() + i * 3u64)
+    }
+    BenchWorkloadResult {
+        name: "spring_split_120hz"
+        items: 2u64
+        ops: f
+        checksum
+        passed: sp.weight(0u64) > 0.05
+    }
+}
+
+/// Benchmark UTF-8 text editing, soft-wrap navigation, syntax tokenization, and undo/redo.
+pub fn bench_text_editor_burst(edits: u64) -> BenchWorkloadResult {
+    let n = if edits < 8u64 { 8u64 } else { edits }
+    let ed = TextEditorState.from_text("pub fn render(dt: DesignTokens) -> u64 {\n    let x = 42\n}")
+    for i in 0..n {
+        ed.move_doc_end(false)
+        ed.insert("\n    let v_$i = ${i * 3u64}")
+    }
+    let tok_lines = tokenize_document(ed.text(), .Blood)
+    let total_tokens: u64 = 0u64
+    for l in tok_lines { total_tokens += l.tokens.len() }
+    let undone = ed.undo()
+    let redone = ed.redo()
+    BenchWorkloadResult {
+        name: "text_editor_syntax_burst"
+        items: ed.line_count()
+        ops: n + tok_lines.len()
+        checksum: total_tokens ^ ed.len()
+        passed: undone && redone && total_tokens > n * 3u64
+    }
+}
+
+/// Benchmark topological dirty propagation across a reactive diamond `SignalGraph`.
+pub fn bench_signal_graph_cascade(width: u64) -> BenchWorkloadResult {
+    let w = if width < 4u64 { 4u64 } else { width }
+    let g = SignalGraph.new()
+    let root = g.add_node("root")
+    let sink = g.add_node("sink")
+    for i in 0..w {
+        let mid = g.add_node("mid_$i")
+        let _ = g.add_edge(root, mid)
+        let _ = g.add_edge(mid, sink)
+    }
+    g.mark_dirty(root)
+    let flushed = g.flush_dirty()
+    let ok = flushed.len() == w + 2u64 && flushed[0] == root && flushed[flushed.len() - 1u64] == sink
+    BenchWorkloadResult {
+        name: "signal_graph_cascade"
+        items: w + 2u64
+        ops: flushed.len()
+        checksum: flushed.len() * 17u64 + g.revision(sink)
+        passed: ok
+    }
+}
+
+/// Execute all built-in MyBlood self-verifying performance workloads.
+pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
+    let out: Vec<BenchWorkloadResult> = []
+    out.push(bench_hit_tree_workload(400u64))
+    out.push(bench_view_cache_scroll(120u64, 10u64))
+    out.push(bench_data_grid_1m_scroll(20u64))
+    out.push(bench_spring_split_120hz(120u64))
+    out.push(bench_text_editor_burst(24u64))
+    out.push(bench_signal_graph_cascade(32u64))
+    out
+}

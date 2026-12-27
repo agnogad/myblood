@@ -3,20 +3,24 @@ set -euo pipefail
 
 # oxy-create-style project scaffolder for MyBlood apps.
 # Usage:
-#   ./scripts/new-app.sh [--ds|--hybrid] <pkg_name> [display_title]
+#   ./scripts/new-app.sh [--ds|--hybrid|--mobile] <pkg_name> [display_title]
 
 USE_DS=0
 USE_HYBRID=0
+USE_MOBILE=0
 if [[ "${1:-}" == "--ds" ]]; then
   USE_DS=1
   shift
 elif [[ "${1:-}" == "--hybrid" ]]; then
   USE_HYBRID=1
   shift
+elif [[ "${1:-}" == "--mobile" ]]; then
+  USE_MOBILE=1
+  shift
 fi
 
 if [[ $# -lt 1 ]]; then
-  echo "usage: $0 [--ds|--hybrid] <pkg_name> [display_title]" >&2
+  echo "usage: $0 [--ds|--hybrid|--mobile] <pkg_name> [display_title]" >&2
   exit 2
 fi
 
@@ -34,6 +38,33 @@ APP_DIR="$ROOT/examples/$NAME"
 if [[ -e "$APP_DIR" ]]; then
   echo "error: target directory already exists: $APP_DIR" >&2
   exit 1
+fi
+
+if [[ "$USE_MOBILE" -eq 1 ]]; then
+  SLUG="${NAME//_/-}"
+  SCHEME="${NAME//_/}"
+  mkdir -p "$APP_DIR/src/myblood_mobile" "$APP_DIR/assets"
+  cp -r "$ROOT/examples/mobile/assets/." "$APP_DIR/assets/"
+  cp "$ROOT/examples/mobile/metro.config.js" "$APP_DIR/metro.config.js"
+  cp "$ROOT/examples/mobile/.gitignore" "$APP_DIR/.gitignore"
+  for f in tokens.blood styles.blood widgets.blood; do
+    {
+      printf '// Generated from pkg/myblood-mobile via scripts/new-app.sh --mobile\n\n'
+      sed '1s/^namespace myblood\.mobile$/namespace app.mobile/' "$ROOT/pkg/myblood-mobile/$f"
+    } > "$APP_DIR/src/myblood_mobile/$f"
+  done
+  sed "s/\"myblood-mobile-example\"/\"$SLUG\"/" "$ROOT/examples/mobile/package.json" > "$APP_DIR/package.json"
+  sed -e "s/\"MyBlood Mobile\"/\"$TITLE_ESC\"/g" \
+      -e "s/\"myblood-mobile\"/\"$SLUG\"/g" \
+      -e "s/\"mybloodmobile\"/\"$SCHEME\"/g" \
+      -e "s/dev\.myblood\.mobile/dev.myblood.$SCHEME/g" \
+      "$ROOT/examples/mobile/app.json" > "$APP_DIR/app.json"
+  cp "$ROOT/examples/mobile/src/package.blood" "$APP_DIR/src/package.blood"
+  sed "s/\"MyBlood Mobile\"/\"$TITLE_ESC\"/g" "$ROOT/examples/mobile/src/main.blood" > "$APP_DIR/src/main.blood"
+  sed "s/\"MyBlood Mobile\"/\"$TITLE_ESC\"/g" "$ROOT/examples/mobile/src/main_tests.blood" > "$APP_DIR/src/main_tests.blood"
+  echo "ok: scaffolded mobile app $APP_DIR"
+  echo "next: cd $APP_DIR && npm install && npm run ios   (or: blood test examples/$NAME/src --engine native)"
+  exit 0
 fi
 
 mkdir -p "$APP_DIR"
