@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 113,
-    "sourceFiles": 167,
-    "testFiles": 54,
-    "publicFunctions": 1595,
-    "structs": 264,
-    "enums": 84,
+    "modules": 116,
+    "sourceFiles": 173,
+    "testFiles": 57,
+    "publicFunctions": 1629,
+    "structs": 281,
+    "enums": 87,
     "constants": 11,
-    "tests": 398
+    "tests": 403
   },
   "featured": [
     "date",
@@ -1125,6 +1125,83 @@
       ],
       "structs": [],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "chart_engine",
+      "path": "pkg/myblood/chart_engine.blood",
+      "functions": [
+        {
+          "name": "compute_nice_ticks",
+          "signature": "pub fn compute_nice_ticks(min_v: f32, max_v: f32, target_ticks: u64) -> Vec<f32>",
+          "line": 103
+        },
+        {
+          "name": "ChartEngine.new",
+          "signature": "pub fn ChartEngine.new() -> ChartEngine",
+          "line": 124
+        },
+        {
+          "name": "ChartEngine.add_series",
+          "signature": "pub fn ChartEngine.add_series( mut ce: ChartEngine, name: str, kind: ChartKind, color_hex: str, data: Vec<ChartDatum>, ) -> u64",
+          "line": 129
+        },
+        {
+          "name": "ChartEngine.series_count",
+          "signature": "pub fn ChartEngine.series_count(ce: ChartEngine) -> u64",
+          "line": 151
+        },
+        {
+          "name": "ChartEngine.compute_layout",
+          "signature": "pub fn ChartEngine.compute_layout( ce: ChartEngine, viewport_w: f32, viewport_h: f32, pad_left: f32, pad_right: f32, pad_top: f32, pad_bottom: f32, ) -> ChartLayout",
+          "line": 156
+        },
+        {
+          "name": "nearest_chart_point",
+          "signature": "pub fn nearest_chart_point( layout: ChartLayout, px: f32, py: f32, max_dist_px: f32, ) -> Option<PlottedPoint>",
+          "line": 298
+        }
+      ],
+      "structs": [
+        {
+          "name": "ChartDatum",
+          "line": 12
+        },
+        {
+          "name": "ChartSeries",
+          "line": 19
+        },
+        {
+          "name": "AxisTick",
+          "line": 28
+        },
+        {
+          "name": "PlottedPoint",
+          "line": 35
+        },
+        {
+          "name": "PlottedBar",
+          "line": 46
+        },
+        {
+          "name": "SeriesGeometry",
+          "line": 57
+        },
+        {
+          "name": "ChartLayout",
+          "line": 67
+        },
+        {
+          "name": "ChartEngine",
+          "line": 83
+        }
+      ],
+      "enums": [
+        {
+          "name": "ChartKind",
+          "line": 4
+        }
+      ],
       "constants": []
     },
     {
@@ -4273,6 +4350,100 @@
       "constants": []
     },
     {
+      "name": "gantt",
+      "path": "pkg/myblood/gantt.blood",
+      "functions": [
+        {
+          "name": "GanttScheduler.new",
+          "signature": "pub fn GanttScheduler.new() -> GanttScheduler",
+          "line": 81
+        },
+        {
+          "name": "GanttScheduler.add_task",
+          "signature": "pub fn GanttScheduler.add_task( mut gs: GanttScheduler, title: str, assignee: str, start_day: f32, duration_days: f32, milestone: bool, ) -> u64",
+          "line": 86
+        },
+        {
+          "name": "GanttScheduler.add_dependency",
+          "signature": "pub fn GanttScheduler.add_dependency(mut gs: GanttScheduler, pred_id: u64, task_id: u64) -> bool",
+          "line": 112
+        },
+        {
+          "name": "GanttScheduler.set_progress",
+          "signature": "pub fn GanttScheduler.set_progress(mut gs: GanttScheduler, task_id: u64, progress: f32) -> bool",
+          "line": 127
+        },
+        {
+          "name": "GanttScheduler.set_duration",
+          "signature": "pub fn GanttScheduler.set_duration(mut gs: GanttScheduler, task_id: u64, duration_days: f32) -> bool",
+          "line": 136
+        },
+        {
+          "name": "GanttScheduler.task_count",
+          "signature": "pub fn GanttScheduler.task_count(gs: GanttScheduler) -> u64",
+          "line": 147
+        },
+        {
+          "name": "GanttScheduler.get_task",
+          "signature": "pub fn GanttScheduler.get_task(gs: GanttScheduler, task_id: u64) -> Option<GanttTask>",
+          "line": 152
+        },
+        {
+          "name": "GanttScheduler.shift_task_cascade",
+          "signature": "pub fn GanttScheduler.shift_task_cascade(mut gs: GanttScheduler, task_id: u64, delta_days: f32) -> u64",
+          "line": 161
+        },
+        {
+          "name": "GanttScheduler.compute_schedule",
+          "signature": "pub fn GanttScheduler.compute_schedule(gs: GanttScheduler) -> GanttSchedule",
+          "line": 184
+        },
+        {
+          "name": "GanttScheduler.compute_bars",
+          "signature": "pub fn GanttScheduler.compute_bars( gs: GanttScheduler, px_per_day: f32, row_h: f32, scroll_day: f32, viewport_w: f32, ) -> Vec<GanttBar>",
+          "line": 296
+        },
+        {
+          "name": "GanttScheduler.compute_edges",
+          "signature": "pub fn GanttScheduler.compute_edges(gs: GanttScheduler, bars: Vec<GanttBar>) -> Vec<GanttEdge>",
+          "line": 334
+        },
+        {
+          "name": "hit_test_gantt_bars",
+          "signature": "pub fn hit_test_gantt_bars(bars: Vec<GanttBar>, px: f32, py: f32) -> Option<u64>",
+          "line": 362
+        }
+      ],
+      "structs": [
+        {
+          "name": "GanttTask",
+          "line": 4
+        },
+        {
+          "name": "CpmTaskTiming",
+          "line": 16
+        },
+        {
+          "name": "GanttSchedule",
+          "line": 27
+        },
+        {
+          "name": "GanttBar",
+          "line": 35
+        },
+        {
+          "name": "GanttEdge",
+          "line": 49
+        },
+        {
+          "name": "GanttScheduler",
+          "line": 60
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
       "name": "geometry",
       "path": "pkg/myblood/geometry.blood",
       "functions": [
@@ -7003,9 +7174,24 @@
           "line": 607
         },
         {
+          "name": "bench_gantt_cpm",
+          "signature": "pub fn bench_gantt_cpm(tasks: u64) -> BenchWorkloadResult",
+          "line": 632
+        },
+        {
+          "name": "bench_rich_text_doc",
+          "signature": "pub fn bench_rich_text_doc(blocks: u64) -> BenchWorkloadResult",
+          "line": 655
+        },
+        {
+          "name": "bench_chart_engine",
+          "signature": "pub fn bench_chart_engine(points: u64) -> BenchWorkloadResult",
+          "line": 677
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 632
+          "line": 704
         }
       ],
       "structs": [
@@ -7505,6 +7691,102 @@
         {
           "name": "RenderBackend",
           "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "rich_text",
+      "path": "pkg/myblood/rich_text.blood",
+      "functions": [
+        {
+          "name": "RichTextDoc.new",
+          "signature": "pub fn RichTextDoc.new() -> RichTextDoc",
+          "line": 85
+        },
+        {
+          "name": "RichTextDoc.block_count",
+          "signature": "pub fn RichTextDoc.block_count(doc: RichTextDoc) -> u64",
+          "line": 90
+        },
+        {
+          "name": "RichTextDoc.get_block",
+          "signature": "pub fn RichTextDoc.get_block(doc: RichTextDoc, id: u64) -> Option<RichBlock>",
+          "line": 95
+        },
+        {
+          "name": "RichTextDoc.append_block",
+          "signature": "pub fn RichTextDoc.append_block( mut doc: RichTextDoc, kind: RichBlockKind, text: str, ) -> u64",
+          "line": 103
+        },
+        {
+          "name": "RichTextDoc.append_code_block",
+          "signature": "pub fn RichTextDoc.append_code_block(mut doc: RichTextDoc, lang: str, code: str) -> u64",
+          "line": 122
+        },
+        {
+          "name": "RichTextDoc.set_block_kind",
+          "signature": "pub fn RichTextDoc.set_block_kind(mut doc: RichTextDoc, id: u64, kind: RichBlockKind) -> bool",
+          "line": 137
+        },
+        {
+          "name": "RichTextDoc.toggle_check",
+          "signature": "pub fn RichTextDoc.toggle_check(mut doc: RichTextDoc, id: u64) -> bool",
+          "line": 146
+        },
+        {
+          "name": "RichTextDoc.toggle_mark",
+          "signature": "pub fn RichTextDoc.toggle_mark( mut doc: RichTextDoc, id: u64, start: u64, end: u64, kind: InlineMarkKind, ) -> bool",
+          "line": 156
+        },
+        {
+          "name": "RichTextDoc.split_block",
+          "signature": "pub fn RichTextDoc.split_block(mut doc: RichTextDoc, id: u64, byte_offset: u64) -> Option<u64>",
+          "line": 190
+        },
+        {
+          "name": "RichTextDoc.merge_with_prev",
+          "signature": "pub fn RichTextDoc.merge_with_prev(mut doc: RichTextDoc, id: u64) -> bool",
+          "line": 237
+        },
+        {
+          "name": "RichTextDoc.word_count",
+          "signature": "pub fn RichTextDoc.word_count(doc: RichTextDoc) -> u64",
+          "line": 265
+        },
+        {
+          "name": "RichTextDoc.to_markdown",
+          "signature": "pub fn RichTextDoc.to_markdown(doc: RichTextDoc) -> str",
+          "line": 318
+        },
+        {
+          "name": "RichTextDoc.to_html",
+          "signature": "pub fn RichTextDoc.to_html(doc: RichTextDoc) -> str",
+          "line": 344
+        }
+      ],
+      "structs": [
+        {
+          "name": "InlineMark",
+          "line": 24
+        },
+        {
+          "name": "RichBlock",
+          "line": 31
+        },
+        {
+          "name": "RichTextDoc",
+          "line": 42
+        }
+      ],
+      "enums": [
+        {
+          "name": "RichBlockKind",
+          "line": 4
+        },
+        {
+          "name": "InlineMarkKind",
+          "line": 15
         }
       ],
       "constants": []
@@ -10586,6 +10868,7 @@
     "audio_timeline_tests.blood": 2,
     "bench_harness_tests.blood": 2,
     "canvas_graph_tests.blood": 2,
+    "chart_engine_tests.blood": 2,
     "chat_stream_tests.blood": 1,
     "color_picker_tests.blood": 6,
     "color_tests.blood": 4,
@@ -10601,6 +10884,7 @@
     "flamegraph_tests.blood": 2,
     "focus_keymap_tests.blood": 3,
     "form_schema_tests.blood": 2,
+    "gantt_tests.blood": 2,
     "geometry_tests.blood": 4,
     "gesture_tests.blood": 1,
     "hit_tree_tests.blood": 2,
@@ -10617,6 +10901,7 @@
     "picker_tests.blood": 5,
     "query_filter_tests.blood": 2,
     "reactive_tests.blood": 2,
+    "rich_text_tests.blood": 1,
     "scene_tests.blood": 2,
     "scheduler_tests.blood": 2,
     "scroll_tests.blood": 4,

@@ -1,0 +1,369 @@
+namespace myblood
+
+/// Schedulable project task or milestone inside a `GanttScheduler`.
+pub struct GanttTask {
+    pub id: u64
+    pub title: str
+    pub assignee: str
+    pub start_day: f32
+    pub duration_days: f32
+    pub progress: f32
+    pub milestone: bool
+    pub depends_on: Vec<u64>
+}
+
+/// Computed Critical Path Method (CPM) timing metrics for a single task.
+pub struct CpmTaskTiming {
+    pub task_id: u64
+    pub early_start: f32
+    pub early_finish: f32
+    pub late_start: f32
+    pub late_finish: f32
+    pub slack_days: f32
+    pub is_critical: bool
+}
+
+/// Full schedule computation output returned by `GanttScheduler.compute_schedule`.
+pub struct GanttSchedule {
+    pub timings: Vec<CpmTaskTiming>
+    pub critical_ids: Vec<u64>
+    pub total_days: f32
+    pub has_cycle: bool
+}
+
+/// Positioned viewport bar rectangle for rendering a Gantt task row.
+pub struct GanttBar {
+    pub task_id: u64
+    pub title: str
+    pub row: u64
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub h: f32
+    pub progress_w: f32
+    pub is_critical: bool
+    pub milestone: bool
+}
+
+/// Dependency connector coordinates between a predecessor bar and a successor bar.
+pub struct GanttEdge {
+    pub from_id: u64
+    pub to_id: u64
+    pub x1: f32
+    pub y1: f32
+    pub x2: f32
+    pub y2: f32
+    pub is_critical: bool
+}
+
+/// Zero-dependency project Gantt & Critical Path Method (CPM) scheduling engine.
+pub struct GanttScheduler {
+    priv tasks: Vec<GanttTask>
+    priv next_id: u64
+}
+
+priv fn gt_abs(v: f32) -> f32 {
+    if v < 0.0 { -v } else { v }
+}
+
+priv fn gt_clamp01(v: f32) -> f32 {
+    if v < 0.0 { 0.0 } else if v > 1.0 { 1.0 } else { v }
+}
+
+priv fn gt_find_idx(tasks: Vec<GanttTask>, id: u64) -> Option<u64> {
+    for i in 0..tasks.len() {
+        if tasks[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+/// Create an empty Gantt / CPM scheduler.
+pub fn GanttScheduler.new() -> GanttScheduler {
+    GanttScheduler { tasks: [], next_id: 1u64 }
+}
+
+/// Add a task (or zero-duration milestone when `milestone == true`) and return its task ID.
+pub fn GanttScheduler.add_task(
+    mut gs: GanttScheduler,
+    title: str,
+    assignee: str,
+    start_day: f32,
+    duration_days: f32,
+    milestone: bool,
+) -> u64 {
+    let id = gs.next_id
+    gs.next_id += 1u64
+    let dur = if milestone { 0.0 } else if duration_days < 0.25 { 0.25 } else { duration_days }
+    let sday = if start_day < 0.0 { 0.0 } else { start_day }
+    gs.tasks.push(GanttTask {
+        id
+        title: title.clone()
+        assignee: assignee.clone()
+        start_day: sday
+        duration_days: dur
+        progress: 0.0
+        milestone
+        depends_on: []
+    })
+    id
+}
+
+/// Add a finish-to-start dependency (`task_id` starts after `pred_id` finishes).
+pub fn GanttScheduler.add_dependency(mut gs: GanttScheduler, pred_id: u64, task_id: u64) -> bool {
+    if pred_id == task_id { return false }
+    if gt_find_idx(gs.tasks, pred_id) is .None { return false }
+    let idx: u64 = match gt_find_idx(gs.tasks, task_id) {
+        .Some(i) => i
+        .None => return false
+    }
+    for d in gs.tasks[idx].depends_on {
+        if d == pred_id { return true }
+    }
+    gs.tasks[idx].depends_on.push(pred_id)
+    true
+}
+
+/// Update completion progress `[0.0, 1.0]` for `task_id`.
+pub fn GanttScheduler.set_progress(mut gs: GanttScheduler, task_id: u64, progress: f32) -> bool {
+    if gt_find_idx(gs.tasks, task_id) is .Some(idx) {
+        gs.tasks[idx].progress = gt_clamp01(progress)
+        return true
+    }
+    false
+}
+
+/// Update duration (in days) for a non-milestone task.
+pub fn GanttScheduler.set_duration(mut gs: GanttScheduler, task_id: u64, duration_days: f32) -> bool {
+    if gt_find_idx(gs.tasks, task_id) is .Some(idx) {
+        if !gs.tasks[idx].milestone {
+            gs.tasks[idx].duration_days = if duration_days < 0.25 { 0.25 } else { duration_days }
+        }
+        return true
+    }
+    false
+}
+
+/// Return the number of tasks currently registered.
+pub fn GanttScheduler.task_count(gs: GanttScheduler) -> u64 {
+    gs.tasks.len()
+}
+
+/// Fetch a task record by ID.
+pub fn GanttScheduler.get_task(gs: GanttScheduler, task_id: u64) -> Option<GanttTask> {
+    if gt_find_idx(gs.tasks, task_id) is .Some(idx) {
+        return .Some(gs.tasks[idx].clone())
+    }
+    .None
+}
+
+/// Shift `task_id` by `delta_days` and cascade downstream dependent tasks so finish-to-start constraints hold.
+/// Returns the number of tasks whose `start_day` changed.
+pub fn GanttScheduler.shift_task_cascade(mut gs: GanttScheduler, task_id: u64, delta_days: f32) -> u64 {
+    let start_idx: u64 = match gt_find_idx(gs.tasks, task_id) {
+        .Some(i) => i
+        .None => return 0u64
+    }
+    let next_start = gs.tasks[start_idx].start_day + delta_days
+    gs.tasks[start_idx].start_day = if next_start < 0.0 { 0.0 } else { next_start }
+    let changed = 1u64
+
+    let sched = gs.compute_schedule()
+    if sched.has_cycle { return changed }
+    for t in sched.timings {
+        if gt_find_idx(gs.tasks, t.task_id) is .Some(i) {
+            if t.early_start > gs.tasks[i].start_day + 0.0001 {
+                gs.tasks[i].start_day = t.early_start
+                changed += 1u64
+            }
+        }
+    }
+    changed
+}
+
+/// Solve the project schedule via Critical Path Method (forward pass + backward pass + slack).
+pub fn GanttScheduler.compute_schedule(gs: GanttScheduler) -> GanttSchedule {
+    let n = gs.tasks.len()
+    if n == 0u64 {
+        return GanttSchedule { timings: [], critical_ids: [], total_days: 0.0, has_cycle: false }
+    }
+
+    let indegree: Vec<u64> = Vec.with_capacity(n)
+    let succs: Vec<Vec<u64>> = Vec.with_capacity(n)
+    for _ in 0..n {
+        indegree.push(0u64)
+        succs.push([])
+    }
+
+    for i in 0..n {
+        for pred_id in gs.tasks[i].depends_on {
+            if gt_find_idx(gs.tasks, pred_id) is .Some(pidx) {
+                indegree[i] += 1u64
+                succs[pidx].push(i)
+            }
+        }
+    }
+
+    let order: Vec<u64> = Vec.with_capacity(n)
+    for i in 0..n {
+        if indegree[i] == 0u64 { order.push(i) }
+    }
+
+    let head = 0u64
+    while head < order.len() {
+        let u = order[head]
+        head += 1u64
+        for v in succs[u] {
+            if indegree[v] > 0u64 {
+                indegree[v] -= 1u64
+                if indegree[v] == 0u64 { order.push(v) }
+            }
+        }
+    }
+
+    if order.len() < n {
+        return GanttSchedule { timings: [], critical_ids: [], total_days: 0.0, has_cycle: true }
+    }
+
+    let es: Vec<f32> = Vec.with_capacity(n)
+    let ef: Vec<f32> = Vec.with_capacity(n)
+    for i in 0..n {
+        es.push(gs.tasks[i].start_day)
+        ef.push(gs.tasks[i].start_day + gs.tasks[i].duration_days)
+    }
+
+    // Forward pass in topological order
+    let total_days: f32 = 0.0
+    for idx in order {
+        let earliest = gs.tasks[idx].start_day
+        for pred_id in gs.tasks[idx].depends_on {
+            if gt_find_idx(gs.tasks, pred_id) is .Some(pidx) {
+                if ef[pidx] > earliest { earliest = ef[pidx] }
+            }
+        }
+        es[idx] = earliest
+        ef[idx] = earliest + gs.tasks[idx].duration_days
+        if ef[idx] > total_days { total_days = ef[idx] }
+    }
+
+    let ls: Vec<f32> = Vec.with_capacity(n)
+    let lf: Vec<f32> = Vec.with_capacity(n)
+    for _ in 0..n {
+        ls.push(0.0)
+        lf.push(total_days)
+    }
+
+    // Backward pass in reverse topological order
+    let k = order.len()
+    while k > 0u64 {
+        k -= 1u64
+        let idx = order[k]
+        let latest_fin = total_days
+        if succs[idx].len() > 0u64 {
+            let first = true
+            for sidx in succs[idx] {
+                if first || ls[sidx] < latest_fin {
+                    latest_fin = ls[sidx]
+                    first = false
+                }
+            }
+        }
+        lf[idx] = latest_fin
+        ls[idx] = latest_fin - gs.tasks[idx].duration_days
+    }
+
+    let timings: Vec<CpmTaskTiming> = Vec.with_capacity(n)
+    let critical_ids: Vec<u64> = []
+    for i in 0..n {
+        let slack = ls[i] - es[i]
+        let clean_slack = if gt_abs(slack) < 0.001 { 0.0 } else { slack }
+        let is_crit = clean_slack <= 0.001
+        if is_crit { critical_ids.push(gs.tasks[i].id) }
+        timings.push(CpmTaskTiming {
+            task_id: gs.tasks[i].id
+            early_start: es[i]
+            early_finish: ef[i]
+            late_start: ls[i]
+            late_finish: lf[i]
+            slack_days: clean_slack
+            is_critical: is_crit
+        })
+    }
+
+    GanttSchedule { timings, critical_ids, total_days, has_cycle: false }
+}
+
+/// Lay out visible Gantt task bars in viewport coordinates for GPU or SVG rendering.
+pub fn GanttScheduler.compute_bars(
+    gs: GanttScheduler,
+    px_per_day: f32,
+    row_h: f32,
+    scroll_day: f32,
+    viewport_w: f32,
+) -> Vec<GanttBar> {
+    let out: Vec<GanttBar> = []
+    if px_per_day <= 0.0 || row_h <= 0.0 || viewport_w <= 0.0 { return out }
+    let sched = gs.compute_schedule()
+    if sched.has_cycle { return out }
+
+    for i in 0..gs.tasks.len() {
+        let t = gs.tasks[i]
+        let tm = sched.timings[i]
+        let x = (tm.early_start - scroll_day) * px_per_day
+        let raw_w = if t.milestone { 14.0 } else { t.duration_days * px_per_day }
+        let w = if raw_w < 8.0 { 8.0 } else { raw_w }
+        if x + w < 0.0 || x > viewport_w { continue }
+        let y = i.to_f32() * row_h + 4.0
+        let h = if row_h > 8.0 { row_h - 8.0 } else { row_h }
+        out.push(GanttBar {
+            task_id: t.id
+            title: t.title.clone()
+            row: i
+            x
+            y
+            w
+            h
+            progress_w: w * t.progress
+            is_critical: tm.is_critical
+            milestone: t.milestone
+        })
+    }
+    out
+}
+
+/// Compute dependency connector segments between laid-out `GanttBar` items.
+pub fn GanttScheduler.compute_edges(gs: GanttScheduler, bars: Vec<GanttBar>) -> Vec<GanttEdge> {
+    let out: Vec<GanttEdge> = []
+    for t in gs.tasks {
+        let to_bar: Option<GanttBar> = .None
+        for b in bars { if b.task_id == t.id { to_bar = .Some(b.clone()); break } }
+        if to_bar is .Some(tb) {
+            for pred_id in t.depends_on {
+                for pb in bars {
+                    if pb.task_id == pred_id {
+                        out.push(GanttEdge {
+                            from_id: pred_id
+                            to_id: t.id
+                            x1: pb.x + pb.w
+                            y1: pb.y + pb.h * 0.5
+                            x2: tb.x
+                            y2: tb.y + tb.h * 0.5
+                            is_critical: pb.is_critical && tb.is_critical
+                        })
+                        break
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Hit-test a pointer position `(px, py)` against laid-out `GanttBar` rectangles.
+pub fn hit_test_gantt_bars(bars: Vec<GanttBar>, px: f32, py: f32) -> Option<u64> {
+    for b in bars {
+        if px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h {
+            return .Some(b.task_id)
+        }
+    }
+    .None
+}

@@ -1,0 +1,365 @@
+namespace myblood
+
+/// Structural block kind inside a Notion/ProseMirror-style `RichTextDoc`.
+pub enum RichBlockKind {
+    Paragraph
+    Heading(u8)
+    BulletItem
+    CheckItem
+    CodeBlock
+    Quote
+    Callout
+}
+
+/// Inline formatting mark applied over a byte range `[start, end)` within a block.
+pub enum InlineMarkKind {
+    Bold
+    Italic
+    Code
+    Strike
+    Link(str)
+}
+
+/// Positioned inline formatting span attached to a `RichBlock`.
+pub struct InlineMark {
+    pub start: u64
+    pub end: u64
+    pub kind: InlineMarkKind
+}
+
+/// Single document block with text content, inline marks, and optional metadata.
+pub struct RichBlock {
+    pub id: u64
+    pub kind: RichBlockKind
+    pub text: str
+    pub checked: bool
+    pub lang: str
+    pub marks: Vec<InlineMark>
+}
+
+/// Zero-dependency block-based rich-text document engine with inline marks,
+/// split/merge editing, word counting, and Markdown/HTML export.
+pub struct RichTextDoc {
+    priv blocks: Vec<RichBlock>
+    priv next_id: u64
+}
+
+priv fn rt_slice(raw: Vec<u8>, start: u64, end: u64) -> str {
+    let lo = if start > raw.len() { raw.len() } else { start }
+    let hi = if end > raw.len() { raw.len() } else if end < lo { lo } else { end }
+    let out: Vec<u8> = Vec.with_capacity(hi - lo)
+    for i in lo..hi { out.push(raw[i]) }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn rt_find_block(blocks: Vec<RichBlock>, id: u64) -> Option<u64> {
+    for i in 0..blocks.len() {
+        if blocks[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+priv fn rt_mark_kind_eq(a: InlineMarkKind, b: InlineMarkKind) -> bool {
+    match a {
+        .Bold => match b { .Bold => true, _ => false }
+        .Italic => match b { .Italic => true, _ => false }
+        .Code => match b { .Code => true, _ => false }
+        .Strike => match b { .Strike => true, _ => false }
+        .Link(ua) => match b { .Link(ub) => ua == ub, _ => false }
+    }
+}
+
+priv fn rt_escape_html(s: str) -> str {
+    let raw = std.bytes.of_str(s)
+    let out = ""
+    for b in raw {
+        if b == 38u8 { out.push("&amp;") }
+        else if b == 60u8 { out.push("&lt;") }
+        else if b == 62u8 { out.push("&gt;") }
+        else { out.push(std.text.from_utf8_lossy([b])) }
+    }
+    out
+}
+
+/// Create an empty rich-text block document.
+pub fn RichTextDoc.new() -> RichTextDoc {
+    RichTextDoc { blocks: [], next_id: 1u64 }
+}
+
+/// Return total number of blocks in the document.
+pub fn RichTextDoc.block_count(doc: RichTextDoc) -> u64 {
+    doc.blocks.len()
+}
+
+/// Fetch a block by ID.
+pub fn RichTextDoc.get_block(doc: RichTextDoc, id: u64) -> Option<RichBlock> {
+    if rt_find_block(doc.blocks, id) is .Some(idx) {
+        return .Some(doc.blocks[idx].clone())
+    }
+    .None
+}
+
+/// Append a new block to the end of the document and return its block ID.
+pub fn RichTextDoc.append_block(
+    mut doc: RichTextDoc,
+    kind: RichBlockKind,
+    text: str,
+) -> u64 {
+    let id = doc.next_id
+    doc.next_id += 1u64
+    doc.blocks.push(RichBlock {
+        id
+        kind: kind.clone()
+        text: text.clone()
+        checked: false
+        lang: ""
+        marks: []
+    })
+    id
+}
+
+/// Append a fenced code block with language tag and return its block ID.
+pub fn RichTextDoc.append_code_block(mut doc: RichTextDoc, lang: str, code: str) -> u64 {
+    let id = doc.next_id
+    doc.next_id += 1u64
+    doc.blocks.push(RichBlock {
+        id
+        kind: .CodeBlock
+        text: code.clone()
+        checked: false
+        lang: lang.clone()
+        marks: []
+    })
+    id
+}
+
+/// Change a block's structural type (e.g. `.Paragraph` -> `.Heading(2u8)`).
+pub fn RichTextDoc.set_block_kind(mut doc: RichTextDoc, id: u64, kind: RichBlockKind) -> bool {
+    if rt_find_block(doc.blocks, id) is .Some(idx) {
+        doc.blocks[idx].kind = kind.clone()
+        return true
+    }
+    false
+}
+
+/// Toggle checked state on a `.CheckItem` block.
+pub fn RichTextDoc.toggle_check(mut doc: RichTextDoc, id: u64) -> bool {
+    if rt_find_block(doc.blocks, id) is .Some(idx) {
+        doc.blocks[idx].checked = !doc.blocks[idx].checked
+        return true
+    }
+    false
+}
+
+/// Toggle an inline mark over `[start, end)` within block `id`.
+/// Removes an exact existing match, or inserts a new clamped mark span.
+pub fn RichTextDoc.toggle_mark(
+    mut doc: RichTextDoc,
+    id: u64,
+    start: u64,
+    end: u64,
+    kind: InlineMarkKind,
+) -> bool {
+    let idx: u64 = match rt_find_block(doc.blocks, id) {
+        .Some(i) => i
+        .None => return false
+    }
+    let max_len = std.bytes.of_str(doc.blocks[idx].text).len()
+    let lo = if start > max_len { max_len } else { start }
+    let hi = if end > max_len { max_len } else { end }
+    if hi <= lo { return false }
+
+    let kept: Vec<InlineMark> = []
+    let removed = false
+    for m in doc.blocks[idx].marks {
+        if m.start == lo && m.end == hi && rt_mark_kind_eq(m.kind, kind) {
+            removed = true
+        } else {
+            kept.push(m.clone())
+        }
+    }
+    if !removed {
+        kept.push(InlineMark { start: lo, end: hi, kind: kind.clone() })
+    }
+    doc.blocks[idx].marks = kept
+    true
+}
+
+/// Split block `id` at `byte_offset`, moving trailing text and adjusted marks into a new sibling block.
+/// Returns the new block's ID on success.
+pub fn RichTextDoc.split_block(mut doc: RichTextDoc, id: u64, byte_offset: u64) -> Option<u64> {
+    let idx: u64 = match rt_find_block(doc.blocks, id) {
+        .Some(i) => i
+        .None => return .None
+    }
+    let raw = std.bytes.of_str(doc.blocks[idx].text)
+    let cut = if byte_offset > raw.len() { raw.len() } else { byte_offset }
+    let left_text = rt_slice(raw, 0u64, cut)
+    let right_text = rt_slice(raw, cut, raw.len())
+
+    let left_marks: Vec<InlineMark> = []
+    let right_marks: Vec<InlineMark> = []
+    for m in doc.blocks[idx].marks {
+        if m.end <= cut {
+            left_marks.push(m.clone())
+        } else if m.start >= cut {
+            right_marks.push(InlineMark { start: m.start - cut, end: m.end - cut, kind: m.kind.clone() })
+        } else {
+            left_marks.push(InlineMark { start: m.start, end: cut, kind: m.kind.clone() })
+            right_marks.push(InlineMark { start: 0u64, end: m.end - cut, kind: m.kind.clone() })
+        }
+    }
+
+    doc.blocks[idx].text = left_text
+    doc.blocks[idx].marks = left_marks
+
+    let new_id = doc.next_id
+    doc.next_id += 1u64
+    let new_block = RichBlock {
+        id: new_id
+        kind: .Paragraph
+        text: right_text
+        checked: false
+        lang: ""
+        marks: right_marks
+    }
+
+    let next: Vec<RichBlock> = Vec.with_capacity(doc.blocks.len() + 1u64)
+    for i in 0..doc.blocks.len() {
+        next.push(doc.blocks[i].clone())
+        if i == idx { next.push(new_block.clone()) }
+    }
+    doc.blocks = next
+    .Some(new_id)
+}
+
+/// Merge block `id` into its immediately preceding sibling block (like Backspace at offset 0).
+pub fn RichTextDoc.merge_with_prev(mut doc: RichTextDoc, id: u64) -> bool {
+    let idx: u64 = match rt_find_block(doc.blocks, id) {
+        .Some(i) => i
+        .None => return false
+    }
+    if idx == 0u64 { return false }
+    let prev_idx = idx - 1u64
+    let offset = std.bytes.of_str(doc.blocks[prev_idx].text).len()
+    let tail_text = doc.blocks[idx].text.clone()
+    doc.blocks[prev_idx].text.push(tail_text)
+    let tail_marks = doc.blocks[idx].marks.clone()
+    for m in tail_marks {
+        doc.blocks[prev_idx].marks.push(InlineMark {
+            start: m.start + offset
+            end: m.end + offset
+            kind: m.kind.clone()
+        })
+    }
+
+    let next: Vec<RichBlock> = Vec.with_capacity(doc.blocks.len() - 1u64)
+    for i in 0..doc.blocks.len() {
+        if i != idx { next.push(doc.blocks[i].clone()) }
+    }
+    doc.blocks = next
+    true
+}
+
+/// Count whitespace-delimited words across all blocks in the document.
+pub fn RichTextDoc.word_count(doc: RichTextDoc) -> u64 {
+    let count = 0u64
+    for b in doc.blocks {
+        let raw = std.bytes.of_str(b.text)
+        let in_word = false
+        for ch in raw {
+            if myblood.is_ascii_ws(ch) {
+                in_word = false
+            } else if !in_word {
+                count += 1u64
+                in_word = true
+            }
+        }
+    }
+    count
+}
+
+priv fn rt_render_inline_md(block: RichBlock) -> str {
+    if block.marks.len() == 0u64 { return block.text.clone() }
+    let raw = std.bytes.of_str(block.text)
+    // Apply non-overlapping marks left-to-right sorted by start
+    let sorted: Vec<InlineMark> = []
+    for m in block.marks { sorted.push(m.clone()) }
+    for i in 1..sorted.len() {
+        let key = sorted[i].clone()
+        let j = i
+        while j > 0u64 && sorted[j - 1u64].start > key.start {
+            sorted[j] = sorted[j - 1u64].clone()
+            j -= 1u64
+        }
+        sorted[j] = key
+    }
+
+    let out = ""
+    let cursor = 0u64
+    for m in sorted {
+        if m.start < cursor || m.end <= m.start || m.end > raw.len() { continue }
+        if m.start > cursor { out.push(rt_slice(raw, cursor, m.start)) }
+        let seg = rt_slice(raw, m.start, m.end)
+        match m.kind {
+            .Bold => out.push("**${seg}**")
+            .Italic => out.push("*${seg}*")
+            .Code => out.push("`${seg}`")
+            .Strike => out.push("~~${seg}~~")
+            .Link(url) => out.push("[${seg}](${url})")
+        }
+        cursor = m.end
+    }
+    if cursor < raw.len() { out.push(rt_slice(raw, cursor, raw.len())) }
+    out
+}
+
+/// Export the entire rich-text block document to clean CommonMark/GFM Markdown.
+pub fn RichTextDoc.to_markdown(doc: RichTextDoc) -> str {
+    let out = ""
+    for i in 0..doc.blocks.len() {
+        if i > 0u64 { out.push("\n\n") }
+        let b = doc.blocks[i]
+        let inline = rt_render_inline_md(b)
+        match b.kind {
+            .Paragraph => out.push(inline)
+            .Heading(level) => {
+                let hashes = if level <= 1u8 { "#" } else if level == 2u8 { "##" } else { "###" }
+                out.push("${hashes} ${inline}")
+            }
+            .BulletItem => out.push("- ${inline}")
+            .CheckItem => {
+                let box_str = if b.checked { "[x]" } else { "[ ]" }
+                out.push("- ${box_str} ${inline}")
+            }
+            .CodeBlock => out.push("```${b.lang}\n${b.text}\n```")
+            .Quote => out.push("> ${inline}")
+            .Callout => out.push("> [!NOTE] ${inline}")
+        }
+    }
+    out
+}
+
+/// Export the entire rich-text block document to semantic HTML5.
+pub fn RichTextDoc.to_html(doc: RichTextDoc) -> str {
+    let out = ""
+    for b in doc.blocks {
+        let esc = rt_escape_html(b.text)
+        match b.kind {
+            .Paragraph => out.push("<p>${esc}</p>\n")
+            .Heading(level) => {
+                let lv = if level < 1u8 { 1u8 } else if level > 6u8 { 6u8 } else { level }
+                out.push("<h${lv}>${esc}</h${lv}>\n")
+            }
+            .BulletItem => out.push("<li>${esc}</li>\n")
+            .CheckItem => {
+                let attr = if b.checked { " checked" } else { "" }
+                out.push("<li class=\"task\"><input type=\"checkbox\"${attr} /> ${esc}</li>\n")
+            }
+            .CodeBlock => out.push("<pre><code class=\"lang-${b.lang}\">${esc}</code></pre>\n")
+            .Quote => out.push("<blockquote>${esc}</blockquote>\n")
+            .Callout => out.push("<aside class=\"callout\">${esc}</aside>\n")
+        }
+    }
+    out
+}

@@ -1,0 +1,318 @@
+namespace myblood
+
+/// Visual series geometry type for `ChartEngine`.
+pub enum ChartKind {
+    Line
+    Area
+    Bar
+    Scatter
+}
+
+/// Single `(x, y)` numeric data datum with optional human-readable label.
+pub struct ChartDatum {
+    pub x: f32
+    pub y: f32
+    pub label: str
+}
+
+/// Named data series attached to a `ChartEngine`.
+pub struct ChartSeries {
+    pub id: u64
+    pub name: str
+    pub kind: ChartKind
+    pub color_hex: str
+    pub data: Vec<ChartDatum>
+}
+
+/// Positioned axis tick mark emitted by nice-number scale calculation.
+pub struct AxisTick {
+    pub value: f32
+    pub pos: f32
+    pub label: str
+}
+
+/// Screen-space plotted vertex for line/area/scatter series and crosshair hit-testing.
+pub struct PlottedPoint {
+    pub series_id: u64
+    pub datum_index: u64
+    pub px: f32
+    pub py: f32
+    pub x_val: f32
+    pub y_val: f32
+    pub label: str
+}
+
+/// Screen-space rectangle for bar series rendering.
+pub struct PlottedBar {
+    pub series_id: u64
+    pub datum_index: u64
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub h: f32
+    pub y_val: f32
+}
+
+/// Compiled geometry for a single series (points, optional bars, and ready-to-render SVG path).
+pub struct SeriesGeometry {
+    pub series_id: u64
+    pub name: str
+    pub color_hex: str
+    pub points: Vec<PlottedPoint>
+    pub bars: Vec<PlottedBar>
+    pub svg_path: str
+}
+
+/// Complete plot layout returned by `ChartEngine.compute_layout`.
+pub struct ChartLayout {
+    pub plot_x: f32
+    pub plot_y: f32
+    pub plot_w: f32
+    pub plot_h: f32
+    pub x_min: f32
+    pub x_max: f32
+    pub y_min: f32
+    pub y_max: f32
+    pub x_ticks: Vec<AxisTick>
+    pub y_ticks: Vec<AxisTick>
+    pub series: Vec<SeriesGeometry>
+}
+
+/// Zero-dependency multi-series data visualization, nice-number axis scaling,
+/// SVG path synthesis, and crosshair nearest-point lookup engine.
+pub struct ChartEngine {
+    priv series: Vec<ChartSeries>
+    priv next_id: u64
+}
+
+priv fn ce_abs(v: f32) -> f32 {
+    if v < 0.0 { -v } else { v }
+}
+
+priv fn ce_nice_step(raw_step: f32) -> f32 {
+    if raw_step <= 0.0 { return 1.0 }
+    let mag: f32 = 1.0
+    let s = raw_step
+    while s >= 10.0 { s = s / 10.0; mag = mag * 10.0 }
+    while s < 1.0 { s = s * 10.0; mag = mag / 10.0 }
+    let snapped: f32 = if s <= 1.5 { 1.0 } else if s <= 3.0 { 2.0 } else if s <= 7.0 { 5.0 } else { 10.0 }
+    snapped * mag
+}
+
+/// Compute clean 1-2-5 stepped axis tick values covering `[min_v, max_v]`.
+pub fn compute_nice_ticks(min_v: f32, max_v: f32, target_ticks: u64) -> Vec<f32> {
+    let ticks: Vec<f32> = []
+    let tcount = if target_ticks < 2u64 { 2u64 } else if target_ticks > 20u64 { 20u64 } else { target_ticks }
+    let lo = min_v
+    let hi = if max_v <= min_v { min_v + 1.0 } else { max_v }
+    let step = ce_nice_step((hi - lo) / (tcount - 1u64).to_f32())
+    let start_q = (lo / step).to_i64()
+    let start = start_q.to_f32() * step
+    if start > lo { start = start - step }
+    let cur = start
+    let guard = 0u64
+    while guard < 32u64 {
+        ticks.push(cur)
+        if cur >= hi - step * 0.001 { break }
+        cur = cur + step
+        guard += 1u64
+    }
+    ticks
+}
+
+/// Create an empty multi-series chart engine.
+pub fn ChartEngine.new() -> ChartEngine {
+    ChartEngine { series: [], next_id: 1u64 }
+}
+
+/// Add a series and return its ID.
+pub fn ChartEngine.add_series(
+    mut ce: ChartEngine,
+    name: str,
+    kind: ChartKind,
+    color_hex: str,
+    data: Vec<ChartDatum>,
+) -> u64 {
+    let id = ce.next_id
+    ce.next_id += 1u64
+    let copied: Vec<ChartDatum> = Vec.with_capacity(data.len())
+    for d in data { copied.push(d.clone()) }
+    ce.series.push(ChartSeries {
+        id
+        name: name.clone()
+        kind: kind.clone()
+        color_hex: color_hex.clone()
+        data: copied
+    })
+    id
+}
+
+/// Return number of series in the chart.
+pub fn ChartEngine.series_count(ce: ChartEngine) -> u64 {
+    ce.series.len()
+}
+
+/// Compute complete screen-space plot geometry, nice axis ticks, and SVG paths.
+pub fn ChartEngine.compute_layout(
+    ce: ChartEngine,
+    viewport_w: f32,
+    viewport_h: f32,
+    pad_left: f32,
+    pad_right: f32,
+    pad_top: f32,
+    pad_bottom: f32,
+) -> ChartLayout {
+    let plot_w = if viewport_w > pad_left + pad_right + 10.0 { viewport_w - pad_left - pad_right } else { 10.0 }
+    let plot_h = if viewport_h > pad_top + pad_bottom + 10.0 { viewport_h - pad_top - pad_bottom } else { 10.0 }
+
+    let has_data = false
+    let x_min: f32 = 0.0
+    let x_max: f32 = 1.0
+    let y_min: f32 = 0.0
+    let y_max: f32 = 1.0
+
+    for s in ce.series {
+        for d in s.data {
+            if !has_data {
+                x_min = d.x; x_max = d.x
+                y_min = d.y; y_max = d.y
+                has_data = true
+            } else {
+                if d.x < x_min { x_min = d.x }
+                if d.x > x_max { x_max = d.x }
+                if d.y < y_min { y_min = d.y }
+                if d.y > y_max { y_max = d.y }
+            }
+        }
+    }
+
+    let y_tick_vals = compute_nice_ticks(if y_min > 0.0 { 0.0 } else { y_min }, y_max, 5u64)
+    let x_tick_vals = compute_nice_ticks(x_min, x_max, 5u64)
+
+    let scale_x_min = if x_tick_vals.len() > 0u64 { x_tick_vals[0] } else { x_min }
+    let scale_x_max = if x_tick_vals.len() > 1u64 { x_tick_vals[x_tick_vals.len() - 1u64] } else { x_max + 1.0 }
+    let scale_y_min = if y_tick_vals.len() > 0u64 { y_tick_vals[0] } else { y_min }
+    let scale_y_max = if y_tick_vals.len() > 1u64 { y_tick_vals[y_tick_vals.len() - 1u64] } else { y_max + 1.0 }
+
+    let x_span = if scale_x_max > scale_x_min { scale_x_max - scale_x_min } else { 1.0 }
+    let y_span = if scale_y_max > scale_y_min { scale_y_max - scale_y_min } else { 1.0 }
+
+    let x_ticks: Vec<AxisTick> = []
+    for tv in x_tick_vals {
+        let pos = pad_left + ((tv - scale_x_min) / x_span) * plot_w
+        x_ticks.push(AxisTick { value: tv, pos, label: "${tv}" })
+    }
+
+    let y_ticks: Vec<AxisTick> = []
+    for tv in y_tick_vals {
+        let pos = pad_top + plot_h - ((tv - scale_y_min) / y_span) * plot_h
+        y_ticks.push(AxisTick { value: tv, pos, label: "${tv}" })
+    }
+
+    let baseline_y = pad_top + plot_h - ((0.0 - scale_y_min) / y_span) * plot_h
+    let clamped_base = if baseline_y < pad_top { pad_top } else if baseline_y > pad_top + plot_h { pad_top + plot_h } else { baseline_y }
+
+    let out_series: Vec<SeriesGeometry> = Vec.with_capacity(ce.series.len())
+    for s in ce.series {
+        let pts: Vec<PlottedPoint> = Vec.with_capacity(s.data.len())
+        let bars: Vec<PlottedBar> = []
+        let path = ""
+        let bar_w = if s.data.len() > 0u64 {
+            let bw = (plot_w / s.data.len().to_f32()) * 0.62
+            if bw < 4.0 { 4.0 } else if bw > 36.0 { 36.0 } else { bw }
+        } else {
+            12.0
+        }
+
+        for i in 0..s.data.len() {
+            let d = s.data[i]
+            let px = pad_left + ((d.x - scale_x_min) / x_span) * plot_w
+            let py = pad_top + plot_h - ((d.y - scale_y_min) / y_span) * plot_h
+            pts.push(PlottedPoint {
+                series_id: s.id
+                datum_index: i
+                px
+                py
+                x_val: d.x
+                y_val: d.y
+                label: d.label.clone()
+            })
+
+            if i == 0u64 { path.push("M ${px} ${py}") } else { path.push(" L ${px} ${py}") }
+
+            match s.kind {
+                .Bar => {
+                    let top_y = if py < clamped_base { py } else { clamped_base }
+                    let h = ce_abs(clamped_base - py)
+                    bars.push(PlottedBar {
+                        series_id: s.id
+                        datum_index: i
+                        x: px - bar_w * 0.5
+                        y: top_y
+                        w: bar_w
+                        h
+                        y_val: d.y
+                    })
+                }
+                _ => ()
+            }
+        }
+
+        match s.kind {
+            .Area => {
+                if pts.len() >= 2u64 {
+                    let last = pts[pts.len() - 1u64]
+                    let first = pts[0]
+                    path.push(" L ${last.px} ${clamped_base} L ${first.px} ${clamped_base} Z")
+                }
+            }
+            _ => ()
+        }
+
+        out_series.push(SeriesGeometry {
+            series_id: s.id
+            name: s.name.clone()
+            color_hex: s.color_hex.clone()
+            points: pts
+            bars
+            svg_path: path
+        })
+    }
+
+    ChartLayout {
+        plot_x: pad_left
+        plot_y: pad_top
+        plot_w
+        plot_h
+        x_min: scale_x_min
+        x_max: scale_x_max
+        y_min: scale_y_min
+        y_max: scale_y_max
+        x_ticks
+        y_ticks
+        series: out_series
+    }
+}
+
+/// Find the closest plotted datum across all series within `max_dist_px` of pointer `(px, py)`.
+pub fn nearest_chart_point(
+    layout: ChartLayout,
+    px: f32,
+    py: f32,
+    max_dist_px: f32,
+) -> Option<PlottedPoint> {
+    let best_d2 = max_dist_px * max_dist_px
+    let best: Option<PlottedPoint> = .None
+    for s in layout.series {
+        for pt in s.points {
+            let dx = pt.px - px
+            let dy = pt.py - py
+            let d2 = dx * dx + dy * dy
+            if d2 <= best_d2 {
+                best_d2 = d2
+                best = .Some(pt.clone())
+            }
+        }
+    }
+    best
+}

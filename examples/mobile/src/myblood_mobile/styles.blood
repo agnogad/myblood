@@ -427,3 +427,23 @@ pub fn bottom_sheet_handle_style(dt: MobileTokens) -> native.Style {
         background: dt.text_muted.fade(0.45)
     }
 }
+
+/// Accordion card outer style adapting border and corners to the active design system.
+pub fn accordion_style(dt: MobileTokens, expanded: bool) -> native.Style {
+    let s = card_style(dt)
+    native.Style {
+        border_color: if expanded && dt.style != .Brutalist { dt.accent.fade(0.55) } else { s.border_color }
+        gap: if expanded { 10.0 } else { 0.0 }
+        ..s
+    }
+}
+
+/// Accordion clickable header row style.
+pub fn accordion_header_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        dir: .Row
+        align: .Center
+        padding_y: 4.0
+        gap: 8.0
+    }
+}

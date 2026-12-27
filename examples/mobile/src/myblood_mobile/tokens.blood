@@ -355,3 +355,54 @@ pub fn MobileTokens.for_style_mode(ds: DesignStyle, dark: bool) -> MobileTokens 
 pub fn MobileTokens.status_bar(dt: MobileTokens) -> native.StatusBar {
     if dt.is_dark { .Light } else { .Dark }
 }
+
+priv fn mt_blend_chan(base: u32, tint: u32, weight_pct: u32) -> u32 {
+    let inv = 100u32 - weight_pct
+    let v = (base * inv + tint * weight_pct) / 100u32
+    if v > 255u32 { 255u32 } else { v }
+}
+
+priv fn mt_pack_rgb(r: u32, g: u32, b: u32) -> native.Color {
+    let hex = ((r & 0xFFu32) << 16) | ((g & 0xFFu32) << 8) | (b & 0xFFu32)
+    native.rgb(hex)
+}
+
+/// Synthesize contrast-aware `MobileTokens` for any `DesignStyle` from a single 24-bit brand seed (`0xRRGGBB`).
+pub fn MobileTokens.from_seed_rgb(ds: DesignStyle, seed_rgb: u32, dark: bool) -> MobileTokens {
+    let base = MobileTokens.for_style_mode(ds, dark)
+    let sr = (seed_rgb >> 16) & 0xFFu32
+    let sg = (seed_rgb >> 8) & 0xFFu32
+    let sb = seed_rgb & 0xFFu32
+
+    let ar = if dark { mt_blend_chan(sr, 255u32, 32u32) } else { mt_blend_chan(sr, 12u32, 18u32) }
+    let ag = if dark { mt_blend_chan(sg, 255u32, 32u32) } else { mt_blend_chan(sg, 12u32, 18u32) }
+    let ab = if dark { mt_blend_chan(sb, 255u32, 32u32) } else { mt_blend_chan(sb, 12u32, 18u32) }
+    let accent = mt_pack_rgb(ar, ag, ab)
+
+    let lum = (2126u32 * ar + 7152u32 * ag + 722u32 * ab) / 10000u32
+    let on_accent = if lum > 132u32 { native.rgb(0x111111u32) } else { native.rgb(0xFFFFFFu32) }
+
+    let bg = if ds == .Monochrome {
+        base.bg
+    } else if dark {
+        mt_pack_rgb(mt_blend_chan(14u32, sr, 9u32), mt_blend_chan(14u32, sg, 9u32), mt_blend_chan(16u32, sb, 9u32))
+    } else {
+        mt_pack_rgb(mt_blend_chan(250u32, sr, 5u32), mt_blend_chan(250u32, sg, 5u32), mt_blend_chan(251u32, sb, 5u32))
+    }
+
+    let surf = if ds == .Monochrome || ds == .Glass {
+        base.surface
+    } else if dark {
+        mt_pack_rgb(mt_blend_chan(24u32, sr, 12u32), mt_blend_chan(24u32, sg, 12u32), mt_blend_chan(27u32, sb, 12u32))
+    } else {
+        mt_pack_rgb(mt_blend_chan(242u32, sr, 8u32), mt_blend_chan(242u32, sg, 8u32), mt_blend_chan(244u32, sb, 8u32))
+    }
+
+    MobileTokens {
+        bg
+        surface: surf
+        accent
+        on_accent
+        ..base
+    }
+}

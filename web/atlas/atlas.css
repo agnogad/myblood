@@ -835,7 +835,7 @@
 .at-diff-cell.is-rem { background: rgba(239, 68, 68, 0.16); }
 .at-diff-cell .ln { color: var(--ds-muted); text-align: right; user-select: none; }
 @media (max-width: 980px) {
-  .at-ide-grid, .at-ide-main, .at-pg-grid, .at-fg-grid { grid-template-columns: 1fr; }
+  .at-ide-grid, .at-ide-main, .at-pg-grid, .at-fg-grid, .at-gc-grid { grid-template-columns: 1fr; }
 }
 
 /* B.07 — Seed-to-WCAG Token Generator */
@@ -873,4 +873,19 @@
 .at-ss-table th { color: var(--ds-muted); font-size: 10.5px; background: var(--ds-surf); }
 .at-ss-in { width: 100%; min-width: 0; padding: 4px 6px !important; font: 500 11.5px var(--mono) !important; }
 .at-ss-val { font-weight: 700; color: var(--ds-accent); white-space: nowrap; }
+
+/* B.09 — Critical-Path Gantt & Multi-Series Chart Lab */
+.at-gc-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.at-gc-controls .range { width: 110px; }
+.at-gc-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 18px; align-items: start; min-width: 0; }
+.at-gc-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.at-gantt-list { display: flex; flex-direction: column; gap: 7px; padding: 10px; background: var(--ds-surf); border: var(--ds-border-w) solid var(--ds-border); border-radius: var(--ds-r2); }
+.at-gantt-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 8px; font: 500 11px var(--mono); }
+.at-gantt-track { position: relative; height: 22px; background: rgba(128,128,128,0.12); border-radius: 4px; overflow: hidden; }
+.at-gantt-bar { position: absolute; top: 2px; height: 18px; border-radius: 3px; padding: 0 6px; font: 600 10px/18px var(--mono); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: left 0.2s ease, width 0.2s ease; }
+.at-gantt-bar.is-crit { background: #C8102E; }
+.at-gantt-bar.is-slack { background: #2563EB; }
+.at-gantt-bar.is-mile { width: 14px !important; height: 14px; top: 4px; transform: rotate(45deg); padding: 0; border-radius: 2px; }
+.at-chart-svg { width: 100%; height: 150px; background: var(--ds-surf); border: var(--ds-border-w) solid var(--ds-border); border-radius: var(--ds-r2); cursor: crosshair; }
+.at-chart-tip { font: 500 11.5px var(--mono); color: var(--ds-muted); min-height: 18px; }
 

@@ -1,0 +1,45 @@
+namespace myblood
+
+test "GanttScheduler computes critical path, slack, bars, edges, and cascade shifts" {
+    let gs = GanttScheduler.new()
+    let t1 = gs.add_task("Design Tokens", "Ayla", 0.0, 4.0, false)
+    let t2 = gs.add_task("GPU Renderer", "Kaan", 0.0, 6.0, false)
+    let t3 = gs.add_task("Docs Draft", "Ece", 0.0, 2.0, false)
+    let t4 = gs.add_task("Release v2.4", "Team", 0.0, 0.0, true)
+
+    assert gs.add_dependency(t1, t2)
+    assert gs.add_dependency(t1, t3)
+    assert gs.add_dependency(t2, t4)
+    assert gs.add_dependency(t3, t4)
+    assert gs.set_progress(t1, 0.75)
+
+    let sched = gs.compute_schedule()
+    assert !sched.has_cycle
+    // Critical path: t1 (4d) -> t2 (6d) -> t4 (0d) = 10d; t3 has 4d slack
+    assert sched.total_days == 10.0
+    assert sched.critical_ids.len() == 3u64
+    assert sched.timings[0].is_critical && sched.timings[1].is_critical && sched.timings[3].is_critical
+    assert !sched.timings[2].is_critical && sched.timings[2].slack_days == 4.0
+
+    let bars = gs.compute_bars(40.0, 28.0, 0.0, 800.0)
+    assert bars.len() == 4u64
+    assert hit_test_gantt_bars(bars, 20.0, 10.0) is .Some(_)
+    let edges = gs.compute_edges(bars)
+    assert edges.len() == 4u64
+
+    // Shift t1 by +2 days -> cascades to t2, t3, t4
+    assert gs.shift_task_cascade(t1, 2.0) >= 3u64
+    let sched2 = gs.compute_schedule()
+    assert sched2.total_days == 12.0
+}
+
+test "GanttScheduler detects dependency cycles safely" {
+    let gs = GanttScheduler.new()
+    let a = gs.add_task("Alpha", "Dev", 0.0, 2.0, false)
+    let b = gs.add_task("Beta", "Dev", 0.0, 3.0, false)
+    assert gs.add_dependency(a, b)
+    assert gs.add_dependency(b, a)
+    let sched = gs.compute_schedule()
+    assert sched.has_cycle
+    assert sched.timings.len() == 0u64
+}

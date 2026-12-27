@@ -1,0 +1,39 @@
+namespace myblood
+
+test "compute_nice_ticks snaps scales cleanly to 1-2-5 increments" {
+    let ticks = compute_nice_ticks(0.0, 93.0, 5u64)
+    assert ticks.len() >= 4u64
+    assert ticks[0] <= 0.0
+    assert ticks[ticks.len() - 1u64] >= 93.0
+}
+
+test "ChartEngine lays out multi-series line, area, and bar geometry with crosshair lookup" {
+    let ce = ChartEngine.new()
+    let line_id = ce.add_series("FPS", .Line, "#C8102E", [
+        ChartDatum { x: 0.0, y: 118.0, label: "t0" }
+        ChartDatum { x: 1.0, y: 120.0, label: "t1" }
+        ChartDatum { x: 2.0, y: 119.5, label: "t2" }
+        ChartDatum { x: 3.0, y: 120.0, label: "t3" }
+    ])
+    let bar_id = ce.add_series("DrawCalls", .Bar, "#2563EB", [
+        ChartDatum { x: 0.0, y: 42.0, label: "t0" }
+        ChartDatum { x: 1.0, y: 38.0, label: "t1" }
+        ChartDatum { x: 2.0, y: 45.0, label: "t2" }
+        ChartDatum { x: 3.0, y: 40.0, label: "t3" }
+    ])
+    assert ce.series_count() == 2u64 && line_id == 1u64 && bar_id == 2u64
+
+    let lay = ce.compute_layout(640.0, 320.0, 48.0, 16.0, 16.0, 32.0)
+    assert lay.series.len() == 2u64
+    assert lay.series[0].points.len() == 4u64
+    assert lay.series[0].svg_path.len() > 20u64
+    assert lay.series[1].bars.len() == 4u64
+    assert lay.x_ticks.len() >= 3u64 && lay.y_ticks.len() >= 3u64
+
+    let target = lay.series[0].points[2]
+    let hit = nearest_chart_point(lay, target.px + 2.0, target.py - 2.0, 16.0)
+    assert hit is .Some(_)
+    if hit is .Some(h) {
+        assert h.series_id == line_id && h.datum_index == 2u64
+    }
+}

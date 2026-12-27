@@ -109,9 +109,9 @@
           </div>
         </div>
         <dl class="at-stats" aria-label="Atlas totals">
-          <div><dt><span data-api-count="modules">113</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
-          <div><dt><span data-api-count="publicFunctions">1595</span></dt><dd>Public functions<br />documented live</dd></div>
-          <div><dt><span data-api-count="tests">398</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
+          <div><dt><span data-api-count="modules">116</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
+          <div><dt><span data-api-count="publicFunctions">1629</span></dt><dd>Public functions<br />documented live</dd></div>
+          <div><dt><span data-api-count="tests">403</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
           <div><dt>5<i>×</i>2</dt><dd>Design systems<br />and polarities</dd></div>
         </dl>
       </div>
@@ -1130,6 +1130,44 @@ let _ = sheet.set_cell("B3", "=IF(B1&lt;=8.33, 120, 60)")</code></pre>
             </div>
           </article>
 
+          <!-- B.09 Critical-Path Gantt & Multi-Series Chart Lab -->
+          <article class="at-bench ds-scope ds-stage is-wide" data-ds="material3" data-mode="dark" id="bench-gantt-chart" aria-labelledby="gc-heading">
+            <span class="at-stage-tag" data-stage-tag>Material 3 · Dark</span>
+            <header class="at-bench-head">
+              <div>
+                <span class="at-kicker">B.09 · gantt.blood + chart_engine.blood</span>
+                <h3 id="gc-heading">Critical-Path Gantt &amp; Reactive Chart</h3>
+              </div>
+              <div class="at-gc-controls">
+                <label class="at-ide-label" for="gc-gpu-days">GPU Renderer (days): <strong id="gc-gpu-val">6</strong></label>
+                <input class="range" id="gc-gpu-days" type="range" min="1" max="10" value="6" aria-label="GPU Renderer duration in days" style="--fill:55%" />
+                <label class="at-ide-label" for="gc-docs-days">Docs Draft (days): <strong id="gc-docs-val">2</strong></label>
+                <input class="range" id="gc-docs-days" type="range" min="1" max="10" value="2" aria-label="Docs Draft duration in days" style="--fill:11%" />
+              </div>
+            </header>
+            <div class="at-gc-grid">
+              <div class="at-gc-panel">
+                <span class="at-ide-label">Live CPM Schedule (red = critical path · muted = slack)</span>
+                <div class="at-gantt-list" id="gc-gantt" role="region" aria-label="Critical path Gantt bars"></div>
+                <dl class="at-readout">
+                  <div><dt>Total Duration</dt><dd id="gc-total">10.0 d</dd></div>
+                  <div><dt>Critical Tasks</dt><dd id="gc-crit">3 / 4</dd></div>
+                  <div><dt>Docs Slack</dt><dd id="gc-slack">4.0 d</dd></div>
+                </dl>
+              </div>
+              <div class="at-gc-panel">
+                <span class="at-ide-label">Multi-Series ChartEngine SVG (hover for nearest crosshair point)</span>
+                <svg class="at-chart-svg" id="gc-chart" viewBox="0 0 360 150" role="img" aria-label="Multi-series FPS and draw calls chart"></svg>
+                <div class="at-chart-tip" id="gc-tip">Hover chart to inspect nearest datum via <code>nearest_chart_point</code></div>
+              </div>
+            </div>
+            <div class="at-code-wrap">
+              <pre class="at-code"><code id="snip-gc">let sched = gs.compute_schedule() // total_days=10.0, critical=3
+let lay = ce.compute_layout(640.0, 320.0, 48.0, 16.0, 16.0, 32.0)</code></pre>
+              <button type="button" class="at-copy" data-copy-target="snip-gc" aria-label="Copy Gantt and chart snippet"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+            </div>
+          </article>
+
         </div>
       </div>
     </section>
@@ -1344,7 +1382,7 @@ let _ = sheet.set_cell("B3", "=IF(B1&lt;=8.33, 120, 60)")</code></pre>
         <div class="foot-brand">
           <a class="brand" href="../" aria-label="MyBlood — back to manifesto"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
-          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 113 modules · 398 tests</span>
+          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 116 modules · 403 tests</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div><span class="micro">Atlas</span><a href="#gallery">Gallery</a><a href="#workbenches">Workbenches</a><a href="#matrix">Skin matrix</a><a href="#a11y">Accessibility</a><a href="#api">API index</a></div>

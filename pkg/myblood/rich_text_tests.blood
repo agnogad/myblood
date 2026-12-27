@@ -1,0 +1,38 @@
+namespace myblood
+
+test "RichTextDoc splits, merges, toggles inline marks, and exports Markdown + HTML" {
+    let doc = RichTextDoc.new()
+    let h = doc.append_block(.Heading(1u8), "MyBlood Architecture")
+    let p = doc.append_block(.Paragraph, "Fast native UI engine")
+    let chk = doc.append_block(.CheckItem, "Ship zero-C benchmarks")
+    let _code = doc.append_code_block("blood", "let x = 120u64")
+
+    assert doc.block_count() == 4u64
+    assert doc.toggle_check(chk)
+    assert doc.toggle_mark(p, 0u64, 4u64, .Bold)
+    assert doc.toggle_mark(p, 12u64, 14u64, .Code)
+
+    // Split paragraph after "Fast " (offset 5)
+    let split_res = doc.split_block(p, 5u64)
+    assert split_res is .Some(_)
+    assert doc.block_count() == 5u64
+    if split_res is .Some(p2) {
+        if doc.get_block(p2) is .Some(b2) {
+            assert b2.text == "native UI engine"
+            assert b2.marks.len() == 1u64
+            assert b2.marks[0].start == 7u64 && b2.marks[0].end == 9u64
+        } else {
+            assert false
+        }
+        // Merge back into previous paragraph
+        assert doc.merge_with_prev(p2)
+        assert doc.block_count() == 4u64
+    }
+
+    assert doc.word_count() >= 11u64
+    let md = doc.to_markdown()
+    assert md.len() > 80u64
+    let html = doc.to_html()
+    assert html.len() > 100u64
+    assert doc.set_block_kind(h, .Heading(2u8))
+}

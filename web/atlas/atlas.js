@@ -2637,4 +2637,93 @@
     ssInputs.forEach((inp) => inp.addEventListener('input', evalMiniSheet));
     evalMiniSheet();
   }
+
+  /* ==========================================================================
+     B.09 — CRITICAL-PATH GANTT & REACTIVE MULTI-SERIES CHART
+     ========================================================================== */
+  const gcGanttEl = $('#gc-gantt');
+  const gcChartEl = $('#gc-chart');
+  if (gcGanttEl && gcChartEl) {
+    const gpuIn = $('#gc-gpu-days');
+    const docsIn = $('#gc-docs-days');
+    const gpuVal = $('#gc-gpu-val');
+    const docsVal = $('#gc-docs-val');
+
+    const renderGanttCpm = () => {
+      const d1 = 4;
+      const d2 = Number(gpuIn?.value || 6);
+      const d3 = Number(docsIn?.value || 2);
+      if (gpuVal) gpuVal.textContent = String(d2);
+      if (docsVal) docsVal.textContent = String(d3);
+      if (gpuIn) gpuIn.style.setProperty('--fill', `${((d2 - 1) / 9) * 100}%`);
+      if (docsIn) docsIn.style.setProperty('--fill', `${((d3 - 1) / 9) * 100}%`);
+
+      const total = d1 + Math.max(d2, d3);
+      const t2Crit = d2 >= d3;
+      const t3Crit = d3 >= d2;
+      const docsSlack = Math.max(0, total - (d1 + d3));
+      const rows = [
+        { name: 'Design Tokens', es: 0, dur: d1, crit: true, mile: false },
+        { name: 'GPU Renderer', es: d1, dur: d2, crit: t2Crit, mile: false },
+        { name: 'Docs Draft', es: d1, dur: d3, crit: t3Crit, mile: false },
+        { name: 'Release v2.4', es: total, dur: 0, crit: true, mile: true },
+      ];
+      const maxSpan = Math.max(12, total + 1);
+      gcGanttEl.innerHTML = rows.map((r) => {
+        const left = (r.es / maxSpan) * 100;
+        const width = r.mile ? 4 : Math.max(6, (r.dur / maxSpan) * 100);
+        const cls = `at-gantt-bar ${r.crit ? 'is-crit' : 'is-slack'}${r.mile ? ' is-mile' : ''}`;
+        return `<div class="at-gantt-row"><span>${r.name}</span><div class="at-gantt-track"><div class="${cls}" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%">${r.mile ? '' : `${r.dur}d`}</div></div></div>`;
+      }).join('');
+
+      const critCount = rows.filter((r) => r.crit).length;
+      const totalEl = $('#gc-total'), critEl = $('#gc-crit'), slackEl = $('#gc-slack'), snipEl = $('#snip-gc');
+      if (totalEl) totalEl.textContent = `${total.toFixed(1)} d`;
+      if (critEl) critEl.textContent = `${critCount} / 4`;
+      if (slackEl) slackEl.textContent = `${docsSlack.toFixed(1)} d`;
+      if (snipEl) snipEl.textContent = `let sched = gs.compute_schedule() // total_days=${total.toFixed(1)}, critical=${critCount}\nlet lay = ce.compute_layout(640.0, 320.0, 48.0, 16.0, 16.0, 32.0)`;
+    };
+
+    if (gpuIn) gpuIn.addEventListener('input', renderGanttCpm);
+    if (docsIn) docsIn.addEventListener('input', renderGanttCpm);
+    renderGanttCpm();
+
+    const fpsData = [116, 119, 120, 118, 120, 120, 119, 120];
+    const drawData = [38, 42, 40, 48, 36, 39, 41, 35];
+    const padL = 32, padR = 14, padT = 16, padB = 22, w = 360, h = 150;
+    const pw = w - padL - padR, ph = h - padT - padB;
+    const pts = fpsData.map((y, i) => ({
+      i,
+      fps: y,
+      draws: drawData[i],
+      px: padL + (i / (fpsData.length - 1)) * pw,
+      py: padT + ph - (y / 140) * ph,
+      by: padT + ph - (drawData[i] / 140) * ph,
+    }));
+
+    const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.px.toFixed(1)} ${p.py.toFixed(1)}`).join(' ');
+    const areaD = `${lineD} L ${pts[pts.length - 1].px.toFixed(1)} ${padT + ph} L ${pts[0].px.toFixed(1)} ${padT + ph} Z`;
+    const barsSvg = pts.map((p) => `<rect x="${(p.px - 8).toFixed(1)}" y="${p.by.toFixed(1)}" width="16" height="${(padT + ph - p.by).toFixed(1)}" rx="2" fill="#2563EB" opacity="0.45" />`).join('');
+    const dotsSvg = pts.map((p) => `<circle cx="${p.px.toFixed(1)}" cy="${p.py.toFixed(1)}" r="3.2" fill="#C8102E" />`).join('');
+    const ticksSvg = [0, 70, 140].map((v) => {
+      const ty = padT + ph - (v / 140) * ph;
+      return `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${w - padR}" y2="${ty.toFixed(1)}" stroke="currentColor" opacity="0.14" /><text x="4" y="${(ty + 3).toFixed(1)}" font-size="9" fill="currentColor" opacity="0.65">${v}</text>`;
+    }).join('');
+    gcChartEl.innerHTML = `${ticksSvg}${barsSvg}<path d="${areaD}" fill="#C8102E" opacity="0.14" /><path d="${lineD}" fill="none" stroke="#C8102E" stroke-width="2" />${dotsSvg}<line id="gc-cross" x1="-10" y1="${padT}" x2="-10" y2="${padT + ph}" stroke="currentColor" stroke-dasharray="3 3" opacity="0.55" />`;
+
+    const crossEl = $('#gc-cross');
+    const tipEl = $('#gc-tip');
+    gcChartEl.addEventListener('mousemove', (ev) => {
+      const rect = gcChartEl.getBoundingClientRect();
+      const mx = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * w;
+      let best = pts[0];
+      let bestDist = Infinity;
+      pts.forEach((p) => {
+        const d = Math.abs(p.px - mx);
+        if (d < bestDist) { bestDist = d; best = p; }
+      });
+      if (crossEl) { crossEl.setAttribute('x1', best.px.toFixed(1)); crossEl.setAttribute('x2', best.px.toFixed(1)); }
+      if (tipEl) tipEl.textContent = `Frame t${best.i} · FPS: ${best.fps} Hz · DrawCalls: ${best.draws}`;
+    });
+  }
 })();

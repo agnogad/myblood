@@ -351,3 +351,31 @@ pub fn ds_bottom_sheet<Msg>(
         body(mut v)
     }
 }
+
+/// Render a collapsible accordion section whose body mounts only while `expanded == true`.
+pub fn ds_accordion<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    title: str,
+    expanded: bool,
+    dt: MobileTokens,
+    move on_toggle: Msg,
+    body: |mut native.View<Msg>| -> (),
+) {
+    let _ = v.begin(key, native.V_VIEW, accordion_style(dt, expanded))
+    defer v.close()
+    if !v.skips() {
+        let chevron = if expanded { "▾ " } else { "▸ " }
+        v.button("hdr", "${chevron}${title}", move on_toggle, native.Style {
+            padding_x: 2.0
+            padding_y: 4.0
+            background: native.CLEAR
+            color: dt.text
+            font_size: 15.0
+            weight: .Semibold
+        })
+        if expanded {
+            body(mut v)
+        }
+    }
+}

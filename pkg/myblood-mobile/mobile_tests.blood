@@ -184,3 +184,21 @@ test "Mobile search bar, stepper, and bottom sheet styles adapt per design syste
     assert bottom_sheet_handle_style(m3).radius == 999.0
     assert bottom_sheet_handle_style(brutal).radius == 0.0
 }
+
+test "MobileTokens.from_seed_rgb and accordion styles synthesize dynamic brand palettes" {
+    let cobalt_dark = MobileTokens.from_seed_rgb(.Material3, 0x2563EBu32, true)
+    let cobalt_light = MobileTokens.from_seed_rgb(.Material3, 0x2563EBu32, false)
+    assert cobalt_dark.is_dark && !cobalt_light.is_dark
+    assert cobalt_dark.accent != cobalt_light.accent
+    assert cobalt_dark.bg != cobalt_light.bg
+    assert cobalt_dark.radius_lg == 16.0
+
+    let brutal_seed = MobileTokens.from_seed_rgb(.Brutalist, 0xFFE500u32, true)
+    assert brutal_seed.radius_lg == 0.0 && brutal_seed.border_w == 2.5
+    assert brutal_seed.on_accent.argb == 0xFF11_1111u32
+
+    let acc_open = accordion_style(cobalt_dark, true)
+    let acc_closed = accordion_style(cobalt_dark, false)
+    assert acc_open.gap == 10.0 && acc_closed.gap == 0.0
+    assert accordion_header_style(cobalt_dark).dir == .Row
+}

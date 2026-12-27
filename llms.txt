@@ -2,7 +2,7 @@
 
 > MyBlood is a multi-design-system desktop & WebGPU UI framework written in pure Blood (0.0.20). Write a view once, then switch the whole app live across Material 3, Liquid Glass, Fluent, Monochrome and Brutalist in dark and light mode — with headless state machines, canvas charts, typed IPC bridges and a browser showcase.
 
-Version 2.3.0 · 113 modules · 1595 public functions · 398 tests · 264 structs · 84 enums
+Version 2.3.0 · 116 modules · 1629 public functions · 403 tests · 281 structs · 87 enums
 
 ## Links
 
@@ -260,6 +260,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `canvas_fx` — 12 fns — `pkg/myblood/canvas_fx.blood`
 - `canvas_graph` — 22 fns, 5 structs — `pkg/myblood/canvas_graph.blood`
 - `canvas_icons` — 13 fns — `pkg/myblood/canvas_icons.blood`
+- `chart_engine` — 6 fns, 8 structs — `pkg/myblood/chart_engine.blood`
 - `charts` — 3 fns — `pkg/myblood/charts.blood`
 - `chat_stream` — 17 fns, 3 structs — `pkg/myblood/chat_stream.blood`
 - `clipboard` — 8 fns, 1 struct — `pkg/myblood/clipboard.blood`
@@ -295,6 +296,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `format` — 7 fns — `pkg/myblood/format.blood`
 - `forms` — 15 fns, 1 struct — `pkg/myblood/forms.blood`
 - `fuzzy` — 3 fns — `pkg/myblood/fuzzy.blood`
+- `gantt` — 12 fns, 6 structs — `pkg/myblood/gantt.blood`
 - `geometry` — 26 fns, 10 structs — `pkg/myblood/geometry.blood`
 - `gesture` — 8 fns, 1 struct — `pkg/myblood/gesture.blood`
 - `glyph_atlas` — 12 fns, 4 structs — `pkg/myblood/glyph_atlas.blood`
@@ -327,12 +329,13 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `overlay_layout` — 8 fns, 2 structs — `pkg/myblood/overlay_layout.blood`
 - `package` — 0 fns — `pkg/myblood/package.blood`
 - `palette_gen` — 3 fns, 1 struct — `pkg/myblood/palette_gen.blood`
-- `perf_bench` — 27 fns, 1 struct — `pkg/myblood/perf_bench.blood`
+- `perf_bench` — 30 fns, 1 struct — `pkg/myblood/perf_bench.blood`
 - `picker` — 37 fns, 2 structs — `pkg/myblood/picker.blood`
 - `presets` — 5 fns — `pkg/myblood/presets.blood`
 - `query_filter` — 3 fns, 3 structs — `pkg/myblood/query_filter.blood`
 - `reactive` — 21 fns, 5 structs — `pkg/myblood/reactive.blood`
 - `render_target` — 11 fns, 1 struct — `pkg/myblood/render_target.blood`
+- `rich_text` — 13 fns, 3 structs — `pkg/myblood/rich_text.blood`
 - `router` — 11 fns, 1 struct — `pkg/myblood/router.blood`
 - `scaffold` — 4 fns — `pkg/myblood/scaffold.blood`
 - `scene` — 15 fns, 11 structs — `pkg/myblood/scene.blood`

@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-113 modules · 1595 public functions · 398 tests.
+116 modules · 1629 public functions · 403 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -207,6 +207,16 @@ Structs: `CanvasCamera`, `GraphNodeId`, `GraphNode`, `GraphEdge`, `GraphCanvasSt
 - `pub fn draw_icon_minus(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
 - `pub fn draw_icon_chevron_right(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
 - `pub fn draw_icon_chevron_down(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
+
+### `pkg/myblood/chart_engine.blood` (6 functions)
+Structs: `ChartDatum`, `ChartSeries`, `AxisTick`, `PlottedPoint`, `PlottedBar`, `SeriesGeometry`, `ChartLayout`, `ChartEngine`
+Enums: `ChartKind`
+- `pub fn compute_nice_ticks(min_v: f32, max_v: f32, target_ticks: u64) -> Vec<f32>`
+- `pub fn ChartEngine.new() -> ChartEngine`
+- `pub fn ChartEngine.add_series( mut ce: ChartEngine, name: str, kind: ChartKind, color_hex: str, data: Vec<ChartDatum>, ) -> u64`
+- `pub fn ChartEngine.series_count(ce: ChartEngine) -> u64`
+- `pub fn ChartEngine.compute_layout( ce: ChartEngine, viewport_w: f32, viewport_h: f32, pad_left: f32, pad_right: f32, pad_top: f32, pad_bottom: f32, ) -> ChartLayout`
+- `pub fn nearest_chart_point( layout: ChartLayout, px: f32, py: f32, max_dist_px: f32, ) -> Option<PlottedPoint>`
 
 ### `pkg/myblood/charts.blood` (3 functions)
 - `pub fn draw_m3_area_chart( mut c: ui.canvas.Ctx, w: f32, h: f32, samples: Vec<f32>, s: myblood.M3Scheme, )`
@@ -800,6 +810,21 @@ Structs: `ValidationResult`
 - `pub fn fuzzy_match(query: str, candidate: str) -> bool`
 - `pub fn fuzzy_score(query: str, candidate: str) -> u64`
 
+### `pkg/myblood/gantt.blood` (12 functions)
+Structs: `GanttTask`, `CpmTaskTiming`, `GanttSchedule`, `GanttBar`, `GanttEdge`, `GanttScheduler`
+- `pub fn GanttScheduler.new() -> GanttScheduler`
+- `pub fn GanttScheduler.add_task( mut gs: GanttScheduler, title: str, assignee: str, start_day: f32, duration_days: f32, milestone: bool, ) -> u64`
+- `pub fn GanttScheduler.add_dependency(mut gs: GanttScheduler, pred_id: u64, task_id: u64) -> bool`
+- `pub fn GanttScheduler.set_progress(mut gs: GanttScheduler, task_id: u64, progress: f32) -> bool`
+- `pub fn GanttScheduler.set_duration(mut gs: GanttScheduler, task_id: u64, duration_days: f32) -> bool`
+- `pub fn GanttScheduler.task_count(gs: GanttScheduler) -> u64`
+- `pub fn GanttScheduler.get_task(gs: GanttScheduler, task_id: u64) -> Option<GanttTask>`
+- `pub fn GanttScheduler.shift_task_cascade(mut gs: GanttScheduler, task_id: u64, delta_days: f32) -> u64`
+- `pub fn GanttScheduler.compute_schedule(gs: GanttScheduler) -> GanttSchedule`
+- `pub fn GanttScheduler.compute_bars( gs: GanttScheduler, px_per_day: f32, row_h: f32, scroll_day: f32, viewport_w: f32, ) -> Vec<GanttBar>`
+- `pub fn GanttScheduler.compute_edges(gs: GanttScheduler, bars: Vec<GanttBar>) -> Vec<GanttEdge>`
+- `pub fn hit_test_gantt_bars(bars: Vec<GanttBar>, px: f32, py: f32) -> Option<u64>`
+
 ### `pkg/myblood/geometry.blood` (26 functions)
 Structs: `Pixels`, `Rems`, `ScaledPixels`, `Point`, `Size`, `Bounds`, `Edges`, `Corners`, `Rgba`, `Hsla`
 - `pub fn px(value: f32) -> Pixels`
@@ -1265,7 +1290,7 @@ Structs: `TonalRamp`
 - `pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color`
 - `pub fn generate_tokens_from_seed( style: DesignStyle, seed: ui.Color, is_dark: bool, ) -> DesignTokens`
 
-### `pkg/myblood/perf_bench.blood` (27 functions)
+### `pkg/myblood/perf_bench.blood` (30 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1293,6 +1318,9 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_spreadsheet_dag(rows: u64) -> BenchWorkloadResult`
 - `pub fn bench_flamegraph_layout(spans: u64) -> BenchWorkloadResult`
 - `pub fn bench_vector_canvas(layers: u64) -> BenchWorkloadResult`
+- `pub fn bench_gantt_cpm(tasks: u64) -> BenchWorkloadResult`
+- `pub fn bench_rich_text_doc(blocks: u64) -> BenchWorkloadResult`
+- `pub fn bench_chart_engine(points: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -1387,6 +1415,23 @@ Enums: `RenderBackend`
 - `pub fn TargetConfig.webgpu(title: str, canvas_id: str) -> myblood.TargetConfig`
 - `pub fn TargetConfig.canvas(title: str, canvas_id: str) -> myblood.TargetConfig`
 - `pub fn TargetConfig.headless(title: str) -> myblood.TargetConfig`
+
+### `pkg/myblood/rich_text.blood` (13 functions)
+Structs: `InlineMark`, `RichBlock`, `RichTextDoc`
+Enums: `RichBlockKind`, `InlineMarkKind`
+- `pub fn RichTextDoc.new() -> RichTextDoc`
+- `pub fn RichTextDoc.block_count(doc: RichTextDoc) -> u64`
+- `pub fn RichTextDoc.get_block(doc: RichTextDoc, id: u64) -> Option<RichBlock>`
+- `pub fn RichTextDoc.append_block( mut doc: RichTextDoc, kind: RichBlockKind, text: str, ) -> u64`
+- `pub fn RichTextDoc.append_code_block(mut doc: RichTextDoc, lang: str, code: str) -> u64`
+- `pub fn RichTextDoc.set_block_kind(mut doc: RichTextDoc, id: u64, kind: RichBlockKind) -> bool`
+- `pub fn RichTextDoc.toggle_check(mut doc: RichTextDoc, id: u64) -> bool`
+- `pub fn RichTextDoc.toggle_mark( mut doc: RichTextDoc, id: u64, start: u64, end: u64, kind: InlineMarkKind, ) -> bool`
+- `pub fn RichTextDoc.split_block(mut doc: RichTextDoc, id: u64, byte_offset: u64) -> Option<u64>`
+- `pub fn RichTextDoc.merge_with_prev(mut doc: RichTextDoc, id: u64) -> bool`
+- `pub fn RichTextDoc.word_count(doc: RichTextDoc) -> u64`
+- `pub fn RichTextDoc.to_markdown(doc: RichTextDoc) -> str`
+- `pub fn RichTextDoc.to_html(doc: RichTextDoc) -> str`
 
 ### `pkg/myblood/router.blood` (11 functions)
 Structs: `Router`

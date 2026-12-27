@@ -628,6 +628,78 @@ pub fn bench_vector_canvas(layers: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark Critical Path Method (CPM) Gantt scheduling, bar layout, and edge synthesis.
+pub fn bench_gantt_cpm(tasks: u64) -> BenchWorkloadResult {
+    let n = if tasks < 12u64 { 12u64 } else { tasks }
+    let gs = GanttScheduler.new()
+    let prev = gs.add_task("Phase 0", "Lead", 0.0, 2.0, false)
+    for i in 1..n {
+        let dur = ((i % 4u64) + 1u64).to_f32()
+        let tid = gs.add_task("Task ${i}", "Eng", 0.0, dur, false)
+        let _ = gs.add_dependency(prev, tid)
+        if i % 3u64 == 0u64 { prev = tid }
+    }
+    let sched = gs.compute_schedule()
+    let bars = gs.compute_bars(24.0, 26.0, 0.0, 1200.0)
+    let edges = gs.compute_edges(bars)
+    BenchWorkloadResult {
+        name: "gantt_cpm_schedule"
+        items: n
+        ops: sched.timings.len() + bars.len() + edges.len()
+        checksum: sched.critical_ids.len() * 19u64 + edges.len()
+        passed: !sched.has_cycle && sched.total_days > 0.0 && sched.critical_ids.len() > 0u64
+    }
+}
+
+/// Benchmark rich-text block splitting, inline mark toggling, and Markdown/HTML export.
+pub fn bench_rich_text_doc(blocks: u64) -> BenchWorkloadResult {
+    let n = if blocks < 10u64 { 10u64 } else { blocks }
+    let doc = RichTextDoc.new()
+    for i in 0..n {
+        let bid = doc.append_block(.Paragraph, "MyBlood block ${i} native engine")
+        let _ = doc.toggle_mark(bid, 0u64, 7u64, .Bold)
+        if i % 4u64 == 0u64 {
+            let _ = doc.split_block(bid, 8u64)
+        }
+    }
+    let md = doc.to_markdown()
+    let html = doc.to_html()
+    BenchWorkloadResult {
+        name: "rich_text_doc_export"
+        items: doc.block_count()
+        ops: doc.word_count()
+        checksum: md.len() + html.len()
+        passed: doc.block_count() > n && md.len() > n * 20u64 && html.len() > n * 20u64
+    }
+}
+
+/// Benchmark multi-series chart layout, nice-tick scaling, SVG paths, and crosshair lookup.
+pub fn bench_chart_engine(points: u64) -> BenchWorkloadResult {
+    let n = if points < 20u64 { 20u64 } else { points }
+    let ce = ChartEngine.new()
+    let d1: Vec<ChartDatum> = Vec.with_capacity(n)
+    let d2: Vec<ChartDatum> = Vec.with_capacity(n)
+    for i in 0..n {
+        let x = i.to_f32()
+        let y1 = 80.0 + ((i * 13u64) % 40u64).to_f32()
+        let y2 = 30.0 + ((i * 7u64) % 35u64).to_f32()
+        d1.push(ChartDatum { x, y: y1, label: "t${i}" })
+        d2.push(ChartDatum { x, y: y2, label: "t${i}" })
+    }
+    let _ = ce.add_series("FPS", .Area, "#C8102E", d1)
+    let _ = ce.add_series("Draws", .Bar, "#2563EB", d2)
+    let lay = ce.compute_layout(800.0, 360.0, 48.0, 16.0, 16.0, 32.0)
+    let probe = lay.series[0].points[n / 2u64]
+    let hit = nearest_chart_point(lay, probe.px + 1.0, probe.py - 1.0, 12.0)
+    BenchWorkloadResult {
+        name: "chart_multi_series_layout"
+        items: n * 2u64
+        ops: lay.series[0].points.len() + lay.series[1].bars.len()
+        checksum: lay.series[0].svg_path.len() + lay.x_ticks.len() * 17u64
+        passed: hit is .Some(_) && lay.series[1].bars.len() == n
+    }
+}
+
 /// Execute all built-in MyBlood self-verifying performance workloads.
 pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     let out: Vec<BenchWorkloadResult> = []
@@ -657,5 +729,8 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_spreadsheet_dag(24u64))
     out.push(bench_flamegraph_layout(60u64))
     out.push(bench_vector_canvas(32u64))
+    out.push(bench_gantt_cpm(24u64))
+    out.push(bench_rich_text_doc(20u64))
+    out.push(bench_chart_engine(40u64))
     out
 }
