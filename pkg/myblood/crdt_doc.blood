@@ -1,0 +1,225 @@
+namespace myblood
+
+/// Globally unique Lamport operation identifier (`clock`, `replica`) totally ordered for CRDT convergence.
+@derive(Copy, Eq, Hash)
+pub struct LamportOpId {
+    pub clock: u64
+    pub replica: u64
+}
+
+/// Replicated Growable Array (RGA) collaborative text operation.
+@derive(Copy, Eq)
+pub enum CrdtOp {
+    Insert { id: LamportOpId, after: Option<LamportOpId>, byte: u8 }
+    Delete { target: LamportOpId }
+}
+
+/// Live remote collaborator selection/cursor presence marker.
+pub struct RemoteCursor {
+    pub replica: u64
+    pub name: str
+    pub color_hex: u32
+    pub anchor: u64
+    pub head: u64
+}
+
+@derive(Copy)
+priv struct RgaNode {
+    priv id: LamportOpId
+    priv byte: u8
+    priv deleted: bool
+}
+
+/// Zero-dependency RGA CRDT collaborative text document with Strong Eventual Consistency
+/// and remote collaborator cursor presence.
+pub struct CrdtTextDoc {
+    priv replica: u64
+    priv clock: u64
+    priv nodes: Vec<RgaNode>
+    priv cursors: Vec<RemoteCursor>
+}
+
+priv fn crdt_id_greater(a: LamportOpId, b: LamportOpId) -> bool {
+    if a.clock != b.clock { return a.clock > b.clock }
+    a.replica > b.replica
+}
+
+/// Create an empty CRDT document bound to `replica_id`.
+pub fn CrdtTextDoc.new(replica_id: u64) -> CrdtTextDoc {
+    CrdtTextDoc {
+        replica: replica_id
+        clock: 0u64
+        nodes: []
+        cursors: []
+    }
+}
+
+pub fn CrdtTextDoc.replica_id(doc: CrdtTextDoc) -> u64 { doc.replica }
+pub fn CrdtTextDoc.clock(doc: CrdtTextDoc) -> u64 { doc.clock }
+
+/// Number of visible (non-deleted) bytes in the document.
+pub fn CrdtTextDoc.len(doc: CrdtTextDoc) -> u64 {
+    let count: u64 = 0u64
+    for n in doc.nodes {
+        if !n.deleted { count += 1u64 }
+    }
+    count
+}
+
+/// Number of deleted tombstones retained for causal ordering.
+pub fn CrdtTextDoc.tombstone_count(doc: CrdtTextDoc) -> u64 {
+    let count: u64 = 0u64
+    for n in doc.nodes {
+        if n.deleted { count += 1u64 }
+    }
+    count
+}
+
+/// Materialize the current visible UTF-8 document text.
+pub fn CrdtTextDoc.text(doc: CrdtTextDoc) -> str {
+    let bytes: Vec<u8> = Vec.with_capacity(doc.nodes.len())
+    for n in doc.nodes {
+        if !n.deleted { bytes.push(n.byte) }
+    }
+    std.text.from_utf8_lossy(bytes)
+}
+
+priv fn crdt_find_node(doc: CrdtTextDoc, id: LamportOpId) -> Option<u64> {
+    for i in 0..doc.nodes.len() {
+        if doc.nodes[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+priv fn crdt_visible_to_prev_id(doc: CrdtTextDoc, visible_pos: u64) -> Option<LamportOpId> {
+    if visible_pos == 0u64 { return .None }
+    let seen: u64 = 0u64
+    let last: Option<LamportOpId> = .None
+    for n in doc.nodes {
+        if !n.deleted {
+            last = .Some(n.id)
+            seen += 1u64
+            if seen == visible_pos { return last }
+        }
+    }
+    last
+}
+
+priv fn crdt_insert_at(mut doc: CrdtTextDoc, pos: u64, node: RgaNode) {
+    let len = doc.nodes.len()
+    let clamped = if pos > len { len } else { pos }
+    doc.nodes.push(node)
+    let i = len
+    while i > clamped {
+        doc.nodes[i] = doc.nodes[i - 1u64]
+        i -= 1u64
+    }
+    doc.nodes[clamped] = node
+}
+
+/// Apply a remote or local `CrdtOp` idempotently. Returns `true` when document state changed.
+pub fn CrdtTextDoc.apply(mut doc: CrdtTextDoc, op: CrdtOp) -> bool {
+    match op {
+        .Insert { id, after, byte } => {
+            if id.clock > doc.clock { doc.clock = id.clock }
+            if crdt_find_node(doc, id) is .Some(_) { return false }
+
+            let insert_idx: u64 = if after is .Some(prev_id) {
+                if crdt_find_node(doc, prev_id) is .Some(pi) { pi + 1u64 } else { doc.nodes.len() }
+            } else {
+                0u64
+            }
+
+            // RGA tie-breaking: skip right past existing sibling nodes with a greater LamportOpId.
+            while insert_idx < doc.nodes.len() && crdt_id_greater(doc.nodes[insert_idx].id, id) {
+                insert_idx += 1u64
+            }
+            crdt_insert_at(mut doc, insert_idx, RgaNode { id, byte, deleted: false })
+            true
+        }
+        .Delete { target } => {
+            if crdt_find_node(doc, target) is .Some(idx) {
+                if doc.nodes[idx].deleted { return false }
+                doc.nodes[idx].deleted = true
+                return true
+            }
+            false
+        }
+    }
+}
+
+/// Insert `text` at visible byte position `visible_pos`, returning broadcastable `CrdtOp`s.
+pub fn CrdtTextDoc.local_insert(mut doc: CrdtTextDoc, visible_pos: u64, text: str) -> Vec<CrdtOp> {
+    let raw = std.bytes.of_str(text)
+    let ops: Vec<CrdtOp> = Vec.with_capacity(raw.len())
+    let prev = crdt_visible_to_prev_id(doc, visible_pos)
+    for b in raw {
+        doc.clock += 1u64
+        let id = LamportOpId { clock: doc.clock, replica: doc.replica }
+        let op = CrdtOp.Insert { id, after: prev, byte: b }
+        let _ = doc.apply(op)
+        ops.push(op)
+        prev = .Some(id)
+    }
+    ops
+}
+
+/// Delete `count` visible bytes starting at `visible_pos`, returning broadcastable `CrdtOp`s.
+pub fn CrdtTextDoc.local_delete(mut doc: CrdtTextDoc, visible_pos: u64, count: u64) -> Vec<CrdtOp> {
+    if count == 0u64 { return [] }
+    let targets: Vec<LamportOpId> = []
+    let seen: u64 = 0u64
+    for n in doc.nodes {
+        if !n.deleted {
+            if seen >= visible_pos && targets.len() < count {
+                targets.push(n.id)
+            }
+            seen += 1u64
+        }
+    }
+    let ops: Vec<CrdtOp> = Vec.with_capacity(targets.len())
+    for tid in targets {
+        let op = CrdtOp.Delete { target: tid }
+        if doc.apply(op) { ops.push(op) }
+    }
+    ops
+}
+
+/// Update or register a remote collaborator's cursor presence (clamped to current document length).
+pub fn CrdtTextDoc.set_remote_cursor(
+    mut doc: CrdtTextDoc,
+    replica: u64,
+    name: str,
+    color_hex: u32,
+    anchor: u64,
+    head: u64,
+) {
+    let max_pos = doc.len()
+    let a = if anchor > max_pos { max_pos } else { anchor }
+    let h = if head > max_pos { max_pos } else { head }
+    for i in 0..doc.cursors.len() {
+        if doc.cursors[i].replica == replica {
+            doc.cursors[i].name = name.clone()
+            doc.cursors[i].color_hex = color_hex
+            doc.cursors[i].anchor = a
+            doc.cursors[i].head = h
+            return
+        }
+    }
+    doc.cursors.push(RemoteCursor { replica, name: name.clone(), color_hex, anchor: a, head: h })
+}
+
+/// Return active remote collaborator cursors.
+pub fn CrdtTextDoc.remote_cursors(doc: CrdtTextDoc) -> Vec<RemoteCursor> {
+    let out: Vec<RemoteCursor> = Vec.with_capacity(doc.cursors.len())
+    for c in doc.cursors {
+        out.push(RemoteCursor {
+            replica: c.replica
+            name: c.name.clone()
+            color_hex: c.color_hex
+            anchor: c.anchor
+            head: c.head
+        })
+    }
+    out
+}

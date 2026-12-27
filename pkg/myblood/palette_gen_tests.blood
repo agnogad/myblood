@@ -1,0 +1,23 @@
+namespace myblood
+
+test "generate_tokens_from_seed guarantees WCAG AA across all 5 design systems and both polarities" {
+    let seed = ui.Color { r: 0.16, g: 0.52, b: 0.96, a: 1.0 }
+    let ramp = generate_tonal_ramp(seed)
+    assert myblood.color_luminance(ramp.t50) > myblood.color_luminance(ramp.t500)
+    assert myblood.color_luminance(ramp.t500) > myblood.color_luminance(ramp.t950)
+
+    let styles: Vec<DesignStyle> = [.Material3, .Glass, .Fluent, .Monochrome, .Brutalist]
+    for st in styles {
+        let dark_tok = generate_tokens_from_seed(st, seed, true)
+        let light_tok = generate_tokens_from_seed(st, seed, false)
+
+        let rep_d = inspect_design_tokens(dark_tok)
+        let rep_l = inspect_design_tokens(light_tok)
+        assert rep_d.aa_passed && rep_l.aa_passed
+        assert myblood.contrast_ratio(dark_tok.text_muted, dark_tok.surface) >= 4.5
+        assert myblood.contrast_ratio(light_tok.text_muted, light_tok.surface) >= 4.5
+    }
+
+    let brutal = generate_tokens_from_seed(.Brutalist, seed, false)
+    assert brutal.border_w == 2.5 && brutal.radius_lg == 0.0 && !brutal.pill_buttons
+}

@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 103,
-    "sourceFiles": 147,
-    "testFiles": 44,
-    "publicFunctions": 1478,
-    "structs": 233,
-    "enums": 77,
+    "modules": 107,
+    "sourceFiles": 155,
+    "testFiles": 48,
+    "publicFunctions": 1511,
+    "structs": 242,
+    "enums": 79,
     "constants": 11,
-    "tests": 380
+    "tests": 385
   },
   "featured": [
     "date",
@@ -1786,6 +1786,88 @@
         }
       ],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "crdt_doc",
+      "path": "pkg/myblood/crdt_doc.blood",
+      "functions": [
+        {
+          "name": "CrdtTextDoc.new",
+          "signature": "pub fn CrdtTextDoc.new(replica_id: u64) -> CrdtTextDoc",
+          "line": 48
+        },
+        {
+          "name": "CrdtTextDoc.replica_id",
+          "signature": "pub fn CrdtTextDoc.replica_id(doc: CrdtTextDoc) -> u64",
+          "line": 57
+        },
+        {
+          "name": "CrdtTextDoc.clock",
+          "signature": "pub fn CrdtTextDoc.clock(doc: CrdtTextDoc) -> u64",
+          "line": 58
+        },
+        {
+          "name": "CrdtTextDoc.len",
+          "signature": "pub fn CrdtTextDoc.len(doc: CrdtTextDoc) -> u64",
+          "line": 61
+        },
+        {
+          "name": "CrdtTextDoc.tombstone_count",
+          "signature": "pub fn CrdtTextDoc.tombstone_count(doc: CrdtTextDoc) -> u64",
+          "line": 70
+        },
+        {
+          "name": "CrdtTextDoc.text",
+          "signature": "pub fn CrdtTextDoc.text(doc: CrdtTextDoc) -> str",
+          "line": 79
+        },
+        {
+          "name": "CrdtTextDoc.apply",
+          "signature": "pub fn CrdtTextDoc.apply(mut doc: CrdtTextDoc, op: CrdtOp) -> bool",
+          "line": 121
+        },
+        {
+          "name": "CrdtTextDoc.local_insert",
+          "signature": "pub fn CrdtTextDoc.local_insert(mut doc: CrdtTextDoc, visible_pos: u64, text: str) -> Vec<CrdtOp>",
+          "line": 152
+        },
+        {
+          "name": "CrdtTextDoc.local_delete",
+          "signature": "pub fn CrdtTextDoc.local_delete(mut doc: CrdtTextDoc, visible_pos: u64, count: u64) -> Vec<CrdtOp>",
+          "line": 168
+        },
+        {
+          "name": "CrdtTextDoc.set_remote_cursor",
+          "signature": "pub fn CrdtTextDoc.set_remote_cursor( mut doc: CrdtTextDoc, replica: u64, name: str, color_hex: u32, anchor: u64, head: u64, )",
+          "line": 189
+        },
+        {
+          "name": "CrdtTextDoc.remote_cursors",
+          "signature": "pub fn CrdtTextDoc.remote_cursors(doc: CrdtTextDoc) -> Vec<RemoteCursor>",
+          "line": 213
+        }
+      ],
+      "structs": [
+        {
+          "name": "LamportOpId",
+          "line": 5
+        },
+        {
+          "name": "RemoteCursor",
+          "line": 18
+        },
+        {
+          "name": "CrdtTextDoc",
+          "line": 35
+        }
+      ],
+      "enums": [
+        {
+          "name": "CrdtOp",
+          "line": 12
+        }
+      ],
       "constants": []
     },
     {
@@ -6509,10 +6591,102 @@
       "constants": []
     },
     {
+      "name": "overlay_layout",
+      "path": "pkg/myblood/overlay_layout.blood",
+      "functions": [
+        {
+          "name": "compute_floating_placement",
+          "signature": "pub fn compute_floating_placement( anchor: Bounds<Pixels>, floating: Size<Pixels>, viewport: Bounds<Pixels>, preferred: OverlayPlacement, offset_px: f32, padding_px: f32, ) -> PlacedOverlay",
+          "line": 90
+        },
+        {
+          "name": "ContextMenuStack.new",
+          "signature": "pub fn ContextMenuStack.new() -> ContextMenuStack",
+          "line": 146
+        },
+        {
+          "name": "ContextMenuStack.depth",
+          "signature": "pub fn ContextMenuStack.depth(stack: ContextMenuStack) -> u64",
+          "line": 150
+        },
+        {
+          "name": "ContextMenuStack.open_root",
+          "signature": "pub fn ContextMenuStack.open_root( mut stack: ContextMenuStack, cursor: Point<Pixels>, menu_size: Size<Pixels>, viewport: Bounds<Pixels>, ) -> PlacedOverlay",
+          "line": 152
+        },
+        {
+          "name": "ContextMenuStack.open_submenu",
+          "signature": "pub fn ContextMenuStack.open_submenu( mut stack: ContextMenuStack, item_bounds: Bounds<Pixels>, menu_size: Size<Pixels>, viewport: Bounds<Pixels>, ) -> PlacedOverlay",
+          "line": 165
+        },
+        {
+          "name": "ContextMenuStack.close_top",
+          "signature": "pub fn ContextMenuStack.close_top(mut stack: ContextMenuStack) -> bool",
+          "line": 176
+        },
+        {
+          "name": "ContextMenuStack.close_all",
+          "signature": "pub fn ContextMenuStack.close_all(mut stack: ContextMenuStack)",
+          "line": 182
+        },
+        {
+          "name": "ContextMenuStack.level",
+          "signature": "pub fn ContextMenuStack.level(stack: ContextMenuStack, idx: u64) -> Option<PlacedOverlay>",
+          "line": 186
+        }
+      ],
+      "structs": [
+        {
+          "name": "PlacedOverlay",
+          "line": 18
+        },
+        {
+          "name": "ContextMenuStack",
+          "line": 142
+        }
+      ],
+      "enums": [
+        {
+          "name": "OverlayPlacement",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "package",
       "path": "pkg/myblood/package.blood",
       "functions": [],
       "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "palette_gen",
+      "path": "pkg/myblood/palette_gen.blood",
+      "functions": [
+        {
+          "name": "generate_tonal_ramp",
+          "signature": "pub fn generate_tonal_ramp(seed: ui.Color) -> TonalRamp",
+          "line": 29
+        },
+        {
+          "name": "ensure_wcag_contrast",
+          "signature": "pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color",
+          "line": 49
+        },
+        {
+          "name": "generate_tokens_from_seed",
+          "signature": "pub fn generate_tokens_from_seed( style: DesignStyle, seed: ui.Color, is_dark: bool, ) -> DesignTokens",
+          "line": 80
+        }
+      ],
+      "structs": [
+        {
+          "name": "TonalRamp",
+          "line": 5
+        }
+      ],
       "enums": [],
       "constants": []
     },
@@ -6601,9 +6775,29 @@
           "line": 378
         },
         {
+          "name": "bench_crdt_convergence",
+          "signature": "pub fn bench_crdt_convergence(ops_per_peer: u64) -> BenchWorkloadResult",
+          "line": 399
+        },
+        {
+          "name": "bench_floating_popover",
+          "signature": "pub fn bench_floating_popover(anchors: u64) -> BenchWorkloadResult",
+          "line": 424
+        },
+        {
+          "name": "bench_virtual_masonry",
+          "signature": "pub fn bench_virtual_masonry(count: u64) -> BenchWorkloadResult",
+          "line": 447
+        },
+        {
+          "name": "bench_palette_wcag",
+          "signature": "pub fn bench_palette_wcag(seeds: u64) -> BenchWorkloadResult",
+          "line": 465
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 399
+          "line": 489
         }
       ],
       "structs": [
@@ -9118,6 +9312,63 @@
       "constants": []
     },
     {
+      "name": "virtual_masonry",
+      "path": "pkg/myblood/virtual_masonry.blood",
+      "functions": [
+        {
+          "name": "MasonryLayout.columns",
+          "signature": "pub fn MasonryLayout.columns(m: MasonryLayout) -> u64",
+          "line": 26
+        },
+        {
+          "name": "MasonryLayout.column_width",
+          "signature": "pub fn MasonryLayout.column_width(m: MasonryLayout) -> f32",
+          "line": 27
+        },
+        {
+          "name": "MasonryLayout.total_height",
+          "signature": "pub fn MasonryLayout.total_height(m: MasonryLayout) -> f32",
+          "line": 28
+        },
+        {
+          "name": "MasonryLayout.len",
+          "signature": "pub fn MasonryLayout.len(m: MasonryLayout) -> u64",
+          "line": 29
+        },
+        {
+          "name": "MasonryLayout.compute",
+          "signature": "pub fn MasonryLayout.compute( items: Vec<MasonryItem>, viewport_width: f32, min_col_width: f32, gap_px: f32, padding_px: f32, ) -> MasonryLayout",
+          "line": 32
+        },
+        {
+          "name": "MasonryLayout.visible_items",
+          "signature": "pub fn MasonryLayout.visible_items( m: MasonryLayout, scroll_y: f32, viewport_h: f32, overscan_px: f32, ) -> Vec<MasonryRect>",
+          "line": 88
+        },
+        {
+          "name": "MasonryLayout.hit_test",
+          "signature": "pub fn MasonryLayout.hit_test(m: MasonryLayout, pos: Point<Pixels>) -> Option<MasonryRect>",
+          "line": 109
+        }
+      ],
+      "structs": [
+        {
+          "name": "MasonryItem",
+          "line": 5
+        },
+        {
+          "name": "MasonryRect",
+          "line": 12
+        },
+        {
+          "name": "MasonryLayout",
+          "line": 19
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
       "name": "web",
       "path": "pkg/myblood/web.blood",
       "functions": [
@@ -9747,6 +9998,7 @@
     "color_picker_tests.blood": 6,
     "color_tests.blood": 4,
     "command_bus_tests.blood": 2,
+    "crdt_doc_tests.blood": 1,
     "data_grid_tests.blood": 2,
     "date_tests.blood": 11,
     "diff_view_tests.blood": 2,
@@ -9766,6 +10018,8 @@
     "myblood_tests.blood": 33,
     "number_field_tests.blood": 3,
     "os_integration_tests.blood": 4,
+    "overlay_layout_tests.blood": 2,
+    "palette_gen_tests.blood": 1,
     "perf_bench_tests.blood": 1,
     "picker_tests.blood": 5,
     "reactive_tests.blood": 2,
@@ -9781,6 +10035,7 @@
     "text_editor_tests.blood": 5,
     "text_system_tests.blood": 8,
     "timeline_tests.blood": 2,
+    "virtual_masonry_tests.blood": 1,
     "webview_tests.blood": 20,
     "workspace_tests.blood": 55
   }

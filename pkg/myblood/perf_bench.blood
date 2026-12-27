@@ -395,6 +395,96 @@ pub fn bench_gesture_pinch(steps: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark two-replica CRDT collaborative editing convergence across concurrent inserts/deletes.
+pub fn bench_crdt_convergence(ops_per_peer: u64) -> BenchWorkloadResult {
+    let n = if ops_per_peer < 16u64 { 16u64 } else { ops_per_peer }
+    let a = CrdtTextDoc.new(1u64)
+    let b = CrdtTextDoc.new(2u64)
+    let seed = a.local_insert(0u64, "base:")
+    for op in seed { let _ = b.apply(op) }
+    let a_ops: Vec<CrdtOp> = []
+    let b_ops: Vec<CrdtOp> = []
+    for i in 0..n {
+        for op in a.local_insert(a.len(), "a") { a_ops.push(op) }
+        for op in b.local_insert(b.len(), "b") { b_ops.push(op) }
+    }
+    for op in b_ops { let _ = a.apply(op) }
+    for op in a_ops { let _ = b.apply(op) }
+    let converged = a.text() == b.text() && a.len() == 5u64 + n * 2u64
+    BenchWorkloadResult {
+        name: "crdt_convergence"
+        items: n * 2u64
+        ops: a_ops.len() + b_ops.len()
+        checksum: a.len() * 17u64 + a.clock()
+        passed: converged
+    }
+}
+
+/// Benchmark collision-aware floating popover placement with flip & viewport clamping.
+pub fn bench_floating_popover(anchors: u64) -> BenchWorkloadResult {
+    let n = if anchors < 24u64 { 24u64 } else { anchors }
+    let vp = Bounds.new(point(px(0.0), px(0.0)), size(px(1280.0), px(720.0)))
+    let flips: u64 = 0u64
+    let all_inside = true
+    for i in 0..n {
+        let x = ((i * 53u64) % 1240u64).to_f32()
+        let y = ((i * 71u64) % 690u64).to_f32()
+        let anchor = Bounds.new(point(px(x), px(y)), size(px(40.0), px(28.0)))
+        let p = compute_floating_placement(anchor, size(px(180.0), px(96.0)), vp, .Bottom, 6.0, 8.0)
+        if p.flipped { flips += 1u64 }
+        if p.bounds.origin().x.value < 8.0 || p.bounds.origin().y.value < 8.0 { all_inside = false }
+    }
+    BenchWorkloadResult {
+        name: "floating_popover"
+        items: n
+        ops: n
+        checksum: flips * 23u64 + n
+        passed: all_inside && flips > 0u64
+    }
+}
+
+/// Benchmark shortest-column responsive masonry packing and viewport windowing across `count` items.
+pub fn bench_virtual_masonry(count: u64) -> BenchWorkloadResult {
+    let n = if count < 100u64 { 100u64 } else { count }
+    let items: Vec<MasonryItem> = Vec.with_capacity(n)
+    for i in 0..n {
+        items.push(MasonryItem { id: i + 1u64, height: 80.0 + ((i * 41u64) % 140u64).to_f32() })
+    }
+    let m = MasonryLayout.compute(items, 1440.0, 220.0, 14.0, 16.0)
+    let vis = m.visible_items(2400.0, 900.0, 80.0)
+    BenchWorkloadResult {
+        name: "virtual_masonry_2k"
+        items: n
+        ops: n + vis.len()
+        checksum: m.columns() * 31u64 + vis.len() * 13u64
+        passed: m.columns() >= 4u64 && vis.len() > 0u64 && vis.len() < 80u64
+    }
+}
+
+/// Benchmark algorithmic seed-color tonal palette generation & WCAG AA check across all 5×2 skins.
+pub fn bench_palette_wcag(seeds: u64) -> BenchWorkloadResult {
+    let n = if seeds < 2u64 { 2u64 } else { seeds }
+    let styles: Vec<DesignStyle> = [.Material3, .Glass, .Fluent, .Monochrome, .Brutalist]
+    let checks: u64 = 0u64
+    let all_aa = true
+    for i in 0..n {
+        let hue = ((i * 67u64) % 360u64).to_f32()
+        let seed = myblood.color_from_hsl(myblood.ColorHsl { h: hue, s: 0.72, l: 0.50, a: 1.0 })
+        for st in styles {
+            if !inspect_design_tokens(generate_tokens_from_seed(st, seed, true)).aa_passed { all_aa = false }
+            if !inspect_design_tokens(generate_tokens_from_seed(st, seed, false)).aa_passed { all_aa = false }
+            checks += 2u64
+        }
+    }
+    BenchWorkloadResult {
+        name: "palette_wcag_gen"
+        items: n * 10u64
+        ops: checks
+        checksum: checks * 29u64
+        passed: all_aa && checks == n * 10u64
+    }
+}
+
 /// Execute all built-in MyBlood self-verifying performance workloads.
 pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     let out: Vec<BenchWorkloadResult> = []
@@ -414,5 +504,9 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_terminal_ansi(120u64))
     out.push(bench_chat_stream(80u64))
     out.push(bench_gesture_pinch(60u64))
+    out.push(bench_crdt_convergence(48u64))
+    out.push(bench_floating_popover(200u64))
+    out.push(bench_virtual_masonry(2000u64))
+    out.push(bench_palette_wcag(6u64))
     out
 }

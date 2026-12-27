@@ -1,0 +1,189 @@
+namespace myblood
+
+/// Preferred placement of a floating popover, tooltip, or context menu relative to its anchor.
+@derive(Copy, Eq)
+pub enum OverlayPlacement {
+    Top
+    TopStart
+    TopEnd
+    Bottom
+    BottomStart
+    BottomEnd
+    Left
+    Right
+}
+
+/// Collision-resolved floating geometry with flip/shift flags and arrow anchor coordinates.
+@derive(Copy)
+pub struct PlacedOverlay {
+    pub bounds: Bounds<Pixels>
+    pub placement: OverlayPlacement
+    pub flipped: bool
+    pub shifted: bool
+    pub arrow_x: f32
+    pub arrow_y: f32
+}
+
+priv fn ov_flip(p: OverlayPlacement) -> OverlayPlacement {
+    match p {
+        .Top => .Bottom
+        .TopStart => .BottomStart
+        .TopEnd => .BottomEnd
+        .Bottom => .Top
+        .BottomStart => .TopStart
+        .BottomEnd => .TopEnd
+        .Left => .Right
+        .Right => .Left
+    }
+}
+
+priv fn ov_raw_origin(
+    anchor: Bounds<Pixels>,
+    floating: Size<Pixels>,
+    placement: OverlayPlacement,
+    offset_px: f32,
+) -> Point<Pixels> {
+    let ax = anchor.origin().x.value
+    let ay = anchor.origin().y.value
+    let aw = anchor.size().width.value
+    let ah = anchor.size().height.value
+    let fw = floating.width.value
+    let fh = floating.height.value
+
+    match placement {
+        .Top => point(px(ax + (aw - fw) * 0.5), px(ay - fh - offset_px))
+        .TopStart => point(px(ax), px(ay - fh - offset_px))
+        .TopEnd => point(px(ax + aw - fw), px(ay - fh - offset_px))
+        .Bottom => point(px(ax + (aw - fw) * 0.5), px(ay + ah + offset_px))
+        .BottomStart => point(px(ax), px(ay + ah + offset_px))
+        .BottomEnd => point(px(ax + aw - fw), px(ay + ah + offset_px))
+        .Left => point(px(ax - fw - offset_px), px(ay + (ah - fh) * 0.5))
+        .Right => point(px(ax + aw + offset_px), px(ay + (ah - fh) * 0.5))
+    }
+}
+
+priv fn ov_overflows_primary(
+    origin: Point<Pixels>,
+    floating: Size<Pixels>,
+    viewport: Bounds<Pixels>,
+    placement: OverlayPlacement,
+    padding_px: f32,
+) -> bool {
+    let vx0 = viewport.origin().x.value + padding_px
+    let vy0 = viewport.origin().y.value + padding_px
+    let vx1 = viewport.origin().x.value + viewport.size().width.value - padding_px
+    let vy1 = viewport.origin().y.value + viewport.size().height.value - padding_px
+    match placement {
+        .Top => origin.y.value < vy0
+        .TopStart => origin.y.value < vy0
+        .TopEnd => origin.y.value < vy0
+        .Bottom => origin.y.value + floating.height.value > vy1
+        .BottomStart => origin.y.value + floating.height.value > vy1
+        .BottomEnd => origin.y.value + floating.height.value > vy1
+        .Left => origin.x.value < vx0
+        .Right => origin.x.value + floating.width.value > vx1
+    }
+}
+
+/// Compute collision-free floating popover/tooltip bounds with automatic flip, viewport clamping,
+/// and arrow coordinates pointing back to `anchor`'s center.
+pub fn compute_floating_placement(
+    anchor: Bounds<Pixels>,
+    floating: Size<Pixels>,
+    viewport: Bounds<Pixels>,
+    preferred: OverlayPlacement,
+    offset_px: f32,
+    padding_px: f32,
+) -> PlacedOverlay {
+    let pad = if padding_px < 0.0 { 0.0 } else { padding_px }
+    let off = if offset_px < 0.0 { 0.0 } else { offset_px }
+
+    let placement = preferred
+    let origin = ov_raw_origin(anchor, floating, placement, off)
+    let flipped = false
+
+    if ov_overflows_primary(origin, floating, viewport, placement, pad) {
+        let alt = ov_flip(placement)
+        let alt_origin = ov_raw_origin(anchor, floating, alt, off)
+        if !ov_overflows_primary(alt_origin, floating, viewport, alt, pad) {
+            placement = alt
+            origin = alt_origin
+            flipped = true
+        }
+    }
+
+    let vx0 = viewport.origin().x.value + pad
+    let vy0 = viewport.origin().y.value + pad
+    let max_x = viewport.origin().x.value + viewport.size().width.value - pad - floating.width.value
+    let max_y = viewport.origin().y.value + viewport.size().height.value - pad - floating.height.value
+    let hi_x = if max_x < vx0 { vx0 } else { max_x }
+    let hi_y = if max_y < vy0 { vy0 } else { max_y }
+
+    let clamped_x = myblood.clamp_f32(origin.x.value, vx0, hi_x)
+    let clamped_y = myblood.clamp_f32(origin.y.value, vy0, hi_y)
+    let shifted = clamped_x != origin.x.value || clamped_y != origin.y.value
+
+    let acx = anchor.origin().x.value + anchor.size().width.value * 0.5
+    let acy = anchor.origin().y.value + anchor.size().height.value * 0.5
+    let arrow_x = myblood.clamp_f32(acx - clamped_x, 8.0, if floating.width.value > 16.0 { floating.width.value - 8.0 } else { 8.0 })
+    let arrow_y = myblood.clamp_f32(acy - clamped_y, 8.0, if floating.height.value > 16.0 { floating.height.value - 8.0 } else { 8.0 })
+
+    PlacedOverlay {
+        bounds: Bounds.new(point(px(clamped_x), px(clamped_y)), floating)
+        placement
+        flipped
+        shifted
+        arrow_x
+        arrow_y
+    }
+}
+
+/// Multi-level cascading context-menu stack with collision-aware submenu positioning.
+pub struct ContextMenuStack {
+    priv levels: Vec<PlacedOverlay>
+}
+
+pub fn ContextMenuStack.new() -> ContextMenuStack {
+    ContextMenuStack { levels: [] }
+}
+
+pub fn ContextMenuStack.depth(stack: ContextMenuStack) -> u64 { stack.levels.len() }
+
+pub fn ContextMenuStack.open_root(
+    mut stack: ContextMenuStack,
+    cursor: Point<Pixels>,
+    menu_size: Size<Pixels>,
+    viewport: Bounds<Pixels>,
+) -> PlacedOverlay {
+    stack.levels = []
+    let anchor = Bounds.new(cursor, size(px(1.0), px(1.0)))
+    let placed = compute_floating_placement(anchor, menu_size, viewport, .BottomStart, 2.0, 8.0)
+    stack.levels.push(placed)
+    placed
+}
+
+pub fn ContextMenuStack.open_submenu(
+    mut stack: ContextMenuStack,
+    item_bounds: Bounds<Pixels>,
+    menu_size: Size<Pixels>,
+    viewport: Bounds<Pixels>,
+) -> PlacedOverlay {
+    let placed = compute_floating_placement(item_bounds, menu_size, viewport, .Right, 4.0, 8.0)
+    stack.levels.push(placed)
+    placed
+}
+
+pub fn ContextMenuStack.close_top(mut stack: ContextMenuStack) -> bool {
+    if stack.levels.len() == 0u64 { return false }
+    try { let _ = stack.levels.pop()? } catch { std.NotFound { .. } => () }
+    true
+}
+
+pub fn ContextMenuStack.close_all(mut stack: ContextMenuStack) {
+    stack.levels = []
+}
+
+pub fn ContextMenuStack.level(stack: ContextMenuStack, idx: u64) -> Option<PlacedOverlay> {
+    if idx >= stack.levels.len() { return .None }
+    .Some(stack.levels[idx])
+}

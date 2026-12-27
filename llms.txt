@@ -2,7 +2,7 @@
 
 > MyBlood is a multi-design-system desktop & WebGPU UI framework written in pure Blood (0.0.20). Write a view once, then switch the whole app live across Material 3, Liquid Glass, Fluent, Monochrome and Brutalist in dark and light mode — with headless state machines, canvas charts, typed IPC bridges and a browser showcase.
 
-Version 2.3.0 · 103 modules · 1478 public functions · 380 tests · 233 structs · 77 enums
+Version 2.3.0 · 107 modules · 1511 public functions · 385 tests · 242 structs · 79 enums
 
 ## Links
 
@@ -268,6 +268,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `command_center` — 2 fns — `pkg/myblood/command_center.blood`
 - `component` — 15 fns, 1 struct — `pkg/myblood/component.blood`
 - `config` — 5 fns, 1 struct — `pkg/myblood/config.blood`
+- `crdt_doc` — 11 fns, 3 structs — `pkg/myblood/crdt_doc.blood`
 - `cui_kit` — 15 fns — `pkg/myblood/cui_kit.blood`
 - `data_grid` — 22 fns, 7 structs — `pkg/myblood/data_grid.blood`
 - `date` — 77 fns, 6 structs — `pkg/myblood/date.blood`
@@ -321,8 +322,10 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `motion` — 19 fns, 4 structs — `pkg/myblood/motion.blood`
 - `number_field` — 13 fns, 1 struct — `pkg/myblood/number_field.blood`
 - `os_integration` — 23 fns, 6 structs — `pkg/myblood/os_integration.blood`
+- `overlay_layout` — 8 fns, 2 structs — `pkg/myblood/overlay_layout.blood`
 - `package` — 0 fns — `pkg/myblood/package.blood`
-- `perf_bench` — 17 fns, 1 struct — `pkg/myblood/perf_bench.blood`
+- `palette_gen` — 3 fns, 1 struct — `pkg/myblood/palette_gen.blood`
+- `perf_bench` — 21 fns, 1 struct — `pkg/myblood/perf_bench.blood`
 - `picker` — 37 fns, 2 structs — `pkg/myblood/picker.blood`
 - `presets` — 5 fns — `pkg/myblood/presets.blood`
 - `reactive` — 21 fns, 5 structs — `pkg/myblood/reactive.blood`
@@ -348,6 +351,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `theme` — 9 fns, 1 struct — `pkg/myblood/theme.blood`
 - `theme_json` — 4 fns, 1 struct — `pkg/myblood/theme_json.blood`
 - `timeline` — 16 fns, 3 structs — `pkg/myblood/timeline.blood`
+- `virtual_masonry` — 7 fns, 3 structs — `pkg/myblood/virtual_masonry.blood`
 - `web` — 3 fns — `pkg/myblood/web.blood`
 - `webview` — 41 fns, 2 structs — `pkg/myblood/webview.blood`
 - `widgets` — 15 fns — `pkg/myblood/widgets.blood`

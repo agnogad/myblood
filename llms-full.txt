@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-103 modules · 1478 public functions · 380 tests.
+107 modules · 1511 public functions · 385 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -332,6 +332,21 @@ Structs: `AppPrefs`
 - `pub fn decode_prefs(raw: str) -> myblood.AppPrefs`
 - `pub fn preset_from_id(id: str) -> myblood.M3Preset`
 - `pub fn preset_to_id(preset: myblood.M3Preset) -> str`
+
+### `pkg/myblood/crdt_doc.blood` (11 functions)
+Structs: `LamportOpId`, `RemoteCursor`, `CrdtTextDoc`
+Enums: `CrdtOp`
+- `pub fn CrdtTextDoc.new(replica_id: u64) -> CrdtTextDoc`
+- `pub fn CrdtTextDoc.replica_id(doc: CrdtTextDoc) -> u64`
+- `pub fn CrdtTextDoc.clock(doc: CrdtTextDoc) -> u64`
+- `pub fn CrdtTextDoc.len(doc: CrdtTextDoc) -> u64`
+- `pub fn CrdtTextDoc.tombstone_count(doc: CrdtTextDoc) -> u64`
+- `pub fn CrdtTextDoc.text(doc: CrdtTextDoc) -> str`
+- `pub fn CrdtTextDoc.apply(mut doc: CrdtTextDoc, op: CrdtOp) -> bool`
+- `pub fn CrdtTextDoc.local_insert(mut doc: CrdtTextDoc, visible_pos: u64, text: str) -> Vec<CrdtOp>`
+- `pub fn CrdtTextDoc.local_delete(mut doc: CrdtTextDoc, visible_pos: u64, count: u64) -> Vec<CrdtOp>`
+- `pub fn CrdtTextDoc.set_remote_cursor( mut doc: CrdtTextDoc, replica: u64, name: str, color_hex: u32, anchor: u64, head: u64, )`
+- `pub fn CrdtTextDoc.remote_cursors(doc: CrdtTextDoc) -> Vec<RemoteCursor>`
 
 ### `pkg/myblood/cui_kit.blood` (15 functions)
 - `pub fn password_strength_score(pwd: str) -> u64`
@@ -1198,9 +1213,27 @@ Enums: `OsMenuItem`, `ImeError`, `A11yRole`
 - `pub fn A11yNode.count(node: A11yNode) -> u64`
 - `pub fn A11yNode.find(node: A11yNode, id: u64) -> Option<A11yNode>`
 
+### `pkg/myblood/overlay_layout.blood` (8 functions)
+Structs: `PlacedOverlay`, `ContextMenuStack`
+Enums: `OverlayPlacement`
+- `pub fn compute_floating_placement( anchor: Bounds<Pixels>, floating: Size<Pixels>, viewport: Bounds<Pixels>, preferred: OverlayPlacement, offset_px: f32, padding_px: f32, ) -> PlacedOverlay`
+- `pub fn ContextMenuStack.new() -> ContextMenuStack`
+- `pub fn ContextMenuStack.depth(stack: ContextMenuStack) -> u64`
+- `pub fn ContextMenuStack.open_root( mut stack: ContextMenuStack, cursor: Point<Pixels>, menu_size: Size<Pixels>, viewport: Bounds<Pixels>, ) -> PlacedOverlay`
+- `pub fn ContextMenuStack.open_submenu( mut stack: ContextMenuStack, item_bounds: Bounds<Pixels>, menu_size: Size<Pixels>, viewport: Bounds<Pixels>, ) -> PlacedOverlay`
+- `pub fn ContextMenuStack.close_top(mut stack: ContextMenuStack) -> bool`
+- `pub fn ContextMenuStack.close_all(mut stack: ContextMenuStack)`
+- `pub fn ContextMenuStack.level(stack: ContextMenuStack, idx: u64) -> Option<PlacedOverlay>`
+
 ### `pkg/myblood/package.blood` (0 functions)
 
-### `pkg/myblood/perf_bench.blood` (17 functions)
+### `pkg/myblood/palette_gen.blood` (3 functions)
+Structs: `TonalRamp`
+- `pub fn generate_tonal_ramp(seed: ui.Color) -> TonalRamp`
+- `pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color`
+- `pub fn generate_tokens_from_seed( style: DesignStyle, seed: ui.Color, is_dark: bool, ) -> DesignTokens`
+
+### `pkg/myblood/perf_bench.blood` (21 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1218,6 +1251,10 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_terminal_ansi(lines: u64) -> BenchWorkloadResult`
 - `pub fn bench_chat_stream(deltas: u64) -> BenchWorkloadResult`
 - `pub fn bench_gesture_pinch(steps: u64) -> BenchWorkloadResult`
+- `pub fn bench_crdt_convergence(ops_per_peer: u64) -> BenchWorkloadResult`
+- `pub fn bench_floating_popover(anchors: u64) -> BenchWorkloadResult`
+- `pub fn bench_virtual_masonry(count: u64) -> BenchWorkloadResult`
+- `pub fn bench_palette_wcag(seeds: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -1682,6 +1719,16 @@ Enums: `TrackEasing`, `LoopMode`, `PlaybackState`
 - `pub fn TimelineState.add_stagger_tracks( mut tl: TimelineState, prefix: str, count: u64, stagger_s: f32, item_duration_s: f32, from: f32, to: f32, easing: TrackEasing, )`
 - `pub fn TimelineState.step(mut tl: TimelineState, dt_s: f32) -> PlaybackState`
 - `pub fn TimelineState.sample(tl: TimelineState, track_name: str) -> f32`
+
+### `pkg/myblood/virtual_masonry.blood` (7 functions)
+Structs: `MasonryItem`, `MasonryRect`, `MasonryLayout`
+- `pub fn MasonryLayout.columns(m: MasonryLayout) -> u64`
+- `pub fn MasonryLayout.column_width(m: MasonryLayout) -> f32`
+- `pub fn MasonryLayout.total_height(m: MasonryLayout) -> f32`
+- `pub fn MasonryLayout.len(m: MasonryLayout) -> u64`
+- `pub fn MasonryLayout.compute( items: Vec<MasonryItem>, viewport_width: f32, min_col_width: f32, gap_px: f32, padding_px: f32, ) -> MasonryLayout`
+- `pub fn MasonryLayout.visible_items( m: MasonryLayout, scroll_y: f32, viewport_h: f32, overscan_px: f32, ) -> Vec<MasonryRect>`
+- `pub fn MasonryLayout.hit_test(m: MasonryLayout, pos: Point<Pixels>) -> Option<MasonryRect>`
 
 ### `pkg/myblood/web.blood` (3 functions)
 - `pub fn generate_wgsl_aurora_shader() -> str`

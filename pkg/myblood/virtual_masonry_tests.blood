@@ -1,0 +1,24 @@
+namespace myblood
+
+test "MasonryLayout balances columns and slices visible viewport items cleanly" {
+    let items: Vec<MasonryItem> = []
+    for i in 0..120u64 {
+        let h = 90.0 + ((i * 37u64) % 110u64).to_f32()
+        items.push(MasonryItem { id: i + 1u64, height: h })
+    }
+
+    let layout = MasonryLayout.compute(items, 1024.0, 220.0, 16.0, 16.0)
+    assert layout.columns() == 4u64
+    assert layout.len() == 120u64
+    assert layout.total_height() > 2000.0
+
+    let vis = layout.visible_items(900.0, 600.0, 60.0)
+    assert vis.len() > 8u64 && vis.len() < 40u64
+
+    let first = vis[0]
+    let cx = first.bounds.origin().x.value + 10.0
+    let cy = first.bounds.origin().y.value + 10.0
+    let hit = layout.hit_test(point(px(cx), px(cy)))
+    assert hit is .Some(_)
+    if hit is .Some(h) { assert h.id == first.id }
+}

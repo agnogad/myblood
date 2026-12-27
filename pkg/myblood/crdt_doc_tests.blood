@@ -1,0 +1,31 @@
+namespace myblood
+
+test "CrdtTextDoc converges identically across concurrent replicas regardless of delivery order" {
+    let a = CrdtTextDoc.new(1u64)
+    let b = CrdtTextDoc.new(2u64)
+
+    // Seed shared base text "hello world".
+    let seed = a.local_insert(0u64, "hello world")
+    for op in seed { let _ = b.apply(op) }
+    assert a.text() == "hello world" && b.text() == "hello world"
+
+    // Concurrent edits at the same position (pos 5) and end of doc.
+    let ops_a = a.local_insert(5u64, " blood")
+    let ops_b = b.local_insert(5u64, " fast")
+    let del_a = a.local_delete(0u64, 5u64)
+
+    // Cross-deliver in opposite orders + duplicate delivery (idempotency check).
+    for op in ops_b { let _ = a.apply(op) }
+    for op in ops_b { assert !a.apply(op) }
+    for op in del_a { let _ = b.apply(op) }
+    for op in ops_a { let _ = b.apply(op) }
+
+    assert a.text() == b.text()
+    assert a.len() == b.len()
+    assert a.tombstone_count() == 5u64 && b.tombstone_count() == 5u64
+
+    // Remote collaborator cursor presence clamps safely to doc length.
+    a.set_remote_cursor(2u64, "Ada", 0xC8102Eu32, 3u64, 999u64)
+    let cursors = a.remote_cursors()
+    assert cursors.len() == 1u64 && cursors[0].name == "Ada" && cursors[0].head == a.len()
+}

@@ -1,0 +1,120 @@
+namespace myblood
+
+/// Input item with caller-owned ID and intrinsic height for `MasonryLayout`.
+@derive(Copy)
+pub struct MasonryItem {
+    pub id: u64
+    pub height: f32
+}
+
+/// Positioned card rect placed inside a masonry column.
+@derive(Copy)
+pub struct MasonryRect {
+    pub id: u64
+    pub col: u64
+    pub bounds: Bounds<Pixels>
+}
+
+/// Virtualized multi-column shortest-column masonry layout engine for large media/card feeds.
+pub struct MasonryLayout {
+    priv rects: Vec<MasonryRect>
+    priv columns: u64
+    priv col_width: f32
+    priv total_height: f32
+}
+
+pub fn MasonryLayout.columns(m: MasonryLayout) -> u64 { m.columns }
+pub fn MasonryLayout.column_width(m: MasonryLayout) -> f32 { m.col_width }
+pub fn MasonryLayout.total_height(m: MasonryLayout) -> f32 { m.total_height }
+pub fn MasonryLayout.len(m: MasonryLayout) -> u64 { m.rects.len() }
+
+/// Compute responsive shortest-column masonry geometry for `items` inside `viewport_width`.
+pub fn MasonryLayout.compute(
+    items: Vec<MasonryItem>,
+    viewport_width: f32,
+    min_col_width: f32,
+    gap_px: f32,
+    padding_px: f32,
+) -> MasonryLayout {
+    let vw = if viewport_width < 60.0 { 60.0 } else { viewport_width }
+    let pad = if padding_px < 0.0 { 0.0 } else { padding_px }
+    let gap = if gap_px < 0.0 { 0.0 } else { gap_px }
+    let min_w = if min_col_width < 40.0 { 40.0 } else { min_col_width }
+
+    let inner = if vw > pad * 2.0 { vw - pad * 2.0 } else { min_w }
+    let raw_cols = ((inner + gap) / (min_w + gap)).floor().to_u64()
+    let cols = if raw_cols < 1u64 { 1u64 } else { raw_cols }
+    let total_gaps = (cols - 1u64).to_f32() * gap
+    let col_w = (inner - total_gaps) / cols.to_f32()
+
+    let col_y: Vec<f32> = Vec.with_capacity(cols)
+    for _ in 0..cols { col_y.push(pad) }
+
+    let rects: Vec<MasonryRect> = Vec.with_capacity(items.len())
+    for item in items {
+        let best_col: u64 = 0u64
+        let best_y = col_y[0]
+        for c in 1..cols {
+            if col_y[c] < best_y {
+                best_y = col_y[c]
+                best_col = c
+            }
+        }
+        let h = if item.height < 1.0 { 1.0 } else { item.height }
+        let x = pad + best_col.to_f32() * (col_w + gap)
+        rects.push(MasonryRect {
+            id: item.id
+            col: best_col
+            bounds: Bounds.new(point(px(x), px(best_y)), size(px(col_w), px(h)))
+        })
+        col_y[best_col] = best_y + h + gap
+    }
+
+    let max_h: f32 = pad
+    for y in col_y {
+        let end = if y > pad { y - gap + pad } else { pad }
+        if end > max_h { max_h = end }
+    }
+
+    MasonryLayout {
+        rects
+        columns: cols
+        col_width: col_w
+        total_height: max_h
+    }
+}
+
+/// Return only the masonry items intersecting `[scroll_y - overscan, scroll_y + viewport_h + overscan]`.
+pub fn MasonryLayout.visible_items(
+    m: MasonryLayout,
+    scroll_y: f32,
+    viewport_h: f32,
+    overscan_px: f32,
+) -> Vec<MasonryRect> {
+    let over = if overscan_px < 0.0 { 0.0 } else { overscan_px }
+    let lo = scroll_y - over
+    let hi = scroll_y + (if viewport_h < 0.0 { 0.0 } else { viewport_h }) + over
+    let out: Vec<MasonryRect> = []
+    for r in m.rects {
+        let top = r.bounds.origin().y.value
+        let bot = top + r.bounds.size().height.value
+        if bot >= lo && top <= hi {
+            out.push(r)
+        }
+    }
+    out
+}
+
+/// Hit-test a content-space point against placed masonry cards.
+pub fn MasonryLayout.hit_test(m: MasonryLayout, pos: Point<Pixels>) -> Option<MasonryRect> {
+    for r in m.rects {
+        let x0 = r.bounds.origin().x.value
+        let y0 = r.bounds.origin().y.value
+        let x1 = x0 + r.bounds.size().width.value
+        let y1 = y0 + r.bounds.size().height.value
+        if pos.x.value >= x0 && pos.x.value <= x1 && pos.y.value >= y0 && pos.y.value <= y1 {
+            return .Some(r)
+        }
+    }
+    .None
+}

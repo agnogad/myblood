@@ -1,0 +1,181 @@
+namespace myblood
+
+/// Ten-step algorithmic tonal ramp generated from a single brand seed color (`t50` lightest -> `t950` darkest).
+@derive(Copy)
+pub struct TonalRamp {
+    pub t50: ui.Color
+    pub t100: ui.Color
+    pub t200: ui.Color
+    pub t300: ui.Color
+    pub t400: ui.Color
+    pub t500: ui.Color
+    pub t600: ui.Color
+    pub t700: ui.Color
+    pub t800: ui.Color
+    pub t900: ui.Color
+    pub t950: ui.Color
+}
+
+priv fn pg_hsl_color(h: f32, s: f32, l: f32) -> ui.Color {
+    myblood.color_from_hsl(myblood.ColorHsl {
+        h
+        s: myblood.clamp_f32(s, 0.0, 1.0)
+        l: myblood.clamp_f32(l, 0.0, 1.0)
+        a: 1.0
+    })
+}
+
+/// Generate a balanced 11-stop tonal scale from any brand `seed` color.
+pub fn generate_tonal_ramp(seed: ui.Color) -> TonalRamp {
+    let hsl = myblood.color_to_hsl(seed)
+    let h = hsl.h
+    let base_s = myblood.clamp_f32(hsl.s, 0.08, 0.92)
+    TonalRamp {
+        t50: pg_hsl_color(h, base_s * 0.65, 0.96)
+        t100: pg_hsl_color(h, base_s * 0.72, 0.91)
+        t200: pg_hsl_color(h, base_s * 0.80, 0.82)
+        t300: pg_hsl_color(h, base_s * 0.88, 0.71)
+        t400: pg_hsl_color(h, base_s * 0.95, 0.59)
+        t500: pg_hsl_color(h, base_s, 0.48)
+        t600: pg_hsl_color(h, base_s * 0.96, 0.39)
+        t700: pg_hsl_color(h, base_s * 0.90, 0.30)
+        t800: pg_hsl_color(h, base_s * 0.82, 0.21)
+        t900: pg_hsl_color(h, base_s * 0.74, 0.13)
+        t950: pg_hsl_color(h, base_s * 0.65, 0.07)
+    }
+}
+
+/// Iteratively adjust `fg`'s lightness away from `bg` until WCAG contrast reaches `min_ratio` (e.g. `4.5`).
+pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color {
+    let target = if min_ratio < 1.0 { 1.0 } else { min_ratio }
+    if myblood.contrast_ratio(fg, bg) >= target { return fg }
+
+    let bg_dark = myblood.color_is_dark(bg)
+    let hsl = myblood.color_to_hsl(fg)
+    let best = fg
+    let best_ratio = myblood.contrast_ratio(fg, bg)
+
+    for step in 1..20u64 {
+        let delta = step.to_f32() * 0.045
+        let next_l = if bg_dark {
+            myblood.clamp_f32(hsl.l + delta, 0.0, 0.99)
+        } else {
+            myblood.clamp_f32(hsl.l - delta, 0.01, 1.0)
+        }
+        let cand = pg_hsl_color(hsl.h, hsl.s, next_l)
+        let r = myblood.contrast_ratio(cand, bg)
+        if r > best_ratio {
+            best_ratio = r
+            best = cand
+        }
+        if r >= target { return cand }
+    }
+    let white = ui.Color { r: 0.98, g: 0.98, b: 0.98, a: 1.0 }
+    let black = ui.Color { r: 0.04, g: 0.04, b: 0.04, a: 1.0 }
+    myblood.pick_accessible_fg(bg, white, black)
+}
+
+/// Synthesize a complete, WCAG AA-verified `DesignTokens` preset for any of the 5 design systems
+/// directly from a single brand `seed` color and `is_dark` polarity.
+pub fn generate_tokens_from_seed(
+    style: DesignStyle,
+    seed: ui.Color,
+    is_dark: bool,
+) -> DesignTokens {
+    let ramp = generate_tonal_ramp(seed)
+    let hsl = myblood.color_to_hsl(seed)
+    let neutral_s = if style == .Monochrome { 0.0 } else { myblood.clamp_f32(hsl.s * 0.16, 0.02, 0.14) }
+
+    let bg = if is_dark {
+        pg_hsl_color(hsl.h, neutral_s, 0.07)
+    } else {
+        pg_hsl_color(hsl.h, neutral_s, 0.97)
+    }
+    let surface = if is_dark {
+        pg_hsl_color(hsl.h, neutral_s, 0.12)
+    } else {
+        pg_hsl_color(hsl.h, neutral_s, 0.93)
+    }
+    let surface_elevated = if is_dark {
+        pg_hsl_color(hsl.h, neutral_s, 0.17)
+    } else {
+        pg_hsl_color(hsl.h, neutral_s, 0.89)
+    }
+    let border = if style == .Brutalist {
+        if is_dark { ui.Color { r: 0.94, g: 0.94, b: 0.94, a: 1.0 } } else { ui.Color { r: 0.07, g: 0.07, b: 0.07, a: 1.0 } }
+    } else if is_dark {
+        pg_hsl_color(hsl.h, neutral_s * 1.4, 0.28)
+    } else {
+        pg_hsl_color(hsl.h, neutral_s * 1.4, 0.76)
+    }
+
+    let raw_accent = if style == .Monochrome {
+        if is_dark { ui.Color { r: 0.95, g: 0.95, b: 0.95, a: 1.0 } } else { ui.Color { r: 0.08, g: 0.08, b: 0.08, a: 1.0 } }
+    } else if is_dark {
+        ramp.t300
+    } else {
+        ramp.t600
+    }
+    let accent = ensure_wcag_contrast(raw_accent, surface, 4.5)
+    let white = ui.Color { r: 0.98, g: 0.98, b: 0.98, a: 1.0 }
+    let black = ui.Color { r: 0.05, g: 0.05, b: 0.05, a: 1.0 }
+    let on_accent = myblood.pick_accessible_fg(accent, white, black)
+
+    let raw_text = if is_dark {
+        pg_hsl_color(hsl.h, neutral_s * 0.5, 0.94)
+    } else {
+        pg_hsl_color(hsl.h, neutral_s * 0.5, 0.10)
+    }
+    let text = ensure_wcag_contrast(raw_text, surface, 7.0)
+    let raw_muted = if is_dark {
+        pg_hsl_color(hsl.h, neutral_s * 0.6, 0.68)
+    } else {
+        pg_hsl_color(hsl.h, neutral_s * 0.6, 0.38)
+    }
+    let text_muted = ensure_wcag_contrast(raw_muted, surface, 4.5)
+
+    let border_w: f32 = match style {
+        .Brutalist => 2.5
+        _ => 1.0
+    }
+    let radius_sm: f32 = match style {
+        .Material3 => 8.0
+        .Glass => 14.0
+        .Fluent => 4.0
+        .Monochrome => 5.0
+        .Brutalist => 0.0
+    }
+    let radius_md: f32 = match style {
+        .Material3 => 12.0
+        .Glass => 18.0
+        .Fluent => 6.0
+        .Monochrome => 7.0
+        .Brutalist => 0.0
+    }
+    let radius_lg: f32 = match style {
+        .Material3 => 16.0
+        .Glass => 22.0
+        .Fluent => 8.0
+        .Monochrome => 9.0
+        .Brutalist => 0.0
+    }
+    let pill_buttons = style == .Material3 || style == .Glass
+
+    DesignTokens {
+        style
+        is_dark
+        bg
+        surface
+        surface_elevated
+        border
+        border_w
+        radius_sm
+        radius_md
+        radius_lg
+        pill_buttons
+        accent
+        on_accent
+        text
+        text_muted
+    }
+}
