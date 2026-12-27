@@ -28,7 +28,7 @@ if [[ "$OUT" == "/" || "$OUT" == "$ROOT" || "$OUT" == "$ROOT/" ]]; then
 fi
 
 rm -rf "$OUT"
-mkdir -p "$OUT/demo" "$OUT/atlas" "$OUT/assets"
+mkdir -p "$OUT/demo" "$OUT/atlas" "$OUT/launcher" "$OUT/assets"
 
 # Landing page is the site root; fonts, tokens and icons live beside index.html.
 cp -R "$ROOT/web/landing/." "$OUT/"
@@ -40,6 +40,9 @@ cp -R "$ROOT/web/demo/." "$OUT/demo/"
 # Component Atlas is a self-contained page one level down, reusing the landing
 # fonts, styles and favicon via ../ paths.
 cp -R "$ROOT/web/atlas/." "$OUT/atlas/"
+
+# Crimson Launcher specimen lives at _site/launcher/
+cp -R "$ROOT/web/launcher/." "$OUT/launcher/"
 
 # Generated agent/API artifacts sit beside the atlas so ../api.json resolves.
 cp "$ROOT/api.json" "$ROOT/llms.txt" "$ROOT/llms-full.txt" "$OUT/"
@@ -54,6 +57,7 @@ touch "$OUT/.nojekyll"
 # Fail fast if a required entry point or shared asset is missing.
 for f in index.html styles.css app.js demo/index.html demo/app.js demo/lab.css \
          atlas/index.html atlas/atlas.css atlas/atlas.js \
+         launcher/index.html launcher/launcher.css launcher/launcher.js \
          api.json llms.txt llms-full.txt \
          fonts.css favicon.svg fonts/instrument-serif-400-normal.woff2; do
   if [[ ! -f "$OUT/$f" ]]; then

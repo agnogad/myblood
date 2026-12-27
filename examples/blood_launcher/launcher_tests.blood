@@ -1,0 +1,39 @@
+namespace demo_launcher
+
+test "BloodLauncher initializes all 13 instances with Avenue selected and handles actions" {
+    let s = LauncherState.new()
+    assert s.instances.len() == 13u64
+    assert s.selected_id == 10u64
+    if s.selected_instance() is .Some(inst) {
+        assert inst.name == "Avenue"
+        assert inst.mc_version == "Minecraft 1.20.1"
+    } else {
+        assert false
+    }
+
+    // Launch & stop selected instance with BloodPool particle bursts
+    let _ = s.apply_msg(.LaunchSelected)
+    assert s.running_id == 10u64
+    assert s.pool.active_count() > 0u64
+    let _ = s.apply_msg(.StopSelected)
+    assert s.running_id == 0u64
+
+    // Collapsible sections toggle cleanly
+    assert s.open_modpacks
+    let _ = s.apply_msg(.ToggleGroup { group: .Modpacks })
+    assert !s.open_modpacks
+
+    // Duplicate & Delete mutate instance catalog cleanly
+    let _ = s.apply_msg(.DuplicateSelected)
+    assert s.instances.len() == 14u64
+    let _ = s.apply_msg(.DeleteSelected)
+    assert s.instances.len() == 13u64
+
+    // Account & Blood intensity cycling
+    assert s.account_name() == "kdcMC"
+    let _ = s.apply_msg(.CycleAccount)
+    assert s.account_name() == "CrimsonDev"
+    assert s.blood_mode_label() == "Arterial"
+    let _ = s.apply_msg(.CycleBloodMode)
+    assert s.blood_mode_label() == "Flood"
+}

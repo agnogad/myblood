@@ -81,6 +81,7 @@ The public face of MyBlood is a hand-built static site with no web framework and
 | [`/`](https://agnogad.github.io/myblood/) | **Manifesto** — WebGL arterial-flow hero with a live ECG HUD, scroll-driven chapters, a five-skin token theatre, four interactive browser specimens, live code tabs, and a WCAG contrast matrix computed in the browser from the same tokens. |
 | [`/demo/`](https://agnogad.github.io/myblood/demo/) | **Live Lab** — a domain-warped fluid rendered with WGSL on WebGPU and an adaptive low-resolution Canvas 2D fallback. Four Material 3 tonal schemes (Crimson, Venous, Plasma, Rose), pointer stirring, pulse on click or `Space`, `P` to pause, `T` to cycle, `1`–`4` to pick a scheme, `I` for the token sheet. |
 | [`/atlas/`](https://agnogad.github.io/myblood/atlas/) | **Component Atlas** — interactive specimens of every `ds_*` primitive across five design systems and two polarities, plus live Calendar, Picker, Color Studio and Number Field workbenches whose transitions mirror the Blood state machines, a measured 10-skin WCAG contrast matrix and AA/AAA table, and an API explorer reading `api.json`. |
+| [`/launcher/`](https://agnogad.github.io/myblood/launcher/) | **Crimson Launcher Specimen** — interactive Minecraft launcher UI rebuilt in MyBlood's Arterial Crimson & Venous Glass aesthetic with live `BloodPool` droplet physics, collapsible instance groups, frosted inspector, and matching native Blood app (`examples/blood_launcher/`). |
 | [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 130 modules, 1775 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
 | [`/llms.txt`](https://agnogad.github.io/myblood/llms.txt) · [`/llms-full.txt`](https://agnogad.github.io/myblood/llms-full.txt) | **Agent docs** — compact usage guide and full signature reference for coding agents, generated from the same source of truth. |
 
@@ -620,6 +621,7 @@ myblood/
 ├── assets/               # README visuals captured from the live site (banner, systems, four specimens)
 ├── examples/             # Runnable Blood apps
 │   ├── studio/           # Flagship multi-design-system desktop app (demo_studio)
+│   ├── blood_launcher/   # Crimson Minecraft Launcher native desktop app (`demo_launcher`, wgpu + BloodPool)
 │   ├── music/            # PulseWave Material 3 music player (demo_music)
 │   ├── gallery/          # Material 3 kitchen sink gallery (demo_gallery)
 │   ├── pulse/            # Crimson Pulse ECG & particle monitor (demo)
@@ -640,6 +642,7 @@ myblood/
 ├── web/                  # Static browser showcase (no bundler)
 │   ├── landing/          # Circulation manifesto, specimens, shared web tokens & fonts
 │   ├── demo/             # Live Lab — WebGPU/Canvas 2D fluid study
+│   ├── launcher/         # Crimson Launcher — interactive bloody launcher showcase + BloodPool FX
 │   └── atlas/            # Component Atlas — specimens, live workbenches, contrast & API explorer
 ├── scripts/
 │   ├── assemble-site.sh  # Assemble _site/ for GitHub Pages (landing + demo + atlas + docs + assets)

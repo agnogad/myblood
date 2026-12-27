@@ -5,6 +5,7 @@ Workspace {
         "vendor/blood-native/native",
         "examples/mobile/src",
         "examples/studio",
+        "examples/blood_launcher",
         "examples/music",
         "examples/gallery",
         "examples/pulse",
