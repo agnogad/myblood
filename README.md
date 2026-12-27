@@ -23,9 +23,9 @@
   <img src="https://img.shields.io/badge/version-2.3.0-c8102e?style=flat-square" alt="Version 2.3.0" />
   <img src="https://img.shields.io/badge/blood-0.0.20-160a0e?style=flat-square" alt="Blood 0.0.20" />
   <img src="https://img.shields.io/badge/design%20systems-5%20%C3%97%202%20modes-c8102e?style=flat-square" alt="5 Design Systems x 2 Modes" />
-  <img src="https://img.shields.io/badge/modules-64-160a0e?style=flat-square" alt="64 Modules" />
-  <img src="https://img.shields.io/badge/tests-269%2F269%20passing-c8102e?style=flat-square" alt="269/269 Tests Passing" />
-  <img src="https://img.shields.io/badge/public%20functions-826-160a0e?style=flat-square" alt="826 Public Functions" />
+  <img src="https://img.shields.io/badge/modules-80-160a0e?style=flat-square" alt="80 Modules" />
+  <img src="https://img.shields.io/badge/tests-336%2F336%20passing-c8102e?style=flat-square" alt="336/336 Tests Passing" />
+  <img src="https://img.shields.io/badge/public%20functions-1079-160a0e?style=flat-square" alt="1079 Public Functions" />
 </p>
 
 <p align="center">
@@ -61,7 +61,7 @@ The public face of MyBlood is a hand-built static site with no web framework and
 | [`/`](https://agnogad.github.io/myblood/) | **Manifesto** — WebGL arterial-flow hero with a live ECG HUD, scroll-driven chapters, a five-skin token theatre, four interactive browser specimens, live code tabs, and a WCAG contrast matrix computed in the browser from the same tokens. |
 | [`/demo/`](https://agnogad.github.io/myblood/demo/) | **Live Lab** — a domain-warped fluid rendered with WGSL on WebGPU and an adaptive low-resolution Canvas 2D fallback. Four Material 3 tonal schemes (Crimson, Venous, Plasma, Rose), pointer stirring, pulse on click or `Space`, `P` to pause, `T` to cycle, `1`–`4` to pick a scheme, `I` for the token sheet. |
 | [`/atlas/`](https://agnogad.github.io/myblood/atlas/) | **Component Atlas** — interactive specimens of every `ds_*` primitive across five design systems and two polarities, plus live Calendar, Picker, Color Studio and Number Field workbenches whose transitions mirror the Blood state machines, a measured 10-skin WCAG contrast matrix and AA/AAA table, and an API explorer reading `api.json`. |
-| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 64 modules, 826 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
+| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 80 modules, 1079 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
 | [`/llms.txt`](https://agnogad.github.io/myblood/llms.txt) · [`/llms-full.txt`](https://agnogad.github.io/myblood/llms-full.txt) | **Agent docs** — compact usage guide and full signature reference for coding agents, generated from the same source of truth. |
 
 All three pages self-host Instrument Serif, Instrument Sans and JetBrains Mono, honour `prefers-reduced-motion`, and work from any static file server.
@@ -186,7 +186,7 @@ pub fn main() -> u8 {
 
 ```bash
 blood check
-blood test pkg/myblood --engine vm   # 269/269 passed
+blood test pkg/myblood --engine vm   # 336/336 passed
 node scripts/gen-docs.mjs            # refresh api.json, llms.txt, llms-full.txt
 ```
 
@@ -262,7 +262,7 @@ nix-shell --run "./bin/demo-gui-app"
 
 ## Architecture & Modules (`pkg/myblood/`)
 
-MyBlood ships **64 framework modules** (75 `.blood` files including 11 test suites) organized into cohesive, independently testable units:
+MyBlood ships **80 framework modules** (101 `.blood` files including 21 test suites) organized into cohesive, independently testable units:
 
 ### App Shell, Config & IPC
 
@@ -276,6 +276,27 @@ MyBlood ships **64 framework modules** (75 `.blood` files including 11 test suit
 | `manifest.blood` | `AppManifest` packaging metadata, JSON encode/decode, and validation |
 | `file_dialog.blood` | Path utilities (`basename`, `dirname`, `stem`, `extension`, `join`), extension matchers, and bounded MRU `RecentFiles` |
 | `clipboard.blood` | Zero-FFI cross-target `ClipboardState` |
+
+### Layout, Rendering, Text & Input Engine
+
+| Module | Purpose |
+|---|---|
+| `geometry.blood` | Typed `Pixels`/`Rems`/`ScaledPixels`, generic `Point`/`Size`/`Bounds`/`Edges`/`Corners`, intersection/union/inset, plus `Rgba`/`Hsla` conversion |
+| `style.blood` | `Style` and `StyleRefinement` for layout, background/border/text colors, corner radius, shadows, opacity, and cursor |
+| `layout_engine.blood` | Flexbox and CSS Grid layout engine (`LayoutTree`, `LayoutStyle`, flex/grid planning, wrapping, alignment, gaps, absolute positioning, rem sizing) |
+| `layout_math.blood` | Legacy `Breakpoint`, `aspect_fit`, and `Rect` hit-testing/geometry helpers |
+| `text_system.blood` | UTF-8 shaped lines and runs, caret positions (`x_for_index`, `index_for_x`, `closest_index_for_x`), and word-aware wrapping |
+| `font.blood` | TrueType font parsing, glyph lookup, kerning/advances, and embedded font support |
+| `glyph_atlas.blood` | Glyph atlas pages, fast glyph caches, tile packing, and alpha-to-RGBA expansion |
+| `shared_string.blood` | Interned string storage shared by fonts, styles, and scene primitives |
+| `default_font.blood` | Embedded default font bytes for zero-configuration text rendering |
+| `scene.blood` | Batched paint primitives (`Quad`, `Shadow`, `Underline`, text runs, sprites, paths) with content masks and ordering |
+| `input.blood` | Hitboxes, pointer/keyboard modifiers, keystroke parsing, mouse/scroll/key event models, and topmost `hit_test` |
+| `focus.blood` | Hierarchical focus tree, focus paths, key contexts, and capture/bubble `ActionDispatch` with stop-propagation |
+| `keymap.blood` | Contextual `Keymap` with predicate scoring, multi-stroke sequences, and pending/action matching |
+| `scroll.blood` | Clamped `ScrollHandle`, uniform virtualized `UniformList`, and variable-height `ListState` with binary-search visible ranges |
+| `os_integration.blood` | IME preedit/commit state, drag-and-drop with hit-tested targets, semantic `A11yNode` tree, and OS menu models |
+| `bench_harness.blood` | `FrameBudget`, `FrameStats`, nearest-rank percentiles, budget overruns, summaries, and scene checksums |
 
 ### Multi-Design-System Engine (`ds_*`)
 
@@ -362,7 +383,9 @@ MyBlood ships **64 framework modules** (75 `.blood` files including 11 test suit
 
 | Module | Purpose |
 |---|---|
-| `render_target.blood` | `RenderBackend` (`NativeWgpu`, `WebGpu`, `WebCanvas`, `Headless`) and `TargetConfig` presets |
+| `render_target.blood` | `RenderBackend` (`NativeWgpu`, `WebView`, `WebGpu`, `WebCanvas`, `Headless`) and `TargetConfig` presets |
+| `webview.blood` | Embedded WebView config/source, URL guards, `window.__myblood` IPC bootstrap, JS escaping, and HTML shell generators |
+| `native/webview_linux.c` | Optional Linux `webkit2gtk-4.1` + `gtk+-3.0` native WebView host shim (auto-detected by `scripts/build-nixos.sh`) |
 | `web.blood` | WGSL aurora shader generator and UTF-8-safe escaped HTML bootstrapper |
 | `devtools.blood` | `PerfMonitor`, deduplicating `KnobRegistry`, and `m3_perf_overlay` HUD |
 | `scaffold.blood` | Starter code generators for `package.blood`, M3 `main.blood`, and multi-design-system `main.blood` |
@@ -376,12 +399,15 @@ MyBlood ships **64 framework modules** (75 `.blood` files including 11 test suit
 3. **Deduplicating registries:** `AppBuilder` menus/shortcuts, `CommandRegistry`, `KnobRegistry`, and `Bridge` RPC methods/events never accumulate duplicate entries.
 4. **UTF-8 & escaping safety:** `truncate_text`, `initials_from_name`, and `generate_web_html()` operate safely on UTF-8 text and escape HTML output.
 5. **Clamped custom skins:** `ThemePresetJson.to_tokens` clamps untrusted numeric parameters before constructing `DesignTokens`.
+6. **Virtualized scrolling:** `ScrollHandle` clamps offsets to content/viewport extents; virtualized list visible ranges are bounded and binary-searched.
+7. **UTF-8-safe editing & input:** `ImeState` validates byte ranges on character boundaries; keystroke parsing rejects missing keys, invalid keys, and duplicate modifiers.
+8. **Focus/action stop semantics:** Capture/bubble action dispatch stops immediately when a handler calls `stop_propagation`.
 
 ---
 
 ## Test Suite
 
-Run the full suite with `blood test pkg/myblood --engine vm` (**269 / 269 passing**):
+Run the full suite with `blood test pkg/myblood --engine vm` (**336 / 336 passing**, 0 refused):
 
 | Test File | Coverage |
 |---|---|
@@ -396,6 +422,16 @@ Run the full suite with `blood test pkg/myblood --engine vm` (**269 / 269 passin
 | `color_picker_tests.blood` | 6 tests — space/channel metadata, HSB/HSL/RGB/hex conversion, channel editing, channel text parsing, brand swatches, picker state transitions |
 | `picker_tests.blood` | 5 tests — fuzzy filtering, disabled-row skipping, single/multiple selection semantics, event state machine |
 | `number_field_tests.blood` | 3 tests — constructor sanitization, draft edit/commit/restore, stepping/clamping/display formatting |
+| `geometry_tests.blood` | Typed geometry, bounds ops, intersections, insets, color conversions, and HSL/RGB round-trips |
+| `layout_engine_tests.blood` | Flexbox/grid planning, sizes, gaps, wrapping, alignment, absolute positioning, and rem sizing |
+| `taffy_conformance_tests.blood` | Cross-checks layout results against Taffy reference cases (flex/grid rounding, padding, margins, percentages, min/max) |
+| `text_system_tests.blood` | UTF-8 shaping/caret mapping, word wrapping, embedded font rasterization, atlas lookup, and glyph-page RGBA expansion |
+| `scene_tests.blood` | Paint primitive batching, content masks, ordering, and checksums |
+| `scroll_tests.blood` | Scroll clamping, uniform/variable-height visible ranges, binary search, and scroll-into-view |
+| `bench_harness_tests.blood` | Frame percentiles, budgets, overruns, summary text, and scene checksums |
+| `os_integration_tests.blood` | IME preedit/commit/UTF-8 validation, drag-drop target selection, a11y tree search, hit testing, and keystroke parsing |
+| `focus_keymap_tests.blood` | Focus capture/bubble order, stop propagation, ancestor key contexts, and contextual keymap ranking |
+| `webview_tests.blood` | `RenderBackend.WebView`, `WebViewConfig`, URL scheme guards, `WebViewRuntime` outbox/idempotency, `handle_rpc_json`, dual-mode helpers, JS escaping, and hybrid scaffold/client generation |
 
 ---
 
@@ -409,9 +445,10 @@ myblood/
 │   ├── music/            # PulseWave Material 3 music player (demo_music)
 │   ├── gallery/          # Material 3 kitchen sink gallery (demo_gallery)
 │   ├── pulse/            # Crimson Pulse ECG & particle monitor (demo)
+│   ├── hybrid/           # Dual-mode Native wgpu + WebView IPC starter (demo_hybrid)
 │   └── cli/              # Zero-C pure Blood terminal demo (demo_app)
 ├── pkg/
-│   └── myblood/          # Core framework library & 269 unit tests (75 files, 64 modules + 11 test suites)
+│   └── myblood/          # Core framework library & 336 unit tests (101 files, 80 modules + 21 test suites)
 ├── web/                  # Static browser showcase (no bundler)
 │   ├── landing/          # Circulation manifesto, specimens, shared web tokens & fonts
 │   ├── demo/             # Live Lab — WebGPU/Canvas 2D fluid study
@@ -420,11 +457,13 @@ myblood/
 │   ├── assemble-site.sh  # Assemble _site/ for GitHub Pages (landing + demo + atlas + docs + assets)
 │   ├── gen-docs.mjs      # Generate api.json, llms.txt and llms-full.txt from pkg/myblood
 │   ├── build-nixos.sh    # NixOS LLVM IR + clang/pkg-config native builder (outputs to ./bin/)
-│   └── new-app.sh        # Project scaffolder (creates apps under examples/)
+│   ├── new-app.sh        # Project scaffolder (creates apps under examples/)
+│   └── run-demo.sh       # Demo launcher (studio|music|gallery|pulse|hybrid|cli, auto nix-shell)
 ├── api.json              # Generated machine-readable API catalog
 ├── llms.txt              # Generated agent usage guide
 ├── llms-full.txt         # Generated full API reference
 ├── shell.nix             # NixOS GUI build dependencies (Wayland, X11, HarfBuzz, wgpu)
+├── shell-webview.nix     # NixOS WebKitGTK/GTK build shell for the WebView target
 └── workspace.blood       # Blood workspace manifest
 ```
 

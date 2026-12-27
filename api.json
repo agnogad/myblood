@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 64,
-    "sourceFiles": 75,
-    "testFiles": 11,
-    "publicFunctions": 826,
-    "structs": 68,
-    "enums": 17,
-    "constants": 9,
-    "tests": 269
+    "modules": 80,
+    "sourceFiles": 101,
+    "testFiles": 21,
+    "publicFunctions": 1079,
+    "structs": 148,
+    "enums": 50,
+    "constants": 11,
+    "tests": 336
   },
   "featured": [
     "date",
@@ -206,87 +206,122 @@
         {
           "name": "AppBuilder.new",
           "signature": "pub fn AppBuilder.new(title: str) -> myblood.AppBuilder",
-          "line": 46
-        },
-        {
-          "name": "AppBuilder.size",
-          "signature": "pub fn AppBuilder.size(move b: myblood.AppBuilder, width: f32, height: f32) -> myblood.AppBuilder",
-          "line": 53
-        },
-        {
-          "name": "AppBuilder.min_size",
-          "signature": "pub fn AppBuilder.min_size(move b: myblood.AppBuilder, min_w: f32, min_h: f32) -> myblood.AppBuilder",
-          "line": 60
-        },
-        {
-          "name": "AppBuilder.frameless",
-          "signature": "pub fn AppBuilder.frameless(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder",
-          "line": 69
-        },
-        {
-          "name": "AppBuilder.resizable",
-          "signature": "pub fn AppBuilder.resizable(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder",
-          "line": 74
-        },
-        {
-          "name": "AppBuilder.theme",
-          "signature": "pub fn AppBuilder.theme(move b: myblood.AppBuilder, mode: myblood.PaletteMode) -> myblood.AppBuilder",
-          "line": 79
-        },
-        {
-          "name": "AppBuilder.with_tray",
-          "signature": "pub fn AppBuilder.with_tray(move b: myblood.AppBuilder, tooltip: str) -> myblood.AppBuilder",
-          "line": 84
+          "line": 51
         },
         {
           "name": "AppBuilder.add_menu",
           "signature": "pub fn AppBuilder.add_menu(move b: myblood.AppBuilder, id: str, label: str, shortcut: str) -> myblood.AppBuilder",
-          "line": 92
+          "line": 59
+        },
+        {
+          "name": "AppBuilder.frameless",
+          "signature": "pub fn AppBuilder.frameless(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder",
+          "line": 72
         },
         {
           "name": "AppBuilder.has_menu",
           "signature": "pub fn AppBuilder.has_menu(b: myblood.AppBuilder, id: str) -> bool",
-          "line": 106
-        },
-        {
-          "name": "AppBuilder.remove_menu",
-          "signature": "pub fn AppBuilder.remove_menu(move b: myblood.AppBuilder, id: str) -> myblood.AppBuilder",
-          "line": 114
-        },
-        {
-          "name": "AppBuilder.with_shortcut",
-          "signature": "pub fn AppBuilder.with_shortcut(move b: myblood.AppBuilder, combo: str, action_id: str, description: str) -> myblood.AppBuilder",
-          "line": 128
+          "line": 78
         },
         {
           "name": "AppBuilder.has_shortcut",
           "signature": "pub fn AppBuilder.has_shortcut(b: myblood.AppBuilder, combo: str) -> bool",
-          "line": 148
+          "line": 86
         },
         {
-          "name": "AppBuilder.remove_shortcut",
-          "signature": "pub fn AppBuilder.remove_shortcut(move b: myblood.AppBuilder, combo: str) -> myblood.AppBuilder",
-          "line": 158
-        },
-        {
-          "name": "AppBuilder.single_instance",
-          "signature": "pub fn AppBuilder.single_instance(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder",
-          "line": 176
+          "name": "AppBuilder.min_size",
+          "signature": "pub fn AppBuilder.min_size(move b: myblood.AppBuilder, min_w: f32, min_h: f32) -> myblood.AppBuilder",
+          "line": 95
         },
         {
           "name": "AppBuilder.remember_bounds",
           "signature": "pub fn AppBuilder.remember_bounds(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder",
-          "line": 181
+          "line": 105
         },
         {
-          "name": "run",
-          "signature": "pub fn run<S, Msg: std.Clone + std.Storable>( config: myblood.WindowConfig, move state: S, draw: |S, mut ui.View<Msg>| -> (), on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (), ) -> u8 needs",
-          "line": 186
+          "name": "AppBuilder.remove_menu",
+          "signature": "pub fn AppBuilder.remove_menu(move b: myblood.AppBuilder, id: str) -> myblood.AppBuilder",
+          "line": 110
+        },
+        {
+          "name": "AppBuilder.remove_shortcut",
+          "signature": "pub fn AppBuilder.remove_shortcut(move b: myblood.AppBuilder, combo: str) -> myblood.AppBuilder",
+          "line": 124
+        },
+        {
+          "name": "AppBuilder.resizable",
+          "signature": "pub fn AppBuilder.resizable(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder",
+          "line": 141
         },
         {
           "name": "AppBuilder.run",
           "signature": "pub fn AppBuilder.run<S, Msg: std.Clone + std.Storable>( move b: myblood.AppBuilder, move state: S, draw: |S, mut ui.View<Msg>| -> (), on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (), ) -> u8 needs",
-          "line": 196
+          "line": 147
+        },
+        {
+          "name": "AppBuilder.single_instance",
+          "signature": "pub fn AppBuilder.single_instance(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder",
+          "line": 157
+        },
+        {
+          "name": "AppBuilder.size",
+          "signature": "pub fn AppBuilder.size(move b: myblood.AppBuilder, width: f32, height: f32) -> myblood.AppBuilder",
+          "line": 161
+        },
+        {
+          "name": "AppBuilder.theme",
+          "signature": "pub fn AppBuilder.theme(move b: myblood.AppBuilder, mode: myblood.PaletteMode) -> myblood.AppBuilder",
+          "line": 168
+        },
+        {
+          "name": "AppBuilder.to_target_config",
+          "signature": "pub fn AppBuilder.to_target_config(b: myblood.AppBuilder) -> myblood.TargetConfig",
+          "line": 174
+        },
+        {
+          "name": "AppBuilder.to_webview_config",
+          "signature": "pub fn AppBuilder.to_webview_config(b: myblood.AppBuilder) -> myblood.WebViewConfig",
+          "line": 187
+        },
+        {
+          "name": "AppBuilder.with_backend",
+          "signature": "pub fn AppBuilder.with_backend(move b: myblood.AppBuilder, backend: myblood.RenderBackend) -> myblood.AppBuilder",
+          "line": 215
+        },
+        {
+          "name": "AppBuilder.with_devtools",
+          "signature": "pub fn AppBuilder.with_devtools(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder",
+          "line": 220
+        },
+        {
+          "name": "AppBuilder.with_shortcut",
+          "signature": "pub fn AppBuilder.with_shortcut(move b: myblood.AppBuilder, combo: str, action_id: str, description: str) -> myblood.AppBuilder",
+          "line": 225
+        },
+        {
+          "name": "AppBuilder.with_tray",
+          "signature": "pub fn AppBuilder.with_tray(move b: myblood.AppBuilder, tooltip: str) -> myblood.AppBuilder",
+          "line": 244
+        },
+        {
+          "name": "AppBuilder.with_webview_file",
+          "signature": "pub fn AppBuilder.with_webview_file(move b: myblood.AppBuilder, path: str) -> myblood.AppBuilder",
+          "line": 252
+        },
+        {
+          "name": "AppBuilder.with_webview_html",
+          "signature": "pub fn AppBuilder.with_webview_html(move b: myblood.AppBuilder, html: str) -> myblood.AppBuilder",
+          "line": 257
+        },
+        {
+          "name": "AppBuilder.with_webview_url",
+          "signature": "pub fn AppBuilder.with_webview_url(move b: myblood.AppBuilder, url: str) -> myblood.AppBuilder",
+          "line": 262
+        },
+        {
+          "name": "run",
+          "signature": "pub fn run<S, Msg: std.Clone + std.Storable>( config: myblood.WindowConfig, move state: S, draw: |S, mut ui.View<Msg>| -> (), on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (), ) -> u8 needs",
+          "line": 267
         }
       ],
       "structs": [
@@ -364,6 +399,92 @@
       "constants": []
     },
     {
+      "name": "bench_harness",
+      "path": "pkg/myblood/bench_harness.blood",
+      "functions": [
+        {
+          "name": "FrameBudget.at_hz",
+          "signature": "pub fn FrameBudget.at_hz(hz: u64) -> FrameBudget",
+          "line": 7
+        },
+        {
+          "name": "FrameSample.phase_ns",
+          "signature": "pub fn FrameSample.phase_ns(sample: FrameSample, phase: FramePhase) -> u64",
+          "line": 22
+        },
+        {
+          "name": "FrameStats.new",
+          "signature": "pub fn FrameStats.new() -> FrameStats",
+          "line": 43
+        },
+        {
+          "name": "FrameStats.record",
+          "signature": "pub fn FrameStats.record(mut stats: FrameStats, sample: FrameSample)",
+          "line": 44
+        },
+        {
+          "name": "FrameStats.len",
+          "signature": "pub fn FrameStats.len(stats: FrameStats) -> u64",
+          "line": 45
+        },
+        {
+          "name": "FrameStats.is_empty",
+          "signature": "pub fn FrameStats.is_empty(stats: FrameStats) -> bool",
+          "line": 46
+        },
+        {
+          "name": "FrameStats.clear",
+          "signature": "pub fn FrameStats.clear(mut stats: FrameStats)",
+          "line": 47
+        },
+        {
+          "name": "FrameStats.percentiles",
+          "signature": "pub fn FrameStats.percentiles(stats: FrameStats, phase: FramePhase) -> FramePercentiles",
+          "line": 56
+        },
+        {
+          "name": "FrameStats.overruns",
+          "signature": "pub fn FrameStats.overruns(stats: FrameStats, budget: FrameBudget) -> u64",
+          "line": 66
+        },
+        {
+          "name": "FrameStats.summary",
+          "signature": "pub fn FrameStats.summary(stats: FrameStats, budget: FrameBudget) -> str",
+          "line": 72
+        },
+        {
+          "name": "scene_checksum",
+          "signature": "pub fn scene_checksum(batches: Vec<PrimitiveBatch>) -> u64",
+          "line": 80
+        }
+      ],
+      "structs": [
+        {
+          "name": "FrameBudget",
+          "line": 5
+        },
+        {
+          "name": "FrameSample",
+          "line": 16
+        },
+        {
+          "name": "FramePercentiles",
+          "line": 32
+        },
+        {
+          "name": "FrameStats",
+          "line": 41
+        }
+      ],
+      "enums": [
+        {
+          "name": "FramePhase",
+          "line": 12
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "bridge",
       "path": "pkg/myblood/bridge.blood",
       "functions": [
@@ -438,24 +559,29 @@
           "line": 159
         },
         {
+          "name": "Bridge.describe",
+          "signature": "pub fn Bridge.describe(b: myblood.Bridge) -> str",
+          "line": 164
+        },
+        {
           "name": "Bridge.has_method",
           "signature": "pub fn Bridge.has_method(b: myblood.Bridge, name: str) -> bool",
-          "line": 163
+          "line": 169
         },
         {
           "name": "encode_response",
           "signature": "pub fn encode_response(resp: myblood.RpcResponse) -> str",
-          "line": 173
+          "line": 179
         },
         {
           "name": "decode_request",
           "signature": "pub fn decode_request(raw: str) -> myblood.RpcRequest fails",
-          "line": 178
+          "line": 184
         },
         {
           "name": "Bridge.generate_ts_client",
           "signature": "pub fn Bridge.generate_ts_client(b: myblood.Bridge) -> str",
-          "line": 235
+          "line": 241
         }
       ],
       "structs": [
@@ -1139,27 +1265,27 @@
         {
           "name": "encode_prefs",
           "signature": "pub fn encode_prefs(p: myblood.AppPrefs) -> str",
-          "line": 17
+          "line": 18
         },
         {
           "name": "AppPrefs.sanitized",
           "signature": "pub fn AppPrefs.sanitized(p: myblood.AppPrefs) -> myblood.AppPrefs",
-          "line": 22
+          "line": 23
         },
         {
           "name": "decode_prefs",
           "signature": "pub fn decode_prefs(raw: str) -> myblood.AppPrefs",
-          "line": 35
+          "line": 37
         },
         {
           "name": "preset_from_id",
           "signature": "pub fn preset_from_id(id: str) -> myblood.M3Preset",
-          "line": 45
+          "line": 47
         },
         {
           "name": "preset_to_id",
           "signature": "pub fn preset_to_id(preset: myblood.M3Preset) -> str",
-          "line": 59
+          "line": 61
         }
       ],
       "structs": [
@@ -1671,6 +1797,20 @@
           "line": 625
         }
       ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "default_font",
+      "path": "pkg/myblood/default_font.blood",
+      "functions": [
+        {
+          "name": "embedded_mono_font_bytes",
+          "signature": "pub fn embedded_mono_font_bytes() -> Vec<u8>",
+          "line": 15
+        }
+      ],
+      "structs": [],
       "enums": [],
       "constants": []
     },
@@ -2345,64 +2485,69 @@
           "line": 28
         },
         {
+          "name": "RecentFiles.is_empty",
+          "signature": "pub fn RecentFiles.is_empty(rf: myblood.RecentFiles) -> bool",
+          "line": 32
+        },
+        {
           "name": "RecentFiles.contains",
           "signature": "pub fn RecentFiles.contains(rf: myblood.RecentFiles, path: str) -> bool",
-          "line": 32
+          "line": 36
         },
         {
           "name": "RecentFiles.push",
           "signature": "pub fn RecentFiles.push(mut rf: myblood.RecentFiles, path: str)",
-          "line": 40
+          "line": 44
         },
         {
           "name": "has_extension_ci",
           "signature": "pub fn has_extension_ci(path: str, ext: str) -> bool",
-          "line": 61
+          "line": 65
         },
         {
           "name": "path_basename",
           "signature": "pub fn path_basename(path: str) -> str",
-          "line": 78
+          "line": 82
         },
         {
           "name": "path_dirname",
           "signature": "pub fn path_dirname(path: str) -> str",
-          "line": 97
+          "line": 101
         },
         {
           "name": "path_stem",
           "signature": "pub fn path_stem(path: str) -> str",
-          "line": 131
+          "line": 135
         },
         {
           "name": "path_extension",
           "signature": "pub fn path_extension(path: str) -> str",
-          "line": 139
+          "line": 143
         },
         {
           "name": "path_join",
           "signature": "pub fn path_join(dir: str, name: str) -> str",
-          "line": 147
+          "line": 151
         },
         {
           "name": "RecentFiles.remove",
           "signature": "pub fn RecentFiles.remove(mut rf: myblood.RecentFiles, path: str) -> bool",
-          "line": 172
+          "line": 176
         },
         {
           "name": "RecentFiles.clear",
           "signature": "pub fn RecentFiles.clear(mut rf: myblood.RecentFiles)",
-          "line": 185
+          "line": 189
         },
         {
           "name": "RecentFiles.snapshot",
           "signature": "pub fn RecentFiles.snapshot(rf: myblood.RecentFiles) -> Vec<str>",
-          "line": 190
+          "line": 194
         },
         {
           "name": "RecentFiles.latest",
           "signature": "pub fn RecentFiles.latest(rf: myblood.RecentFiles) -> Option<str>",
-          "line": 198
+          "line": 202
         }
       ],
       "structs": [
@@ -2412,6 +2557,195 @@
         }
       ],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "focus",
+      "path": "pkg/myblood/focus.blood",
+      "functions": [
+        {
+          "name": "ActionDispatch.stop_propagation",
+          "signature": "pub fn ActionDispatch.stop_propagation(mut event: ActionDispatch)",
+          "line": 16
+        },
+        {
+          "name": "ActionDispatch.propagation_stopped",
+          "signature": "pub fn ActionDispatch.propagation_stopped(event: ActionDispatch) -> bool",
+          "line": 17
+        },
+        {
+          "name": "ActionDispatch.action",
+          "signature": "pub fn ActionDispatch.action(event: ActionDispatch) -> view str",
+          "line": 18
+        },
+        {
+          "name": "ActionDispatch.target",
+          "signature": "pub fn ActionDispatch.target(event: ActionDispatch) -> Option<FocusId>",
+          "line": 19
+        },
+        {
+          "name": "FocusMap.new",
+          "signature": "pub fn FocusMap.new<S>() -> FocusMap<S>",
+          "line": 39
+        },
+        {
+          "name": "FocusMap.add",
+          "signature": "pub fn FocusMap.add<S>(mut map: FocusMap<S>, parent: Option<FocusHandle>) -> FocusHandle fails",
+          "line": 41
+        },
+        {
+          "name": "FocusMap.contains",
+          "signature": "pub fn FocusMap.contains<S>(map: FocusMap<S>, handle: FocusHandle) -> bool",
+          "line": 54
+        },
+        {
+          "name": "FocusMap.focused",
+          "signature": "pub fn FocusMap.focused<S>(map: FocusMap<S>) -> Option<FocusId>",
+          "line": 55
+        },
+        {
+          "name": "FocusMap.focus",
+          "signature": "pub fn FocusMap.focus<S>(mut map: FocusMap<S>, handle: FocusHandle) -> bool",
+          "line": 57
+        },
+        {
+          "name": "FocusMap.blur",
+          "signature": "pub fn FocusMap.blur<S>(mut map: FocusMap<S>)",
+          "line": 63
+        },
+        {
+          "name": "FocusMap.is_focused",
+          "signature": "pub fn FocusMap.is_focused<S>(map: FocusMap<S>, handle: FocusHandle) -> bool",
+          "line": 64
+        },
+        {
+          "name": "FocusHandle.is_focused",
+          "signature": "pub fn FocusHandle.is_focused<S>(handle: FocusHandle, map: FocusMap<S>) -> bool",
+          "line": 65
+        },
+        {
+          "name": "FocusHandle.contains_focused",
+          "signature": "pub fn FocusHandle.contains_focused<S>(handle: FocusHandle, map: FocusMap<S>) -> bool",
+          "line": 66
+        },
+        {
+          "name": "FocusMap.path",
+          "signature": "pub fn FocusMap.path<S>(map: FocusMap<S>) -> Vec<FocusId>",
+          "line": 69
+        },
+        {
+          "name": "FocusMap.contains_focused",
+          "signature": "pub fn FocusMap.contains_focused<S>(map: FocusMap<S>, handle: FocusHandle) -> bool",
+          "line": 85
+        },
+        {
+          "name": "FocusMap.set_key_context",
+          "signature": "pub fn FocusMap.set_key_context<S>(mut map: FocusMap<S>, handle: FocusHandle, move context: KeyContext) -> bool",
+          "line": 87
+        },
+        {
+          "name": "FocusMap.key_contexts",
+          "signature": "pub fn FocusMap.key_contexts<S>(map: FocusMap<S>) -> Vec<KeyContext>",
+          "line": 94
+        },
+        {
+          "name": "FocusMap.on_action",
+          "signature": "pub fn FocusMap.on_action<S>( mut map: FocusMap<S>, handle: FocusHandle, move name: str, phase: DispatchPhase, handler: fn(mut S, mut ActionDispatch, FocusId) -> () ) -> bool",
+          "line": 100
+        },
+        {
+          "name": "FocusMap.dispatch_action",
+          "signature": "pub fn FocusMap.dispatch_action<S>(map: FocusMap<S>, move name: str, mut state: S) -> ActionDispatch",
+          "line": 123
+        }
+      ],
+      "structs": [
+        {
+          "name": "FocusId",
+          "line": 4
+        },
+        {
+          "name": "FocusHandle",
+          "line": 7
+        },
+        {
+          "name": "ActionDispatch",
+          "line": 10
+        },
+        {
+          "name": "FocusMap",
+          "line": 34
+        }
+      ],
+      "enums": [
+        {
+          "name": "FocusError",
+          "line": 52
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "font",
+      "path": "pkg/myblood/font.blood",
+      "functions": [
+        {
+          "name": "FontFace.from_bytes",
+          "signature": "pub fn FontFace.from_bytes(move data: Vec<u8>) -> FontFace fails",
+          "line": 180
+        },
+        {
+          "name": "FontFace.has_kerning",
+          "signature": "pub fn FontFace.has_kerning(face: FontFace) -> bool",
+          "line": 270
+        },
+        {
+          "name": "FontFace.from_file",
+          "signature": "pub fn FontFace.from_file(path: str) -> FontFace needs",
+          "line": 272
+        },
+        {
+          "name": "FontFace.glyph_id",
+          "signature": "pub fn FontFace.glyph_id(face: FontFace, codepoint: u32) -> GlyphId",
+          "line": 277
+        },
+        {
+          "name": "FontFace.advance_width",
+          "signature": "pub fn FontFace.advance_width(face: FontFace, glyph: GlyphId) -> i32",
+          "line": 327
+        },
+        {
+          "name": "FontFace.left_side_bearing",
+          "signature": "pub fn FontFace.left_side_bearing(face: FontFace, glyph: GlyphId) -> i32",
+          "line": 333
+        },
+        {
+          "name": "FontFace.kerning",
+          "signature": "pub fn FontFace.kerning(face: FontFace, left: GlyphId, right: GlyphId) -> i32",
+          "line": 346
+        },
+        {
+          "name": "FontFace.rasterize_glyph",
+          "signature": "pub fn FontFace.rasterize_glyph(face: FontFace, glyph: GlyphId, font_size: f32) -> RasterizedGlyph",
+          "line": 611
+        }
+      ],
+      "structs": [
+        {
+          "name": "RasterizedGlyph",
+          "line": 54
+        },
+        {
+          "name": "FontFace",
+          "line": 62
+        }
+      ],
+      "enums": [
+        {
+          "name": "FontError",
+          "line": 4
+        }
+      ],
       "constants": []
     },
     {
@@ -2572,6 +2906,281 @@
       "constants": []
     },
     {
+      "name": "geometry",
+      "path": "pkg/myblood/geometry.blood",
+      "functions": [
+        {
+          "name": "px",
+          "signature": "pub fn px(value: f32) -> Pixels",
+          "line": 12
+        },
+        {
+          "name": "rems",
+          "signature": "pub fn rems(value: f32) -> Rems",
+          "line": 13
+        },
+        {
+          "name": "scaled_px",
+          "signature": "pub fn scaled_px(value: f32) -> ScaledPixels",
+          "line": 14
+        },
+        {
+          "name": "Pixels.scale",
+          "signature": "pub fn Pixels.scale(p: Pixels, factor: f32) -> ScaledPixels",
+          "line": 16
+        },
+        {
+          "name": "Rems.to_pixels",
+          "signature": "pub fn Rems.to_pixels(r: Rems, root: Pixels) -> Pixels",
+          "line": 17
+        },
+        {
+          "name": "point",
+          "signature": "pub fn point<T>(move x: T, move y: T) -> Point<T>",
+          "line": 34
+        },
+        {
+          "name": "size",
+          "signature": "pub fn size<T>(move width: T, move height: T) -> Size<T>",
+          "line": 35
+        },
+        {
+          "name": "Bounds.new",
+          "signature": "pub fn Bounds.new<T>(move origin: Point<T>, move size: Size<T>) -> Bounds<T>",
+          "line": 37
+        },
+        {
+          "name": "Bounds.origin",
+          "signature": "pub fn Bounds.origin<T: std.Copy>(b: Bounds<T>) -> Point<T>",
+          "line": 41
+        },
+        {
+          "name": "Bounds.size",
+          "signature": "pub fn Bounds.size<T: std.Copy>(b: Bounds<T>) -> Size<T>",
+          "line": 42
+        },
+        {
+          "name": "Edges.all",
+          "signature": "pub fn Edges.all<T: std.Copy>(value: T) -> Edges<T>",
+          "line": 44
+        },
+        {
+          "name": "Corners.all",
+          "signature": "pub fn Corners.all<T: std.Copy>(value: T) -> Corners<T>",
+          "line": 48
+        },
+        {
+          "name": "Bounds.from_corners",
+          "signature": "pub fn Bounds.from_corners(top_left: Point<Pixels>, bottom_right: Point<Pixels>) -> Bounds<Pixels>",
+          "line": 52
+        },
+        {
+          "name": "Bounds.bottom_right",
+          "signature": "pub fn Bounds.bottom_right(b: Bounds<Pixels>) -> Point<Pixels>",
+          "line": 56
+        },
+        {
+          "name": "Bounds.is_empty",
+          "signature": "pub fn Bounds.is_empty(b: Bounds<Pixels>) -> bool",
+          "line": 60
+        },
+        {
+          "name": "Bounds.contains",
+          "signature": "pub fn Bounds.contains(b: Bounds<Pixels>, p: Point<Pixels>) -> bool",
+          "line": 64
+        },
+        {
+          "name": "Bounds.intersects",
+          "signature": "pub fn Bounds.intersects(b: Bounds<Pixels>, other: Bounds<Pixels>) -> bool",
+          "line": 69
+        },
+        {
+          "name": "Bounds.union",
+          "signature": "pub fn Bounds.union(b: Bounds<Pixels>, other: Bounds<Pixels>) -> Bounds<Pixels>",
+          "line": 77
+        },
+        {
+          "name": "Bounds.inset",
+          "signature": "pub fn Bounds.inset(b: Bounds<Pixels>, amount: Pixels) -> Bounds<Pixels>",
+          "line": 86
+        },
+        {
+          "name": "Bounds.inset_edges",
+          "signature": "pub fn Bounds.inset_edges(b: Bounds<Pixels>, edges: Edges<Pixels>) -> Bounds<Pixels>",
+          "line": 90
+        },
+        {
+          "name": "rgb",
+          "signature": "pub fn rgb(hex: u32) -> Rgba",
+          "line": 103
+        },
+        {
+          "name": "rgba",
+          "signature": "pub fn rgba(hex: u32) -> Rgba",
+          "line": 105
+        },
+        {
+          "name": "hsla",
+          "signature": "pub fn hsla(h: f32, s: f32, l: f32, a: f32) -> Hsla",
+          "line": 114
+        },
+        {
+          "name": "Hsla.to_rgba",
+          "signature": "pub fn Hsla.to_rgba(c: Hsla) -> Rgba",
+          "line": 123
+        },
+        {
+          "name": "Rgba.to_hsla",
+          "signature": "pub fn Rgba.to_hsla(c: Rgba) -> Hsla",
+          "line": 137
+        },
+        {
+          "name": "intersect_bounds",
+          "signature": "pub fn intersect_bounds(a: Bounds<Pixels>, b: Bounds<Pixels>) -> Option<Bounds<Pixels>>",
+          "line": 152
+        }
+      ],
+      "structs": [
+        {
+          "name": "Pixels",
+          "line": 4
+        },
+        {
+          "name": "Rems",
+          "line": 7
+        },
+        {
+          "name": "ScaledPixels",
+          "line": 10
+        },
+        {
+          "name": "Point",
+          "line": 20
+        },
+        {
+          "name": "Size",
+          "line": 23
+        },
+        {
+          "name": "Bounds",
+          "line": 26
+        },
+        {
+          "name": "Edges",
+          "line": 29
+        },
+        {
+          "name": "Corners",
+          "line": 32
+        },
+        {
+          "name": "Rgba",
+          "line": 98
+        },
+        {
+          "name": "Hsla",
+          "line": 101
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "glyph_atlas",
+      "path": "pkg/myblood/glyph_atlas.blood",
+      "functions": [
+        {
+          "name": "GlyphAtlasPage.to_rgba",
+          "signature": "pub fn GlyphAtlasPage.to_rgba(page: GlyphAtlasPage) -> Vec<u8>",
+          "line": 39
+        },
+        {
+          "name": "GlyphAtlas.new",
+          "signature": "pub fn GlyphAtlas.new() -> GlyphAtlas",
+          "line": 99
+        },
+        {
+          "name": "GlyphAtlas.with_page_size",
+          "signature": "pub fn GlyphAtlas.with_page_size(page_size: u32) -> GlyphAtlas",
+          "line": 103
+        },
+        {
+          "name": "GlyphAtlas.page_count",
+          "signature": "pub fn GlyphAtlas.page_count(atlas: GlyphAtlas) -> u64",
+          "line": 113
+        },
+        {
+          "name": "GlyphAtlas.entry_count",
+          "signature": "pub fn GlyphAtlas.entry_count(atlas: GlyphAtlas) -> u64",
+          "line": 114
+        },
+        {
+          "name": "GlyphAtlas.page",
+          "signature": "pub fn GlyphAtlas.page(atlas: GlyphAtlas, index: u64) -> Option<view GlyphAtlasPage>",
+          "line": 116
+        },
+        {
+          "name": "GlyphAtlas.lookup",
+          "signature": "pub fn GlyphAtlas.lookup(atlas: GlyphAtlas, key: GlyphAtlasKey) -> Option<GlyphAtlasTile>",
+          "line": 120
+        },
+        {
+          "name": "GlyphAtlas.clear",
+          "signature": "pub fn GlyphAtlas.clear(mut atlas: GlyphAtlas)",
+          "line": 124
+        },
+        {
+          "name": "GlyphAtlas.size_cache_index",
+          "signature": "pub fn GlyphAtlas.size_cache_index(mut atlas: GlyphAtlas, font_id: u64, font_size: f32) -> u64",
+          "line": 133
+        },
+        {
+          "name": "GlyphAtlas.get_or_rasterize_cached",
+          "signature": "pub fn GlyphAtlas.get_or_rasterize_cached(mut atlas: GlyphAtlas, cache_idx: u64, font_id: u64, face: FontFace, glyph_id: GlyphId, font_size: f32) -> GlyphAtlasTile",
+          "line": 149
+        },
+        {
+          "name": "quantize_font_size",
+          "signature": "pub fn quantize_font_size(font_size: f32) -> u32",
+          "line": 163
+        },
+        {
+          "name": "GlyphAtlas.get_or_rasterize",
+          "signature": "pub fn GlyphAtlas.get_or_rasterize(mut atlas: GlyphAtlas, font_id: u64, face: FontFace, glyph_id: GlyphId, font_size: f32) -> GlyphAtlasTile",
+          "line": 168
+        }
+      ],
+      "structs": [
+        {
+          "name": "GlyphAtlasKey",
+          "line": 4
+        },
+        {
+          "name": "GlyphAtlasTile",
+          "line": 11
+        },
+        {
+          "name": "GlyphAtlasPage",
+          "line": 20
+        },
+        {
+          "name": "GlyphAtlas",
+          "line": 89
+        }
+      ],
+      "enums": [],
+      "constants": [
+        {
+          "name": "GLYPH_ATLAS_DEFAULT_SIZE",
+          "line": 78
+        },
+        {
+          "name": "GLYPH_ATLAS_BASE_TEXTURE_ID",
+          "line": 79
+        }
+      ]
+    },
+    {
       "name": "headless",
       "path": "pkg/myblood/headless.blood",
       "functions": [
@@ -2638,57 +3247,57 @@
         {
           "name": "ZoomPanState.zoom_out",
           "signature": "pub fn ZoomPanState.zoom_out(mut zp: myblood.ZoomPanState, factor: f32)",
-          "line": 110
+          "line": 111
         },
         {
           "name": "ZoomPanState.pan",
           "signature": "pub fn ZoomPanState.pan(mut zp: myblood.ZoomPanState, dx: f32, dy: f32)",
-          "line": 115
+          "line": 116
         },
         {
           "name": "ZoomPanState.reset",
           "signature": "pub fn ZoomPanState.reset(mut zp: myblood.ZoomPanState)",
-          "line": 120
+          "line": 121
         },
         {
           "name": "ZoomPanState.set_bounds",
           "signature": "pub fn ZoomPanState.set_bounds(mut zp: myblood.ZoomPanState, min_zoom: f32, max_zoom: f32)",
-          "line": 127
+          "line": 128
         },
         {
           "name": "TreeState.new",
           "signature": "pub fn TreeState.new() -> myblood.TreeState",
-          "line": 142
+          "line": 143
         },
         {
           "name": "TreeState.is_open",
           "signature": "pub fn TreeState.is_open(ts: myblood.TreeState, id: str) -> bool",
-          "line": 146
+          "line": 147
         },
         {
           "name": "TreeState.open",
           "signature": "pub fn TreeState.open(mut ts: myblood.TreeState, id: str)",
-          "line": 153
+          "line": 154
         },
         {
           "name": "TreeState.close",
           "signature": "pub fn TreeState.close(mut ts: myblood.TreeState, id: str) -> bool",
-          "line": 159
+          "line": 160
         },
         {
           "name": "TreeState.open_count",
           "signature": "pub fn TreeState.open_count(ts: myblood.TreeState) -> u64",
-          "line": 171
+          "line": 172
         },
         {
           "name": "TreeState.close_all",
           "signature": "pub fn TreeState.close_all(mut ts: myblood.TreeState)",
-          "line": 176
+          "line": 177
         },
         {
           "name": "TreeState.toggle",
           "signature": "pub fn TreeState.toggle(mut ts: myblood.TreeState, id: str)",
-          "line": 180
+          "line": 181
         }
       ],
       "structs": [
@@ -2706,7 +3315,7 @@
         },
         {
           "name": "TreeState",
-          "line": 138
+          "line": 139
         }
       ],
       "enums": [],
@@ -2854,6 +3463,125 @@
       "constants": []
     },
     {
+      "name": "input",
+      "path": "pkg/myblood/input.blood",
+      "functions": [
+        {
+          "name": "ElementId.new",
+          "signature": "pub fn ElementId.new(value: u64) -> ElementId",
+          "line": 11
+        },
+        {
+          "name": "Hitbox.new",
+          "signature": "pub fn Hitbox.new(id: HitboxId, bounds: Bounds<Pixels>) -> Hitbox",
+          "line": 22
+        },
+        {
+          "name": "Hitbox.contains",
+          "signature": "pub fn Hitbox.contains(hitbox: Hitbox, position: Point<Pixels>) -> bool",
+          "line": 26
+        },
+        {
+          "name": "hit_test",
+          "signature": "pub fn hit_test(hitboxes: Vec<Hitbox>, position: Point<Pixels>) -> Option<Hitbox>",
+          "line": 31
+        },
+        {
+          "name": "Keystroke.parse",
+          "signature": "pub fn Keystroke.parse(spec: str) -> Keystroke fails",
+          "line": 62
+        },
+        {
+          "name": "Keystroke.matches",
+          "signature": "pub fn Keystroke.matches(binding: Keystroke, event: Keystroke) -> bool",
+          "line": 105
+        },
+        {
+          "name": "MouseEvent.position",
+          "signature": "pub fn MouseEvent.position(event: MouseEvent) -> Point<Pixels>",
+          "line": 169
+        },
+        {
+          "name": "MouseEvent.modifiers",
+          "signature": "pub fn MouseEvent.modifiers(event: MouseEvent) -> Modifiers",
+          "line": 178
+        }
+      ],
+      "structs": [
+        {
+          "name": "HitboxId",
+          "line": 5
+        },
+        {
+          "name": "ElementId",
+          "line": 9
+        },
+        {
+          "name": "Hitbox",
+          "line": 15
+        },
+        {
+          "name": "Modifiers",
+          "line": 42
+        },
+        {
+          "name": "Keystroke",
+          "line": 52
+        },
+        {
+          "name": "MouseDownEvent",
+          "line": 113
+        },
+        {
+          "name": "MouseUpEvent",
+          "line": 121
+        },
+        {
+          "name": "MouseMoveEvent",
+          "line": 129
+        },
+        {
+          "name": "ScrollWheelEvent",
+          "line": 136
+        },
+        {
+          "name": "KeyDownEvent",
+          "line": 142
+        },
+        {
+          "name": "KeyUpEvent",
+          "line": 147
+        },
+        {
+          "name": "MouseDispatch",
+          "line": 160
+        }
+      ],
+      "enums": [
+        {
+          "name": "KeystrokeError",
+          "line": 59
+        },
+        {
+          "name": "MouseButton",
+          "line": 110
+        },
+        {
+          "name": "DispatchPhase",
+          "line": 150
+        },
+        {
+          "name": "MouseEvent",
+          "line": 153
+        },
+        {
+          "name": "KeyDispatch",
+          "line": 167
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "kanban",
       "path": "pkg/myblood/kanban.blood",
       "functions": [
@@ -2908,6 +3636,87 @@
       "constants": []
     },
     {
+      "name": "keymap",
+      "path": "pkg/myblood/keymap.blood",
+      "functions": [
+        {
+          "name": "KeyContext.new",
+          "signature": "pub fn KeyContext.new() -> KeyContext",
+          "line": 8
+        },
+        {
+          "name": "KeyContext.add",
+          "signature": "pub fn KeyContext.add(mut context: KeyContext, move name: str)",
+          "line": 10
+        },
+        {
+          "name": "KeyContext.set",
+          "signature": "pub fn KeyContext.set(mut context: KeyContext, move key: str, move value: str)",
+          "line": 14
+        },
+        {
+          "name": "KeyContext.contains",
+          "signature": "pub fn KeyContext.contains(context: KeyContext, name: str) -> bool",
+          "line": 18
+        },
+        {
+          "name": "KeyContext.value",
+          "signature": "pub fn KeyContext.value(context: KeyContext, key: str) -> Option<str>",
+          "line": 22
+        },
+        {
+          "name": "KeyContext.matches",
+          "signature": "pub fn KeyContext.matches(context: KeyContext, predicate: KeyPredicate) -> bool",
+          "line": 33
+        },
+        {
+          "name": "KeyBinding.parse",
+          "signature": "pub fn KeyBinding.parse(spec: str, move action: str) -> KeyBinding fails",
+          "line": 69
+        },
+        {
+          "name": "Keymap.new",
+          "signature": "pub fn Keymap.new() -> Keymap",
+          "line": 82
+        },
+        {
+          "name": "Keymap.add",
+          "signature": "pub fn Keymap.add(mut keymap: Keymap, move binding: KeyBinding) -> bool",
+          "line": 84
+        },
+        {
+          "name": "Keymap.match_keystrokes",
+          "signature": "pub fn Keymap.match_keystrokes(keymap: Keymap, sequence: Vec<Keystroke>, contexts: Vec<KeyContext>) -> KeyMatch",
+          "line": 108
+        }
+      ],
+      "structs": [
+        {
+          "name": "KeyContext",
+          "line": 3
+        },
+        {
+          "name": "KeyBinding",
+          "line": 63
+        },
+        {
+          "name": "Keymap",
+          "line": 78
+        }
+      ],
+      "enums": [
+        {
+          "name": "KeyPredicate",
+          "line": 24
+        },
+        {
+          "name": "KeyMatch",
+          "line": 80
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "layout",
       "path": "pkg/myblood/layout.blood",
       "functions": [
@@ -2954,6 +3763,134 @@
       ],
       "structs": [],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "layout_engine",
+      "path": "pkg/myblood/layout_engine.blood",
+      "functions": [
+        {
+          "name": "LayoutTree.new",
+          "signature": "pub fn LayoutTree.new() -> LayoutTree",
+          "line": 188
+        },
+        {
+          "name": "LayoutTree.clear",
+          "signature": "pub fn LayoutTree.clear(mut tree: LayoutTree)",
+          "line": 197
+        },
+        {
+          "name": "LayoutTree.add_leaf",
+          "signature": "pub fn LayoutTree.add_leaf(mut tree: LayoutTree, move style: LayoutStyle) -> LayoutId",
+          "line": 381
+        },
+        {
+          "name": "LayoutTree.add_measured_leaf",
+          "signature": "pub fn LayoutTree.add_measured_leaf( mut tree: LayoutTree, move style: LayoutStyle, min_content: Size<f32>, max_content: Size<f32> ) -> LayoutId",
+          "line": 385
+        },
+        {
+          "name": "LayoutTree.add_node",
+          "signature": "pub fn LayoutTree.add_node(mut tree: LayoutTree, move style: LayoutStyle, move children: Vec<LayoutId>) -> LayoutId fails",
+          "line": 500
+        },
+        {
+          "name": "LayoutTree.set_children",
+          "signature": "pub fn LayoutTree.set_children(mut tree: LayoutTree, id: LayoutId, move children: Vec<LayoutId>) -> () fails",
+          "line": 545
+        },
+        {
+          "name": "LayoutTree.set_style",
+          "signature": "pub fn LayoutTree.set_style(mut tree: LayoutTree, id: LayoutId, move style: LayoutStyle) -> () fails",
+          "line": 553
+        },
+        {
+          "name": "LayoutTree.bounds",
+          "signature": "pub fn LayoutTree.bounds(tree: LayoutTree, id: LayoutId) -> Option<Bounds<Pixels>>",
+          "line": 608
+        },
+        {
+          "name": "LayoutTree.compute_layout",
+          "signature": "pub fn LayoutTree.compute_layout(mut tree: LayoutTree, root: LayoutId, available: Size<AvailableSpace>) -> Bounds<Pixels> fails",
+          "line": 623
+        }
+      ],
+      "structs": [
+        {
+          "name": "GridStyle",
+          "line": 39
+        },
+        {
+          "name": "RareLayout",
+          "line": 50
+        },
+        {
+          "name": "LayoutStyle",
+          "line": 58
+        },
+        {
+          "name": "LayoutId",
+          "line": 79
+        },
+        {
+          "name": "LayoutTree",
+          "line": 167
+        }
+      ],
+      "enums": [
+        {
+          "name": "Display",
+          "line": 4
+        },
+        {
+          "name": "FlexDirection",
+          "line": 7
+        },
+        {
+          "name": "FlexWrap",
+          "line": 10
+        },
+        {
+          "name": "AlignItems",
+          "line": 13
+        },
+        {
+          "name": "AlignSelf",
+          "line": 16
+        },
+        {
+          "name": "AlignContent",
+          "line": 19
+        },
+        {
+          "name": "JustifyContent",
+          "line": 22
+        },
+        {
+          "name": "Position",
+          "line": 25
+        },
+        {
+          "name": "Overflow",
+          "line": 28
+        },
+        {
+          "name": "Length",
+          "line": 31
+        },
+        {
+          "name": "AvailableSpace",
+          "line": 34
+        },
+        {
+          "name": "GridTrack",
+          "line": 37
+        },
+        {
+          "name": "LayoutError",
+          "line": 82
+        }
+      ],
       "constants": []
     },
     {
@@ -3854,6 +4791,168 @@
       "constants": []
     },
     {
+      "name": "os_integration",
+      "path": "pkg/myblood/os_integration.blood",
+      "functions": [
+        {
+          "name": "DragDropState.new",
+          "signature": "pub fn DragDropState.new() -> DragDropState",
+          "line": 16
+        },
+        {
+          "name": "DragDropState.is_dragging",
+          "signature": "pub fn DragDropState.is_dragging(state: DragDropState) -> bool",
+          "line": 18
+        },
+        {
+          "name": "DragDropState.payload",
+          "signature": "pub fn DragDropState.payload(state: DragDropState) -> Option<str>",
+          "line": 19
+        },
+        {
+          "name": "DragDropState.position",
+          "signature": "pub fn DragDropState.position(state: DragDropState) -> Option<Point<Pixels>>",
+          "line": 22
+        },
+        {
+          "name": "DragDropState.target",
+          "signature": "pub fn DragDropState.target(state: DragDropState) -> Option<Hitbox>",
+          "line": 23
+        },
+        {
+          "name": "DragDropState.start",
+          "signature": "pub fn DragDropState.start(mut state: DragDropState, move payload_key: str, position: Point<Pixels>)",
+          "line": 27
+        },
+        {
+          "name": "DragDropState.update",
+          "signature": "pub fn DragDropState.update(mut state: DragDropState, position: Point<Pixels>, targets: Vec<Hitbox>)",
+          "line": 33
+        },
+        {
+          "name": "DragDropState.cancel",
+          "signature": "pub fn DragDropState.cancel(mut state: DragDropState)",
+          "line": 47
+        },
+        {
+          "name": "DragDropState.complete",
+          "signature": "pub fn DragDropState.complete(mut state: DragDropState) -> Option<DropResult>",
+          "line": 53
+        },
+        {
+          "name": "ImeState.new",
+          "signature": "pub fn ImeState.new(move text: str) -> ImeState",
+          "line": 96
+        },
+        {
+          "name": "ImeState.text",
+          "signature": "pub fn ImeState.text(state: ImeState) -> view str",
+          "line": 101
+        },
+        {
+          "name": "ImeState.selection",
+          "signature": "pub fn ImeState.selection(state: ImeState) -> TextRange",
+          "line": 102
+        },
+        {
+          "name": "ImeState.cursor",
+          "signature": "pub fn ImeState.cursor(state: ImeState) -> u64",
+          "line": 103
+        },
+        {
+          "name": "ImeState.marked_range",
+          "signature": "pub fn ImeState.marked_range(state: ImeState) -> Option<TextRange>",
+          "line": 104
+        },
+        {
+          "name": "ImeState.marked_text",
+          "signature": "pub fn ImeState.marked_text(state: ImeState) -> Option<str>",
+          "line": 106
+        },
+        {
+          "name": "ImeState.set_selection",
+          "signature": "pub fn ImeState.set_selection(mut state: ImeState, range: TextRange) -> () fails",
+          "line": 111
+        },
+        {
+          "name": "ImeState.replace",
+          "signature": "pub fn ImeState.replace(mut state: ImeState, range: TextRange, replacement: str) -> () fails",
+          "line": 116
+        },
+        {
+          "name": "ImeState.mark",
+          "signature": "pub fn ImeState.mark(mut state: ImeState, text: str, selection: TextRange) -> () fails",
+          "line": 127
+        },
+        {
+          "name": "ImeState.commit",
+          "signature": "pub fn ImeState.commit(mut state: ImeState, text: str) -> () fails",
+          "line": 135
+        },
+        {
+          "name": "ImeState.unmark",
+          "signature": "pub fn ImeState.unmark(mut state: ImeState)",
+          "line": 140
+        },
+        {
+          "name": "A11yNode.focused_id",
+          "signature": "pub fn A11yNode.focused_id(node: A11yNode) -> Option<u64>",
+          "line": 156
+        },
+        {
+          "name": "A11yNode.count",
+          "signature": "pub fn A11yNode.count(node: A11yNode) -> u64",
+          "line": 165
+        },
+        {
+          "name": "A11yNode.find",
+          "signature": "pub fn A11yNode.find(node: A11yNode, id: u64) -> Option<A11yNode>",
+          "line": 171
+        }
+      ],
+      "structs": [
+        {
+          "name": "DragDropState",
+          "line": 4
+        },
+        {
+          "name": "DropResult",
+          "line": 10
+        },
+        {
+          "name": "OsMenu",
+          "line": 64
+        },
+        {
+          "name": "TextRange",
+          "line": 77
+        },
+        {
+          "name": "ImeState",
+          "line": 90
+        },
+        {
+          "name": "A11yNode",
+          "line": 147
+        }
+      ],
+      "enums": [
+        {
+          "name": "OsMenuItem",
+          "line": 69
+        },
+        {
+          "name": "ImeError",
+          "line": 87
+        },
+        {
+          "name": "A11yRole",
+          "line": 144
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "package",
       "path": "pkg/myblood/package.blood",
       "functions": [],
@@ -4114,53 +5213,63 @@
         {
           "name": "RenderBackend.label",
           "signature": "pub fn RenderBackend.label(b: myblood.RenderBackend) -> str",
-          "line": 12
+          "line": 13
         },
         {
           "name": "RenderBackend.is_web",
           "signature": "pub fn RenderBackend.is_web(b: myblood.RenderBackend) -> bool",
-          "line": 21
+          "line": 23
+        },
+        {
+          "name": "RenderBackend.is_native_window",
+          "signature": "pub fn RenderBackend.is_native_window(b: myblood.RenderBackend) -> bool",
+          "line": 27
         },
         {
           "name": "RenderBackend.supports_shaders",
           "signature": "pub fn RenderBackend.supports_shaders(b: myblood.RenderBackend) -> bool",
-          "line": 25
+          "line": 31
         },
         {
           "name": "RenderBackend.to_id",
           "signature": "pub fn RenderBackend.to_id(b: myblood.RenderBackend) -> str",
-          "line": 30
+          "line": 36
         },
         {
           "name": "RenderBackend.from_id",
           "signature": "pub fn RenderBackend.from_id(id: str) -> myblood.RenderBackend",
-          "line": 40
+          "line": 47
         },
         {
           "name": "TargetConfig.native",
           "signature": "pub fn TargetConfig.native(title: str) -> myblood.TargetConfig",
-          "line": 63
+          "line": 73
+        },
+        {
+          "name": "TargetConfig.webview",
+          "signature": "pub fn TargetConfig.webview(title: str, entry_url: str) -> myblood.TargetConfig",
+          "line": 77
         },
         {
           "name": "TargetConfig.webgpu",
           "signature": "pub fn TargetConfig.webgpu(title: str, canvas_id: str) -> myblood.TargetConfig",
-          "line": 67
+          "line": 81
         },
         {
           "name": "TargetConfig.canvas",
           "signature": "pub fn TargetConfig.canvas(title: str, canvas_id: str) -> myblood.TargetConfig",
-          "line": 71
+          "line": 85
         },
         {
           "name": "TargetConfig.headless",
           "signature": "pub fn TargetConfig.headless(title: str) -> myblood.TargetConfig",
-          "line": 75
+          "line": 89
         }
       ],
       "structs": [
         {
           "name": "TargetConfig",
-          "line": 54
+          "line": 63
         }
       ],
       "enums": [
@@ -4258,9 +5367,309 @@
           "name": "generate_starter_ds_main_blood",
           "signature": "pub fn generate_starter_ds_main_blood(name: str, title: str) -> str",
           "line": 41
+        },
+        {
+          "name": "generate_starter_hybrid_main_blood",
+          "signature": "pub fn generate_starter_hybrid_main_blood(name: str, title: str) -> str",
+          "line": 64
         }
       ],
       "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "scene",
+      "path": "pkg/myblood/scene.blood",
+      "functions": [
+        {
+          "name": "ContentMask.intersect",
+          "signature": "pub fn ContentMask.intersect(mask: ContentMask, other: ContentMask) -> Option<ContentMask>",
+          "line": 6
+        },
+        {
+          "name": "Scene.new",
+          "signature": "pub fn Scene.new() -> Scene",
+          "line": 125
+        },
+        {
+          "name": "Scene.clear",
+          "signature": "pub fn Scene.clear(mut scene: Scene)",
+          "line": 127
+        },
+        {
+          "name": "Scene.push_content_mask",
+          "signature": "pub fn Scene.push_content_mask(mut scene: Scene, bounds: Bounds<Pixels>)",
+          "line": 133
+        },
+        {
+          "name": "Scene.pop_content_mask",
+          "signature": "pub fn Scene.pop_content_mask(mut scene: Scene) -> bool",
+          "line": 141
+        },
+        {
+          "name": "Scene.content_mask",
+          "signature": "pub fn Scene.content_mask(scene: Scene) -> Option<ContentMask>",
+          "line": 147
+        },
+        {
+          "name": "Scene.next_draw_order",
+          "signature": "pub fn Scene.next_draw_order(mut scene: Scene) -> u64",
+          "line": 152
+        },
+        {
+          "name": "Scene.insert_quad",
+          "signature": "pub fn Scene.insert_quad(mut scene: Scene, move primitive: Quad)",
+          "line": 179
+        },
+        {
+          "name": "Scene.insert_shadow",
+          "signature": "pub fn Scene.insert_shadow(mut scene: Scene, move primitive: Shadow)",
+          "line": 186
+        },
+        {
+          "name": "Scene.insert_underline",
+          "signature": "pub fn Scene.insert_underline(mut scene: Scene, move primitive: Underline)",
+          "line": 193
+        },
+        {
+          "name": "Scene.insert_monochrome_sprite",
+          "signature": "pub fn Scene.insert_monochrome_sprite(mut scene: Scene, move primitive: MonochromeSprite)",
+          "line": 200
+        },
+        {
+          "name": "Scene.insert_polychrome_sprite",
+          "signature": "pub fn Scene.insert_polychrome_sprite(mut scene: Scene, move primitive: PolychromeSprite)",
+          "line": 207
+        },
+        {
+          "name": "Scene.insert_path",
+          "signature": "pub fn Scene.insert_path(mut scene: Scene, move primitive: Path)",
+          "line": 214
+        },
+        {
+          "name": "Scene.insert_text_run",
+          "signature": "pub fn Scene.insert_text_run(mut scene: Scene, move primitive: TextRun)",
+          "line": 221
+        },
+        {
+          "name": "Scene.finish",
+          "signature": "pub fn Scene.finish(scene: Scene) -> Vec<PrimitiveBatch>",
+          "line": 335
+        }
+      ],
+      "structs": [
+        {
+          "name": "ContentMask",
+          "line": 4
+        },
+        {
+          "name": "AtlasTileId",
+          "line": 12
+        },
+        {
+          "name": "Quad",
+          "line": 17
+        },
+        {
+          "name": "Shadow",
+          "line": 28
+        },
+        {
+          "name": "Underline",
+          "line": 38
+        },
+        {
+          "name": "MonochromeSprite",
+          "line": 48
+        },
+        {
+          "name": "PolychromeSprite",
+          "line": 57
+        },
+        {
+          "name": "PathVertex",
+          "line": 68
+        },
+        {
+          "name": "Path",
+          "line": 74
+        },
+        {
+          "name": "TextRun",
+          "line": 81
+        },
+        {
+          "name": "Scene",
+          "line": 118
+        }
+      ],
+      "enums": [
+        {
+          "name": "PrimitiveBatch",
+          "line": 92
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "scroll",
+      "path": "pkg/myblood/scroll.blood",
+      "functions": [
+        {
+          "name": "ScrollHandle.new",
+          "signature": "pub fn ScrollHandle.new(viewport: Bounds<Pixels>, content_size: Size<Pixels>) -> ScrollHandle",
+          "line": 15
+        },
+        {
+          "name": "ScrollHandle.offset",
+          "signature": "pub fn ScrollHandle.offset(handle: ScrollHandle) -> Point<Pixels>",
+          "line": 21
+        },
+        {
+          "name": "ScrollHandle.viewport",
+          "signature": "pub fn ScrollHandle.viewport(handle: ScrollHandle) -> Bounds<Pixels>",
+          "line": 22
+        },
+        {
+          "name": "ScrollHandle.content_size",
+          "signature": "pub fn ScrollHandle.content_size(handle: ScrollHandle) -> Size<Pixels>",
+          "line": 23
+        },
+        {
+          "name": "ScrollHandle.set_geometry",
+          "signature": "pub fn ScrollHandle.set_geometry(mut handle: ScrollHandle, viewport: Bounds<Pixels>, content_size: Size<Pixels>)",
+          "line": 29
+        },
+        {
+          "name": "ScrollHandle.scroll_by",
+          "signature": "pub fn ScrollHandle.scroll_by(mut handle: ScrollHandle, dx: Pixels, dy: Pixels) -> bool",
+          "line": 36
+        },
+        {
+          "name": "ScrollHandle.scroll_to_top",
+          "signature": "pub fn ScrollHandle.scroll_to_top(mut handle: ScrollHandle)",
+          "line": 48
+        },
+        {
+          "name": "ScrollHandle.scroll_to_bottom",
+          "signature": "pub fn ScrollHandle.scroll_to_bottom(mut handle: ScrollHandle)",
+          "line": 52
+        },
+        {
+          "name": "VisibleRange.len",
+          "signature": "pub fn VisibleRange.len(range: VisibleRange) -> u64",
+          "line": 60
+        },
+        {
+          "name": "VisibleRange.is_empty",
+          "signature": "pub fn VisibleRange.is_empty(range: VisibleRange) -> bool",
+          "line": 64
+        },
+        {
+          "name": "UniformList.new",
+          "signature": "pub fn UniformList.new(item_count: u64, item_height: Pixels, scroll_handle: ScrollHandle) -> UniformList",
+          "line": 74
+        },
+        {
+          "name": "UniformList.item_count",
+          "signature": "pub fn UniformList.item_count(list: UniformList) -> u64",
+          "line": 81
+        },
+        {
+          "name": "UniformList.item_height",
+          "signature": "pub fn UniformList.item_height(list: UniformList) -> Pixels",
+          "line": 82
+        },
+        {
+          "name": "UniformList.scroll_handle",
+          "signature": "pub fn UniformList.scroll_handle(list: UniformList) -> ScrollHandle",
+          "line": 83
+        },
+        {
+          "name": "UniformList.scroll_by",
+          "signature": "pub fn UniformList.scroll_by(mut list: UniformList, dx: Pixels, dy: Pixels) -> bool",
+          "line": 85
+        },
+        {
+          "name": "UniformList.scroll_to_item",
+          "signature": "pub fn UniformList.scroll_to_item(mut list: UniformList, index: u64) -> bool",
+          "line": 89
+        },
+        {
+          "name": "UniformList.visible_range",
+          "signature": "pub fn UniformList.visible_range(list: UniformList) -> VisibleRange",
+          "line": 100
+        },
+        {
+          "name": "UniformList.item_offset",
+          "signature": "pub fn UniformList.item_offset(list: UniformList, index: u64) -> Option<Pixels>",
+          "line": 114
+        },
+        {
+          "name": "ListState.new",
+          "signature": "pub fn ListState.new(heights: Vec<Pixels>, scroll_handle: ScrollHandle) -> ListState",
+          "line": 125
+        },
+        {
+          "name": "ListState.count",
+          "signature": "pub fn ListState.count(list: ListState) -> u64",
+          "line": 137
+        },
+        {
+          "name": "ListState.total_height",
+          "signature": "pub fn ListState.total_height(list: ListState) -> Pixels",
+          "line": 138
+        },
+        {
+          "name": "ListState.scroll_handle",
+          "signature": "pub fn ListState.scroll_handle(list: ListState) -> ScrollHandle",
+          "line": 139
+        },
+        {
+          "name": "ListState.scroll_by",
+          "signature": "pub fn ListState.scroll_by(mut list: ListState, dx: Pixels, dy: Pixels) -> bool",
+          "line": 141
+        },
+        {
+          "name": "ListState.item_offset",
+          "signature": "pub fn ListState.item_offset(list: ListState, index: u64) -> Option<Pixels>",
+          "line": 143
+        },
+        {
+          "name": "ListState.visible_range",
+          "signature": "pub fn ListState.visible_range(list: ListState) -> VisibleRange",
+          "line": 158
+        },
+        {
+          "name": "ListState.scroll_to_item",
+          "signature": "pub fn ListState.scroll_to_item(mut list: ListState, index: u64) -> bool",
+          "line": 170
+        },
+        {
+          "name": "ListState.scroll_into_view",
+          "signature": "pub fn ListState.scroll_into_view(mut list: ListState, index: u64) -> bool",
+          "line": 177
+        }
+      ],
+      "structs": [
+        {
+          "name": "ScrollHandle",
+          "line": 5
+        },
+        {
+          "name": "VisibleRange",
+          "line": 58
+        },
+        {
+          "name": "UniformList",
+          "line": 68
+        },
+        {
+          "name": "ListState",
+          "line": 120
+        }
+      ],
       "enums": [],
       "constants": []
     },
@@ -4339,6 +5748,65 @@
       "constants": []
     },
     {
+      "name": "shared_string",
+      "path": "pkg/myblood/shared_string.blood",
+      "functions": [
+        {
+          "name": "SharedString.new",
+          "signature": "pub fn SharedString.new(move text: str) -> SharedString",
+          "line": 32
+        },
+        {
+          "name": "SharedString.from_str",
+          "signature": "pub fn SharedString.from_str(s: str) -> SharedString",
+          "line": 37
+        },
+        {
+          "name": "SharedString.as_str",
+          "signature": "pub fn SharedString.as_str(s: SharedString) -> view str",
+          "line": 41
+        },
+        {
+          "name": "SharedString.len",
+          "signature": "pub fn SharedString.len(s: SharedString) -> u64",
+          "line": 42
+        },
+        {
+          "name": "SharedString.is_empty",
+          "signature": "pub fn SharedString.is_empty(s: SharedString) -> bool",
+          "line": 43
+        },
+        {
+          "name": "SharedString.has_newline",
+          "signature": "pub fn SharedString.has_newline(s: SharedString) -> bool",
+          "line": 44
+        },
+        {
+          "name": "SharedString.contains",
+          "signature": "pub fn SharedString.contains(s: SharedString, needle: str) -> bool",
+          "line": 45
+        },
+        {
+          "name": "SharedString.hash_value",
+          "signature": "pub fn SharedString.hash_value(s: SharedString) -> u64",
+          "line": 46
+        },
+        {
+          "name": "SharedString.to_owned_str",
+          "signature": "pub fn SharedString.to_owned_str(s: SharedString) -> str",
+          "line": 47
+        }
+      ],
+      "structs": [
+        {
+          "name": "SharedString",
+          "line": 4
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
       "name": "storage",
       "path": "pkg/myblood/storage.blood",
       "functions": [
@@ -4371,6 +5839,16 @@
           "name": "save_manifest_file",
           "signature": "pub fn save_manifest_file(path: str, manifest: myblood.AppManifest) -> bool needs",
           "line": 61
+        },
+        {
+          "name": "save_webview_html_file",
+          "signature": "pub fn save_webview_html_file( path: str, cfg: myblood.WebViewConfig, bridge: myblood.Bridge, body_html: str, ) -> bool needs",
+          "line": 66
+        },
+        {
+          "name": "save_bridge_ts_client_file",
+          "signature": "pub fn save_bridge_ts_client_file(path: str, bridge: myblood.Bridge) -> bool needs",
+          "line": 76
         }
       ],
       "structs": [],
@@ -4540,6 +6018,38 @@
       "constants": []
     },
     {
+      "name": "style",
+      "path": "pkg/myblood/style.blood",
+      "functions": [
+        {
+          "name": "Style.refine",
+          "signature": "pub fn Style.refine(mut style: Style, move refinement: StyleRefinement)",
+          "line": 69
+        }
+      ],
+      "structs": [
+        {
+          "name": "BoxShadow",
+          "line": 7
+        },
+        {
+          "name": "Style",
+          "line": 14
+        }
+      ],
+      "enums": [
+        {
+          "name": "CursorStyle",
+          "line": 4
+        },
+        {
+          "name": "StyleRefinement",
+          "line": 25
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "table",
       "path": "pkg/myblood/table.blood",
       "functions": [
@@ -4576,42 +6086,42 @@
         {
           "name": "TableState.page_count",
           "signature": "pub fn TableState.page_count(ts: myblood.TableState, total_items: u64) -> u64",
-          "line": 68
+          "line": 69
         },
         {
           "name": "TableState.clamp_page",
           "signature": "pub fn TableState.clamp_page(mut ts: myblood.TableState, total_items: u64)",
-          "line": 75
+          "line": 76
         },
         {
           "name": "TableState.next_page",
           "signature": "pub fn TableState.next_page(mut ts: myblood.TableState, total_items: u64) -> bool",
-          "line": 85
+          "line": 86
         },
         {
           "name": "TableState.prev_page",
           "signature": "pub fn TableState.prev_page(mut ts: myblood.TableState) -> bool",
-          "line": 96
+          "line": 97
         },
         {
           "name": "TableState.page_bounds",
           "signature": "pub fn TableState.page_bounds(ts: myblood.TableState, total_items: u64) -> (u64, u64)",
-          "line": 106
+          "line": 107
         },
         {
           "name": "TableState.select_row",
           "signature": "pub fn TableState.select_row(mut ts: myblood.TableState, row_idx: u64)",
-          "line": 116
+          "line": 117
         },
         {
           "name": "TableState.clear_selection",
           "signature": "pub fn TableState.clear_selection(mut ts: myblood.TableState)",
-          "line": 120
+          "line": 121
         },
         {
           "name": "TableState.reset",
           "signature": "pub fn TableState.reset(mut ts: myblood.TableState)",
-          "line": 125
+          "line": 126
         }
       ],
       "structs": [
@@ -4624,6 +6134,155 @@
         {
           "name": "SortDir",
           "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "text_system",
+      "path": "pkg/myblood/text_system.blood",
+      "functions": [
+        {
+          "name": "ShapedLine.x_for_index",
+          "signature": "pub fn ShapedLine.x_for_index(line: ShapedLine, idx: u64) -> Pixels",
+          "line": 59
+        },
+        {
+          "name": "ShapedLine.index_for_x",
+          "signature": "pub fn ShapedLine.index_for_x(line: ShapedLine, x: Pixels) -> Option<u64>",
+          "line": 68
+        },
+        {
+          "name": "ShapedLine.closest_index_for_x",
+          "signature": "pub fn ShapedLine.closest_index_for_x(line: ShapedLine, x: Pixels) -> u64",
+          "line": 79
+        },
+        {
+          "name": "WrappedLine.line_count",
+          "signature": "pub fn WrappedLine.line_count(wrapped: WrappedLine) -> u64",
+          "line": 102
+        },
+        {
+          "name": "WrappedLine.height",
+          "signature": "pub fn WrappedLine.height(wrapped: WrappedLine, line_height: Pixels) -> Pixels",
+          "line": 103
+        },
+        {
+          "name": "TextSystem.new",
+          "signature": "pub fn TextSystem.new() -> TextSystem",
+          "line": 167
+        },
+        {
+          "name": "TextSystem.set_shaper",
+          "signature": "pub fn TextSystem.set_shaper(mut system: TextSystem, hook: Option<fn(str, Pixels, Vec<FontRun>) -> ShapedLine>)",
+          "line": 201
+        },
+        {
+          "name": "TextSystem.atlas",
+          "signature": "pub fn TextSystem.atlas(system: TextSystem) -> view GlyphAtlas",
+          "line": 205
+        },
+        {
+          "name": "TextSystem.font_count",
+          "signature": "pub fn TextSystem.font_count(system: TextSystem) -> u64",
+          "line": 206
+        },
+        {
+          "name": "TextSystem.has_fonts",
+          "signature": "pub fn TextSystem.has_fonts(system: TextSystem) -> bool",
+          "line": 207
+        },
+        {
+          "name": "TextSystem.load_font_bytes",
+          "signature": "pub fn TextSystem.load_font_bytes(mut system: TextSystem, move family: str, weight: FontWeight, style: FontStyle, move data: Vec<u8>) -> u64 fails",
+          "line": 209
+        },
+        {
+          "name": "TextSystem.load_embedded_font",
+          "signature": "pub fn TextSystem.load_embedded_font(mut system: TextSystem) -> u64 fails",
+          "line": 220
+        },
+        {
+          "name": "TextSystem.load_font_file",
+          "signature": "pub fn TextSystem.load_font_file(mut system: TextSystem, move family: str, weight: FontWeight, style: FontStyle, path: str) -> u64 needs",
+          "line": 224
+        },
+        {
+          "name": "TextSystem.load_system_fonts",
+          "signature": "pub fn TextSystem.load_system_fonts(mut system: TextSystem) -> u64 needs",
+          "line": 243
+        },
+        {
+          "name": "TextSystem.finish_frame",
+          "signature": "pub fn TextSystem.finish_frame(mut system: TextSystem)",
+          "line": 272
+        },
+        {
+          "name": "TextSystem.clear_caches",
+          "signature": "pub fn TextSystem.clear_caches(mut system: TextSystem)",
+          "line": 282
+        },
+        {
+          "name": "TextSystem.shape_line",
+          "signature": "pub fn TextSystem.shape_line(mut system: TextSystem, text: str, font_size: Pixels, runs: Vec<FontRun>) -> ShapedLine",
+          "line": 704
+        },
+        {
+          "name": "TextSystem.wrap_line",
+          "signature": "pub fn TextSystem.wrap_line(mut system: TextSystem, text: str, font_size: Pixels, runs: Vec<FontRun>, wrap_width: Pixels) -> WrappedLine",
+          "line": 717
+        }
+      ],
+      "structs": [
+        {
+          "name": "Font",
+          "line": 10
+        },
+        {
+          "name": "FontRun",
+          "line": 16
+        },
+        {
+          "name": "TextHighlight",
+          "line": 23
+        },
+        {
+          "name": "GlyphId",
+          "line": 31
+        },
+        {
+          "name": "ShapedGlyph",
+          "line": 34
+        },
+        {
+          "name": "ShapedRun",
+          "line": 44
+        },
+        {
+          "name": "ShapedLine",
+          "line": 50
+        },
+        {
+          "name": "WrappedLine",
+          "line": 97
+        },
+        {
+          "name": "TextMetrics",
+          "line": 106
+        },
+        {
+          "name": "TextSystem",
+          "line": 152
+        }
+      ],
+      "enums": [
+        {
+          "name": "FontWeight",
+          "line": 4
+        },
+        {
+          "name": "FontStyle",
+          "line": 7
         }
       ],
       "constants": []
@@ -4780,13 +6439,250 @@
           "line": 4
         },
         {
+          "name": "escape_html",
+          "signature": "pub fn escape_html(s: str) -> str",
+          "line": 31
+        },
+        {
           "name": "generate_web_html",
           "signature": "pub fn generate_web_html(cfg: myblood.TargetConfig) -> str",
-          "line": 52
+          "line": 53
         }
       ],
       "structs": [],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "webview",
+      "path": "pkg/myblood/webview.blood",
+      "functions": [
+        {
+          "name": "WebViewConfig.new",
+          "signature": "pub fn WebViewConfig.new(title: str) -> myblood.WebViewConfig",
+          "line": 27
+        },
+        {
+          "name": "WebViewConfig.from_html",
+          "signature": "pub fn WebViewConfig.from_html(title: str, html: str) -> myblood.WebViewConfig",
+          "line": 31
+        },
+        {
+          "name": "WebViewConfig.from_url",
+          "signature": "pub fn WebViewConfig.from_url(title: str, url: str) -> myblood.WebViewConfig",
+          "line": 38
+        },
+        {
+          "name": "WebViewConfig.from_file",
+          "signature": "pub fn WebViewConfig.from_file(title: str, path: str) -> myblood.WebViewConfig",
+          "line": 45
+        },
+        {
+          "name": "WebViewConfig.size",
+          "signature": "pub fn WebViewConfig.size(move cfg: myblood.WebViewConfig, width: u64, height: u64) -> myblood.WebViewConfig",
+          "line": 52
+        },
+        {
+          "name": "WebViewConfig.min_size",
+          "signature": "pub fn WebViewConfig.min_size(move cfg: myblood.WebViewConfig, min_w: u64, min_h: u64) -> myblood.WebViewConfig",
+          "line": 58
+        },
+        {
+          "name": "WebViewConfig.devtools",
+          "signature": "pub fn WebViewConfig.devtools(move cfg: myblood.WebViewConfig, flag: bool) -> myblood.WebViewConfig",
+          "line": 66
+        },
+        {
+          "name": "WebViewConfig.frameless",
+          "signature": "pub fn WebViewConfig.frameless(move cfg: myblood.WebViewConfig, flag: bool) -> myblood.WebViewConfig",
+          "line": 70
+        },
+        {
+          "name": "WebViewConfig.transparent",
+          "signature": "pub fn WebViewConfig.transparent(move cfg: myblood.WebViewConfig, flag: bool) -> myblood.WebViewConfig",
+          "line": 74
+        },
+        {
+          "name": "WebViewConfig.resizable",
+          "signature": "pub fn WebViewConfig.resizable(move cfg: myblood.WebViewConfig, flag: bool) -> myblood.WebViewConfig",
+          "line": 78
+        },
+        {
+          "name": "WebViewConfig.background",
+          "signature": "pub fn WebViewConfig.background(move cfg: myblood.WebViewConfig, hex: str) -> myblood.WebViewConfig",
+          "line": 82
+        },
+        {
+          "name": "WebViewConfig.user_agent",
+          "signature": "pub fn WebViewConfig.user_agent(move cfg: myblood.WebViewConfig, ua: str) -> myblood.WebViewConfig",
+          "line": 86
+        },
+        {
+          "name": "is_safe_webview_url",
+          "signature": "pub fn is_safe_webview_url(url: str) -> bool",
+          "line": 118
+        },
+        {
+          "name": "extract_url_host",
+          "signature": "pub fn extract_url_host(url: str) -> str",
+          "line": 130
+        },
+        {
+          "name": "is_allowed_webview_url",
+          "signature": "pub fn is_allowed_webview_url(url: str, allowed_hosts: Vec<str>) -> bool",
+          "line": 155
+        },
+        {
+          "name": "WebViewRuntime.allow_host",
+          "signature": "pub fn WebViewRuntime.allow_host(mut rt: myblood.WebViewRuntime, host: str)",
+          "line": 218
+        },
+        {
+          "name": "WebViewRuntime.remove_host",
+          "signature": "pub fn WebViewRuntime.remove_host(mut rt: myblood.WebViewRuntime, host: str) -> bool",
+          "line": 232
+        },
+        {
+          "name": "WebViewRuntime.clear_hosts",
+          "signature": "pub fn WebViewRuntime.clear_hosts(mut rt: myblood.WebViewRuntime)",
+          "line": 249
+        },
+        {
+          "name": "WebViewRuntime.new",
+          "signature": "pub fn WebViewRuntime.new(move config: myblood.WebViewConfig, move bridge: myblood.Bridge) -> myblood.WebViewRuntime",
+          "line": 253
+        },
+        {
+          "name": "WebViewRuntime.new_capped",
+          "signature": "pub fn WebViewRuntime.new_capped( move config: myblood.WebViewConfig, move bridge: myblood.Bridge, max_outbox: u64, ) -> myblood.WebViewRuntime",
+          "line": 258
+        },
+        {
+          "name": "WebViewRuntime.eval",
+          "signature": "pub fn WebViewRuntime.eval(mut rt: myblood.WebViewRuntime, script: str)",
+          "line": 278
+        },
+        {
+          "name": "WebViewRuntime.emit",
+          "signature": "pub fn WebViewRuntime.emit(mut rt: myblood.WebViewRuntime, event: str, payload_json: str)",
+          "line": 285
+        },
+        {
+          "name": "WebViewRuntime.emit_event_checked",
+          "signature": "pub fn WebViewRuntime.emit_event_checked(mut rt: myblood.WebViewRuntime, event: str, payload_json: str) -> bool",
+          "line": 293
+        },
+        {
+          "name": "WebViewRuntime.describe_runtime",
+          "signature": "pub fn WebViewRuntime.describe_runtime(rt: myblood.WebViewRuntime) -> str",
+          "line": 304
+        },
+        {
+          "name": "WebViewRuntime.navigate",
+          "signature": "pub fn WebViewRuntime.navigate(mut rt: myblood.WebViewRuntime, url: str) -> bool",
+          "line": 309
+        },
+        {
+          "name": "WebViewRuntime.set_title",
+          "signature": "pub fn WebViewRuntime.set_title(mut rt: myblood.WebViewRuntime, title: str)",
+          "line": 319
+        },
+        {
+          "name": "WebViewRuntime.close",
+          "signature": "pub fn WebViewRuntime.close(mut rt: myblood.WebViewRuntime)",
+          "line": 328
+        },
+        {
+          "name": "WebViewRuntime.outbox_len",
+          "signature": "pub fn WebViewRuntime.outbox_len(rt: myblood.WebViewRuntime) -> u64",
+          "line": 336
+        },
+        {
+          "name": "WebViewRuntime.is_running",
+          "signature": "pub fn WebViewRuntime.is_running(rt: myblood.WebViewRuntime) -> bool",
+          "line": 340
+        },
+        {
+          "name": "WebViewRuntime.drain_outbox",
+          "signature": "pub fn WebViewRuntime.drain_outbox(mut rt: myblood.WebViewRuntime) -> Vec<myblood.WebViewMessage>",
+          "line": 344
+        },
+        {
+          "name": "WebViewRuntime.drain_js_scripts",
+          "signature": "pub fn WebViewRuntime.drain_js_scripts(mut rt: myblood.WebViewRuntime) -> Vec<str>",
+          "line": 352
+        },
+        {
+          "name": "WebViewRuntime.handle_rpc_json",
+          "signature": "pub fn WebViewRuntime.handle_rpc_json( mut rt: myblood.WebViewRuntime, raw_json: str, handler: |str, str| -> str, ) -> str",
+          "line": 378
+        },
+        {
+          "name": "generate_ipc_bootstrap_js",
+          "signature": "pub fn generate_ipc_bootstrap_js() -> str",
+          "line": 404
+        },
+        {
+          "name": "generate_csp_meta",
+          "signature": "pub fn generate_csp_meta(allowed_hosts: Vec<str>) -> str",
+          "line": 456
+        },
+        {
+          "name": "generate_webview_html",
+          "signature": "pub fn generate_webview_html(cfg: myblood.WebViewConfig, bridge: myblood.Bridge, body_html: str) -> str",
+          "line": 499
+        },
+        {
+          "name": "js_escape_string",
+          "signature": "pub fn js_escape_string(s: str) -> str",
+          "line": 504
+        },
+        {
+          "name": "js_emit_script",
+          "signature": "pub fn js_emit_script(event: str, payload_json: str) -> str",
+          "line": 528
+        },
+        {
+          "name": "js_resolve_rpc_script",
+          "signature": "pub fn js_resolve_rpc_script(resp: myblood.RpcResponse) -> str",
+          "line": 535
+        },
+        {
+          "name": "generate_bridge_js_client",
+          "signature": "pub fn generate_bridge_js_client(bridge: myblood.Bridge) -> str",
+          "line": 544
+        },
+        {
+          "name": "generate_webview_html_with_client",
+          "signature": "pub fn generate_webview_html_with_client(cfg: myblood.WebViewConfig, bridge: myblood.Bridge, body_html: str) -> str",
+          "line": 562
+        },
+        {
+          "name": "generate_webview_html_secure",
+          "signature": "pub fn generate_webview_html_secure( cfg: myblood.WebViewConfig, bridge: myblood.Bridge, body_html: str, allowed_hosts: Vec<str>, ) -> str",
+          "line": 568
+        }
+      ],
+      "structs": [
+        {
+          "name": "WebViewConfig",
+          "line": 12
+        },
+        {
+          "name": "WebViewRuntime",
+          "line": 186
+        }
+      ],
+      "enums": [
+        {
+          "name": "WebViewSource",
+          "line": 5
+        },
+        {
+          "name": "WebViewMessage",
+          "line": 93
+        }
+      ],
       "constants": []
     },
     {
@@ -5156,15 +7052,25 @@
   ],
   "testsByFile": {
     "app_utils_tests.blood": 15,
+    "bench_harness_tests.blood": 2,
     "color_picker_tests.blood": 6,
     "color_tests.blood": 4,
     "date_tests.blood": 11,
     "ds_tests.blood": 43,
     "extra_tests.blood": 49,
+    "focus_keymap_tests.blood": 3,
+    "geometry_tests.blood": 4,
+    "layout_engine_tests.blood": 11,
     "myblood_tests.blood": 33,
     "number_field_tests.blood": 3,
+    "os_integration_tests.blood": 4,
     "picker_tests.blood": 5,
+    "scene_tests.blood": 2,
+    "scroll_tests.blood": 4,
     "studio_tests.blood": 45,
+    "taffy_conformance_tests.blood": 9,
+    "text_system_tests.blood": 8,
+    "webview_tests.blood": 20,
     "workspace_tests.blood": 55
   }
 }

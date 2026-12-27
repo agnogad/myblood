@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-64 modules · 826 public functions · 269 tests.
+80 modules · 1079 public functions · 336 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -39,25 +39,32 @@ Structs: `Tween`, `SmoothValue`
 - `pub fn SmoothValue.step(mut sv: myblood.SmoothValue, dt: f32)`
 - `pub fn SmoothValue.get(sv: myblood.SmoothValue) -> f32`
 
-### `pkg/myblood/app.blood` (17 functions)
+### `pkg/myblood/app.blood` (24 functions)
 Structs: `WindowConfig`, `TrayConfig`, `MenuItem`, `Shortcut`, `AppBuilder`
 - `pub fn AppBuilder.new(title: str) -> myblood.AppBuilder`
-- `pub fn AppBuilder.size(move b: myblood.AppBuilder, width: f32, height: f32) -> myblood.AppBuilder`
-- `pub fn AppBuilder.min_size(move b: myblood.AppBuilder, min_w: f32, min_h: f32) -> myblood.AppBuilder`
-- `pub fn AppBuilder.frameless(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder`
-- `pub fn AppBuilder.resizable(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder`
-- `pub fn AppBuilder.theme(move b: myblood.AppBuilder, mode: myblood.PaletteMode) -> myblood.AppBuilder`
-- `pub fn AppBuilder.with_tray(move b: myblood.AppBuilder, tooltip: str) -> myblood.AppBuilder`
 - `pub fn AppBuilder.add_menu(move b: myblood.AppBuilder, id: str, label: str, shortcut: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.frameless(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder`
 - `pub fn AppBuilder.has_menu(b: myblood.AppBuilder, id: str) -> bool`
-- `pub fn AppBuilder.remove_menu(move b: myblood.AppBuilder, id: str) -> myblood.AppBuilder`
-- `pub fn AppBuilder.with_shortcut(move b: myblood.AppBuilder, combo: str, action_id: str, description: str) -> myblood.AppBuilder`
 - `pub fn AppBuilder.has_shortcut(b: myblood.AppBuilder, combo: str) -> bool`
-- `pub fn AppBuilder.remove_shortcut(move b: myblood.AppBuilder, combo: str) -> myblood.AppBuilder`
-- `pub fn AppBuilder.single_instance(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder`
+- `pub fn AppBuilder.min_size(move b: myblood.AppBuilder, min_w: f32, min_h: f32) -> myblood.AppBuilder`
 - `pub fn AppBuilder.remember_bounds(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder`
-- `pub fn run<S, Msg: std.Clone + std.Storable>( config: myblood.WindowConfig, move state: S, draw: |S, mut ui.View<Msg>| -> (), on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (), ) -> u8 needs`
+- `pub fn AppBuilder.remove_menu(move b: myblood.AppBuilder, id: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.remove_shortcut(move b: myblood.AppBuilder, combo: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.resizable(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder`
 - `pub fn AppBuilder.run<S, Msg: std.Clone + std.Storable>( move b: myblood.AppBuilder, move state: S, draw: |S, mut ui.View<Msg>| -> (), on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (), ) -> u8 needs`
+- `pub fn AppBuilder.single_instance(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder`
+- `pub fn AppBuilder.size(move b: myblood.AppBuilder, width: f32, height: f32) -> myblood.AppBuilder`
+- `pub fn AppBuilder.theme(move b: myblood.AppBuilder, mode: myblood.PaletteMode) -> myblood.AppBuilder`
+- `pub fn AppBuilder.to_target_config(b: myblood.AppBuilder) -> myblood.TargetConfig`
+- `pub fn AppBuilder.to_webview_config(b: myblood.AppBuilder) -> myblood.WebViewConfig`
+- `pub fn AppBuilder.with_backend(move b: myblood.AppBuilder, backend: myblood.RenderBackend) -> myblood.AppBuilder`
+- `pub fn AppBuilder.with_devtools(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder`
+- `pub fn AppBuilder.with_shortcut(move b: myblood.AppBuilder, combo: str, action_id: str, description: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.with_tray(move b: myblood.AppBuilder, tooltip: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.with_webview_file(move b: myblood.AppBuilder, path: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.with_webview_html(move b: myblood.AppBuilder, html: str) -> myblood.AppBuilder`
+- `pub fn AppBuilder.with_webview_url(move b: myblood.AppBuilder, url: str) -> myblood.AppBuilder`
+- `pub fn run<S, Msg: std.Clone + std.Storable>( config: myblood.WindowConfig, move state: S, draw: |S, mut ui.View<Msg>| -> (), on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (), ) -> u8 needs`
 
 ### `pkg/myblood/app_shell.blood` (8 functions)
 - `pub fn ds_sidebar_style(dt: myblood.DesignTokens) -> ui.Style`
@@ -69,7 +76,22 @@ Structs: `WindowConfig`, `TrayConfig`, `MenuItem`, `Shortcut`, `AppBuilder`
 - `pub fn ds_table_header<Msg>( mut v: ui.View<Msg>, key: str, a: str, b: str, c: str, dt: myblood.DesignTokens, )`
 - `pub fn ds_table_row<Msg>( mut v: ui.View<Msg>, key: str, a: str, b: str, c: str, selected: bool, dt: myblood.DesignTokens, )`
 
-### `pkg/myblood/bridge.blood` (18 functions)
+### `pkg/myblood/bench_harness.blood` (11 functions)
+Structs: `FrameBudget`, `FrameSample`, `FramePercentiles`, `FrameStats`
+Enums: `FramePhase`
+- `pub fn FrameBudget.at_hz(hz: u64) -> FrameBudget`
+- `pub fn FrameSample.phase_ns(sample: FrameSample, phase: FramePhase) -> u64`
+- `pub fn FrameStats.new() -> FrameStats`
+- `pub fn FrameStats.record(mut stats: FrameStats, sample: FrameSample)`
+- `pub fn FrameStats.len(stats: FrameStats) -> u64`
+- `pub fn FrameStats.is_empty(stats: FrameStats) -> bool`
+- `pub fn FrameStats.clear(mut stats: FrameStats)`
+- `pub fn FrameStats.percentiles(stats: FrameStats, phase: FramePhase) -> FramePercentiles`
+- `pub fn FrameStats.overruns(stats: FrameStats, budget: FrameBudget) -> u64`
+- `pub fn FrameStats.summary(stats: FrameStats, budget: FrameBudget) -> str`
+- `pub fn scene_checksum(batches: Vec<PrimitiveBatch>) -> u64`
+
+### `pkg/myblood/bridge.blood` (19 functions)
 Structs: `RpcMethod`, `RpcRequest`, `RpcResponse`, `RpcEvent`, `Bridge`
 - `pub fn Bridge.new(namespace_name: str) -> myblood.Bridge`
 - `pub fn Bridge.register(mut b: myblood.Bridge, name: str, params_ts: str, returns_ts: str, summary: str)`
@@ -85,6 +107,7 @@ Structs: `RpcMethod`, `RpcRequest`, `RpcResponse`, `RpcEvent`, `Bridge`
 - `pub fn Bridge.ok(id: u64, result: str) -> myblood.RpcResponse`
 - `pub fn Bridge.err(id: u64, message: str) -> myblood.RpcResponse`
 - `pub fn Bridge.len(b: myblood.Bridge) -> u64`
+- `pub fn Bridge.describe(b: myblood.Bridge) -> str`
 - `pub fn Bridge.has_method(b: myblood.Bridge, name: str) -> bool`
 - `pub fn encode_response(resp: myblood.RpcResponse) -> str`
 - `pub fn decode_request(raw: str) -> myblood.RpcRequest fails`
@@ -320,6 +343,9 @@ Structs: `CivilDate`, `MonthGrid`, `CalendarState`, `DateRange`, `RangePickerSta
 - `pub fn CivilTime.advance(t: myblood.CivilTime, delta_seconds: i64) -> myblood.CivilTime`
 - `pub fn civil_datetime_iso(d: myblood.CivilDate, t: myblood.CivilTime) -> str`
 
+### `pkg/myblood/default_font.blood` (1 functions)
+- `pub fn embedded_mono_font_bytes() -> Vec<u8>`
+
 ### `pkg/myblood/design_system.blood` (21 functions)
 Structs: `DesignTokens`
 Enums: `DesignStyle`
@@ -449,11 +475,12 @@ Structs: `CommandItem`, `CommandRegistry`, `EventLog`
 - `pub fn EventLog.last_n(log: myblood.EventLog, count: u64) -> Vec<str>`
 - `pub fn EventLog.latest(log: myblood.EventLog) -> Option<str>`
 
-### `pkg/myblood/file_dialog.blood` (15 functions)
+### `pkg/myblood/file_dialog.blood` (16 functions)
 Structs: `RecentFiles`
 - `pub fn has_extension(path: str, ext: str) -> bool`
 - `pub fn RecentFiles.new(max_items: u64) -> myblood.RecentFiles`
 - `pub fn RecentFiles.len(rf: myblood.RecentFiles) -> u64`
+- `pub fn RecentFiles.is_empty(rf: myblood.RecentFiles) -> bool`
 - `pub fn RecentFiles.contains(rf: myblood.RecentFiles, path: str) -> bool`
 - `pub fn RecentFiles.push(mut rf: myblood.RecentFiles, path: str)`
 - `pub fn has_extension_ci(path: str, ext: str) -> bool`
@@ -466,6 +493,41 @@ Structs: `RecentFiles`
 - `pub fn RecentFiles.clear(mut rf: myblood.RecentFiles)`
 - `pub fn RecentFiles.snapshot(rf: myblood.RecentFiles) -> Vec<str>`
 - `pub fn RecentFiles.latest(rf: myblood.RecentFiles) -> Option<str>`
+
+### `pkg/myblood/focus.blood` (19 functions)
+Structs: `FocusId`, `FocusHandle`, `ActionDispatch`, `FocusMap`
+Enums: `FocusError`
+- `pub fn ActionDispatch.stop_propagation(mut event: ActionDispatch)`
+- `pub fn ActionDispatch.propagation_stopped(event: ActionDispatch) -> bool`
+- `pub fn ActionDispatch.action(event: ActionDispatch) -> view str`
+- `pub fn ActionDispatch.target(event: ActionDispatch) -> Option<FocusId>`
+- `pub fn FocusMap.new<S>() -> FocusMap<S>`
+- `pub fn FocusMap.add<S>(mut map: FocusMap<S>, parent: Option<FocusHandle>) -> FocusHandle fails`
+- `pub fn FocusMap.contains<S>(map: FocusMap<S>, handle: FocusHandle) -> bool`
+- `pub fn FocusMap.focused<S>(map: FocusMap<S>) -> Option<FocusId>`
+- `pub fn FocusMap.focus<S>(mut map: FocusMap<S>, handle: FocusHandle) -> bool`
+- `pub fn FocusMap.blur<S>(mut map: FocusMap<S>)`
+- `pub fn FocusMap.is_focused<S>(map: FocusMap<S>, handle: FocusHandle) -> bool`
+- `pub fn FocusHandle.is_focused<S>(handle: FocusHandle, map: FocusMap<S>) -> bool`
+- `pub fn FocusHandle.contains_focused<S>(handle: FocusHandle, map: FocusMap<S>) -> bool`
+- `pub fn FocusMap.path<S>(map: FocusMap<S>) -> Vec<FocusId>`
+- `pub fn FocusMap.contains_focused<S>(map: FocusMap<S>, handle: FocusHandle) -> bool`
+- `pub fn FocusMap.set_key_context<S>(mut map: FocusMap<S>, handle: FocusHandle, move context: KeyContext) -> bool`
+- `pub fn FocusMap.key_contexts<S>(map: FocusMap<S>) -> Vec<KeyContext>`
+- `pub fn FocusMap.on_action<S>( mut map: FocusMap<S>, handle: FocusHandle, move name: str, phase: DispatchPhase, handler: fn(mut S, mut ActionDispatch, FocusId) -> () ) -> bool`
+- `pub fn FocusMap.dispatch_action<S>(map: FocusMap<S>, move name: str, mut state: S) -> ActionDispatch`
+
+### `pkg/myblood/font.blood` (8 functions)
+Structs: `RasterizedGlyph`, `FontFace`
+Enums: `FontError`
+- `pub fn FontFace.from_bytes(move data: Vec<u8>) -> FontFace fails`
+- `pub fn FontFace.has_kerning(face: FontFace) -> bool`
+- `pub fn FontFace.from_file(path: str) -> FontFace needs`
+- `pub fn FontFace.glyph_id(face: FontFace, codepoint: u32) -> GlyphId`
+- `pub fn FontFace.advance_width(face: FontFace, glyph: GlyphId) -> i32`
+- `pub fn FontFace.left_side_bearing(face: FontFace, glyph: GlyphId) -> i32`
+- `pub fn FontFace.kerning(face: FontFace, left: GlyphId, right: GlyphId) -> i32`
+- `pub fn FontFace.rasterize_glyph(face: FontFace, glyph: GlyphId, font_size: f32) -> RasterizedGlyph`
 
 ### `pkg/myblood/format.blood` (7 functions)
 - `pub fn format_bytes(bytes: u64) -> str`
@@ -498,6 +560,51 @@ Structs: `ValidationResult`
 - `pub fn is_word_sep(b: u8) -> bool`
 - `pub fn fuzzy_match(query: str, candidate: str) -> bool`
 - `pub fn fuzzy_score(query: str, candidate: str) -> u64`
+
+### `pkg/myblood/geometry.blood` (26 functions)
+Structs: `Pixels`, `Rems`, `ScaledPixels`, `Point`, `Size`, `Bounds`, `Edges`, `Corners`, `Rgba`, `Hsla`
+- `pub fn px(value: f32) -> Pixels`
+- `pub fn rems(value: f32) -> Rems`
+- `pub fn scaled_px(value: f32) -> ScaledPixels`
+- `pub fn Pixels.scale(p: Pixels, factor: f32) -> ScaledPixels`
+- `pub fn Rems.to_pixels(r: Rems, root: Pixels) -> Pixels`
+- `pub fn point<T>(move x: T, move y: T) -> Point<T>`
+- `pub fn size<T>(move width: T, move height: T) -> Size<T>`
+- `pub fn Bounds.new<T>(move origin: Point<T>, move size: Size<T>) -> Bounds<T>`
+- `pub fn Bounds.origin<T: std.Copy>(b: Bounds<T>) -> Point<T>`
+- `pub fn Bounds.size<T: std.Copy>(b: Bounds<T>) -> Size<T>`
+- `pub fn Edges.all<T: std.Copy>(value: T) -> Edges<T>`
+- `pub fn Corners.all<T: std.Copy>(value: T) -> Corners<T>`
+- `pub fn Bounds.from_corners(top_left: Point<Pixels>, bottom_right: Point<Pixels>) -> Bounds<Pixels>`
+- `pub fn Bounds.bottom_right(b: Bounds<Pixels>) -> Point<Pixels>`
+- `pub fn Bounds.is_empty(b: Bounds<Pixels>) -> bool`
+- `pub fn Bounds.contains(b: Bounds<Pixels>, p: Point<Pixels>) -> bool`
+- `pub fn Bounds.intersects(b: Bounds<Pixels>, other: Bounds<Pixels>) -> bool`
+- `pub fn Bounds.union(b: Bounds<Pixels>, other: Bounds<Pixels>) -> Bounds<Pixels>`
+- `pub fn Bounds.inset(b: Bounds<Pixels>, amount: Pixels) -> Bounds<Pixels>`
+- `pub fn Bounds.inset_edges(b: Bounds<Pixels>, edges: Edges<Pixels>) -> Bounds<Pixels>`
+- `pub fn rgb(hex: u32) -> Rgba`
+- `pub fn rgba(hex: u32) -> Rgba`
+- `pub fn hsla(h: f32, s: f32, l: f32, a: f32) -> Hsla`
+- `pub fn Hsla.to_rgba(c: Hsla) -> Rgba`
+- `pub fn Rgba.to_hsla(c: Rgba) -> Hsla`
+- `pub fn intersect_bounds(a: Bounds<Pixels>, b: Bounds<Pixels>) -> Option<Bounds<Pixels>>`
+
+### `pkg/myblood/glyph_atlas.blood` (12 functions)
+Structs: `GlyphAtlasKey`, `GlyphAtlasTile`, `GlyphAtlasPage`, `GlyphAtlas`
+Constants: `GLYPH_ATLAS_DEFAULT_SIZE`, `GLYPH_ATLAS_BASE_TEXTURE_ID`
+- `pub fn GlyphAtlasPage.to_rgba(page: GlyphAtlasPage) -> Vec<u8>`
+- `pub fn GlyphAtlas.new() -> GlyphAtlas`
+- `pub fn GlyphAtlas.with_page_size(page_size: u32) -> GlyphAtlas`
+- `pub fn GlyphAtlas.page_count(atlas: GlyphAtlas) -> u64`
+- `pub fn GlyphAtlas.entry_count(atlas: GlyphAtlas) -> u64`
+- `pub fn GlyphAtlas.page(atlas: GlyphAtlas, index: u64) -> Option<view GlyphAtlasPage>`
+- `pub fn GlyphAtlas.lookup(atlas: GlyphAtlas, key: GlyphAtlasKey) -> Option<GlyphAtlasTile>`
+- `pub fn GlyphAtlas.clear(mut atlas: GlyphAtlas)`
+- `pub fn GlyphAtlas.size_cache_index(mut atlas: GlyphAtlas, font_id: u64, font_size: f32) -> u64`
+- `pub fn GlyphAtlas.get_or_rasterize_cached(mut atlas: GlyphAtlas, cache_idx: u64, font_id: u64, face: FontFace, glyph_id: GlyphId, font_size: f32) -> GlyphAtlasTile`
+- `pub fn quantize_font_size(font_size: f32) -> u32`
+- `pub fn GlyphAtlas.get_or_rasterize(mut atlas: GlyphAtlas, font_id: u64, face: FontFace, glyph_id: GlyphId, font_size: f32) -> GlyphAtlasTile`
 
 ### `pkg/myblood/headless.blood` (23 functions)
 Structs: `Roving`, `Debouncer`, `ZoomPanState`, `TreeState`
@@ -552,6 +659,18 @@ Structs: `LocaleEntry`, `MessageCatalog`
 - `pub fn plural_cardinal(count: u64, singular: str, plural: str) -> str`
 - `pub fn format_compact(n: u64) -> str`
 
+### `pkg/myblood/input.blood` (8 functions)
+Structs: `HitboxId`, `ElementId`, `Hitbox`, `Modifiers`, `Keystroke`, `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `ScrollWheelEvent`, `KeyDownEvent`, `KeyUpEvent`, `MouseDispatch`
+Enums: `KeystrokeError`, `MouseButton`, `DispatchPhase`, `MouseEvent`, `KeyDispatch`
+- `pub fn ElementId.new(value: u64) -> ElementId`
+- `pub fn Hitbox.new(id: HitboxId, bounds: Bounds<Pixels>) -> Hitbox`
+- `pub fn Hitbox.contains(hitbox: Hitbox, position: Point<Pixels>) -> bool`
+- `pub fn hit_test(hitboxes: Vec<Hitbox>, position: Point<Pixels>) -> Option<Hitbox>`
+- `pub fn Keystroke.parse(spec: str) -> Keystroke fails`
+- `pub fn Keystroke.matches(binding: Keystroke, event: Keystroke) -> bool`
+- `pub fn MouseEvent.position(event: MouseEvent) -> Point<Pixels>`
+- `pub fn MouseEvent.modifiers(event: MouseEvent) -> Modifiers`
+
 ### `pkg/myblood/kanban.blood` (8 functions)
 Enums: `TaskStatus`
 - `pub fn TaskStatus.label(st: myblood.TaskStatus) -> str`
@@ -563,6 +682,20 @@ Enums: `TaskStatus`
 - `pub fn m3_kanban_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, count: u64, s: myblood.M3Scheme, )`
 - `pub fn m3_kanban_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, tag: str, action_label: str, s: myblood.M3Scheme, move on_action: Msg, )`
 
+### `pkg/myblood/keymap.blood` (10 functions)
+Structs: `KeyContext`, `KeyBinding`, `Keymap`
+Enums: `KeyPredicate`, `KeyMatch`
+- `pub fn KeyContext.new() -> KeyContext`
+- `pub fn KeyContext.add(mut context: KeyContext, move name: str)`
+- `pub fn KeyContext.set(mut context: KeyContext, move key: str, move value: str)`
+- `pub fn KeyContext.contains(context: KeyContext, name: str) -> bool`
+- `pub fn KeyContext.value(context: KeyContext, key: str) -> Option<str>`
+- `pub fn KeyContext.matches(context: KeyContext, predicate: KeyPredicate) -> bool`
+- `pub fn KeyBinding.parse(spec: str, move action: str) -> KeyBinding fails`
+- `pub fn Keymap.new() -> Keymap`
+- `pub fn Keymap.add(mut keymap: Keymap, move binding: KeyBinding) -> bool`
+- `pub fn Keymap.match_keystrokes(keymap: Keymap, sequence: Vec<Keystroke>, contexts: Vec<KeyContext>) -> KeyMatch`
+
 ### `pkg/myblood/layout.blood` (8 functions)
 - `pub fn m3_scaffold<Msg>( mut v: ui.View<Msg>, key: str, s: myblood.M3Scheme, body: |mut ui.View<Msg>| -> (), )`
 - `pub fn m3_form_row<Msg>( mut v: ui.View<Msg>, key: str, label: str, hint: str, s: myblood.M3Scheme, control: |mut ui.View<Msg>| -> (), )`
@@ -572,6 +705,19 @@ Enums: `TaskStatus`
 - `pub fn ds_form_row<Msg>( mut v: ui.View<Msg>, key: str, label: str, hint: str, dt: myblood.DesignTokens, control: |mut ui.View<Msg>| -> (), )`
 - `pub fn ds_toolbar<Msg>( mut v: ui.View<Msg>, key: str, dt: myblood.DesignTokens, body: |mut ui.View<Msg>| -> (), )`
 - `pub fn ds_panel<Msg>( mut v: ui.View<Msg>, key: str, dt: myblood.DesignTokens, body: |mut ui.View<Msg>| -> (), )`
+
+### `pkg/myblood/layout_engine.blood` (9 functions)
+Structs: `GridStyle`, `RareLayout`, `LayoutStyle`, `LayoutId`, `LayoutTree`
+Enums: `Display`, `FlexDirection`, `FlexWrap`, `AlignItems`, `AlignSelf`, `AlignContent`, `JustifyContent`, `Position`, `Overflow`, `Length`, `AvailableSpace`, `GridTrack`, `LayoutError`
+- `pub fn LayoutTree.new() -> LayoutTree`
+- `pub fn LayoutTree.clear(mut tree: LayoutTree)`
+- `pub fn LayoutTree.add_leaf(mut tree: LayoutTree, move style: LayoutStyle) -> LayoutId`
+- `pub fn LayoutTree.add_measured_leaf( mut tree: LayoutTree, move style: LayoutStyle, min_content: Size<f32>, max_content: Size<f32> ) -> LayoutId`
+- `pub fn LayoutTree.add_node(mut tree: LayoutTree, move style: LayoutStyle, move children: Vec<LayoutId>) -> LayoutId fails`
+- `pub fn LayoutTree.set_children(mut tree: LayoutTree, id: LayoutId, move children: Vec<LayoutId>) -> () fails`
+- `pub fn LayoutTree.set_style(mut tree: LayoutTree, id: LayoutId, move style: LayoutStyle) -> () fails`
+- `pub fn LayoutTree.bounds(tree: LayoutTree, id: LayoutId) -> Option<Bounds<Pixels>>`
+- `pub fn LayoutTree.compute_layout(mut tree: LayoutTree, root: LayoutId, available: Size<AvailableSpace>) -> Bounds<Pixels> fails`
 
 ### `pkg/myblood/layout_math.blood` (18 functions)
 Structs: `Rect`
@@ -751,6 +897,33 @@ Enums: `NumberEvent`
 - `pub fn NumberFieldState.apply(mut s: myblood.NumberFieldState, event: myblood.NumberEvent)`
 - `pub fn NumberFieldState.set_value(mut s: myblood.NumberFieldState, value: f32)`
 
+### `pkg/myblood/os_integration.blood` (23 functions)
+Structs: `DragDropState`, `DropResult`, `OsMenu`, `TextRange`, `ImeState`, `A11yNode`
+Enums: `OsMenuItem`, `ImeError`, `A11yRole`
+- `pub fn DragDropState.new() -> DragDropState`
+- `pub fn DragDropState.is_dragging(state: DragDropState) -> bool`
+- `pub fn DragDropState.payload(state: DragDropState) -> Option<str>`
+- `pub fn DragDropState.position(state: DragDropState) -> Option<Point<Pixels>>`
+- `pub fn DragDropState.target(state: DragDropState) -> Option<Hitbox>`
+- `pub fn DragDropState.start(mut state: DragDropState, move payload_key: str, position: Point<Pixels>)`
+- `pub fn DragDropState.update(mut state: DragDropState, position: Point<Pixels>, targets: Vec<Hitbox>)`
+- `pub fn DragDropState.cancel(mut state: DragDropState)`
+- `pub fn DragDropState.complete(mut state: DragDropState) -> Option<DropResult>`
+- `pub fn ImeState.new(move text: str) -> ImeState`
+- `pub fn ImeState.text(state: ImeState) -> view str`
+- `pub fn ImeState.selection(state: ImeState) -> TextRange`
+- `pub fn ImeState.cursor(state: ImeState) -> u64`
+- `pub fn ImeState.marked_range(state: ImeState) -> Option<TextRange>`
+- `pub fn ImeState.marked_text(state: ImeState) -> Option<str>`
+- `pub fn ImeState.set_selection(mut state: ImeState, range: TextRange) -> () fails`
+- `pub fn ImeState.replace(mut state: ImeState, range: TextRange, replacement: str) -> () fails`
+- `pub fn ImeState.mark(mut state: ImeState, text: str, selection: TextRange) -> () fails`
+- `pub fn ImeState.commit(mut state: ImeState, text: str) -> () fails`
+- `pub fn ImeState.unmark(mut state: ImeState)`
+- `pub fn A11yNode.focused_id(node: A11yNode) -> Option<u64>`
+- `pub fn A11yNode.count(node: A11yNode) -> u64`
+- `pub fn A11yNode.find(node: A11yNode, id: u64) -> Option<A11yNode>`
+
 ### `pkg/myblood/package.blood` (0 functions)
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -801,15 +974,17 @@ Enums: `PickerMode`, `PickerEvent`
 - `pub fn scheme_from_id(id: str) -> myblood.M3Scheme`
 - `pub fn scheme_id_list() -> Vec<str>`
 
-### `pkg/myblood/render_target.blood` (9 functions)
+### `pkg/myblood/render_target.blood` (11 functions)
 Structs: `TargetConfig`
 Enums: `RenderBackend`
 - `pub fn RenderBackend.label(b: myblood.RenderBackend) -> str`
 - `pub fn RenderBackend.is_web(b: myblood.RenderBackend) -> bool`
+- `pub fn RenderBackend.is_native_window(b: myblood.RenderBackend) -> bool`
 - `pub fn RenderBackend.supports_shaders(b: myblood.RenderBackend) -> bool`
 - `pub fn RenderBackend.to_id(b: myblood.RenderBackend) -> str`
 - `pub fn RenderBackend.from_id(id: str) -> myblood.RenderBackend`
 - `pub fn TargetConfig.native(title: str) -> myblood.TargetConfig`
+- `pub fn TargetConfig.webview(title: str, entry_url: str) -> myblood.TargetConfig`
 - `pub fn TargetConfig.webgpu(title: str, canvas_id: str) -> myblood.TargetConfig`
 - `pub fn TargetConfig.canvas(title: str, canvas_id: str) -> myblood.TargetConfig`
 - `pub fn TargetConfig.headless(title: str) -> myblood.TargetConfig`
@@ -828,10 +1003,60 @@ Structs: `Router`
 - `pub fn Router.back<R>(mut r: myblood.Router<R>) -> bool`
 - `pub fn Router.forward<R>(mut r: myblood.Router<R>) -> bool`
 
-### `pkg/myblood/scaffold.blood` (3 functions)
+### `pkg/myblood/scaffold.blood` (4 functions)
 - `pub fn generate_starter_package_blood(name: str, myblood_path: str) -> str`
 - `pub fn generate_starter_main_blood(name: str, title: str) -> str`
 - `pub fn generate_starter_ds_main_blood(name: str, title: str) -> str`
+- `pub fn generate_starter_hybrid_main_blood(name: str, title: str) -> str`
+
+### `pkg/myblood/scene.blood` (15 functions)
+Structs: `ContentMask`, `AtlasTileId`, `Quad`, `Shadow`, `Underline`, `MonochromeSprite`, `PolychromeSprite`, `PathVertex`, `Path`, `TextRun`, `Scene`
+Enums: `PrimitiveBatch`
+- `pub fn ContentMask.intersect(mask: ContentMask, other: ContentMask) -> Option<ContentMask>`
+- `pub fn Scene.new() -> Scene`
+- `pub fn Scene.clear(mut scene: Scene)`
+- `pub fn Scene.push_content_mask(mut scene: Scene, bounds: Bounds<Pixels>)`
+- `pub fn Scene.pop_content_mask(mut scene: Scene) -> bool`
+- `pub fn Scene.content_mask(scene: Scene) -> Option<ContentMask>`
+- `pub fn Scene.next_draw_order(mut scene: Scene) -> u64`
+- `pub fn Scene.insert_quad(mut scene: Scene, move primitive: Quad)`
+- `pub fn Scene.insert_shadow(mut scene: Scene, move primitive: Shadow)`
+- `pub fn Scene.insert_underline(mut scene: Scene, move primitive: Underline)`
+- `pub fn Scene.insert_monochrome_sprite(mut scene: Scene, move primitive: MonochromeSprite)`
+- `pub fn Scene.insert_polychrome_sprite(mut scene: Scene, move primitive: PolychromeSprite)`
+- `pub fn Scene.insert_path(mut scene: Scene, move primitive: Path)`
+- `pub fn Scene.insert_text_run(mut scene: Scene, move primitive: TextRun)`
+- `pub fn Scene.finish(scene: Scene) -> Vec<PrimitiveBatch>`
+
+### `pkg/myblood/scroll.blood` (27 functions)
+Structs: `ScrollHandle`, `VisibleRange`, `UniformList`, `ListState`
+- `pub fn ScrollHandle.new(viewport: Bounds<Pixels>, content_size: Size<Pixels>) -> ScrollHandle`
+- `pub fn ScrollHandle.offset(handle: ScrollHandle) -> Point<Pixels>`
+- `pub fn ScrollHandle.viewport(handle: ScrollHandle) -> Bounds<Pixels>`
+- `pub fn ScrollHandle.content_size(handle: ScrollHandle) -> Size<Pixels>`
+- `pub fn ScrollHandle.set_geometry(mut handle: ScrollHandle, viewport: Bounds<Pixels>, content_size: Size<Pixels>)`
+- `pub fn ScrollHandle.scroll_by(mut handle: ScrollHandle, dx: Pixels, dy: Pixels) -> bool`
+- `pub fn ScrollHandle.scroll_to_top(mut handle: ScrollHandle)`
+- `pub fn ScrollHandle.scroll_to_bottom(mut handle: ScrollHandle)`
+- `pub fn VisibleRange.len(range: VisibleRange) -> u64`
+- `pub fn VisibleRange.is_empty(range: VisibleRange) -> bool`
+- `pub fn UniformList.new(item_count: u64, item_height: Pixels, scroll_handle: ScrollHandle) -> UniformList`
+- `pub fn UniformList.item_count(list: UniformList) -> u64`
+- `pub fn UniformList.item_height(list: UniformList) -> Pixels`
+- `pub fn UniformList.scroll_handle(list: UniformList) -> ScrollHandle`
+- `pub fn UniformList.scroll_by(mut list: UniformList, dx: Pixels, dy: Pixels) -> bool`
+- `pub fn UniformList.scroll_to_item(mut list: UniformList, index: u64) -> bool`
+- `pub fn UniformList.visible_range(list: UniformList) -> VisibleRange`
+- `pub fn UniformList.item_offset(list: UniformList, index: u64) -> Option<Pixels>`
+- `pub fn ListState.new(heights: Vec<Pixels>, scroll_handle: ScrollHandle) -> ListState`
+- `pub fn ListState.count(list: ListState) -> u64`
+- `pub fn ListState.total_height(list: ListState) -> Pixels`
+- `pub fn ListState.scroll_handle(list: ListState) -> ScrollHandle`
+- `pub fn ListState.scroll_by(mut list: ListState, dx: Pixels, dy: Pixels) -> bool`
+- `pub fn ListState.item_offset(list: ListState, index: u64) -> Option<Pixels>`
+- `pub fn ListState.visible_range(list: ListState) -> VisibleRange`
+- `pub fn ListState.scroll_to_item(mut list: ListState, index: u64) -> bool`
+- `pub fn ListState.scroll_into_view(mut list: ListState, index: u64) -> bool`
 
 ### `pkg/myblood/selection.blood` (12 functions)
 Structs: `SelectionSet`
@@ -848,13 +1073,27 @@ Structs: `SelectionSet`
 - `pub fn SelectionSet.clear<T>(mut sel: myblood.SelectionSet<T>)`
 - `pub fn SelectionSet.snapshot<T: std.Clone>(sel: myblood.SelectionSet<T>) -> Vec<T>`
 
-### `pkg/myblood/storage.blood` (6 functions)
+### `pkg/myblood/shared_string.blood` (9 functions)
+Structs: `SharedString`
+- `pub fn SharedString.new(move text: str) -> SharedString`
+- `pub fn SharedString.from_str(s: str) -> SharedString`
+- `pub fn SharedString.as_str(s: SharedString) -> view str`
+- `pub fn SharedString.len(s: SharedString) -> u64`
+- `pub fn SharedString.is_empty(s: SharedString) -> bool`
+- `pub fn SharedString.has_newline(s: SharedString) -> bool`
+- `pub fn SharedString.contains(s: SharedString, needle: str) -> bool`
+- `pub fn SharedString.hash_value(s: SharedString) -> u64`
+- `pub fn SharedString.to_owned_str(s: SharedString) -> str`
+
+### `pkg/myblood/storage.blood` (8 functions)
 - `pub fn load_prefs_file(path: str) -> myblood.AppPrefs needs`
 - `pub fn save_prefs_file(path: str, prefs: myblood.AppPrefs) -> bool needs`
 - `pub fn load_theme_file(path: str) -> myblood.ThemePresetJson needs`
 - `pub fn save_theme_file(path: str, theme: myblood.ThemePresetJson) -> bool needs`
 - `pub fn load_manifest_file(path: str) -> Option<myblood.AppManifest> needs`
 - `pub fn save_manifest_file(path: str, manifest: myblood.AppManifest) -> bool needs`
+- `pub fn save_webview_html_file( path: str, cfg: myblood.WebViewConfig, bridge: myblood.Bridge, body_html: str, ) -> bool needs`
+- `pub fn save_bridge_ts_client_file(path: str, bridge: myblood.Bridge) -> bool needs`
 
 ### `pkg/myblood/store.blood` (27 functions)
 Structs: `Toast`, `ToastQueue`, `History`
@@ -887,6 +1126,11 @@ Enums: `ToastTone`
 - `pub fn History.undo<T>(mut h: myblood.History<T>, move current: T) -> Option<T>`
 - `pub fn History.redo<T>(mut h: myblood.History<T>, move current: T) -> Option<T>`
 
+### `pkg/myblood/style.blood` (1 functions)
+Structs: `BoxShadow`, `Style`
+Enums: `CursorStyle`, `StyleRefinement`
+- `pub fn Style.refine(mut style: Style, move refinement: StyleRefinement)`
+
 ### `pkg/myblood/table.blood` (14 functions)
 Structs: `TableState`
 Enums: `SortDir`
@@ -904,6 +1148,28 @@ Enums: `SortDir`
 - `pub fn TableState.select_row(mut ts: myblood.TableState, row_idx: u64)`
 - `pub fn TableState.clear_selection(mut ts: myblood.TableState)`
 - `pub fn TableState.reset(mut ts: myblood.TableState)`
+
+### `pkg/myblood/text_system.blood` (18 functions)
+Structs: `Font`, `FontRun`, `TextHighlight`, `GlyphId`, `ShapedGlyph`, `ShapedRun`, `ShapedLine`, `WrappedLine`, `TextMetrics`, `TextSystem`
+Enums: `FontWeight`, `FontStyle`
+- `pub fn ShapedLine.x_for_index(line: ShapedLine, idx: u64) -> Pixels`
+- `pub fn ShapedLine.index_for_x(line: ShapedLine, x: Pixels) -> Option<u64>`
+- `pub fn ShapedLine.closest_index_for_x(line: ShapedLine, x: Pixels) -> u64`
+- `pub fn WrappedLine.line_count(wrapped: WrappedLine) -> u64`
+- `pub fn WrappedLine.height(wrapped: WrappedLine, line_height: Pixels) -> Pixels`
+- `pub fn TextSystem.new() -> TextSystem`
+- `pub fn TextSystem.set_shaper(mut system: TextSystem, hook: Option<fn(str, Pixels, Vec<FontRun>) -> ShapedLine>)`
+- `pub fn TextSystem.atlas(system: TextSystem) -> view GlyphAtlas`
+- `pub fn TextSystem.font_count(system: TextSystem) -> u64`
+- `pub fn TextSystem.has_fonts(system: TextSystem) -> bool`
+- `pub fn TextSystem.load_font_bytes(mut system: TextSystem, move family: str, weight: FontWeight, style: FontStyle, move data: Vec<u8>) -> u64 fails`
+- `pub fn TextSystem.load_embedded_font(mut system: TextSystem) -> u64 fails`
+- `pub fn TextSystem.load_font_file(mut system: TextSystem, move family: str, weight: FontWeight, style: FontStyle, path: str) -> u64 needs`
+- `pub fn TextSystem.load_system_fonts(mut system: TextSystem) -> u64 needs`
+- `pub fn TextSystem.finish_frame(mut system: TextSystem)`
+- `pub fn TextSystem.clear_caches(mut system: TextSystem)`
+- `pub fn TextSystem.shape_line(mut system: TextSystem, text: str, font_size: Pixels, runs: Vec<FontRun>) -> ShapedLine`
+- `pub fn TextSystem.wrap_line(mut system: TextSystem, text: str, font_size: Pixels, runs: Vec<FontRun>, wrap_width: Pixels) -> WrappedLine`
 
 ### `pkg/myblood/text_utils.blood` (7 functions)
 - `pub fn trim_ascii(s: str) -> str`
@@ -934,9 +1200,55 @@ Structs: `ThemePresetJson`
 - `pub fn decode_theme_json_or_default(raw: str) -> myblood.ThemePresetJson`
 - `pub fn ThemePresetJson.to_tokens(tp: myblood.ThemePresetJson) -> myblood.DesignTokens`
 
-### `pkg/myblood/web.blood` (2 functions)
+### `pkg/myblood/web.blood` (3 functions)
 - `pub fn generate_wgsl_aurora_shader() -> str`
+- `pub fn escape_html(s: str) -> str`
 - `pub fn generate_web_html(cfg: myblood.TargetConfig) -> str`
+
+### `pkg/myblood/webview.blood` (41 functions)
+Structs: `WebViewConfig`, `WebViewRuntime`
+Enums: `WebViewSource`, `WebViewMessage`
+- `pub fn WebViewConfig.new(title: str) -> myblood.WebViewConfig`
+- `pub fn WebViewConfig.from_html(title: str, html: str) -> myblood.WebViewConfig`
+- `pub fn WebViewConfig.from_url(title: str, url: str) -> myblood.WebViewConfig`
+- `pub fn WebViewConfig.from_file(title: str, path: str) -> myblood.WebViewConfig`
+- `pub fn WebViewConfig.size(move cfg: myblood.WebViewConfig, width: u64, height: u64) -> myblood.WebViewConfig`
+- `pub fn WebViewConfig.min_size(move cfg: myblood.WebViewConfig, min_w: u64, min_h: u64) -> myblood.WebViewConfig`
+- `pub fn WebViewConfig.devtools(move cfg: myblood.WebViewConfig, flag: bool) -> myblood.WebViewConfig`
+- `pub fn WebViewConfig.frameless(move cfg: myblood.WebViewConfig, flag: bool) -> myblood.WebViewConfig`
+- `pub fn WebViewConfig.transparent(move cfg: myblood.WebViewConfig, flag: bool) -> myblood.WebViewConfig`
+- `pub fn WebViewConfig.resizable(move cfg: myblood.WebViewConfig, flag: bool) -> myblood.WebViewConfig`
+- `pub fn WebViewConfig.background(move cfg: myblood.WebViewConfig, hex: str) -> myblood.WebViewConfig`
+- `pub fn WebViewConfig.user_agent(move cfg: myblood.WebViewConfig, ua: str) -> myblood.WebViewConfig`
+- `pub fn is_safe_webview_url(url: str) -> bool`
+- `pub fn extract_url_host(url: str) -> str`
+- `pub fn is_allowed_webview_url(url: str, allowed_hosts: Vec<str>) -> bool`
+- `pub fn WebViewRuntime.allow_host(mut rt: myblood.WebViewRuntime, host: str)`
+- `pub fn WebViewRuntime.remove_host(mut rt: myblood.WebViewRuntime, host: str) -> bool`
+- `pub fn WebViewRuntime.clear_hosts(mut rt: myblood.WebViewRuntime)`
+- `pub fn WebViewRuntime.new(move config: myblood.WebViewConfig, move bridge: myblood.Bridge) -> myblood.WebViewRuntime`
+- `pub fn WebViewRuntime.new_capped( move config: myblood.WebViewConfig, move bridge: myblood.Bridge, max_outbox: u64, ) -> myblood.WebViewRuntime`
+- `pub fn WebViewRuntime.eval(mut rt: myblood.WebViewRuntime, script: str)`
+- `pub fn WebViewRuntime.emit(mut rt: myblood.WebViewRuntime, event: str, payload_json: str)`
+- `pub fn WebViewRuntime.emit_event_checked(mut rt: myblood.WebViewRuntime, event: str, payload_json: str) -> bool`
+- `pub fn WebViewRuntime.describe_runtime(rt: myblood.WebViewRuntime) -> str`
+- `pub fn WebViewRuntime.navigate(mut rt: myblood.WebViewRuntime, url: str) -> bool`
+- `pub fn WebViewRuntime.set_title(mut rt: myblood.WebViewRuntime, title: str)`
+- `pub fn WebViewRuntime.close(mut rt: myblood.WebViewRuntime)`
+- `pub fn WebViewRuntime.outbox_len(rt: myblood.WebViewRuntime) -> u64`
+- `pub fn WebViewRuntime.is_running(rt: myblood.WebViewRuntime) -> bool`
+- `pub fn WebViewRuntime.drain_outbox(mut rt: myblood.WebViewRuntime) -> Vec<myblood.WebViewMessage>`
+- `pub fn WebViewRuntime.drain_js_scripts(mut rt: myblood.WebViewRuntime) -> Vec<str>`
+- `pub fn WebViewRuntime.handle_rpc_json( mut rt: myblood.WebViewRuntime, raw_json: str, handler: |str, str| -> str, ) -> str`
+- `pub fn generate_ipc_bootstrap_js() -> str`
+- `pub fn generate_csp_meta(allowed_hosts: Vec<str>) -> str`
+- `pub fn generate_webview_html(cfg: myblood.WebViewConfig, bridge: myblood.Bridge, body_html: str) -> str`
+- `pub fn js_escape_string(s: str) -> str`
+- `pub fn js_emit_script(event: str, payload_json: str) -> str`
+- `pub fn js_resolve_rpc_script(resp: myblood.RpcResponse) -> str`
+- `pub fn generate_bridge_js_client(bridge: myblood.Bridge) -> str`
+- `pub fn generate_webview_html_with_client(cfg: myblood.WebViewConfig, bridge: myblood.Bridge, body_html: str) -> str`
+- `pub fn generate_webview_html_secure( cfg: myblood.WebViewConfig, bridge: myblood.Bridge, body_html: str, allowed_hosts: Vec<str>, ) -> str`
 
 ### `pkg/myblood/widgets.blood` (15 functions)
 Enums: `ButtonVariant`
