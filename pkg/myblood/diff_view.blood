@@ -1,0 +1,332 @@
+namespace myblood
+
+/// Classification of a single line inside a computed line diff.
+@derive(Copy, Eq)
+pub enum DiffLineKind {
+    Equal
+    Added
+    Removed
+}
+
+/// Single line emitted by `compute_line_diff`.
+pub struct DiffLine {
+    pub kind: DiffLineKind
+    pub old_line: Option<u64>
+    pub new_line: Option<u64>
+    pub text: str
+}
+
+/// Contiguous unified-diff hunk with surrounding context lines.
+pub struct DiffHunk {
+    pub old_start: u64
+    pub old_count: u64
+    pub new_start: u64
+    pub new_count: u64
+    pub lines: Vec<DiffLine>
+}
+
+/// Paired left/right row for side-by-side (split) diff rendering.
+pub struct SideBySideRow {
+    pub left_line: Option<u64>
+    pub left_text: str
+    pub left_kind: DiffLineKind
+    pub right_line: Option<u64>
+    pub right_text: str
+    pub right_kind: DiffLineKind
+}
+
+/// Aggregate summary metrics for a line diff.
+@derive(Copy, Eq)
+pub struct DiffStats {
+    pub added: u64
+    pub removed: u64
+    pub unchanged: u64
+    pub hunks: u64
+}
+
+priv fn dv_split_lines(text: str) -> Vec<str> {
+    let raw = std.bytes.of_str(text)
+    if raw.len() == 0u64 { return [] }
+    let out: Vec<str> = []
+    let start: u64 = 0u64
+    let i: u64 = 0u64
+    while i < raw.len() {
+        if raw[i] == 10u8 {
+            let end = if i > start && raw[i - 1u64] == 13u8 { i - 1u64 } else { i }
+            let buf: Vec<u8> = Vec.with_capacity(end - start)
+            for k in start..end { buf.push(raw[k]) }
+            out.push(std.text.from_utf8_lossy(buf))
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    if start < raw.len() {
+        let end = if raw[raw.len() - 1u64] == 13u8 { raw.len() - 1u64 } else { raw.len() }
+        let buf: Vec<u8> = Vec.with_capacity(end - start)
+        for k in start..end { buf.push(raw[k]) }
+        out.push(std.text.from_utf8_lossy(buf))
+    }
+    out
+}
+
+priv fn dv_clone_line(d: DiffLine) -> DiffLine {
+    DiffLine {
+        kind: d.kind
+        old_line: d.old_line
+        new_line: d.new_line
+        text: d.text.clone()
+    }
+}
+
+/// Compute a minimal line-level diff between `old_text` and `new_text`.
+/// Trims common prefix/suffix in O(n) before running LCS on the changed middle window.
+pub fn compute_line_diff(old_text: str, new_text: str) -> Vec<DiffLine> {
+    let a = dv_split_lines(old_text)
+    let b = dv_split_lines(new_text)
+    let na = a.len()
+    let nb = b.len()
+
+    let prefix: u64 = 0u64
+    while prefix < na && prefix < nb && a[prefix] == b[prefix] {
+        prefix += 1u64
+    }
+
+    let suffix: u64 = 0u64
+    while suffix < (na - prefix) && suffix < (nb - prefix)
+        && a[na - 1u64 - suffix] == b[nb - 1u64 - suffix]
+    {
+        suffix += 1u64
+    }
+
+    let out: Vec<DiffLine> = []
+    for i in 0..prefix {
+        out.push(DiffLine {
+            kind: .Equal
+            old_line: .Some(i + 1u64)
+            new_line: .Some(i + 1u64)
+            text: a[i].clone()
+        })
+    }
+
+    let ma = na - prefix - suffix
+    let mb = nb - prefix - suffix
+
+    if ma == 0u64 {
+        for j in 0..mb {
+            let bi = prefix + j
+            out.push(DiffLine {
+                kind: .Added
+                old_line: .None
+                new_line: .Some(bi + 1u64)
+                text: b[bi].clone()
+            })
+        }
+    } else if mb == 0u64 {
+        for i in 0..ma {
+            let ai = prefix + i
+            out.push(DiffLine {
+                kind: .Removed
+                old_line: .Some(ai + 1u64)
+                new_line: .None
+                text: a[ai].clone()
+            })
+        }
+    } else {
+        // LCS DP table sized (ma + 1) * (mb + 1) flattened into a single Vec<u64>.
+        let cols = mb + 1u64
+        let total_cells = (ma + 1u64) * cols
+        let dp: Vec<u64> = Vec.with_capacity(total_cells)
+        for _ in 0..total_cells { dp.push(0u64) }
+
+        let i = ma
+        while i > 0u64 {
+            i -= 1u64
+            let j = mb
+            while j > 0u64 {
+                j -= 1u64
+                let cell = i * cols + j
+                if a[prefix + i] == b[prefix + j] {
+                    dp[cell] = dp[(i + 1u64) * cols + (j + 1u64)] + 1u64
+                } else {
+                    let down = dp[(i + 1u64) * cols + j]
+                    let right = dp[i * cols + (j + 1u64)]
+                    dp[cell] = if down >= right { down } else { right }
+                }
+            }
+        }
+
+        let r: u64 = 0u64
+        let c: u64 = 0u64
+        while r < ma || c < mb {
+            if r < ma && c < mb && a[prefix + r] == b[prefix + c] {
+                out.push(DiffLine {
+                    kind: .Equal
+                    old_line: .Some(prefix + r + 1u64)
+                    new_line: .Some(prefix + c + 1u64)
+                    text: a[prefix + r].clone()
+                })
+                r += 1u64
+                c += 1u64
+            } else if r < ma && (c == mb || dp[(r + 1u64) * cols + c] >= dp[r * cols + (c + 1u64)]) {
+                out.push(DiffLine {
+                    kind: .Removed
+                    old_line: .Some(prefix + r + 1u64)
+                    new_line: .None
+                    text: a[prefix + r].clone()
+                })
+                r += 1u64
+            } else {
+                out.push(DiffLine {
+                    kind: .Added
+                    old_line: .None
+                    new_line: .Some(prefix + c + 1u64)
+                    text: b[prefix + c].clone()
+                })
+                c += 1u64
+            }
+        }
+    }
+
+    for k in 0..suffix {
+        let ai = na - suffix + k
+        let bi = nb - suffix + k
+        out.push(DiffLine {
+            kind: .Equal
+            old_line: .Some(ai + 1u64)
+            new_line: .Some(bi + 1u64)
+            text: a[ai].clone()
+        })
+    }
+    out
+}
+
+/// Group raw `DiffLine` entries into unified hunks with `context_lines` of surrounding context.
+pub fn build_diff_hunks(lines: Vec<DiffLine>, context_lines: u64) -> Vec<DiffHunk> {
+    let n = lines.len()
+    let changed: Vec<u64> = []
+    for i in 0..n {
+        if lines[i].kind != .Equal { changed.push(i) }
+    }
+    if changed.len() == 0u64 { return [] }
+
+    let hunks: Vec<DiffHunk> = []
+    let idx: u64 = 0u64
+    while idx < changed.len() {
+        let first = changed[idx]
+        let start = if first > context_lines { first - context_lines } else { 0u64 }
+        let last = first
+        while idx + 1u64 < changed.len() && changed[idx + 1u64] <= last + context_lines * 2u64 + 1u64 {
+            idx += 1u64
+            last = changed[idx]
+        }
+        let end_raw = last + context_lines + 1u64
+        let end = if end_raw > n { n } else { end_raw }
+
+        let h_lines: Vec<DiffLine> = []
+        let old_start: u64 = 0u64
+        let new_start: u64 = 0u64
+        let old_count: u64 = 0u64
+        let new_count: u64 = 0u64
+        for k in start..end {
+            let d = lines[k]
+            if d.old_line is .Some(ol) {
+                if old_start == 0u64 { old_start = ol }
+                old_count += 1u64
+            }
+            if d.new_line is .Some(nl) {
+                if new_start == 0u64 { new_start = nl }
+                new_count += 1u64
+            }
+            h_lines.push(dv_clone_line(d))
+        }
+        hunks.push(DiffHunk { old_start, old_count, new_start, new_count, lines: h_lines })
+        idx += 1u64
+    }
+    hunks
+}
+
+/// Pair consecutive removals and additions into aligned side-by-side rows for split diff views.
+pub fn diff_to_side_by_side(lines: Vec<DiffLine>) -> Vec<SideBySideRow> {
+    let out: Vec<SideBySideRow> = []
+    let n = lines.len()
+    let i: u64 = 0u64
+    while i < n {
+        if lines[i].kind == .Equal {
+            let d = lines[i]
+            out.push(SideBySideRow {
+                left_line: d.old_line
+                left_text: d.text.clone()
+                left_kind: .Equal
+                right_line: d.new_line
+                right_text: d.text.clone()
+                right_kind: .Equal
+            })
+            i += 1u64
+        } else {
+            let rems: Vec<DiffLine> = []
+            let adds: Vec<DiffLine> = []
+            while i < n && lines[i].kind != .Equal {
+                if lines[i].kind == .Removed {
+                    rems.push(dv_clone_line(lines[i]))
+                } else {
+                    adds.push(dv_clone_line(lines[i]))
+                }
+                i += 1u64
+            }
+            let pairs = if rems.len() > adds.len() { rems.len() } else { adds.len() }
+            for k in 0..pairs {
+                let has_l = k < rems.len()
+                let has_r = k < adds.len()
+                let l_line: Option<u64> = if has_l { rems[k].old_line } else { .None }
+                let l_text = if has_l { rems[k].text.clone() } else { "" }
+                let l_kind: DiffLineKind = if has_l { .Removed } else { .Equal }
+                let r_line: Option<u64> = if has_r { adds[k].new_line } else { .None }
+                let r_text = if has_r { adds[k].text.clone() } else { "" }
+                let r_kind: DiffLineKind = if has_r { .Added } else { .Equal }
+                out.push(SideBySideRow {
+                    left_line: l_line
+                    left_text: l_text
+                    left_kind: l_kind
+                    right_line: r_line
+                    right_text: r_text
+                    right_kind: r_kind
+                })
+            }
+        }
+    }
+    out
+}
+
+/// Summarize added, removed, unchanged lines and hunk count for a line diff.
+pub fn diff_stats(lines: Vec<DiffLine>, context_lines: u64) -> DiffStats {
+    let added: u64 = 0u64
+    let removed: u64 = 0u64
+    let unchanged: u64 = 0u64
+    for d in lines {
+        match d.kind {
+            .Added => { added += 1u64 }
+            .Removed => { removed += 1u64 }
+            .Equal => { unchanged += 1u64 }
+        }
+    }
+    let hunks = build_diff_hunks(lines, context_lines)
+    DiffStats { added, removed, unchanged, hunks: hunks.len() }
+}
+
+/// Render unified diff text (`--- old`, `+++ new`, `@@ -a,b +c,d @@`, `+`/`-`/` ` lines).
+pub fn format_unified_diff(old_path: str, new_path: str, hunks: Vec<DiffHunk>) -> str {
+    if hunks.len() == 0u64 { return "" }
+    let out = "--- ${old_path}\n+++ ${new_path}\n"
+    for h in hunks {
+        out.push("@@ -${h.old_start},${h.old_count} +${h.new_start},${h.new_count} @@\n")
+        for l in h.lines {
+            let prefix = match l.kind {
+                .Equal => " "
+                .Added => "+"
+                .Removed => "-"
+            }
+            out.push("${prefix}${l.text}\n")
+        }
+    }
+    out
+}

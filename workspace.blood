@@ -10,6 +10,7 @@ Workspace {
         "examples/pulse",
         "examples/hybrid",
         "examples/bench",
+        "examples/ide",
         "examples/cli",
     ]
 }

@@ -1,0 +1,38 @@
+namespace myblood
+
+test "IdeWorkbench coordinates file tree, dock splits, live diff, syntax, and session JSON" {
+    let wb = IdeWorkbench.new(.Material3, true)
+    assert wb.register_file("pkg/myblood/main.blood", "pub fn main() -> u8 {\n    0u8\n}", .Clean)
+    assert wb.register_file("docs/guide.md", "# Guide\n\n## Architecture\n\nHello **MyBlood**.", .Clean)
+
+    // Fuzzy quick-open locates main.blood and opens it in a right split pane.
+    let hits = wb.quick_open("main.b", 5u64)
+    assert hits.len() >= 1u64 && hits[0].path == "pkg/myblood/main.blood"
+    assert wb.open_file(hits[0].path, .Right)
+    assert wb.dock.leaf_count() == 2u64
+
+    // Editing updates live diff and marks buffer dirty.
+    assert wb.append_active("\n// verified edit", 100u64)
+    let sum = wb.summary()
+    assert sum.diff_added == 1u64 && sum.dirty_buffers == 1u64 && sum.active_tokens >= 6u64
+    let unified = wb.active_unified_diff(1u64)
+    assert unified.contains("+// verified edit")
+
+    // Saving clears dirty state and diff.
+    assert wb.save_active()
+    assert wb.summary().dirty_buffers == 0u64
+    assert wb.summary().diff_added == 0u64
+
+    // Markdown TOC preview works on docs/guide.md.
+    assert wb.open_file("docs/guide.md", .Center)
+    let toc = wb.active_markdown_toc()
+    assert toc.len() == 2u64 && toc[1].slug == "architecture"
+
+    // Session JSON round-trips theme and active tab cleanly.
+    wb.set_style(.Glass, false, 200u64)
+    let snap = wb.to_session_json()
+    let wb2 = IdeWorkbench.new(.Brutalist, true)
+    let _ = wb2.register_file("docs/guide.md", "# Guide", .Clean)
+    wb2.restore_session_json(snap)
+    assert wb2.style == .Glass && !wb2.dark && wb2.summary().active_path == "docs/guide.md"
+}

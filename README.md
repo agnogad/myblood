@@ -23,9 +23,9 @@
   <img src="https://img.shields.io/badge/version-2.3.0-c8102e?style=flat-square" alt="Version 2.3.0" />
   <img src="https://img.shields.io/badge/blood-0.0.20-160a0e?style=flat-square" alt="Blood 0.0.20" />
   <img src="https://img.shields.io/badge/design%20systems-5%20%C3%97%202%20modes-c8102e?style=flat-square" alt="5 Design Systems x 2 Modes" />
-  <img src="https://img.shields.io/badge/modules-96-160a0e?style=flat-square" alt="96 Modules" />
-  <img src="https://img.shields.io/badge/tests-370%2F370%20passing-c8102e?style=flat-square" alt="370/370 Tests Passing" />
-  <img src="https://img.shields.io/badge/public%20functions-1387-160a0e?style=flat-square" alt="1387 Public Functions" />
+  <img src="https://img.shields.io/badge/modules-99-160a0e?style=flat-square" alt="99 Modules" />
+  <img src="https://img.shields.io/badge/tests-375%2F375%20passing-c8102e?style=flat-square" alt="375/375 Tests Passing" />
+  <img src="https://img.shields.io/badge/public%20functions-1425-160a0e?style=flat-square" alt="1425 Public Functions" />
 </p>
 
 <p align="center">
@@ -81,7 +81,7 @@ The public face of MyBlood is a hand-built static site with no web framework and
 | [`/`](https://agnogad.github.io/myblood/) | **Manifesto** — WebGL arterial-flow hero with a live ECG HUD, scroll-driven chapters, a five-skin token theatre, four interactive browser specimens, live code tabs, and a WCAG contrast matrix computed in the browser from the same tokens. |
 | [`/demo/`](https://agnogad.github.io/myblood/demo/) | **Live Lab** — a domain-warped fluid rendered with WGSL on WebGPU and an adaptive low-resolution Canvas 2D fallback. Four Material 3 tonal schemes (Crimson, Venous, Plasma, Rose), pointer stirring, pulse on click or `Space`, `P` to pause, `T` to cycle, `1`–`4` to pick a scheme, `I` for the token sheet. |
 | [`/atlas/`](https://agnogad.github.io/myblood/atlas/) | **Component Atlas** — interactive specimens of every `ds_*` primitive across five design systems and two polarities, plus live Calendar, Picker, Color Studio and Number Field workbenches whose transitions mirror the Blood state machines, a measured 10-skin WCAG contrast matrix and AA/AAA table, and an API explorer reading `api.json`. |
-| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 96 modules, 1387 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
+| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 99 modules, 1425 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
 | [`/llms.txt`](https://agnogad.github.io/myblood/llms.txt) · [`/llms-full.txt`](https://agnogad.github.io/myblood/llms-full.txt) | **Agent docs** — compact usage guide and full signature reference for coding agents, generated from the same source of truth. |
 
 All three pages self-host Instrument Serif, Instrument Sans and JetBrains Mono, honour `prefers-reduced-motion`, and work from any static file server.
@@ -207,10 +207,11 @@ pub fn main() -> u8 {
 
 ```bash
 blood check
-blood test pkg/myblood --engine vm             # 370/370 passed
+blood test pkg/myblood --engine vm             # 375/375 passed
 blood test pkg/myblood-mobile --engine vm      # 5/5 passed (mobile tokens & styles)
 blood test examples/mobile/src --engine native # 5/5 passed (Blood Native widget tests)
-blood run demo_bench.main                      # native zero-C 11-workload benchmark suite
+blood run demo_ide.main                        # native zero-C composite IDE workbench demo
+blood run demo_bench.main                      # native zero-C 13-workload benchmark suite
 ./scripts/test-mobile.sh                       # sync check + blood check + mobile suites
 node scripts/gen-docs.mjs                      # refresh api.json, llms.txt, llms-full.txt
 ```
@@ -319,7 +320,7 @@ nix-shell --run "./bin/demo-gui-app"
 
 ## Architecture & Modules (`pkg/myblood/`)
 
-MyBlood ships **96 framework modules** (133 `.blood` files including 37 test suites) organized into cohesive, independently testable units:
+MyBlood ships **99 framework modules** (139 `.blood` files including 40 test suites) organized into cohesive, independently testable units:
 
 ### App Shell, Config & IPC
 
@@ -363,7 +364,10 @@ MyBlood ships **96 framework modules** (133 `.blood` files including 37 test sui
 | `a11y_nav.blood` | 2D spatial focus router `A11yNavTree` (directional arrows/D-pad, Tab/Shift+Tab, modal focus-trap stack with restore, prioritized live-region queue, and WCAG auditor) |
 | `timeline.blood` | Multi-track keyframe & stagger animation orchestrator `TimelineState` with `Once`/`Loop`/`PingPong`, scrubbing, speed scaling, and OS reduced-motion snap |
 | `form_schema.blood` | Reactive multi-field `FormSchemaState` with cross-field validation (`MatchesField`), dirty/touched tracking, and generation-guarded async field checks |
-| `perf_bench.blood` | Self-verifying 11-workload benchmark suite (`hit_tree_spatial`, `view_cache_scroll`, `data_grid_1m_scroll`, `spring_split_120hz`, `text_editor_syntax_burst`, `signal_graph_cascade`, `markdown_parse_toc`, `graph_canvas_cull`, `file_tree_fuzzy`, `timeline_stagger`, `a11y_spatial_nav`) |
+| `diff_view.blood` | Fast prefix/suffix-trimmed LCS line diff engine (`compute_line_diff`, `build_diff_hunks`, `diff_to_side_by_side`, `diff_stats`, `format_unified_diff`) |
+| `command_bus.blood` | Application-wide transactional undo/redo `CommandBus` with time-window coalescing, savepoint dirty tracking, and named action macro recording |
+| `ide_workbench.blood` | Composite `IdeWorkbench` unifying `FileTreeState`, `DockTree`, multi-buffer `TextEditorState`, `Syntax`, live `DiffView`, `Markdown` TOC, `CommandBus`, and `WorkspaceSession` |
+| `perf_bench.blood` | Self-verifying 13-workload benchmark suite (`hit_tree_spatial`, `view_cache_scroll`, `data_grid_1m_scroll`, `spring_split_120hz`, `text_editor_syntax_burst`, `signal_graph_cascade`, `markdown_parse_toc`, `graph_canvas_cull`, `file_tree_fuzzy`, `timeline_stagger`, `a11y_spatial_nav`, `code_diff_engine`, `ide_workbench_e2e`) |
 | `input.blood` | Hitboxes, pointer/keyboard modifiers, keystroke parsing, mouse/scroll/key event models, and topmost `hit_test` |
 | `focus.blood` | Hierarchical focus tree, focus paths, key contexts, and capture/bubble `ActionDispatch` with stop-propagation |
 | `keymap.blood` | Contextual `Keymap` with predicate scoring, multi-stroke sequences, and pending/action matching |
@@ -480,7 +484,7 @@ MyBlood ships **96 framework modules** (133 `.blood` files including 37 test sui
 
 ## Test Suite
 
-Run the full suite with `blood test pkg/myblood --engine vm` (**370 / 370 passing**, 0 refused):
+Run the full suite with `blood test pkg/myblood --engine vm` (**375 / 375 passing**, 0 refused):
 
 | Test File | Coverage |
 |---|---|
@@ -520,7 +524,10 @@ Run the full suite with `blood test pkg/myblood --engine vm` (**370 / 370 passin
 | `a11y_nav_tests.blood` | 2 tests — 2D directional spatial focus navigation, modal focus-trap stack & restoration, prioritized live announcements, and WCAG audit flags |
 | `timeline_tests.blood` | 2 tests — multi-track keyframe interpolation, ping-pong looping, scrubbing, staggered track generation, and reduced-motion snapping |
 | `form_schema_tests.blood` | 2 tests — cross-field form validation, dirty/touched tracking, reset, and stale out-of-order async validation token rejection |
-| `perf_bench_tests.blood` | 1 test — runs all 11 self-verifying competitive benchmark workloads end-to-end |
+| `diff_view_tests.blood` | 2 tests — LCS line diff, hunk grouping, unified diff formatting, and side-by-side split alignment |
+| `command_bus_tests.blood` | 2 tests — coalescing command history, atomic transaction undo/redo, savepoint dirty state, and named macro recording |
+| `ide_workbench_tests.blood` | 1 test — end-to-end `IdeWorkbench` orchestration across file tree, fuzzy quick-open, dock splits, live diff, syntax, Markdown TOC, and session JSON |
+| `perf_bench_tests.blood` | 1 test — runs all 13 self-verifying competitive benchmark workloads end-to-end |
 
 ---
 
@@ -537,9 +544,10 @@ myblood/
 │   ├── hybrid/           # Dual-mode Native wgpu + WebView IPC starter (demo_hybrid)
 │   ├── mobile/           # Blood Native + Expo iOS/Android starter (5 design systems × dark/light)
 │   ├── bench/            # Zero-C native benchmark runner (`blood run demo_bench.main`)
+│   ├── ide/              # Zero-C native IDE Workbench showcase (`blood run demo_ide.main`)
 │   └── cli/              # Zero-C pure Blood terminal demo (demo_app)
 ├── pkg/
-│   ├── myblood/          # Core framework library & 370 unit tests (133 files, 96 modules + 37 test suites)
+│   ├── myblood/          # Core framework library & 375 unit tests (139 files, 99 modules + 40 test suites)
 │   └── myblood-mobile/   # Optional Blood Native mobile tokens, styles, ds_* widgets & tests
 ├── vendor/
 │   └── blood-native/     # Vendored MIT Blood Native `native` runtime for offline workspace checks

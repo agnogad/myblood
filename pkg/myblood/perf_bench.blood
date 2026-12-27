@@ -287,6 +287,53 @@ pub fn bench_a11y_spatial_nav(nodes: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark Myers/LCS line diff, hunk grouping, and side-by-side alignment across `lines`.
+pub fn bench_diff_engine(lines: u64) -> BenchWorkloadResult {
+    let n = if lines < 20u64 { 20u64 } else { lines }
+    let old_s = ""
+    let new_s = ""
+    for i in 0..n {
+        old_s.push("let row_${i} = compute(${i})\n")
+        if i % 10u64 == 3u64 {
+            new_s.push("let row_${i} = compute_fast(${i})\n")
+            new_s.push("let extra_${i} = row_${i} + 1u64\n")
+        } else {
+            new_s.push("let row_${i} = compute(${i})\n")
+        }
+    }
+    let diff = compute_line_diff(old_s, new_s)
+    let sbs = diff_to_side_by_side(diff)
+    let st = diff_stats(diff, 2u64)
+    BenchWorkloadResult {
+        name: "code_diff_engine"
+        items: n
+        ops: diff.len() + sbs.len()
+        checksum: st.added * 17u64 + st.removed * 13u64 + st.hunks * 31u64
+        passed: st.added > 0u64 && st.removed > 0u64 && st.hunks > 0u64 && sbs.len() >= n
+    }
+}
+
+/// Benchmark end-to-end composite `IdeWorkbench` (indexing, fuzzy open, split dock, edit, diff, JSON).
+pub fn bench_ide_workbench(files: u64) -> BenchWorkloadResult {
+    let n = if files < 12u64 { 12u64 } else { files }
+    let wb = IdeWorkbench.new(.Material3, true)
+    for i in 0..n {
+        let _ = wb.register_file("src/pkg_${i % 4u64}/unit_${i}.blood", "pub fn u_${i}() -> u64 { ${i}u64 }", .Clean)
+    }
+    let hits = wb.quick_open("u1.b", 5u64)
+    let opened = if hits.len() > 0u64 { wb.open_file(hits[0].path, .Right) } else { false }
+    let _ = wb.append_active("\n// bench patch", 500u64)
+    let sum = wb.summary()
+    let json = wb.to_session_json()
+    BenchWorkloadResult {
+        name: "ide_workbench_e2e"
+        items: n
+        ops: hits.len() + sum.active_tokens + json.len()
+        checksum: sum.files_indexed * 7u64 + sum.dock_panes * 19u64 + sum.diff_added * 41u64
+        passed: opened && sum.dock_panes == 2u64 && sum.diff_added == 1u64 && json.len() > 60u64
+    }
+}
+
 /// Execute all built-in MyBlood self-verifying performance workloads.
 pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     let out: Vec<BenchWorkloadResult> = []
@@ -301,5 +348,7 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_file_tree_fuzzy(180u64))
     out.push(bench_timeline_stagger(48u64, 60u64))
     out.push(bench_a11y_spatial_nav(100u64))
+    out.push(bench_diff_engine(120u64))
+    out.push(bench_ide_workbench(32u64))
     out
 }

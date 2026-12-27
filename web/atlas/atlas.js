@@ -2221,4 +2221,191 @@
         });
     }
   }
+
+  /* ==========================================================================
+     B.06 — IDE WORKBENCH & LIVE CODE DIFF (ide_workbench.blood + diff_view.blood)
+     ========================================================================== */
+  const ideFilesEl = $('#ide-files');
+  const ideFuzzyEl = $('#ide-fuzzy');
+  const ideEditorEl = $('#ide-editor');
+  const ideDiffEl = $('#ide-diff');
+  const ideActiveEl = $('#ide-active');
+  const ideStatsEl = $('#ide-stats');
+  const ideDirtyEl = $('#ide-dirty');
+  const ideHitsEl = $('#ide-hits');
+  const ideSaveBtn = $('#ide-save');
+  const ideResetBtn = $('#ide-reset');
+  const ideModeWrap = $('#ide-diff-mode');
+
+  if (ideFilesEl && ideEditorEl && ideDiffEl) {
+    const ideBuffers = [
+      {
+        path: 'pkg/myblood/engine.blood',
+        saved: 'namespace myblood\n\npub fn frame_budget_ms(hz: f32) -> f32 {\n    1000.0 / hz\n}',
+        text: 'namespace myblood\n\npub fn frame_budget_ms(hz: f32) -> f32 {\n    let clamped = if hz < 30.0 { 30.0 } else { hz }\n    1000.0 / clamped\n}',
+      },
+      {
+        path: 'pkg/myblood/dock.blood',
+        saved: 'pub fn split_ratio(r: f32) -> f32 {\n    clamp_f32(r, 0.1, 0.9)\n}',
+        text: 'pub fn split_ratio(r: f32) -> f32 {\n    clamp_f32(r, 0.1, 0.9)\n}',
+      },
+      {
+        path: 'pkg/myblood/diff_view.blood',
+        saved: 'pub fn diff_label(added: u64, removed: u64) -> str {\n    "+${added} / -${removed}"\n}',
+        text: 'pub fn diff_label(added: u64, removed: u64) -> str {\n    "patch +${added} / -${removed}"\n}',
+      },
+      {
+        path: 'pkg/myblood-mobile/widgets.blood',
+        saved: 'pub fn ds_toast_tone(ok: bool) -> str {\n    if ok { "success" } else { "error" }\n}',
+        text: 'pub fn ds_toast_tone(ok: bool) -> str {\n    if ok { "success" } else { "error" }\n}',
+      },
+    ];
+    let ideActiveIdx = 0;
+    let ideDiffMode = 'unified';
+
+    const ideFuzzyScore = (q, target) => {
+      const ql = q.trim().toLowerCase();
+      if (!ql) return { score: 1, indices: [] };
+      const tl = target.toLowerCase();
+      let qi = 0, score = 0, streak = 0;
+      const indices = [];
+      for (let i = 0; i < tl.length && qi < ql.length; i++) {
+        if (tl[i] === ql[qi]) {
+          score += 4 + (streak ? 8 : 0) + (i === 0 || '/._-'.includes(tl[i - 1]) ? 12 : 0);
+          indices.push(i);
+          streak += 1;
+          qi += 1;
+        } else {
+          streak = 0;
+        }
+      }
+      return qi === ql.length ? { score, indices } : { score: 0, indices: [] };
+    };
+
+    const ideComputeDiff = (oldStr, newStr) => {
+      const a = oldStr.length ? oldStr.split('\n') : [];
+      const b = newStr.length ? newStr.split('\n') : [];
+      const na = a.length, nb = b.length;
+      const dp = Array.from({ length: na + 1 }, () => new Uint32Array(nb + 1));
+      for (let i = na - 1; i >= 0; i--) {
+        for (let j = nb - 1; j >= 0; j--) {
+          dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+      const out = [];
+      let i = 0, j = 0;
+      while (i < na || j < nb) {
+        if (i < na && j < nb && a[i] === b[j]) {
+          out.push({ kind: 'eq', ol: i + 1, nl: j + 1, text: a[i] }); i++; j++;
+        } else if (i < na && (j === nb || dp[i + 1][j] >= dp[i][j + 1])) {
+          out.push({ kind: 'rem', ol: i + 1, nl: null, text: a[i] }); i++;
+        } else {
+          out.push({ kind: 'add', ol: null, nl: j + 1, text: b[j] }); j++;
+        }
+      }
+      return out;
+    };
+
+    const ideHighlight = (text, indices) => {
+      if (!indices.length) return esc(text);
+      const set = new Set(indices);
+      let html = '';
+      for (let i = 0; i < text.length; i++) {
+        const ch = esc(text[i]);
+        html += set.has(i) ? `<mark>${ch}</mark>` : ch;
+      }
+      return html;
+    };
+
+    const renderIde = () => {
+      const q = ideFuzzyEl ? ideFuzzyEl.value : '';
+      const ranked = ideBuffers
+        .map((buf, idx) => ({ buf, idx, m: ideFuzzyScore(q, buf.path) }))
+        .filter((x) => x.m.score > 0)
+        .sort((x, y) => y.m.score - x.m.score);
+
+      ideFilesEl.innerHTML = ranked.map(({ buf, idx, m }) => {
+        const dirty = buf.text !== buf.saved;
+        return `<button type="button" class="at-ide-file${idx === ideActiveIdx ? ' is-active' : ''}" data-ide-idx="${idx}" role="option" aria-selected="${idx === ideActiveIdx}">` +
+          `<span>${ideHighlight(buf.path, m.indices)}</span>` +
+          `<span class="at-ide-git${dirty ? ' is-mod' : ''}">${dirty ? 'M' : 'OK'}</span>` +
+          `</button>`;
+      }).join('') || '<div class="at-ide-file">No matching files</div>';
+
+      const cur = ideBuffers[ideActiveIdx];
+      if (ideEditorEl.value !== cur.text) ideEditorEl.value = cur.text;
+      const diff = ideComputeDiff(cur.saved, cur.text);
+      let added = 0, removed = 0, hunks = 0, inHunk = false;
+      for (const d of diff) {
+        if (d.kind === 'add') { added++; if (!inHunk) { hunks++; inHunk = true; } }
+        else if (d.kind === 'rem') { removed++; if (!inHunk) { hunks++; inHunk = true; } }
+        else { inHunk = false; }
+      }
+
+      if (ideDiffMode === 'unified') {
+        ideDiffEl.innerHTML = diff.map((d) => {
+          const cls = d.kind === 'add' ? ' is-add' : d.kind === 'rem' ? ' is-rem' : '';
+          const sig = d.kind === 'add' ? '+' : d.kind === 'rem' ? '-' : ' ';
+          const ln = d.kind === 'rem' ? d.ol : d.nl;
+          return `<div class="at-diff-row${cls}"><span class="ln">${ln || ''}</span><span class="sig">${sig}</span><span>${esc(d.text)}</span></div>`;
+        }).join('');
+      } else {
+        const rows = [];
+        for (let k = 0; k < diff.length;) {
+          if (diff[k].kind === 'eq') {
+            rows.push({ l: diff[k], r: diff[k] }); k++;
+          } else {
+            const rems = [], adds = [];
+            while (k < diff.length && diff[k].kind !== 'eq') {
+              (diff[k].kind === 'rem' ? rems : adds).push(diff[k]); k++;
+            }
+            const pairs = Math.max(rems.length, adds.length);
+            for (let p = 0; p < pairs; p++) rows.push({ l: rems[p] || null, r: adds[p] || null });
+          }
+        }
+        ideDiffEl.innerHTML = rows.map(({ l, r }) => {
+          const lc = l && l.kind === 'rem' ? ' is-rem' : '';
+          const rc = r && r.kind === 'add' ? ' is-add' : '';
+          return `<div class="at-diff-split">` +
+            `<div class="at-diff-cell${lc}"><span class="ln">${l ? l.ol : ''}</span><span>${l ? esc(l.text) : ''}</span></div>` +
+            `<div class="at-diff-cell${rc}"><span class="ln">${r ? r.nl : ''}</span><span>${r ? esc(r.text) : ''}</span></div>` +
+            `</div>`;
+        }).join('');
+      }
+
+      const dirtyCount = ideBuffers.filter((b) => b.text !== b.saved).length;
+      if (ideActiveEl) ideActiveEl.textContent = cur.path;
+      if (ideStatsEl) ideStatsEl.textContent = `+${added} / -${removed} · ${hunks} hunk${hunks === 1 ? '' : 's'}`;
+      if (ideDirtyEl) ideDirtyEl.textContent = String(dirtyCount);
+      if (ideHitsEl) ideHitsEl.textContent = `${ranked.length} / ${ideBuffers.length}`;
+    };
+
+    ideFilesEl.addEventListener('click', (event) => {
+      const btn = event.target.closest('button[data-ide-idx]');
+      if (!btn) return;
+      ideActiveIdx = Number(btn.dataset.ideIdx);
+      renderIde();
+    });
+    if (ideFuzzyEl) ideFuzzyEl.addEventListener('input', renderIde);
+    ideEditorEl.addEventListener('input', () => {
+      ideBuffers[ideActiveIdx].text = ideEditorEl.value;
+      renderIde();
+    });
+    if (ideSaveBtn) ideSaveBtn.addEventListener('click', () => {
+      ideBuffers[ideActiveIdx].saved = ideBuffers[ideActiveIdx].text;
+      renderIde();
+    });
+    if (ideResetBtn) ideResetBtn.addEventListener('click', () => {
+      ideBuffers[ideActiveIdx].text = ideBuffers[ideActiveIdx].saved;
+      renderIde();
+    });
+    if (ideModeWrap) ideModeWrap.addEventListener('click', (event) => {
+      const btn = event.target.closest('button[data-ide-mode]');
+      if (!btn) return;
+      ideDiffMode = btn.dataset.ideMode;
+      $$('button[data-ide-mode]', ideModeWrap).forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      renderIde();
+    });
+    renderIde();
+  }
 })();

@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 96,
-    "sourceFiles": 133,
-    "testFiles": 37,
-    "publicFunctions": 1387,
-    "structs": 211,
-    "enums": 71,
+    "modules": 99,
+    "sourceFiles": 139,
+    "testFiles": 40,
+    "publicFunctions": 1425,
+    "structs": 221,
+    "enums": 72,
     "constants": 11,
-    "tests": 370
+    "tests": 375
   },
   "featured": [
     "date",
@@ -1419,6 +1419,108 @@
       "constants": []
     },
     {
+      "name": "command_bus",
+      "path": "pkg/myblood/command_bus.blood",
+      "functions": [
+        {
+          "name": "CommandBus.new",
+          "signature": "pub fn CommandBus.new(max_history: u64, coalesce_window_ms: u64) -> CommandBus",
+          "line": 49
+        },
+        {
+          "name": "CommandBus.undo_depth",
+          "signature": "pub fn CommandBus.undo_depth(bus: CommandBus) -> u64",
+          "line": 66
+        },
+        {
+          "name": "CommandBus.redo_depth",
+          "signature": "pub fn CommandBus.redo_depth(bus: CommandBus) -> u64",
+          "line": 67
+        },
+        {
+          "name": "CommandBus.can_undo",
+          "signature": "pub fn CommandBus.can_undo(bus: CommandBus) -> bool",
+          "line": 68
+        },
+        {
+          "name": "CommandBus.can_redo",
+          "signature": "pub fn CommandBus.can_redo(bus: CommandBus) -> bool",
+          "line": 69
+        },
+        {
+          "name": "CommandBus.is_recording",
+          "signature": "pub fn CommandBus.is_recording(bus: CommandBus) -> bool",
+          "line": 70
+        },
+        {
+          "name": "CommandBus.mark_saved",
+          "signature": "pub fn CommandBus.mark_saved(mut bus: CommandBus)",
+          "line": 78
+        },
+        {
+          "name": "CommandBus.is_dirty",
+          "signature": "pub fn CommandBus.is_dirty(bus: CommandBus) -> bool",
+          "line": 83
+        },
+        {
+          "name": "CommandBus.begin_transaction",
+          "signature": "pub fn CommandBus.begin_transaction(mut bus: CommandBus) -> u64",
+          "line": 88
+        },
+        {
+          "name": "CommandBus.commit_transaction",
+          "signature": "pub fn CommandBus.commit_transaction(mut bus: CommandBus)",
+          "line": 98
+        },
+        {
+          "name": "CommandBus.push",
+          "signature": "pub fn CommandBus.push( mut bus: CommandBus, label: str, action: str, do_payload: str, undo_payload: str, coalesce_key: str, now_ms: u64, ) -> u64",
+          "line": 103
+        },
+        {
+          "name": "CommandBus.undo",
+          "signature": "pub fn CommandBus.undo(mut bus: CommandBus) -> Vec<CommandRecord>",
+          "line": 180
+        },
+        {
+          "name": "CommandBus.redo",
+          "signature": "pub fn CommandBus.redo(mut bus: CommandBus) -> Vec<CommandRecord>",
+          "line": 196
+        },
+        {
+          "name": "CommandBus.start_macro",
+          "signature": "pub fn CommandBus.start_macro(mut bus: CommandBus, name: str)",
+          "line": 212
+        },
+        {
+          "name": "CommandBus.stop_macro",
+          "signature": "pub fn CommandBus.stop_macro(mut bus: CommandBus) -> u64",
+          "line": 218
+        },
+        {
+          "name": "CommandBus.macro_steps",
+          "signature": "pub fn CommandBus.macro_steps(bus: CommandBus, name: str) -> Vec<CommandRecord>",
+          "line": 241
+        }
+      ],
+      "structs": [
+        {
+          "name": "CommandRecord",
+          "line": 4
+        },
+        {
+          "name": "RecordedMacro",
+          "line": 16
+        },
+        {
+          "name": "CommandBus",
+          "line": 22
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
       "name": "command_center",
       "path": "pkg/myblood/command_center.blood",
       "functions": [
@@ -2468,6 +2570,62 @@
         }
       ],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "diff_view",
+      "path": "pkg/myblood/diff_view.blood",
+      "functions": [
+        {
+          "name": "compute_line_diff",
+          "signature": "pub fn compute_line_diff(old_text: str, new_text: str) -> Vec<DiffLine>",
+          "line": 83
+        },
+        {
+          "name": "build_diff_hunks",
+          "signature": "pub fn build_diff_hunks(lines: Vec<DiffLine>, context_lines: u64) -> Vec<DiffHunk>",
+          "line": 204
+        },
+        {
+          "name": "diff_to_side_by_side",
+          "signature": "pub fn diff_to_side_by_side(lines: Vec<DiffLine>) -> Vec<SideBySideRow>",
+          "line": 249
+        },
+        {
+          "name": "diff_stats",
+          "signature": "pub fn diff_stats(lines: Vec<DiffLine>, context_lines: u64) -> DiffStats",
+          "line": 301
+        },
+        {
+          "name": "format_unified_diff",
+          "signature": "pub fn format_unified_diff(old_path: str, new_path: str, hunks: Vec<DiffHunk>) -> str",
+          "line": 317
+        }
+      ],
+      "structs": [
+        {
+          "name": "DiffLine",
+          "line": 12
+        },
+        {
+          "name": "DiffHunk",
+          "line": 20
+        },
+        {
+          "name": "SideBySideRow",
+          "line": 29
+        },
+        {
+          "name": "DiffStats",
+          "line": 40
+        }
+      ],
+      "enums": [
+        {
+          "name": "DiffLineKind",
+          "line": 5
+        }
+      ],
       "constants": []
     },
     {
@@ -4456,6 +4614,103 @@
       "constants": []
     },
     {
+      "name": "ide_workbench",
+      "path": "pkg/myblood/ide_workbench.blood",
+      "functions": [
+        {
+          "name": "IdeWorkbench.new",
+          "signature": "pub fn IdeWorkbench.new(style: DesignStyle, dark: bool) -> IdeWorkbench",
+          "line": 81
+        },
+        {
+          "name": "IdeWorkbench.tokens",
+          "signature": "pub fn IdeWorkbench.tokens(wb: IdeWorkbench) -> DesignTokens",
+          "line": 110
+        },
+        {
+          "name": "IdeWorkbench.set_style",
+          "signature": "pub fn IdeWorkbench.set_style(mut wb: IdeWorkbench, next_style: DesignStyle, dark: bool, now_ms: u64)",
+          "line": 115
+        },
+        {
+          "name": "IdeWorkbench.register_file",
+          "signature": "pub fn IdeWorkbench.register_file( mut wb: IdeWorkbench, path: str, content: str, status: GitFileStatus, ) -> bool",
+          "line": 124
+        },
+        {
+          "name": "IdeWorkbench.open_file",
+          "signature": "pub fn IdeWorkbench.open_file(mut wb: IdeWorkbench, path: str, zone: DockZone) -> bool",
+          "line": 147
+        },
+        {
+          "name": "IdeWorkbench.quick_open",
+          "signature": "pub fn IdeWorkbench.quick_open(wb: IdeWorkbench, query: str, limit: u64) -> Vec<FileSearchHit>",
+          "line": 166
+        },
+        {
+          "name": "IdeWorkbench.append_active",
+          "signature": "pub fn IdeWorkbench.append_active(mut wb: IdeWorkbench, text: str, now_ms: u64) -> bool",
+          "line": 171
+        },
+        {
+          "name": "IdeWorkbench.save_active",
+          "signature": "pub fn IdeWorkbench.save_active(mut wb: IdeWorkbench) -> bool",
+          "line": 185
+        },
+        {
+          "name": "IdeWorkbench.active_diff",
+          "signature": "pub fn IdeWorkbench.active_diff(wb: IdeWorkbench) -> Vec<DiffLine>",
+          "line": 194
+        },
+        {
+          "name": "IdeWorkbench.active_unified_diff",
+          "signature": "pub fn IdeWorkbench.active_unified_diff(wb: IdeWorkbench, context_lines: u64) -> str",
+          "line": 200
+        },
+        {
+          "name": "IdeWorkbench.active_syntax_lines",
+          "signature": "pub fn IdeWorkbench.active_syntax_lines(wb: IdeWorkbench) -> Vec<TokenizedLine>",
+          "line": 207
+        },
+        {
+          "name": "IdeWorkbench.active_markdown_toc",
+          "signature": "pub fn IdeWorkbench.active_markdown_toc(wb: IdeWorkbench) -> Vec<MdTocEntry>",
+          "line": 213
+        },
+        {
+          "name": "IdeWorkbench.to_session_json",
+          "signature": "pub fn IdeWorkbench.to_session_json(wb: IdeWorkbench) -> str",
+          "line": 220
+        },
+        {
+          "name": "IdeWorkbench.restore_session_json",
+          "signature": "pub fn IdeWorkbench.restore_session_json(mut wb: IdeWorkbench, raw_json: str)",
+          "line": 239
+        },
+        {
+          "name": "IdeWorkbench.summary",
+          "signature": "pub fn IdeWorkbench.summary(wb: IdeWorkbench) -> IdeSummary",
+          "line": 251
+        }
+      ],
+      "structs": [
+        {
+          "name": "IdeBuffer",
+          "line": 4
+        },
+        {
+          "name": "IdeSummary",
+          "line": 13
+        },
+        {
+          "name": "IdeWorkbench",
+          "line": 30
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
       "name": "input",
       "path": "pkg/myblood/input.blood",
       "functions": [
@@ -6066,9 +6321,19 @@
           "line": 260
         },
         {
+          "name": "bench_diff_engine",
+          "signature": "pub fn bench_diff_engine(lines: u64) -> BenchWorkloadResult",
+          "line": 291
+        },
+        {
+          "name": "bench_ide_workbench",
+          "signature": "pub fn bench_ide_workbench(files: u64) -> BenchWorkloadResult",
+          "line": 317
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 291
+          "line": 338
         }
       ],
       "structs": [
@@ -9104,8 +9369,10 @@
     "canvas_graph_tests.blood": 2,
     "color_picker_tests.blood": 6,
     "color_tests.blood": 4,
+    "command_bus_tests.blood": 2,
     "data_grid_tests.blood": 2,
     "date_tests.blood": 11,
+    "diff_view_tests.blood": 2,
     "dock_tests.blood": 2,
     "ds_tests.blood": 43,
     "extra_tests.blood": 49,
@@ -9114,6 +9381,7 @@
     "form_schema_tests.blood": 2,
     "geometry_tests.blood": 4,
     "hit_tree_tests.blood": 2,
+    "ide_workbench_tests.blood": 1,
     "layout_engine_tests.blood": 11,
     "markdown_tests.blood": 2,
     "myblood_tests.blood": 33,

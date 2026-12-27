@@ -1,0 +1,250 @@
+namespace myblood
+
+/// Single reversible command entry stored in `CommandBus`.
+pub struct CommandRecord {
+    pub id: u64
+    pub group_id: u64
+    pub coalesce_key: str
+    pub label: str
+    pub action: str
+    pub do_payload: str
+    pub undo_payload: str
+    pub timestamp_ms: u64
+}
+
+/// Named recorded action sequence captured by `CommandBus`.
+pub struct RecordedMacro {
+    pub name: str
+    pub steps: Vec<CommandRecord>
+}
+
+/// Application-wide transactional undo/redo bus with coalescing, savepoints, and macro recording.
+pub struct CommandBus {
+    priv undo_stack: Vec<CommandRecord>
+    priv redo_stack: Vec<CommandRecord>
+    priv max_history: u64
+    priv coalesce_window_ms: u64
+    priv next_id: u64
+    priv next_group: u64
+    priv active_group: u64
+    priv saved_top_id: u64
+    priv recording_name: Option<str>
+    priv recording_steps: Vec<CommandRecord>
+    priv macros: Vec<RecordedMacro>
+}
+
+priv fn cb_clone_record(r: CommandRecord) -> CommandRecord {
+    CommandRecord {
+        id: r.id
+        group_id: r.group_id
+        coalesce_key: r.coalesce_key.clone()
+        label: r.label.clone()
+        action: r.action.clone()
+        do_payload: r.do_payload.clone()
+        undo_payload: r.undo_payload.clone()
+        timestamp_ms: r.timestamp_ms
+    }
+}
+
+pub fn CommandBus.new(max_history: u64, coalesce_window_ms: u64) -> CommandBus {
+    let cap = if max_history < 1u64 { 1u64 } else { max_history }
+    CommandBus {
+        undo_stack: []
+        redo_stack: []
+        max_history: cap
+        coalesce_window_ms
+        next_id: 1u64
+        next_group: 1u64
+        active_group: 0u64
+        saved_top_id: 0u64
+        recording_name: .None
+        recording_steps: []
+        macros: []
+    }
+}
+
+pub fn CommandBus.undo_depth(bus: CommandBus) -> u64 { bus.undo_stack.len() }
+pub fn CommandBus.redo_depth(bus: CommandBus) -> u64 { bus.redo_stack.len() }
+pub fn CommandBus.can_undo(bus: CommandBus) -> bool { bus.undo_stack.len() > 0u64 }
+pub fn CommandBus.can_redo(bus: CommandBus) -> bool { bus.redo_stack.len() > 0u64 }
+pub fn CommandBus.is_recording(bus: CommandBus) -> bool { bus.recording_name is .Some(_) }
+
+priv fn cb_top_id(bus: CommandBus) -> u64 {
+    if bus.undo_stack.len() == 0u64 { return 0u64 }
+    bus.undo_stack[bus.undo_stack.len() - 1u64].id
+}
+
+/// Mark the current undo cursor as the clean saved state.
+pub fn CommandBus.mark_saved(mut bus: CommandBus) {
+    bus.saved_top_id = cb_top_id(bus)
+}
+
+/// Return `true` when the undo cursor differs from the last saved state.
+pub fn CommandBus.is_dirty(bus: CommandBus) -> bool {
+    cb_top_id(bus) != bus.saved_top_id
+}
+
+/// Begin an atomic transaction group: subsequent commands undo and redo together.
+pub fn CommandBus.begin_transaction(mut bus: CommandBus) -> u64 {
+    if bus.active_group == 0u64 {
+        let gid = bus.next_group
+        bus.next_group += 1u64
+        bus.active_group = gid
+    }
+    bus.active_group
+}
+
+/// Commit the active transaction group.
+pub fn CommandBus.commit_transaction(mut bus: CommandBus) {
+    bus.active_group = 0u64
+}
+
+/// Record an executed command, coalescing consecutive matching keys inside `coalesce_window_ms`.
+pub fn CommandBus.push(
+    mut bus: CommandBus,
+    label: str,
+    action: str,
+    do_payload: str,
+    undo_payload: str,
+    coalesce_key: str,
+    now_ms: u64,
+) -> u64 {
+    bus.redo_stack = []
+
+    let gid = if bus.active_group != 0u64 {
+        bus.active_group
+    } else {
+        let g = bus.next_group
+        bus.next_group += 1u64
+        g
+    }
+
+    let can_coalesce = bus.active_group == 0u64
+        && coalesce_key != ""
+        && bus.undo_stack.len() > 0u64
+
+    if can_coalesce {
+        let last_idx = bus.undo_stack.len() - 1u64
+        let last = bus.undo_stack[last_idx]
+        let dt = if now_ms >= last.timestamp_ms { now_ms - last.timestamp_ms } else { bus.coalesce_window_ms + 1u64 }
+        if last.coalesce_key == coalesce_key
+            && last.action == action
+            && dt <= bus.coalesce_window_ms
+            && last.id != bus.saved_top_id
+        {
+            bus.undo_stack[last_idx].do_payload = do_payload.clone()
+            bus.undo_stack[last_idx].label = label.clone()
+            bus.undo_stack[last_idx].timestamp_ms = now_ms
+            if bus.recording_name is .Some(_) {
+                let rec = cb_clone_record(bus.undo_stack[last_idx])
+                if bus.recording_steps.len() > 0u64
+                    && bus.recording_steps[bus.recording_steps.len() - 1u64].id == rec.id
+                {
+                    bus.recording_steps[bus.recording_steps.len() - 1u64] = rec
+                } else {
+                    bus.recording_steps.push(rec)
+                }
+            }
+            return bus.undo_stack[last_idx].id
+        }
+    }
+
+    let id = bus.next_id
+    bus.next_id += 1u64
+    let rec = CommandRecord {
+        id
+        group_id: gid
+        coalesce_key: coalesce_key.clone()
+        label: label.clone()
+        action: action.clone()
+        do_payload: do_payload.clone()
+        undo_payload: undo_payload.clone()
+        timestamp_ms: now_ms
+    }
+    if bus.recording_name is .Some(_) {
+        bus.recording_steps.push(cb_clone_record(rec))
+    }
+    bus.undo_stack.push(rec)
+
+    while bus.undo_stack.len() > bus.max_history {
+        let trimmed: Vec<CommandRecord> = Vec.with_capacity(bus.undo_stack.len() - 1u64)
+        for i in 1..bus.undo_stack.len() {
+            trimmed.push(cb_clone_record(bus.undo_stack[i]))
+        }
+        bus.undo_stack = trimmed
+    }
+    id
+}
+
+/// Pop and return the entire top transaction group to undo (in reverse execution order).
+pub fn CommandBus.undo(mut bus: CommandBus) -> Vec<CommandRecord> {
+    if bus.undo_stack.len() == 0u64 { return [] }
+    let target_group = bus.undo_stack[bus.undo_stack.len() - 1u64].group_id
+    let undone: Vec<CommandRecord> = []
+    while bus.undo_stack.len() > 0u64
+        && bus.undo_stack[bus.undo_stack.len() - 1u64].group_id == target_group
+    {
+        let top = cb_clone_record(bus.undo_stack[bus.undo_stack.len() - 1u64])
+        try { let _ = bus.undo_stack.pop()? } catch { std.NotFound { .. } => () }
+        bus.redo_stack.push(cb_clone_record(top))
+        undone.push(top)
+    }
+    undone
+}
+
+/// Re-apply and return the top undone transaction group (in original execution order).
+pub fn CommandBus.redo(mut bus: CommandBus) -> Vec<CommandRecord> {
+    if bus.redo_stack.len() == 0u64 { return [] }
+    let target_group = bus.redo_stack[bus.redo_stack.len() - 1u64].group_id
+    let redone: Vec<CommandRecord> = []
+    while bus.redo_stack.len() > 0u64
+        && bus.redo_stack[bus.redo_stack.len() - 1u64].group_id == target_group
+    {
+        let top = cb_clone_record(bus.redo_stack[bus.redo_stack.len() - 1u64])
+        try { let _ = bus.redo_stack.pop()? } catch { std.NotFound { .. } => () }
+        bus.undo_stack.push(cb_clone_record(top))
+        redone.push(top)
+    }
+    redone
+}
+
+/// Start recording subsequent commands under macro `name`.
+pub fn CommandBus.start_macro(mut bus: CommandBus, name: str) {
+    bus.recording_name = .Some(name.clone())
+    bus.recording_steps = []
+}
+
+/// Stop macro recording and store the captured steps (replacing any previous macro of the same name).
+pub fn CommandBus.stop_macro(mut bus: CommandBus) -> u64 {
+    if bus.recording_name is .Some(mname) {
+        let name = mname.clone()
+        let count = bus.recording_steps.len()
+        let copied: Vec<CommandRecord> = []
+        for s in bus.recording_steps { copied.push(cb_clone_record(s)) }
+        for i in 0..bus.macros.len() {
+            if bus.macros[i].name == name {
+                bus.macros[i].steps = copied
+                bus.recording_name = .None
+                bus.recording_steps = []
+                return count
+            }
+        }
+        bus.macros.push(RecordedMacro { name, steps: copied })
+        bus.recording_name = .None
+        bus.recording_steps = []
+        return count
+    }
+    0u64
+}
+
+/// Return the recorded steps for `name` (empty when not found).
+pub fn CommandBus.macro_steps(bus: CommandBus, name: str) -> Vec<CommandRecord> {
+    for m in bus.macros {
+        if m.name == name {
+            let out: Vec<CommandRecord> = []
+            for s in m.steps { out.push(cb_clone_record(s)) }
+            return out
+        }
+    }
+    []
+}

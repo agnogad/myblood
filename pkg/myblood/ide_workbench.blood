@@ -1,0 +1,277 @@
+namespace myblood
+
+/// Open document buffer managed by `IdeWorkbench` with saved baseline for live git diffing.
+pub struct IdeBuffer {
+    pub path: str
+    pub title: str
+    pub lang: SyntaxLang
+    pub saved_text: str
+    pub editor: TextEditorState
+}
+
+/// Summary snapshot of the active IDE workbench state (for status bars, telemetry, or CLI reports).
+pub struct IdeSummary {
+    pub style_label: str
+    pub dark: bool
+    pub files_indexed: u64
+    pub open_buffers: u64
+    pub dock_panes: u64
+    pub active_path: str
+    pub active_lines: u64
+    pub active_tokens: u64
+    pub diff_added: u64
+    pub diff_removed: u64
+    pub dirty_buffers: u64
+}
+
+/// Composite IDE Workbench engine unifying `FileTreeState`, `DockTree`, multi-buffer
+/// `TextEditorState`, `Syntax` highlighting, live `DiffView`, `Markdown` TOC, `CommandBus`,
+/// and `WorkspaceSession` persistence across all 5 MyBlood design systems.
+pub struct IdeWorkbench {
+    pub style: DesignStyle
+    pub dark: bool
+    pub sidebar_ratio: f32
+    pub sidebar_collapsed: bool
+    pub files: FileTreeState
+    pub dock: DockTree
+    pub commands: CommandBus
+    priv buffers: Vec<IdeBuffer>
+    priv active_path: str
+    priv recent: Vec<str>
+}
+
+priv fn ide_detect_lang(path: str) -> SyntaxLang {
+    let low = ascii_lower(path)
+    if low.ends_with(".blood") {
+        .Blood
+    } else if low.ends_with(".rs") {
+        .Rust
+    } else if low.ends_with(".ts") || low.ends_with(".tsx") || low.ends_with(".js") || low.ends_with(".jsx") {
+        .TypeScript
+    } else if low.ends_with(".json") || low.ends_with(".jsonc") {
+        .Json
+    } else {
+        .Plain
+    }
+}
+
+priv fn ide_title_from_path(path: str) -> str {
+    let base = myblood.path_basename(path)
+    if base.len() > 0u64 { base } else { path.clone() }
+}
+
+priv fn ide_find_buffer(wb: IdeWorkbench, path: str) -> Option<u64> {
+    for i in 0..wb.buffers.len() {
+        if wb.buffers[i].path == path { return .Some(i) }
+    }
+    .None
+}
+
+priv fn ide_push_recent(mut wb: IdeWorkbench, path: str) {
+    let next: Vec<str> = [path.clone()]
+    for r in wb.recent {
+        if r != path && next.len() < 16u64 {
+            next.push(r.clone())
+        }
+    }
+    wb.recent = next
+}
+
+/// Create a fresh IDE workbench seeded with a welcome buffer and active design style.
+pub fn IdeWorkbench.new(style: DesignStyle, dark: bool) -> IdeWorkbench {
+    let welcome = "README.md"
+    let dock = DockTree.new(welcome, "README.md")
+    let files = FileTreeState.new()
+    let _ = files.insert_path(welcome, .File, .Clean)
+    let buffers: Vec<IdeBuffer> = []
+    let init_text = "# MyBlood IDE Workbench\n\n- [x] DockTree + FileTree + Live Diff\n"
+    buffers.push(IdeBuffer {
+        path: welcome.clone()
+        title: "README.md"
+        lang: .Plain
+        saved_text: init_text.clone()
+        editor: TextEditorState.from_text(init_text)
+    })
+    IdeWorkbench {
+        style
+        dark
+        sidebar_ratio: 0.24
+        sidebar_collapsed: false
+        files
+        dock
+        commands: CommandBus.new(128u64, 400u64)
+        buffers
+        active_path: welcome.clone()
+        recent: [welcome]
+    }
+}
+
+/// Return the resolved `DesignTokens` for the workbench's current design style and polarity.
+pub fn IdeWorkbench.tokens(wb: IdeWorkbench) -> DesignTokens {
+    DesignTokens.for_style_mode(wb.style, wb.dark)
+}
+
+/// Cycle or set the active design style and record an undoable command on `CommandBus`.
+pub fn IdeWorkbench.set_style(mut wb: IdeWorkbench, next_style: DesignStyle, dark: bool, now_ms: u64) {
+    let prev = "${wb.style.to_id()}:${wb.dark}"
+    let curr = "${next_style.to_id()}:${dark}"
+    wb.style = next_style
+    wb.dark = dark
+    let _ = wb.commands.push("Switch theme", "theme.set", curr, prev, "theme", now_ms)
+}
+
+/// Register a project file in both the file tree and buffer store (does not steal active focus).
+pub fn IdeWorkbench.register_file(
+    mut wb: IdeWorkbench,
+    path: str,
+    content: str,
+    status: GitFileStatus,
+) -> bool {
+    if wb.files.insert_path(path, .File, status) is .None { return false }
+    if ide_find_buffer(wb, path) is .Some(idx) {
+        wb.buffers[idx].saved_text = content.clone()
+        wb.buffers[idx].editor = TextEditorState.from_text(content)
+        return true
+    }
+    wb.buffers.push(IdeBuffer {
+        path: path.clone()
+        title: ide_title_from_path(path)
+        lang: ide_detect_lang(path)
+        saved_text: content.clone()
+        editor: TextEditorState.from_text(content)
+    })
+    true
+}
+
+/// Open `path` in the active dock pane (or split in `zone`), reveal it in `FileTreeState`, and focus it.
+pub fn IdeWorkbench.open_file(mut wb: IdeWorkbench, path: str, zone: DockZone) -> bool {
+    if ide_find_buffer(wb, path) is .None { return false }
+    let title = ide_title_from_path(path)
+    let active_pane = wb.dock.active_pane()
+    if zone == .Center {
+        let _ = wb.dock.add_tab(active_pane, DockTab { id: path.clone(), title })
+        let _ = wb.dock.activate_tab(active_pane, path)
+    } else {
+        if wb.dock.split_pane(active_pane, zone, DockTab { id: path.clone(), title }, 0.5) is .Some(new_pane) {
+            let _ = wb.dock.focus_pane(new_pane)
+        }
+    }
+    let _ = wb.files.reveal_path(path)
+    wb.active_path = path.clone()
+    ide_push_recent(mut wb, path)
+    true
+}
+
+/// Fuzzy quick-open search over all project files (`Ctrl+P` / `Cmd+P`).
+pub fn IdeWorkbench.quick_open(wb: IdeWorkbench, query: str, limit: u64) -> Vec<FileSearchHit> {
+    wb.files.fuzzy_search(query, limit)
+}
+
+/// Append or insert text at the end of the active buffer and update git status in `FileTreeState`.
+pub fn IdeWorkbench.append_active(mut wb: IdeWorkbench, text: str, now_ms: u64) -> bool {
+    let idx = if ide_find_buffer(wb, wb.active_path) is .Some(i) { i } else { return false }
+    let before = wb.buffers[idx].editor.text()
+    wb.buffers[idx].editor.move_doc_end(false)
+    wb.buffers[idx].editor.insert(text)
+    let after = wb.buffers[idx].editor.text()
+    let dirty = after != wb.buffers[idx].saved_text
+    let st: GitFileStatus = if dirty { .Modified } else { .Clean }
+    let _ = wb.files.insert_path(wb.active_path, .File, st)
+    let _ = wb.commands.push("Edit ${wb.active_path}", "buffer.edit", after, before, "edit:${wb.active_path}", now_ms)
+    true
+}
+
+/// Save the active buffer, resetting its diff baseline and marking it `.Clean` in `FileTreeState`.
+pub fn IdeWorkbench.save_active(mut wb: IdeWorkbench) -> bool {
+    let idx = if ide_find_buffer(wb, wb.active_path) is .Some(i) { i } else { return false }
+    wb.buffers[idx].saved_text = wb.buffers[idx].editor.text()
+    let _ = wb.files.insert_path(wb.active_path, .File, .Clean)
+    wb.commands.mark_saved()
+    true
+}
+
+/// Compute live line diff of the active buffer against its saved baseline.
+pub fn IdeWorkbench.active_diff(wb: IdeWorkbench) -> Vec<DiffLine> {
+    let idx = if ide_find_buffer(wb, wb.active_path) is .Some(i) { i } else { return [] }
+    compute_line_diff(wb.buffers[idx].saved_text, wb.buffers[idx].editor.text())
+}
+
+/// Format unified diff for the active buffer with `context_lines` of context.
+pub fn IdeWorkbench.active_unified_diff(wb: IdeWorkbench, context_lines: u64) -> str {
+    let lines = wb.active_diff()
+    let hunks = build_diff_hunks(lines, context_lines)
+    format_unified_diff("a/${wb.active_path}", "b/${wb.active_path}", hunks)
+}
+
+/// Tokenize the active buffer using its detected `SyntaxLang`.
+pub fn IdeWorkbench.active_syntax_lines(wb: IdeWorkbench) -> Vec<TokenizedLine> {
+    let idx = if ide_find_buffer(wb, wb.active_path) is .Some(i) { i } else { return [] }
+    tokenize_document(wb.buffers[idx].editor.text(), wb.buffers[idx].lang)
+}
+
+/// Extract Markdown TOC entries from the active buffer (for live doc outline panels).
+pub fn IdeWorkbench.active_markdown_toc(wb: IdeWorkbench) -> Vec<MdTocEntry> {
+    let idx = if ide_find_buffer(wb, wb.active_path) is .Some(i) { i } else { return [] }
+    let blocks = parse_markdown(wb.buffers[idx].editor.text())
+    md_extract_toc(blocks)
+}
+
+/// Export current workbench state as a sanitized JSON `WorkspaceSession`.
+pub fn IdeWorkbench.to_session_json(wb: IdeWorkbench) -> str {
+    let open_tabs: Vec<str> = []
+    for b in wb.buffers { open_tabs.push(b.path.clone()) }
+    let sess = WorkspaceSession {
+        schema_version: 1u32
+        style_id: wb.style.to_id()
+        dark: wb.dark
+        window_w: 1440.0
+        window_h: 900.0
+        sidebar_ratio: wb.sidebar_ratio
+        sidebar_collapsed: wb.sidebar_collapsed
+        open_tabs
+        active_tab: wb.active_path.clone()
+        recent_files: wb.recent.clone()
+    }
+    sess.to_json()
+}
+
+/// Restore theme, sidebar geometry, and active tab from a persisted `WorkspaceSession` JSON blob.
+pub fn IdeWorkbench.restore_session_json(mut wb: IdeWorkbench, raw_json: str) {
+    let sess = WorkspaceSession.from_json(raw_json)
+    wb.style = DesignStyle.from_id(sess.style_id)
+    wb.dark = sess.dark
+    wb.sidebar_ratio = sess.sidebar_ratio
+    wb.sidebar_collapsed = sess.sidebar_collapsed
+    if sess.active_tab.len() > 0u64 && ide_find_buffer(wb, sess.active_tab) is .Some(_) {
+        let _ = wb.open_file(sess.active_tab, .Center)
+    }
+}
+
+/// Compute a rich live status summary across all subsystems of `IdeWorkbench`.
+pub fn IdeWorkbench.summary(wb: IdeWorkbench) -> IdeSummary {
+    let active_lines: u64 = 0u64
+    let active_tokens: u64 = 0u64
+    if ide_find_buffer(wb, wb.active_path) is .Some(idx) {
+        active_lines = wb.buffers[idx].editor.line_count()
+        let tok_lines = tokenize_document(wb.buffers[idx].editor.text(), wb.buffers[idx].lang)
+        for tl in tok_lines { active_tokens += tl.tokens.len() }
+    }
+    let st = diff_stats(wb.active_diff(), 2u64)
+    let dirty: u64 = 0u64
+    for b in wb.buffers {
+        if b.editor.text() != b.saved_text { dirty += 1u64 }
+    }
+    IdeSummary {
+        style_label: wb.style.label()
+        dark: wb.dark
+        files_indexed: wb.files.node_count()
+        open_buffers: wb.buffers.len()
+        dock_panes: wb.dock.leaf_count()
+        active_path: wb.active_path.clone()
+        active_lines
+        active_tokens
+        diff_added: st.added
+        diff_removed: st.removed
+        dirty_buffers: dirty
+    }
+}

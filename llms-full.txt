@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-96 modules · 1387 public functions · 370 tests.
+99 modules · 1425 public functions · 375 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -262,6 +262,25 @@ Enums: `PickerSpace`, `PickerChannel`
 - `pub fn ColorPickerState.toggle(mut s: myblood.ColorPickerState)`
 - `pub fn ColorPickerState.is_open(s: myblood.ColorPickerState) -> bool`
 
+### `pkg/myblood/command_bus.blood` (16 functions)
+Structs: `CommandRecord`, `RecordedMacro`, `CommandBus`
+- `pub fn CommandBus.new(max_history: u64, coalesce_window_ms: u64) -> CommandBus`
+- `pub fn CommandBus.undo_depth(bus: CommandBus) -> u64`
+- `pub fn CommandBus.redo_depth(bus: CommandBus) -> u64`
+- `pub fn CommandBus.can_undo(bus: CommandBus) -> bool`
+- `pub fn CommandBus.can_redo(bus: CommandBus) -> bool`
+- `pub fn CommandBus.is_recording(bus: CommandBus) -> bool`
+- `pub fn CommandBus.mark_saved(mut bus: CommandBus)`
+- `pub fn CommandBus.is_dirty(bus: CommandBus) -> bool`
+- `pub fn CommandBus.begin_transaction(mut bus: CommandBus) -> u64`
+- `pub fn CommandBus.commit_transaction(mut bus: CommandBus)`
+- `pub fn CommandBus.push( mut bus: CommandBus, label: str, action: str, do_payload: str, undo_payload: str, coalesce_key: str, now_ms: u64, ) -> u64`
+- `pub fn CommandBus.undo(mut bus: CommandBus) -> Vec<CommandRecord>`
+- `pub fn CommandBus.redo(mut bus: CommandBus) -> Vec<CommandRecord>`
+- `pub fn CommandBus.start_macro(mut bus: CommandBus, name: str)`
+- `pub fn CommandBus.stop_macro(mut bus: CommandBus) -> u64`
+- `pub fn CommandBus.macro_steps(bus: CommandBus, name: str) -> Vec<CommandRecord>`
+
 ### `pkg/myblood/command_center.blood` (2 functions)
 - `pub fn ds_notification_item<Msg>( mut v: ui.View<Msg>, key: str, title: str, time_label: str, detail: str, dt: myblood.DesignTokens, )`
 - `pub fn ds_command_palette<Msg>( mut v: ui.View<Msg>, key: str, query: str, reg: myblood.CommandRegistry, dt: myblood.DesignTokens, on_query: |move str| -> Msg, move on_close: Msg, )`
@@ -462,6 +481,15 @@ Structs: `PerfMonitor`, `Knob`, `KnobRegistry`
 - `pub fn KnobRegistry.set(mut kr: myblood.KnobRegistry, name: str, value: f32) -> bool`
 - `pub fn KnobRegistry.nudge(mut kr: myblood.KnobRegistry, name: str, dir: f32)`
 - `pub fn m3_perf_overlay<Msg>( mut v: ui.View<Msg>, key: str, pm: myblood.PerfMonitor, s: myblood.M3Scheme, )`
+
+### `pkg/myblood/diff_view.blood` (5 functions)
+Structs: `DiffLine`, `DiffHunk`, `SideBySideRow`, `DiffStats`
+Enums: `DiffLineKind`
+- `pub fn compute_line_diff(old_text: str, new_text: str) -> Vec<DiffLine>`
+- `pub fn build_diff_hunks(lines: Vec<DiffLine>, context_lines: u64) -> Vec<DiffHunk>`
+- `pub fn diff_to_side_by_side(lines: Vec<DiffLine>) -> Vec<SideBySideRow>`
+- `pub fn diff_stats(lines: Vec<DiffLine>, context_lines: u64) -> DiffStats`
+- `pub fn format_unified_diff(old_path: str, new_path: str, hunks: Vec<DiffHunk>) -> str`
 
 ### `pkg/myblood/dock.blood` (21 functions)
 Structs: `DockId`, `DockTab`, `DockSplit`, `DockLeafRect`, `DockDividerRect`, `DockDropTarget`, `DockTree`
@@ -831,6 +859,24 @@ Structs: `LocaleEntry`, `MessageCatalog`
 - `pub fn plural_cardinal(count: u64, singular: str, plural: str) -> str`
 - `pub fn format_compact(n: u64) -> str`
 
+### `pkg/myblood/ide_workbench.blood` (15 functions)
+Structs: `IdeBuffer`, `IdeSummary`, `IdeWorkbench`
+- `pub fn IdeWorkbench.new(style: DesignStyle, dark: bool) -> IdeWorkbench`
+- `pub fn IdeWorkbench.tokens(wb: IdeWorkbench) -> DesignTokens`
+- `pub fn IdeWorkbench.set_style(mut wb: IdeWorkbench, next_style: DesignStyle, dark: bool, now_ms: u64)`
+- `pub fn IdeWorkbench.register_file( mut wb: IdeWorkbench, path: str, content: str, status: GitFileStatus, ) -> bool`
+- `pub fn IdeWorkbench.open_file(mut wb: IdeWorkbench, path: str, zone: DockZone) -> bool`
+- `pub fn IdeWorkbench.quick_open(wb: IdeWorkbench, query: str, limit: u64) -> Vec<FileSearchHit>`
+- `pub fn IdeWorkbench.append_active(mut wb: IdeWorkbench, text: str, now_ms: u64) -> bool`
+- `pub fn IdeWorkbench.save_active(mut wb: IdeWorkbench) -> bool`
+- `pub fn IdeWorkbench.active_diff(wb: IdeWorkbench) -> Vec<DiffLine>`
+- `pub fn IdeWorkbench.active_unified_diff(wb: IdeWorkbench, context_lines: u64) -> str`
+- `pub fn IdeWorkbench.active_syntax_lines(wb: IdeWorkbench) -> Vec<TokenizedLine>`
+- `pub fn IdeWorkbench.active_markdown_toc(wb: IdeWorkbench) -> Vec<MdTocEntry>`
+- `pub fn IdeWorkbench.to_session_json(wb: IdeWorkbench) -> str`
+- `pub fn IdeWorkbench.restore_session_json(mut wb: IdeWorkbench, raw_json: str)`
+- `pub fn IdeWorkbench.summary(wb: IdeWorkbench) -> IdeSummary`
+
 ### `pkg/myblood/input.blood` (8 functions)
 Structs: `HitboxId`, `ElementId`, `Hitbox`, `Modifiers`, `Keystroke`, `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `ScrollWheelEvent`, `KeyDownEvent`, `KeyUpEvent`, `MouseDispatch`
 Enums: `KeystrokeError`, `MouseButton`, `DispatchPhase`, `MouseEvent`, `KeyDispatch`
@@ -1108,7 +1154,7 @@ Enums: `OsMenuItem`, `ImeError`, `A11yRole`
 
 ### `pkg/myblood/package.blood` (0 functions)
 
-### `pkg/myblood/perf_bench.blood` (12 functions)
+### `pkg/myblood/perf_bench.blood` (14 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1121,6 +1167,8 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_file_tree_fuzzy(files: u64) -> BenchWorkloadResult`
 - `pub fn bench_timeline_stagger(tracks: u64, frames: u64) -> BenchWorkloadResult`
 - `pub fn bench_a11y_spatial_nav(nodes: u64) -> BenchWorkloadResult`
+- `pub fn bench_diff_engine(lines: u64) -> BenchWorkloadResult`
+- `pub fn bench_ide_workbench(files: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)

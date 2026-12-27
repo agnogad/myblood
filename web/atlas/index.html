@@ -109,9 +109,9 @@
           </div>
         </div>
         <dl class="at-stats" aria-label="Atlas totals">
-          <div><dt><span data-api-count="modules">96</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
-          <div><dt><span data-api-count="publicFunctions">1387</span></dt><dd>Public functions<br />documented live</dd></div>
-          <div><dt><span data-api-count="tests">370</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
+          <div><dt><span data-api-count="modules">99</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
+          <div><dt><span data-api-count="publicFunctions">1425</span></dt><dd>Public functions<br />documented live</dd></div>
+          <div><dt><span data-api-count="tests">375</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
           <div><dt>5<i>×</i>2</dt><dd>Design systems<br />and polarities</dd></div>
         </dl>
       </div>
@@ -981,6 +981,55 @@ myblood.ds_switch(mut v, "notify", "Notifications", s.on, dt, .Toggle)</code></p
             </div>
           </article>
 
+          <!-- B.06 IDE Workbench & Live Diff Engine -->
+          <article class="at-bench ds-scope ds-stage is-wide" data-ds="material3" data-mode="dark" id="bench-ide" aria-labelledby="ide-heading">
+            <span class="at-stage-tag" data-stage-tag>Material 3 · Dark</span>
+            <header class="at-bench-head">
+              <div>
+                <span class="at-kicker">B.06 · ide_workbench.blood + diff_view.blood + file_tree.blood</span>
+                <h3 id="ide-heading">IDE Workbench &amp; Live Diff</h3>
+              </div>
+              <div class="at-seg" role="group" aria-label="Diff view mode" id="ide-diff-mode">
+                <button type="button" data-ide-mode="unified" aria-pressed="true">Unified</button>
+                <button type="button" data-ide-mode="split" aria-pressed="false">Split</button>
+              </div>
+            </header>
+            <div class="at-ide-grid">
+              <div class="at-ide-side">
+                <label class="at-ide-label" for="ide-fuzzy">Quick Open (<code>FileTreeState.fuzzy_search</code>)</label>
+                <input class="at-input" id="ide-fuzzy" type="search" placeholder="Filter paths (e.g. dock.b, diff)…" autocomplete="off" />
+                <div class="at-ide-files" id="ide-files" role="listbox" aria-label="Project files"></div>
+                <div class="at-ide-actions">
+                  <button type="button" class="at-btn at-btn--pri" id="ide-save">Save baseline</button>
+                  <button type="button" class="at-btn" id="ide-reset">Reset patch</button>
+                </div>
+                <dl class="at-readout">
+                  <div><dt>Active buffer</dt><dd id="ide-active">pkg/myblood/engine.blood</dd></div>
+                  <div><dt>Diff stats</dt><dd id="ide-stats">+0 / -0 · 0 hunks</dd></div>
+                  <div><dt>Dirty buffers</dt><dd id="ide-dirty">0</dd></div>
+                  <div><dt>Quick-open hits</dt><dd id="ide-hits">4 / 4</dd></div>
+                </dl>
+              </div>
+              <div class="at-ide-main">
+                <div class="at-ide-pane">
+                  <span class="at-ide-label">Editable Buffer (<code>TextEditorState</code>)</span>
+                  <textarea class="at-ide-editor" id="ide-editor" rows="8" spellcheck="false" aria-label="Editable Blood buffer"></textarea>
+                </div>
+                <div class="at-ide-pane">
+                  <span class="at-ide-label">Live Diff Output (<code>compute_line_diff</code>)</span>
+                  <div class="at-ide-diff" id="ide-diff" aria-live="polite"></div>
+                </div>
+              </div>
+            </div>
+            <div class="at-code-wrap">
+              <pre class="at-code"><code id="snip-ide">let wb = myblood.IdeWorkbench.new(.Material3, true)
+let _ = wb.register_file("pkg/myblood/engine.blood", src, .Clean)
+let _ = wb.open_file("pkg/myblood/engine.blood", .Right)
+let unified = wb.active_unified_diff(2u64)</code></pre>
+              <button type="button" class="at-copy" data-copy-target="snip-ide" aria-label="Copy IDE workbench snippet"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+            </div>
+          </article>
+
         </div>
       </div>
     </section>
@@ -1195,7 +1244,7 @@ myblood.ds_switch(mut v, "notify", "Notifications", s.on, dt, .Toggle)</code></p
         <div class="foot-brand">
           <a class="brand" href="../" aria-label="MyBlood — back to manifesto"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
-          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 96 modules · 370 tests</span>
+          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 99 modules · 375 tests</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div><span class="micro">Atlas</span><a href="#gallery">Gallery</a><a href="#workbenches">Workbenches</a><a href="#matrix">Skin matrix</a><a href="#a11y">Accessibility</a><a href="#api">API index</a></div>

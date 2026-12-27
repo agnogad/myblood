@@ -1,0 +1,51 @@
+namespace demo_ide
+
+pub fn main() -> u8 {
+    let wb = myblood.IdeWorkbench.new(.Material3, true)
+    let _ = wb.register_file(
+        "pkg/myblood/engine.blood",
+        "namespace demo\n\npub fn tick(dt: f32) -> f32 {\n    dt * 60.0\n}",
+        .Clean,
+    )
+    let _ = wb.register_file(
+        "pkg/myblood/theme.blood",
+        "namespace demo\n\npub fn accent() -> u32 {\n    0xC8102Eu32\n}",
+        .Clean,
+    )
+    let _ = wb.register_file(
+        "docs/ARCHITECTURE.md",
+        "# MyBlood Architecture\n\n## Core Engines\n\n## Mobile Target\n",
+        .Clean,
+    )
+
+    let hits = wb.quick_open("eng.b", 5u64)
+    if hits.len() > 0u64 {
+        let _ = wb.open_file(hits[0].path, .Right)
+    }
+    let _ = wb.append_active("\n// hot-reloaded frame budget: 8.33ms @ 120Hz", 1000u64)
+    wb.set_style(.Glass, true, 1200u64)
+
+    let sum = wb.summary()
+    let diff_txt = wb.active_unified_diff(1u64)
+    let sess_json = wb.to_session_json()
+
+    let out = "MyBlood IDE Workbench Showcase (v${myblood.VERSION})\n"
+    out.push("================================================================\n")
+    out.push("Theme: ${sum.style_label} (dark=${sum.dark})\n")
+    out.push("Indexed nodes: ${sum.files_indexed} | Buffers: ${sum.open_buffers} | Dock panes: ${sum.dock_panes}\n")
+    out.push("Active file: ${sum.active_path} (${sum.active_lines} lines, ${sum.active_tokens} syntax tokens)\n")
+    out.push("Live diff: +${sum.diff_added} / -${sum.diff_removed} | Dirty buffers: ${sum.dirty_buffers}\n")
+    out.push("----------------------------------------------------------------\n")
+    out.push(diff_txt)
+    out.push("----------------------------------------------------------------\n")
+    out.push("Session JSON bytes: ${sess_json.len()}\n")
+
+    provide { std.sys.Host } {
+        try {
+            std.sys.Stdio.write_out(out)?
+        } catch {
+            std.sys.IoError { .. } => ()
+        }
+    }
+    if sum.dock_panes == 2u64 && sum.diff_added == 1u64 && sum.active_tokens >= 8u64 { 0u8 } else { 1u8 }
+}

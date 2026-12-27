@@ -1,0 +1,55 @@
+namespace myblood
+
+test "CommandBus coalesces rapid updates, groups transactions, and tracks savepoints" {
+    let bus = CommandBus.new(64u64, 500u64)
+    assert !bus.is_dirty()
+
+    // Rapid slider updates within 500ms coalesce into a single undo step preserving original undo_payload.
+    let id1 = bus.push("Resize split", "split.set", "0.25", "0.20", "split:0", 1000u64)
+    let id2 = bus.push("Resize split", "split.set", "0.35", "0.25", "split:0", 1200u64)
+    assert id1 == id2
+    assert bus.undo_depth() == 1u64
+    assert bus.is_dirty()
+
+    bus.mark_saved()
+    assert !bus.is_dirty()
+
+    // Atomic transaction groups 2 distinct actions into 1 undo/redo operation.
+    let _ = bus.begin_transaction()
+    let _ = bus.push("Move node", "graph.move", "100,40", "10,40", "", 2000u64)
+    let _ = bus.push("Wire edge", "graph.link", "1->2", "unlink:1->2", "", 2010u64)
+    bus.commit_transaction()
+    assert bus.undo_depth() == 3u64
+    assert bus.is_dirty()
+
+    let undone = bus.undo()
+    assert undone.len() == 2u64
+    assert undone[0].action == "graph.link" && undone[1].action == "graph.move"
+    assert !bus.is_dirty()
+
+    let redone = bus.redo()
+    assert redone.len() == 2u64
+    assert redone[0].action == "graph.move" && redone[1].action == "graph.link"
+    assert bus.is_dirty()
+
+    // Undoing coalesced split restores original 0.20 payload.
+    let _ = bus.undo()
+    let split_undo = bus.undo()
+    assert split_undo.len() == 1u64
+    assert split_undo[0].undo_payload == "0.20" && split_undo[0].do_payload == "0.35"
+}
+
+test "CommandBus records and replays named action macros" {
+    let bus = CommandBus.new(32u64, 300u64)
+    bus.start_macro("format_and_theme")
+    assert bus.is_recording()
+    let _ = bus.push("Switch style", "theme.style", "glass", "material3", "", 100u64)
+    let _ = bus.push("Format file", "editor.format", "main.blood", "raw", "", 200u64)
+    let n = bus.stop_macro()
+    assert n == 2u64
+    assert !bus.is_recording()
+
+    let steps = bus.macro_steps("format_and_theme")
+    assert steps.len() == 2u64
+    assert steps[0].action == "theme.style" && steps[1].action == "editor.format"
+}
