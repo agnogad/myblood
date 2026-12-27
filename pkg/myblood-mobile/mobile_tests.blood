@@ -1,0 +1,120 @@
+namespace myblood.mobile
+
+test "DesignStyle labels, cycling, and ID round-trips" {
+    let ids = DesignStyle.id_list()
+    assert ids.len() == 5u64
+    assert ids[0] == "material3"
+    assert ids[1] == "glass"
+    assert ids[2] == "fluent"
+    assert ids[3] == "monochrome"
+    assert ids[4] == "brutalist"
+
+    let cur: DesignStyle = .Material3
+    assert cur.label() == "Material 3"
+    assert cur.next() == .Glass
+    assert cur.next().next() == .Fluent
+    assert cur.next().next().next() == .Monochrome
+    assert cur.next().next().next().next() == .Brutalist
+    assert cur.next().next().next().next().next() == .Material3
+    assert cur.prev() == .Brutalist
+    assert cur.prev().next() == .Material3
+
+    for id in ids {
+        let parsed = DesignStyle.from_id(id)
+        assert parsed.to_id() == id
+    }
+    assert DesignStyle.from_id("  LIQUID_GLASS \n") == .Glass
+    assert DesignStyle.from_id("  MONO ") == .Monochrome
+    assert DesignStyle.from_id("unknown-style") == .Material3
+}
+
+test "MobileTokens match all 5 design systems in dark and light polarity" {
+    let m3d = MobileTokens.for_style_mode(.Material3, true)
+    let m3l = MobileTokens.for_style_mode(.Material3, false)
+    assert m3d.is_dark
+    assert !m3l.is_dark
+    assert m3d.bg.argb == 0xFF14_0C0Du32
+    assert m3d.accent.argb == 0xFFFF_B3B8u32
+    assert m3l.bg.argb == 0xFFFF_F8F7u32
+    assert m3l.accent.argb == 0xFFB3_1D3Au32
+    assert m3d.pill_buttons
+    assert m3d.radius_sm == 8.0 && m3d.radius_md == 12.0 && m3d.radius_lg == 16.0
+    assert m3d.status_bar() == .Light
+    assert m3l.status_bar() == .Dark
+
+    let gd = MobileTokens.for_style_mode(.Glass, true)
+    let gl = MobileTokens.for_style_mode(.Glass, false)
+    assert gd.radius_lg == 22.0
+    assert gl.radius_lg == 22.0
+    assert (gd.surface.argb >> 24) == 184u32
+    assert (gd.border.argb >> 24) == 46u32
+    assert (gl.surface.argb >> 24) == 199u32
+
+    let fd = MobileTokens.for_style_mode(.Fluent, true)
+    let fl = MobileTokens.for_style_mode(.Fluent, false)
+    assert !fd.pill_buttons
+    assert fd.radius_sm == 4.0 && fd.radius_md == 6.0 && fd.radius_lg == 8.0
+    assert fd.bg != fl.bg
+
+    let md = MobileTokens.for_style_mode(.Monochrome, true)
+    let ml = MobileTokens.for_style_mode(.Monochrome, false)
+    assert md.radius_sm == 5.0 && md.radius_md == 7.0 && md.radius_lg == 9.0
+    assert md.accent.argb == 0xFFF5_F5F5u32
+    assert ml.accent.argb == 0xFF11_1111u32
+
+    let bd = MobileTokens.for_style_mode(.Brutalist, true)
+    let bl = MobileTokens.for_style_mode(.Brutalist, false)
+    assert bd.border_w == 2.5 && bl.border_w == 2.5
+    assert bd.radius_sm == 0.0 && bd.radius_md == 0.0 && bd.radius_lg == 0.0
+    assert bl.radius_sm == 0.0 && bl.radius_md == 0.0 && bl.radius_lg == 0.0
+    assert !bd.pill_buttons && !bl.pill_buttons
+    assert bd.accent.argb == 0xFFFF_E500u32
+    assert bl.accent.argb == 0xFFB0_0020u32
+}
+
+test "Mobile styles adapt geometry, borders, and shadows per design system" {
+    let m3 = MobileTokens.for_style(.Material3)
+    let glass = MobileTokens.for_style(.Glass)
+    let fluent = MobileTokens.for_style(.Fluent)
+    let brutal = MobileTokens.for_style_mode(.Brutalist, false)
+
+    let env = native.Env { top: 47.0, bottom: 34.0, left: 4.0, right: 6.0 }
+    let sp = safe_page_style(m3, env)
+    assert sp.flex == 1.0
+    assert sp.background == m3.bg
+    assert sp.padding_top == 63.0
+    assert sp.padding_bottom == 58.0
+    assert sp.padding_left == 24.0
+    assert sp.padding_right == 26.0
+
+    let m3_card = card_style(m3)
+    let glass_card = card_style(glass)
+    let fluent_card = card_style(fluent)
+    let brutal_card = card_style(brutal)
+    assert m3_card.radius == 16.0 && m3_card.shadow_blur == 0.0
+    assert glass_card.radius == 22.0 && glass_card.shadow_blur == 24.0 && glass_card.shadow_y == 10.0
+    assert fluent_card.radius == 8.0 && fluent_card.shadow_blur == 8.0 && fluent_card.shadow_y == 2.0
+    assert brutal_card.radius == 0.0 && brutal_card.border_width == 2.5
+
+    let m3_pri = button_style(m3, true)
+    let m3_sec = button_style(m3, false)
+    let brutal_pri = button_style(brutal, true)
+    let fluent_pri = button_style(fluent, true)
+    assert m3_pri.radius == 999.0 && m3_pri.border_width == 0.0 && m3_pri.background == m3.accent
+    assert m3_sec.border_width == 1.0 && m3_sec.background == m3.surface_elevated
+    assert brutal_pri.radius == 0.0 && brutal_pri.border_width == 2.5 && brutal_pri.border_color == brutal.border
+    assert fluent_pri.radius == 4.0 && fluent_pri.press_scale == 0.97
+
+    let m3_badge = badge_style(m3)
+    let brutal_badge = badge_style(brutal)
+    assert m3_badge.radius == 999.0 && m3_badge.border_width == 1.0
+    assert brutal_badge.radius == 0.0 && brutal_badge.border_width == 2.0
+    assert badge_text_style(m3).color == m3.accent
+    assert badge_text_style(brutal).color == brutal.text
+
+    assert divider_style(m3).height == 1.0
+    assert divider_style(brutal).height == 2.5
+    assert field_style(m3).radius == 12.0
+    assert title_style(m3).font_size == 28.0
+    assert mono_style(m3).font == .Mono
+}

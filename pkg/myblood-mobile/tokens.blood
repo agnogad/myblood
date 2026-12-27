@@ -1,0 +1,355 @@
+namespace myblood.mobile
+
+/// Supported design languages in MyBlood Mobile.
+/// Matches MyBlood's 5 desktop aesthetics so one mobile app switches cleanly across all 5 systems.
+@derive(Copy, Eq, Show)
+pub enum DesignStyle {
+    Material3
+    Glass
+    Fluent
+    Monochrome
+    Brutalist
+}
+
+priv fn is_ascii_ws(b: u8) -> bool {
+    b == 32u8 || b == 9u8 || b == 10u8 || b == 13u8
+}
+
+priv fn normalize_id(id: str) -> str {
+    let raw: Vec<u8> = std.bytes.of_str(id)
+    let start: u64 = 0u64
+    let end: u64 = raw.len()
+    while start < end && is_ascii_ws(raw[start]) {
+        start += 1u64
+    }
+    while end > start && is_ascii_ws(raw[end - 1u64]) {
+        end -= 1u64
+    }
+    let out: Vec<u8> = Vec.with_capacity(end - start)
+    for i in start..end {
+        let b: u8 = raw[i]
+        let lo: u8 = if b >= 65u8 && b <= 90u8 { b + 32u8 } else { b }
+        out.push(lo)
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+pub fn DesignStyle.label(ds: DesignStyle) -> str {
+    match ds {
+        .Material3 => "Material 3"
+        .Glass => "Liquid Glass"
+        .Fluent => "Fluent"
+        .Monochrome => "Monochrome"
+        .Brutalist => "Brutalist"
+    }
+}
+
+pub fn DesignStyle.next(ds: DesignStyle) -> DesignStyle {
+    match ds {
+        .Material3 => .Glass
+        .Glass => .Fluent
+        .Fluent => .Monochrome
+        .Monochrome => .Brutalist
+        .Brutalist => .Material3
+    }
+}
+
+pub fn DesignStyle.prev(ds: DesignStyle) -> DesignStyle {
+    match ds {
+        .Material3 => .Brutalist
+        .Glass => .Material3
+        .Fluent => .Glass
+        .Monochrome => .Fluent
+        .Brutalist => .Monochrome
+    }
+}
+
+/// Stable persisted string ID for a `DesignStyle` (JSON-safe for Blood Native hot-reload state).
+pub fn DesignStyle.to_id(ds: DesignStyle) -> str {
+    match ds {
+        .Material3 => "material3"
+        .Glass => "glass"
+        .Fluent => "fluent"
+        .Monochrome => "monochrome"
+        .Brutalist => "brutalist"
+    }
+}
+
+/// Resolve a `DesignStyle` from its persisted string ID, defaulting to `.Material3`.
+pub fn DesignStyle.from_id(id: str) -> DesignStyle {
+    let low = normalize_id(id)
+    if low == "glass" || low == "liquid_glass" {
+        .Glass
+    } else if low == "fluent" {
+        .Fluent
+    } else if low == "monochrome" || low == "mono" {
+        .Monochrome
+    } else if low == "brutalist" {
+        .Brutalist
+    } else {
+        .Material3
+    }
+}
+
+/// Return all 5 supported `DesignStyle` IDs in cycle order.
+pub fn DesignStyle.id_list() -> Vec<str> {
+    let ids: Vec<str> = Vec.with_capacity(5u64)
+    ids.push("material3")
+    ids.push("glass")
+    ids.push("fluent")
+    ids.push("monochrome")
+    ids.push("brutalist")
+    ids
+}
+
+/// Design-language-agnostic mobile tokens backed by Blood Native `native.Color`.
+/// Mirrors `myblood.DesignTokens` values across all 5 visual systems in dark and light polarity.
+@derive(Copy, Eq)
+pub struct MobileTokens {
+    pub style: DesignStyle
+    pub is_dark: bool
+    pub bg: native.Color
+    pub surface: native.Color
+    pub surface_elevated: native.Color
+    pub border: native.Color
+    pub border_w: f32 = 1.0
+    pub radius_sm: f32 = 8.0
+    pub radius_md: f32 = 12.0
+    pub radius_lg: f32 = 16.0
+    pub pill_buttons: bool = true
+    pub accent: native.Color
+    pub on_accent: native.Color
+    pub text: native.Color
+    pub text_muted: native.Color
+}
+
+/// Material 3 Arterial Crimson dark tokens.
+pub fn MobileTokens.material3_dark() -> MobileTokens {
+    MobileTokens {
+        style: .Material3
+        is_dark: true
+        bg: native.rgb(0x140C0Du32)
+        surface: native.rgb(0x221718u32)
+        surface_elevated: native.rgb(0x2D2122u32)
+        border: native.rgb(0x524344u32)
+        border_w: 1.0
+        radius_sm: 8.0
+        radius_md: 12.0
+        radius_lg: 16.0
+        pill_buttons: true
+        accent: native.rgb(0xFFB3B8u32)
+        on_accent: native.rgb(0x680018u32)
+        text: native.rgb(0xF0DEDFu32)
+        text_muted: native.rgb(0xD7C1C2u32)
+    }
+}
+
+/// Material 3 Rose light tokens.
+pub fn MobileTokens.material3_light() -> MobileTokens {
+    MobileTokens {
+        style: .Material3
+        is_dark: false
+        bg: native.rgb(0xFFF8F7u32)
+        surface: native.rgb(0xFCEAEAu32)
+        surface_elevated: native.rgb(0xF6E4E4u32)
+        border: native.rgb(0xD7C1C2u32)
+        border_w: 1.0
+        radius_sm: 8.0
+        radius_md: 12.0
+        radius_lg: 16.0
+        pill_buttons: true
+        accent: native.rgb(0xB31D3Au32)
+        on_accent: native.rgb(0xFFFFFFu32)
+        text: native.rgb(0x23191Au32)
+        text_muted: native.rgb(0x524344u32)
+    }
+}
+
+/// Frosted Liquid Glass dark tokens.
+pub fn MobileTokens.glass_dark() -> MobileTokens {
+    MobileTokens {
+        style: .Glass
+        is_dark: true
+        bg: native.rgb(0x0B0E14u32)
+        surface: native.rgb(0x1B2230u32).fade(0.72)
+        surface_elevated: native.rgb(0x283247u32).fade(0.80)
+        border: native.rgb(0xFFFFFFu32).fade(0.18)
+        border_w: 1.0
+        radius_sm: 10.0
+        radius_md: 16.0
+        radius_lg: 22.0
+        pill_buttons: true
+        accent: native.rgb(0x7CC4FFu32)
+        on_accent: native.rgb(0x062138u32)
+        text: native.rgb(0xF3F6FCu32)
+        text_muted: native.rgb(0xA9B6CCu32)
+    }
+}
+
+/// Frosted Liquid Glass light tokens.
+pub fn MobileTokens.glass_light() -> MobileTokens {
+    MobileTokens {
+        style: .Glass
+        is_dark: false
+        bg: native.rgb(0xEEF2F7u32)
+        surface: native.rgb(0xFFFFFFu32).fade(0.78)
+        surface_elevated: native.rgb(0xFFFFFFu32).fade(0.92)
+        border: native.rgb(0x0F172Au32).fade(0.14)
+        border_w: 1.0
+        radius_sm: 10.0
+        radius_md: 16.0
+        radius_lg: 22.0
+        pill_buttons: true
+        accent: native.rgb(0x00335Cu32)
+        on_accent: native.rgb(0xFFFFFFu32)
+        text: native.rgb(0x0F172Au32)
+        text_muted: native.rgb(0x475569u32)
+    }
+}
+
+/// Windows 11 Fluent dark tokens.
+pub fn MobileTokens.fluent_dark() -> MobileTokens {
+    MobileTokens {
+        style: .Fluent
+        is_dark: true
+        bg: native.rgb(0x1C1C1Eu32)
+        surface: native.rgb(0x26262Au32)
+        surface_elevated: native.rgb(0x313136u32)
+        border: native.rgb(0x45454Du32)
+        border_w: 1.0
+        radius_sm: 4.0
+        radius_md: 6.0
+        radius_lg: 8.0
+        pill_buttons: false
+        accent: native.rgb(0x60CDFFu32)
+        on_accent: native.rgb(0x001D2Au32)
+        text: native.rgb(0xF5F5F7u32)
+        text_muted: native.rgb(0xB4B4BEu32)
+    }
+}
+
+/// Windows 11 Fluent light tokens.
+pub fn MobileTokens.fluent_light() -> MobileTokens {
+    MobileTokens {
+        style: .Fluent
+        is_dark: false
+        bg: native.rgb(0xF3F3F5u32)
+        surface: native.rgb(0xFFFFFFu32)
+        surface_elevated: native.rgb(0xEAEAEFu32)
+        border: native.rgb(0xD1D1D6u32)
+        border_w: 1.0
+        radius_sm: 4.0
+        radius_md: 6.0
+        radius_lg: 8.0
+        pill_buttons: false
+        accent: native.rgb(0x003266u32)
+        on_accent: native.rgb(0xFFFFFFu32)
+        text: native.rgb(0x18181Bu32)
+        text_muted: native.rgb(0x52525Bu32)
+    }
+}
+
+/// Swiss / Linear high-contrast dark Monochrome tokens.
+pub fn MobileTokens.mono_dark() -> MobileTokens {
+    MobileTokens {
+        style: .Monochrome
+        is_dark: true
+        bg: native.rgb(0x0A0A0Au32)
+        surface: native.rgb(0x141414u32)
+        surface_elevated: native.rgb(0x1E1E1Eu32)
+        border: native.rgb(0x2F2F2Fu32)
+        border_w: 1.0
+        radius_sm: 5.0
+        radius_md: 7.0
+        radius_lg: 9.0
+        pill_buttons: false
+        accent: native.rgb(0xF5F5F5u32)
+        on_accent: native.rgb(0x0A0A0Au32)
+        text: native.rgb(0xFAFAFAu32)
+        text_muted: native.rgb(0xA1A1AAu32)
+    }
+}
+
+/// High-contrast light Monochrome tokens.
+pub fn MobileTokens.mono_light() -> MobileTokens {
+    MobileTokens {
+        style: .Monochrome
+        is_dark: false
+        bg: native.rgb(0xFAFAFAu32)
+        surface: native.rgb(0xFFFFFFu32)
+        surface_elevated: native.rgb(0xF2F2F2u32)
+        border: native.rgb(0xD4D4D8u32)
+        border_w: 1.0
+        radius_sm: 5.0
+        radius_md: 7.0
+        radius_lg: 9.0
+        pill_buttons: false
+        accent: native.rgb(0x111111u32)
+        on_accent: native.rgb(0xFFFFFFu32)
+        text: native.rgb(0x111111u32)
+        text_muted: native.rgb(0x52525Bu32)
+    }
+}
+
+/// Neo-Brutalist light tokens (sharp 0pt corners, bold 2.5pt ink borders).
+pub fn MobileTokens.brutalist() -> MobileTokens {
+    MobileTokens {
+        style: .Brutalist
+        is_dark: false
+        bg: native.rgb(0xFFFDF5u32)
+        surface: native.rgb(0xFFFFFFu32)
+        surface_elevated: native.rgb(0xFFE500u32)
+        border: native.rgb(0x111111u32)
+        border_w: 2.5
+        radius_sm: 0.0
+        radius_md: 0.0
+        radius_lg: 0.0
+        pill_buttons: false
+        accent: native.rgb(0xB00020u32)
+        on_accent: native.rgb(0xFFFFFFu32)
+        text: native.rgb(0x111111u32)
+        text_muted: native.rgb(0x3F3F46u32)
+    }
+}
+
+/// Neo-Brutalist dark tokens (sharp 0pt corners, bold 2.5pt chalk borders).
+pub fn MobileTokens.brutalist_dark() -> MobileTokens {
+    MobileTokens {
+        style: .Brutalist
+        is_dark: true
+        bg: native.rgb(0x0E0E10u32)
+        surface: native.rgb(0x18181Bu32)
+        surface_elevated: native.rgb(0x27272Au32)
+        border: native.rgb(0xF4F4F5u32)
+        border_w: 2.5
+        radius_sm: 0.0
+        radius_md: 0.0
+        radius_lg: 0.0
+        pill_buttons: false
+        accent: native.rgb(0xFFE500u32)
+        on_accent: native.rgb(0x0E0E10u32)
+        text: native.rgb(0xF4F4F5u32)
+        text_muted: native.rgb(0xD4D4D8u32)
+    }
+}
+
+/// Resolve default dark `MobileTokens` for any `DesignStyle`.
+pub fn MobileTokens.for_style(ds: DesignStyle) -> MobileTokens {
+    MobileTokens.for_style_mode(ds, true)
+}
+
+/// Resolve `MobileTokens` for any `DesignStyle` in dark (`true`) or light (`false`) polarity.
+pub fn MobileTokens.for_style_mode(ds: DesignStyle, dark: bool) -> MobileTokens {
+    match ds {
+        .Material3 => if dark { MobileTokens.material3_dark() } else { MobileTokens.material3_light() }
+        .Glass => if dark { MobileTokens.glass_dark() } else { MobileTokens.glass_light() }
+        .Fluent => if dark { MobileTokens.fluent_dark() } else { MobileTokens.fluent_light() }
+        .Monochrome => if dark { MobileTokens.mono_dark() } else { MobileTokens.mono_light() }
+        .Brutalist => if dark { MobileTokens.brutalist_dark() } else { MobileTokens.brutalist() }
+    }
+}
+
+/// Status bar appearance matching token polarity.
+pub fn MobileTokens.status_bar(dt: MobileTokens) -> native.StatusBar {
+    if dt.is_dark { .Light } else { .Dark }
+}

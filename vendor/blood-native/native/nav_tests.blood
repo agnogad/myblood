@@ -1,0 +1,516 @@
+namespace native
+
+@derive(Eq)
+enum NavMsg { Done, Saved, Up, Typed(str), Open }
+
+struct Nav {
+    look: Presentation = .Push
+    half: bool = false
+    grabber: bool = true
+    scrolls: bool = false
+    open: bool = true
+    paper: Color = Color { argb: 0 }
+    foot: f32 = 20.0
+    name: str = ""
+}
+
+priv fn draw_nav(s: Nav, mut v: View<NavMsg>) {
+    v.stack("nav") { v =>
+        v.screen("home", Screen { title: "Home", background: s.paper }) { v =>
+            v.text("label", "Home", Style {})
+            v.button("open", "Open", .Open, Style {})
+        }
+        if s.open {
+            v.screen("top", Screen { title: "Top", presentation: s.look, half: s.half, right: "Save", background: s.paper, grabber: s.grabber }) { v =>
+                v.on_back(.Done)
+                v.on_right(.Saved)
+                if s.scrolls {
+                    let padding_bottom = v.env.bottom + s.foot
+                    v.scroll("page", Style { padding_bottom }) { v =>
+                        v.text("label", "Top", Style {})
+                        v.field("name", s.name, Field {}, Style {}) { move t => .Typed(move t) }
+                        v.col("up", Style {}) { v =>
+                            v.on_press(.Up)
+                            v.text("label", "Up", Style {})
+                        }
+                    }
+                } else {
+                    v.text("label", "Top", Style {})
+                }
+            }
+        }
+    }
+}
+
+priv fn on_nav(mut s: Nav, move msg: NavMsg, mut cmds: Cmds<NavMsg>) {
+    match move msg {
+        .Done => { s.open = false }
+        .Saved => { s.open = false }
+        .Open => { s.open = true }
+        .Up => cmds.scroll_to("nav/top/page", 0.0)
+        .Typed(t) => { s.name = move t }
+    }
+}
+
+priv fn count_of(text: str, part: str) -> u64 {
+    let found: u64 = 0
+    for _ in text.split(part) { found += 1 }
+    found - 1
+}
+
+test "an iOS modal brings its own bar, an Android one does not need to" {
+    for look in [Presentation.Push, Presentation.Modal, Presentation.Sheet, Presentation.FullScreen] {
+        let ios = Test.open<Nav, NavMsg>(Nav { look }, draw_nav, on_nav)
+        let nested: u64 = if look is .Modal || look is .FullScreen { 2 } else { 1 }
+        assert count_of(ios.sketch(), "RNSScreenStack ") == nested
+        let android = Test.open_in<Nav, NavMsg>(Nav { look }, Env { platform: .Android }, draw_nav, on_nav)
+        assert count_of(android.sketch(), "RNSScreenStack ") == 1
+        assert ios.text("nav/top/label") == "Top"
+        assert android.text("nav/top/label") == "Top"
+    }
+}
+
+test "content starts below the bar unless it scrolls under it" {
+    let still = Test.open<Nav, NavMsg>(Nav { open: false }, draw_nav, on_nav)
+    assert count_of(still.sketch(), "\"top\":true") == 1
+    assert count_of(still.sketch(), "translucent=true") == 0
+    let old = Test.open_in<Nav, NavMsg>(Nav { open: false }, Env { os: 18 }, draw_nav, on_nav)
+    assert count_of(old.sketch(), "\"top\":true") == 0
+    let moving = Test.open<Nav, NavMsg>(Nav { scrolls: true }, draw_nav, on_nav)
+    assert count_of(moving.sketch(), "\"top\":true") == 1
+    assert count_of(moving.sketch(), "translucent=true") == 1
+}
+
+test "an Android sheet paints its own background and handle" {
+    let t = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet }, Env { platform: .Android, dark: true }, draw_nav, on_nav)
+    assert t.prop("nav/top", "sheetCornerRadius") == "28.0"
+    assert t.prop("nav/top", "backgroundColor") == ""
+    assert t.has("nav/top/~grabber")
+    let ios = Test.open<Nav, NavMsg>(Nav { look: .Sheet }, draw_nav, on_nav)
+    assert ios.prop("nav/top", "sheetCornerRadius") == "-1.0"
+    assert !ios.has("nav/top/~grabber")
+}
+
+test "a sheet can hide its grabber" {
+    let ios = Test.open<Nav, NavMsg>(Nav { look: .Sheet }, draw_nav, on_nav)
+    assert ios.prop("nav/top", "sheetGrabberVisible") == "true"
+    let hidden_ios = Test.open<Nav, NavMsg>(Nav { look: .Sheet, grabber: false }, draw_nav, on_nav)
+    assert hidden_ios.prop("nav/top", "sheetGrabberVisible") == "false"
+    assert hidden_ios.prop("nav/top", "gestureEnabled") == "true"
+    let hidden_android = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, grabber: false }, Env { platform: .Android }, draw_nav, on_nav)
+    assert !hidden_android.has("nav/top/~grabber")
+    assert hidden_android.prop("nav/top", "gestureEnabled") == "true"
+}
+
+test "status bar icons follow the theme on Android" {
+    let light = Test.open_in<Nav, NavMsg>(Nav {}, Env { platform: .Android }, draw_nav, on_nav)
+    assert light.prop("nav/home", "statusBarStyle") == "dark"
+    let dark = Test.open_in<Nav, NavMsg>(Nav {}, Env { platform: .Android, dark: true }, draw_nav, on_nav)
+    assert dark.prop("nav/home", "statusBarStyle") == "light"
+    let ios = Test.open<Nav, NavMsg>(Nav {}, draw_nav, on_nav)
+    assert ios.prop("nav/home", "statusBarStyle") == ""
+    assert ios.called("statusbar", "style") == "[\"auto\"]"
+}
+
+test "a screen without a background is not see-through" {
+    let light = Test.open<Nav, NavMsg>(Nav {}, draw_nav, on_nav)
+    assert light.prop("nav/home", "backgroundColor") == "#${WHITE.argb}"
+    let dark = Test.open_in<Nav, NavMsg>(Nav {}, Env { dark: true }, draw_nav, on_nav)
+    assert dark.prop("nav/home", "backgroundColor") == "#${BLACK.argb}"
+}
+
+test "a bar without a color matches its page, or is glass with the page under it" {
+    let paper = rgb(0xF3F4F6)
+    for os in [18u32, 27] {
+        let t = Test.open_in<Nav, NavMsg>(Nav { paper, scrolls: true }, Env { os }, draw_nav, on_nav)
+        assert t.prop("nav/home/~header", "backgroundColor") == "#${paper.argb}"
+        assert t.prop("nav/top/~header", "backgroundColor") == if os == 27 { "#0" } else { "#${paper.argb}" }
+    }
+    let android = Test.open_in<Nav, NavMsg>(Nav { paper, scrolls: true }, Env { platform: .Android }, draw_nav, on_nav)
+    assert android.prop("nav/top/~header", "backgroundColor") == "#${paper.argb}"
+    let bare = Test.open_in<Nav, NavMsg>(Nav {}, Env { dark: true }, draw_nav, on_nav)
+    assert bare.prop("nav/home/~header", "backgroundColor") == "#${BLACK.argb}"
+}
+
+test "the space under the last row is the same on every phone" {
+    let end = "nav/top/page/~content"
+    let ios = Test.open<Nav, NavMsg>(Nav { scrolls: true }, draw_nav, on_nav)
+    assert ios.prop(end, "paddingBottom") == "20.0"
+    let android = Test.open_in<Nav, NavMsg>(Nav { scrolls: true }, Env { platform: .Android }, draw_nav, on_nav)
+    assert android.prop(end, "paddingBottom") == "54.0"
+    let sheet = Test.open<Nav, NavMsg>(Nav { scrolls: true, look: .Sheet }, draw_nav, on_nav)
+    assert sheet.prop(end, "paddingBottom") == "54.0"
+    let tight = Test.open<Nav, NavMsg>(Nav { scrolls: true, foot: -30.0 }, draw_nav, on_nav)
+    assert tight.prop(end, "paddingBottom") == "0.0"
+}
+
+test "a page under the bar may sit above zero only while it is near its top" {
+    let page = "nav/top/page"
+    let t = Test.open<Nav, NavMsg>(Nav { scrolls: true }, draw_nav, on_nav)
+    assert t.prop(page, "scrollToOverflowEnabled") == "true"
+    t.scroll_to(page, -168.0)
+    assert t.prop(page, "scrollToOverflowEnabled") == "true"
+    t.scroll_to(page, 40.0)
+    assert t.prop(page, "scrollToOverflowEnabled") == "false"
+    t.scroll_to(page, -12.0)
+    assert t.prop(page, "scrollToOverflowEnabled") == "true"
+    let android = Test.open_in<Nav, NavMsg>(Nav { scrolls: true }, Env { platform: .Android }, draw_nav, on_nav)
+    assert android.prop(page, "scrollToOverflowEnabled") == ""
+    let sheet = Test.open<Nav, NavMsg>(Nav { scrolls: true, look: .Sheet }, draw_nav, on_nav)
+    assert sheet.prop(page, "scrollToOverflowEnabled") == ""
+}
+
+test "scrolling to the top stops below the bar" {
+    let page = "nav/top/page"
+    let t = Test.open<Nav, NavMsg>(Nav { scrolls: true }, draw_nav, on_nav)
+    t.bar_height("nav/top", 168.0)
+    t.bar_height("nav/top", 116.0)
+    t.scroll_to(page, 300.0)
+    t.tap("nav/top/page/up")
+    assert t.screen.commands[0].ends_with("scrollTo [0.0,-168.0,true]")
+    assert t.prop(page, "scrollToOverflowEnabled") == "true"
+    let android = Test.open_in<Nav, NavMsg>(Nav { scrolls: true }, Env { platform: .Android }, draw_nav, on_nav)
+    android.scroll_to(page, 300.0)
+    android.tap("nav/top/page/up")
+    assert android.screen.commands[0].ends_with("scrollTo [0.0,0.0,true]")
+}
+
+test "a short page goes back below the bar when the keyboard closes" {
+    let page = "nav/top/page"
+    let t = Test.open<Nav, NavMsg>(Nav { scrolls: true }, draw_nav, on_nav)
+    t.bar_height("nav/top", 168.0)
+    t.focus("nav/top/page/name")
+    t.scroll_in(page, 0.0, 400.0)
+    t.bar_height("nav/top", 116.0)
+    t.blur("nav/top/page/name")
+    t.wait(100.0)
+    assert t.screen.commands[0].ends_with("scrollTo [0.0,-116.5,true]")
+    let long = Test.open<Nav, NavMsg>(Nav { scrolls: true }, draw_nav, on_nav)
+    long.bar_height("nav/top", 168.0)
+    long.focus("nav/top/page/name")
+    long.scroll_in(page, 300.0, 2000.0)
+    long.blur("nav/top/page/name")
+    long.wait(100.0)
+    assert long.screen.commands.len() == 0
+}
+
+test "a header button and a swipe both close the screen" {
+    let t = Test.open<Nav, NavMsg>(Nav { look: .Modal }, draw_nav, on_nav)
+    t.tap("nav/top/right/button")
+    assert !t.has("nav/top")
+    let u = Test.open<Nav, NavMsg>(Nav { look: .Modal }, draw_nav, on_nav)
+    u.swipe_back("nav/top")
+    assert !u.has("nav/top")
+}
+
+test "only Android listens for sheet detent changes" {
+    let android = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, half: true }, Env { platform: .Android }, draw_nav, on_nav)
+    assert android.screen.listened.contains("topSheetDetentChanged index isStable")
+    let ios = Test.open<Nav, NavMsg>(Nav { look: .Sheet, half: true }, draw_nav, on_nav)
+    assert !ios.screen.listened.contains("topSheetDetentChanged index isStable")
+}
+
+test "an Android half sheet returns to its previous detent after the keyboard hides" {
+    let t = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, half: true, scrolls: true }, Env { platform: .Android }, draw_nav, on_nav)
+    t.focus("nav/top/page/name")
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.type_text("nav/top/page/name", "Ada")
+    t.blur("nav/top/page/name")
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 1
+    assert t.screen.commands[0] == "${t.slot("nav/top")} selectDetent [0]"
+    assert t.app.state.name == "Ada"
+
+    t.sheet_detent("nav/top", 0, true)
+    t.focus("nav/top/page/name")
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.type_text("nav/top/page/name", "Ada L")
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 2
+    assert t.screen.commands[1] == "${t.slot("nav/top")} selectDetent [0]"
+    assert t.app.state.name == "Ada L"
+
+    t.sheet_detent("nav/top", 0, true)
+    t.press("nav/top/page/name")
+    t.release("nav/top/page/name")
+    t.sheet_detent("nav/top", 1, true)
+    t.keyboard(300.0)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 3
+    assert t.screen.commands[2] == "${t.slot("nav/top")} selectDetent [0]"
+
+    t.sheet_detent("nav/top", 0, true)
+    t.sheet_detent("nav/top", 1, false)
+    t.focus("nav/top/page/name")
+    t.keyboard(300.0)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 4
+    assert t.screen.commands[3] == "${t.slot("nav/top")} selectDetent [0]"
+
+    t.sheet_detent("nav/top", 1, true)
+    t.focus("nav/top/page/name")
+    t.keyboard(300.0)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 4
+
+    t.sheet_detent("nav/top", 0, true)
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.sheet_detent("nav/top", 0, true)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 4
+
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.sheet_detent("nav/top", -1, true)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 4
+}
+
+test "a reopened Android half sheet starts at its half detent" {
+    let t = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, half: true, scrolls: true }, Env { platform: .Android }, draw_nav, on_nav)
+    t.focus("nav/top/page/name")
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.type_text("nav/top/page/name", "Ada")
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 1
+    assert t.screen.commands[0].ends_with("selectDetent [0]")
+
+    t.sheet_detent("nav/top", 1, true)
+    t.swipe_back("nav/top")
+    assert !t.has("nav/top")
+    t.tap("nav/home/open")
+    assert t.has("nav/top")
+    t.focus("nav/top/page/name")
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 2
+    assert t.screen.commands[1].ends_with("selectDetent [0]")
+}
+
+test "a full Android sheet and an iOS half sheet do not receive selectDetent" {
+    let full = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, half: false, scrolls: true }, Env { platform: .Android }, draw_nav, on_nav)
+    full.focus("nav/top/page/name")
+    full.keyboard(300.0)
+    full.keyboard(0.0)
+    assert full.screen.commands.len() == 0
+
+    let ios = Test.open<Nav, NavMsg>(Nav { look: .Sheet, half: true, scrolls: true }, draw_nav, on_nav)
+    ios.focus("nav/top/page/name")
+    ios.keyboard(300.0)
+    ios.sheet_detent("nav/top", 1, true)
+    ios.type_text("nav/top/page/name", "Ada")
+    ios.blur("nav/top/page/name")
+    ios.keyboard(0.0)
+    assert ios.screen.commands.len() == 0
+    assert ios.app.state.name == "Ada"
+}
+
+test "a keyboard reopen before the next render cancels the pending sheet collapse" {
+    let t = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, half: true, scrolls: true }, Env { platform: .Android }, draw_nav, on_nav)
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.app.sheet_keyboard(300.0, 0.0)
+    assert t.app.sheets[0].restore
+    t.app.sheet_keyboard(0.0, 300.0)
+    assert !t.app.sheets[0].restore
+    assert t.app.sheets[0].before_keyboard == 0
+    assert t.screen.commands.len() == 0
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 1
+    assert t.screen.commands[0] == "${t.slot("nav/top")} selectDetent [0]"
+}
+
+@derive(Eq)
+enum SheetPressMsg { Outside, Inside, Done, First, Second, Show }
+struct SheetPressState {
+    shown: bool = true
+    timed: bool = false
+    stacked: bool = false
+    second: bool = false
+    outside: u64 = 0
+    inside: u64 = 0
+}
+priv fn draw_sheet_press(s: SheetPressState, mut v: View<SheetPressMsg>) {
+    v.stack("nav") { v =>
+        v.screen("home", Screen { title: "Home" }) { v =>
+            v.button("outside", "Outside", .Outside, Style {})
+            v.col("hold", Style {}) { v => v.on_long_press(.Outside) }
+            if s.timed && !s.shown { v.after("show", 100.0, .Show) }
+        }
+        if s.shown {
+            v.screen("sheet", Screen { title: "Sheet", presentation: .Sheet }) { v =>
+                v.on_back(.Done)
+                v.button("inside", "Inside", .Inside, Style {})
+                v.col("disabled", Style {}) { v => v.text("label", "Disabled", Style {}) }
+            }
+        }
+        if s.stacked {
+            v.screen("top", Screen { presentation: .Sheet }) { v =>
+                v.on_back(.Done)
+                v.button("inside", "Top", .Inside, Style {})
+            }
+        }
+    }
+}
+priv fn draw_sheet_press_tabs(s: SheetPressState, mut v: View<SheetPressMsg>) {
+    v.tabs("tabs", Tabs {}) { v =>
+        v.tab("first", Tab { title: "First" }, !s.second, .First) { v => draw_sheet_press(s, mut v) }
+        v.tab("second", Tab { title: "Second" }, s.second, .Second) { v =>
+            v.button("outside", "Second", .Outside, Style {})
+        }
+    }
+}
+priv fn on_sheet_press(mut s: SheetPressState, move msg: SheetPressMsg, mut _: Cmds<SheetPressMsg>) {
+    match move msg {
+        .Outside => { s.outside += 1 }
+        .Inside => { s.inside += 1 }
+        .Done => { if s.stacked { s.stacked = false } else { s.shown = false } }
+        .First => { s.second = false }
+        .Second => { s.second = true }
+        .Show => { s.shown = true }
+    }
+}
+test "test presses respect the active sheet and disabled controls" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState {}, Env { platform }, draw_sheet_press, on_sheet_press)
+        t.tap("nav/home/outside")
+        assert t.app.state.outside == 0
+        assert t.press_problem.contains("nav/home/outside")
+        assert t.press_problem.contains("blocked by sheet")
+        assert t.press_problem.contains("Inside")
+        t.tap("nav/sheet/disabled")
+        assert t.app.state.inside == 0
+        assert t.press_problem == ""
+        t.tap("nav/sheet/inside")
+        assert t.app.state.inside == 1
+        assert t.press_problem == ""
+        t.swipe_back("nav/sheet")
+        t.tap("nav/home/outside")
+        assert t.app.state.outside == 1
+        assert t.press_problem == ""
+    }
+}
+
+test "only the top sheet accepts presses and blocked fingers do not end another press" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { stacked: true }, Env { platform }, draw_sheet_press, on_sheet_press)
+        t.press_with("nav/top/inside", 0)
+        t.press_with("nav/sheet/inside", 1)
+        assert t.press_problem.contains("Top")
+        t.release_with("nav/sheet/inside", 1)
+        assert t.app.state.inside == 0
+        t.release_with("nav/top/inside", 0)
+        assert t.app.state.inside == 1
+        t.swipe_back("nav/top")
+        t.tap("nav/sheet/inside")
+        assert t.app.state.inside == 2
+        t.hold("nav/home/outside")
+        assert t.app.state.outside == 0
+        t.drag("nav/home/outside", 10.0, 0.0, 32.0)
+        assert t.app.state.outside == 0
+        t.swipe_back("nav/sheet")
+        t.tap("nav/home/outside")
+        assert t.app.state.outside == 1
+    }
+}
+
+test "a retained sheet in a closed tab does not block the current tab" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState {}, Env { platform }, draw_sheet_press_tabs, on_sheet_press)
+        t.open_tab("tabs/second")
+        assert t.has("tabs/first/nav/sheet")
+        t.tap("tabs/second/outside")
+        assert t.app.state.outside == 1
+        assert t.press_problem == ""
+        t.open_tab("tabs/first")
+        t.tap("tabs/first/nav/home/outside")
+        assert t.app.state.outside == 1
+        assert t.press_problem.contains("blocked by sheet")
+    }
+}
+
+test "a sheet that appears during a press cancels its release" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { shown: false, timed: true }, Env { platform }, draw_sheet_press, on_sheet_press)
+        t.press("nav/home/outside")
+        t.wait(100.0)
+        assert t.app.state.shown
+        assert t.press_problem.contains("blocked by sheet")
+        t.release("nav/home/outside")
+        assert t.app.state.outside == 0
+    }
+}
+
+test "a sheet that appears during a press cancels its long press timer" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { shown: false, timed: true }, Env { platform }, draw_sheet_press, on_sheet_press)
+        t.press("nav/home/hold")
+        t.wait(100.0)
+        assert t.app.state.shown
+        assert t.press_problem.contains("blocked by sheet")
+        t.wait(600.0)
+        assert t.app.state.outside == 0
+        t.release("nav/home/hold")
+        assert t.app.state.outside == 0
+    }
+}
+
+priv fn draw_sheet_press_in_drag_container(s: SheetPressState, mut v: View<SheetPressMsg>) {
+    v.col("outer", Style {}) { v =>
+        v.on_drag { _ => .Outside }
+        draw_sheet_press(s, mut v)
+    }
+}
+
+test "a sheet button remains pressable inside an ancestor drag container" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState {}, Env { platform }, draw_sheet_press_in_drag_container, on_sheet_press)
+        t.press("outer/nav/sheet/inside")
+        assert t.app.press.live
+        assert !t.app.grab.live
+        t.release("outer/nav/sheet/inside")
+        assert t.app.state.inside == 1
+        assert t.app.state.outside == 0
+        assert t.press_problem == ""
+        t.swipe_back("outer/nav/sheet")
+        t.press("outer/nav/home/outside")
+        assert t.app.grab.live
+        t.release("outer/nav/home/outside")
+        assert t.app.state.outside == 1
+    }
+}
+
+priv fn draw_drag_in_sheet(s: SheetPressState, mut v: View<SheetPressMsg>) {
+    v.col("outer", Style {}) { v =>
+        v.on_press(.Outside)
+        v.on_long_press(.Outside)
+        v.stack("nav") { v =>
+            v.screen("home", Screen {}) { v => v.text("text", "Home", Style {}) }
+            v.screen("sheet", Screen { presentation: .Sheet }) { v =>
+                v.col("handle", Style {}) { v => v.on_drag { _ => .Inside } }
+            }
+        }
+    }
+}
+
+test "a drag in a sheet ignores a press on the outer container" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState {}, Env { platform }, draw_drag_in_sheet, on_sheet_press)
+        let alarms = t.screen.alarms.len()
+        t.press("outer/nav/sheet/handle")
+        assert t.app.grab.live
+        assert !t.app.press.live
+        assert t.screen.alarms.len() == alarms
+        assert !t.app.dirty
+        t.release("outer/nav/sheet/handle")
+        t.drag("outer/nav/sheet/handle", 60.0, 0.0, 100.0)
+        assert t.app.state.inside > 0
+        assert t.app.state.outside == 0
+        assert t.press_problem == ""
+    }
+}

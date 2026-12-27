@@ -1,0 +1,157 @@
+namespace myblood.mobile
+
+/// Render a token-themed root page column.
+pub fn ds_page<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    dt: MobileTokens,
+    body: |mut native.View<Msg>| -> (),
+) {
+    v.status_bar(dt.status_bar())
+    let _ = v.begin(key, native.V_VIEW, safe_page_style(dt, v.env))
+    defer v.close()
+    if !v.skips() { body(mut v) }
+}
+
+/// Render an adaptive card container across all 5 design systems.
+pub fn ds_card<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    dt: MobileTokens,
+    body: |mut native.View<Msg>| -> (),
+) {
+    let _ = v.begin(key, native.V_VIEW, card_style(dt))
+    defer v.close()
+    if !v.skips() { body(mut v) }
+}
+
+/// Render a display title.
+pub fn ds_title<Msg>(mut v: native.View<Msg>, key: str, text: str, dt: MobileTokens) {
+    v.text(key, text, title_style(dt))
+}
+
+/// Render a section heading.
+pub fn ds_heading<Msg>(mut v: native.View<Msg>, key: str, text: str, dt: MobileTokens) {
+    v.text(key, text, heading_style(dt))
+}
+
+/// Render body copy.
+pub fn ds_body<Msg>(mut v: native.View<Msg>, key: str, text: str, dt: MobileTokens) {
+    v.text(key, text, body_style(dt))
+}
+
+/// Render muted secondary text.
+pub fn ds_muted<Msg>(mut v: native.View<Msg>, key: str, text: str, dt: MobileTokens) {
+    v.text(key, text, muted_style(dt))
+}
+
+/// Render monospace text.
+pub fn ds_mono<Msg>(mut v: native.View<Msg>, key: str, text: str, dt: MobileTokens) {
+    v.text(key, text, mono_style(dt))
+}
+
+/// Render a design-system-agnostic badge (mirrors desktop `myblood.ds_badge`).
+pub fn ds_badge<Msg>(mut v: native.View<Msg>, key: str, label: str, dt: MobileTokens) {
+    let s = badge_style(dt)
+    let _ = v.begin(key, native.V_VIEW, native.Style { dir: .Row, align: .Center, ..s })
+    defer v.close()
+    if !v.skips() {
+        v.text("label", label, badge_text_style(dt))
+    }
+}
+
+/// Render a design-system-agnostic button (mirrors desktop `myblood.ds_button`).
+pub fn ds_button<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    label: str,
+    primary: bool,
+    dt: MobileTokens,
+    move msg: Msg,
+) {
+    v.button(key, label, move msg, button_style(dt, primary))
+}
+
+/// Render a labeled toggle switch row (child keys: `"label"` and `"toggle"`).
+pub fn ds_switch<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    label: str,
+    on: bool,
+    dt: MobileTokens,
+    send: |bool| -> Msg,
+) {
+    let s = control_row_style(dt)
+    let _ = v.begin(key, native.V_VIEW, native.Style { dir: .Row, align: .Center, ..s })
+    defer v.close()
+    if !v.skips() {
+        v.text("label", label, native.Style { flex: 1.0, ..body_style(dt) })
+        v.switch("toggle", on, dt.accent, send)
+    }
+}
+
+/// Render a token-styled single-line text field with placeholder text.
+pub fn ds_field<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    value: str,
+    placeholder: str,
+    dt: MobileTokens,
+    send: |move str| -> Msg,
+) {
+    ds_field_with(mut v, key, value, native.Field { placeholder: placeholder.clone() }, dt, send)
+}
+
+/// Render a token-styled text field with full `native.Field` options.
+pub fn ds_field_with<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    value: str,
+    f: native.Field,
+    dt: MobileTokens,
+    send: |move str| -> Msg,
+) {
+    let placeholder_color = if f.placeholder_color.argb != 0 { f.placeholder_color } else { dt.text_muted }
+    let tint = if f.tint.argb != 0 { f.tint } else { dt.accent }
+    let field = native.Field {
+        placeholder: f.placeholder.clone()
+        placeholder_color
+        keyboard: f.keyboard
+        return_key: f.return_key
+        capitalize: f.capitalize
+        autocorrect: f.autocorrect
+        secure: f.secure
+        multiline: f.multiline
+        autofocus: f.autofocus
+        editable: f.editable
+        keep_focus: f.keep_focus
+        max_length: f.max_length
+        tint
+        purpose: f.purpose
+        clear_button: f.clear_button
+    }
+    v.field(key, value, field, field_style(dt), send)
+}
+
+/// Render a horizontal card-styled list row.
+pub fn ds_list_row<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    dt: MobileTokens,
+    body: |mut native.View<Msg>| -> (),
+) {
+    let s = list_row_style(dt)
+    let _ = v.begin(key, native.V_VIEW, native.Style { dir: .Row, align: .Center, ..s })
+    defer v.close()
+    if !v.skips() { body(mut v) }
+}
+
+/// Render a hairline divider matching the active design system.
+pub fn ds_divider<Msg>(mut v: native.View<Msg>, key: str, dt: MobileTokens) {
+    v.space(key, divider_style(dt))
+}
+
+/// Render a flexible spacer pushing sibling views apart.
+pub fn ds_spacer<Msg>(mut v: native.View<Msg>, key: str) {
+    v.space(key, native.Style { flex: 1.0 })
+}

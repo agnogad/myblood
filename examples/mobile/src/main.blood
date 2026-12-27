@@ -1,0 +1,149 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State {
+    pub taps: u64 = 0
+    pub style: str = "material3"
+    pub dark: bool = true
+    pub name: str = ""
+    pub haptics: bool = true
+}
+
+@derive(Eq)
+pub enum Msg {
+    Tap
+    Reset
+    NextStyle
+    ToggleDark
+    SetName(str)
+    ToggleHaptics(bool)
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Tap => {
+            s.taps += 1
+            if s.haptics { cmds.haptic(.Light) }
+        }
+        .Reset => {
+            s.taps = 0
+            if s.haptics { cmds.haptic(.Select) }
+        }
+        .NextStyle => {
+            let cur = app.mobile.DesignStyle.from_id(s.style)
+            s.style = cur.next().to_id()
+            if s.haptics { cmds.haptic(.Select) }
+        }
+        .ToggleDark => {
+            s.dark = !s.dark
+            if s.haptics { cmds.haptic(.Select) }
+        }
+        .SetName(text) => {
+            s.name = move text
+        }
+        .ToggleHaptics(on) => {
+            s.haptics = on
+        }
+    }
+}
+
+priv fn swatch_style(color: native.Color, active: bool, border: native.Color) -> native.Style {
+    native.Style {
+        width: 24.0
+        height: 24.0
+        radius: 999.0
+        background: color
+        border_color: if active { border } else { native.CLEAR }
+        border_width: if active { 2.0 } else { 0.0 }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    let ds = app.mobile.DesignStyle.from_id(s.style)
+    let dt = app.mobile.MobileTokens.for_style_mode(ds, s.dark)
+    let taps = s.taps.to_f32()
+    let beat = 1.0 + (taps - v.spring("beat", taps, native.BOUNCY)) * 0.14
+    let mode_label = if s.dark { "dark" } else { "light" }
+    let toggle_label = if s.dark { "Light" } else { "Dark" }
+    let greeting = if s.name.is_empty() {
+        "Enter your name to test live native input."
+    } else {
+        "Hello, ${s.name}!"
+    }
+
+    v.status_bar(dt.status_bar())
+
+    v.scroll("page", app.mobile.page_style(dt)) { v =>
+        v.col("content", app.mobile.safe_page_style(dt, v.env)) { v =>
+            v.row("header", native.Style { align: .Center, justify: .Between, gap: 12.0 }) { v =>
+                app.mobile.ds_title(mut v, "title", "MyBlood Mobile", dt)
+                app.mobile.ds_badge(mut v, "style_badge", ds.label(), dt)
+            }
+            app.mobile.ds_muted(
+                mut v,
+                "subtitle",
+                "Five MyBlood design systems rendered through native iOS & Android views.",
+                dt,
+            )
+
+            app.mobile.ds_card(mut v, "counter_card", dt) { v =>
+                app.mobile.ds_heading(mut v, "counter_title", "Pulse Counter", dt)
+                v.text(
+                    "count",
+                    "${s.taps}",
+                    native.Style {
+                        font_size: 56.0
+                        line_height: 62.0
+                        weight: .Bold
+                        tabular: true
+                        color: dt.accent
+                        scale: beat
+                    },
+                )
+                app.mobile.ds_muted(mut v, "counter_hint", "Spring-driven count with optional haptics.", dt)
+                v.row("counter_actions", native.Style { gap: 10.0 }) { v =>
+                    app.mobile.ds_button(mut v, "tap", "Pulse +1", true, dt, .Tap)
+                    app.mobile.ds_button(mut v, "reset", "Reset", false, dt, .Reset)
+                }
+            }
+
+            app.mobile.ds_card(mut v, "controls_card", dt) { v =>
+                app.mobile.ds_heading(mut v, "controls_title", "Native Controls", dt)
+                app.mobile.ds_field(mut v, "name_input", s.name, "Your name...", dt) { move text =>
+                    .SetName(move text)
+                }
+                app.mobile.ds_body(mut v, "greeting", greeting, dt)
+                app.mobile.ds_divider(mut v, "div", dt)
+                app.mobile.ds_switch(mut v, "haptics_row", "Haptic feedback", s.haptics, dt) { on =>
+                    .ToggleHaptics(on)
+                }
+            }
+
+            app.mobile.ds_card(mut v, "theme_card", dt) { v =>
+                app.mobile.ds_heading(mut v, "theme_title", "Design System", dt)
+                app.mobile.ds_mono(
+                    mut v,
+                    "spec",
+                    "${ds.to_id()} · ${mode_label} · radius ${dt.radius_lg} · border ${dt.border_w}",
+                    dt,
+                )
+                v.row("swatches", native.Style { gap: 10.0, padding_y: 4.0 }) { v =>
+                    let m3 = app.mobile.MobileTokens.for_style_mode(.Material3, s.dark)
+                    let gl = app.mobile.MobileTokens.for_style_mode(.Glass, s.dark)
+                    let fl = app.mobile.MobileTokens.for_style_mode(.Fluent, s.dark)
+                    let mn = app.mobile.MobileTokens.for_style_mode(.Monochrome, s.dark)
+                    let br = app.mobile.MobileTokens.for_style_mode(.Brutalist, s.dark)
+                    v.space("sw_m3", swatch_style(m3.accent, ds == .Material3, dt.text))
+                    v.space("sw_glass", swatch_style(gl.accent, ds == .Glass, dt.text))
+                    v.space("sw_fluent", swatch_style(fl.accent, ds == .Fluent, dt.text))
+                    v.space("sw_mono", swatch_style(mn.accent, ds == .Monochrome, dt.text))
+                    v.space("sw_brutal", swatch_style(br.accent, ds == .Brutalist, dt.text))
+                }
+                v.row("theme_actions", native.Style { gap: 10.0 }) { v =>
+                    app.mobile.ds_button(mut v, "next_style", "Next Style", true, dt, .NextStyle)
+                    app.mobile.ds_button(mut v, "toggle_dark", toggle_label, false, dt, .ToggleDark)
+                }
+            }
+        }
+    }
+}

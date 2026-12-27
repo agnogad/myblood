@@ -1,0 +1,280 @@
+namespace native
+
+@derive(Copy, Eq)
+pub enum Presentation { Push, Modal, Sheet, FullScreen }
+
+pub struct Screen {
+    pub title: str = ""
+    pub large_title: bool = false
+    pub header: bool = true
+    pub back: str = ""
+    pub right: str = ""
+    pub left: str = ""
+    pub presentation: Presentation = .Push
+    pub half: bool = false
+    pub grabber: bool = true
+    pub tint: Color = Color { argb: 0 }
+    pub bar: Color = Color { argb: 0 }
+    pub title_color: Color = Color { argb: 0 }
+    pub background: Color = Color { argb: 0 }
+}
+
+pub struct Parts {
+    right: u32 = NONE
+    left: u32 = NONE
+}
+
+const FILL: Style = Style { position: .Absolute, left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }
+
+pub fn View.stack<Msg>(mut v: View<Msg>, key: str, body: |mut View<Msg>| -> ()) {
+    let i = v.begin(key, V_STACK, Style { flex: 1.0 })
+    v.set_bool(i, K_COLLAPSABLE, false)
+    v.needs |= N_SCREEN
+    defer v.close()
+    if !v.skips() { body(mut v) }
+}
+
+pub fn View.screen<Msg>(mut v: View<Msg>, key: str, s: Screen, body: |mut View<Msg>| -> ()) {
+    let android = v.env.platform is .Android
+    let sheet = s.presentation is .Sheet
+    let bar = s.header && !sheet
+    let glass = v.env.platform is .Ios && v.env.os >= 26
+    let fill = if s.background.argb != 0 || sheet && glass { s.background } else if sheet && v.env.dark { rgb(0x1C1C1E) } else { v.paper() }
+    let i = v.begin(key, V_SCREEN, Style { background: if android && sheet { CLEAR } else { fill }, ..FILL })
+    v.tree.nodes[i.to_u64()].flags |= F_SCREEN
+    v.needs |= N_SCREEN
+    if android && sheet && s.half { v.tree.nodes[i.to_u64()].flags |= F_HALF_SHEET }
+    v.screen_props(i)
+    v.set_name(i, K_STACK_PRESENTATION, match s.presentation {
+        .Push => S_PUSH
+        .Modal => S_MODAL
+        .Sheet => S_FORM_SHEET
+        .FullScreen => S_FULL_SCREEN_MODAL
+    })
+    if sheet {
+        v.set_json(i, K_SHEET_ALLOWED_DETENTS, if android { if s.half { "[0.5,0.93]" } else { "[0.93]" } } else if s.half { "[0.5,1]" } else { "[1]" })
+        v.set_bool(i, K_SHEET_GRABBER_VISIBLE, s.grabber)
+        v.set_num(i, K_SHEET_CORNER_RADIUS, if android { 28.0 } else { -1.0 })
+        v.set_num(i, K_SHEET_LARGEST_UNDIMMED_DETENT, -1.0)
+    }
+    let nested = bar && v.env.platform is .Ios && !(s.presentation is .Push)
+    if nested {
+        let _ = v.wrap("~stack", V_STACK, Style { flex: 1.0 })
+        let inner = v.wrap("~screen", V_SCREEN, Style { background: fill, ..FILL })
+        v.screen_props(inner)
+    }
+    let page = v.wrap("~page", if android { V_SCREEN_CONTENT } else { V_SAFE_AREA }, Style { flex: 1.0, background: if android && sheet { fill } else { CLEAR } })
+    let outer = std.mem.replace(mut v.parts, Parts {})
+    let outer_bar = v.bar
+    let outer_under = v.under_bar
+    let outer_slides = v.slides
+    let outer_drags = v.drags
+    let outer_head = v.head
+    let outer_env = v.env
+    if !android && !(s.presentation is .Push) { v.env = v.phone }
+    v.slides = false
+    v.drags = false
+    v.head = UNSET
+    v.under_bar = if bar && !android { page } else { NONE }
+    if !v.skips() { body(mut v) }
+    let slides = v.slides || s.large_title
+    v.slides = outer_slides
+    if v.drags && !android { v.set_str(i, K_FULL_SCREEN_SWIPE_ENABLED, "false") }
+    v.drags = v.drags || outer_drags
+    v.under_bar = outer_under
+    v.head = outer_head
+    v.env = outer_env
+    let parts = std.mem.replace(mut v.parts, move outer)
+    let icons = v.bar
+    v.bar = outer_bar
+    v.top_bar = .Some(icons)
+    if android {
+        v.set_name(i, K_STATUS_BAR_STYLE, match icons {
+            .Auto => if v.env.dark { S_LIGHT } else { S_DARK }
+            .Light => S_LIGHT
+            .Dark => S_DARK
+        })
+    }
+    if android && sheet && s.grabber { v.space("~grabber", Style { position: .Absolute, top: 10.0, left: v.env.width / 2.0 - 16.0, width: 32.0, height: 4.0, radius: 2.0, background: if v.env.dark { WHITE.fade(0.35) } else { BLACK.fade(0.25) } }) }
+    if !android { v.set_json(page, K_EDGES, if bar && !slides && glass { "{\"top\":true,\"right\":false,\"bottom\":false,\"left\":false}" } else { "{\"top\":false,\"right\":false,\"bottom\":false,\"left\":false}" }) }
+    v.close()
+    v.header(s, parts, if s.bar.argb != 0 { s.bar } else if slides && glass { CLEAR } else { fill }, android, slides)
+    if nested {
+        v.close()
+        v.close()
+    }
+    v.close()
+}
+
+priv fn View.screen_props<Msg>(mut v: View<Msg>, i: u32) {
+    v.set_num(i, K_ACTIVITY_STATE, 2.0)
+    v.set_json(i, K_GESTURE_RESPONSE_DISTANCE, "{\"start\":-1,\"end\":-1,\"top\":-1,\"bottom\":-1}")
+    v.set_bool(i, K_NATIVE_BACK_BUTTON_DISMISSAL_ENABLED, false)
+    v.set_bool(i, K_GESTURE_ENABLED, true)
+}
+
+priv fn View.header<Msg>(mut v: View<Msg>, s: Screen, parts: Parts, bar: Color, android: bool, slides: bool) {
+    let i = v.wrap("~header", V_HEADER, Style { position: .Absolute, width_pct: 100.0, dir: .Row, justify: .Between, align: .Center })
+    if !s.header || s.presentation is .Sheet {
+        v.set_bool(i, K_HIDDEN, true)
+        v.close()
+        return
+    }
+    v.set_str(i, K_TITLE, s.title)
+    v.set_bool(i, K_HIDDEN, false)
+    v.set_bool(i, K_HIDE_SHADOW, true)
+    v.set_color(i, K_BACKGROUND_COLOR, bar)
+    v.set_name(i, K_BACK_BUTTON_DISPLAY_MODE, if s.back.len() > 0 { S_DEFAULT } else { S_MINIMAL })
+    if s.back.len() > 0 { v.set_str(i, K_BACK_TITLE, s.back) }
+    if s.tint.argb != 0 { v.set_color(i, K_COLOR, s.tint) }
+    if s.title_color.argb != 0 {
+        v.set_color(i, K_TITLE_COLOR, s.title_color)
+        v.set_color(i, K_LARGE_TITLE_COLOR, s.title_color)
+    }
+    if android {
+        v.set_bool(i, K_CONSUME_TOP_INSET, true)
+        if s.title_color.argb == 0 { v.set_color(i, K_TITLE_COLOR, v.ink()) }
+        if s.tint.argb == 0 { v.set_color(i, K_COLOR, v.ink()) }
+    } else {
+        v.set_bool(i, K_LARGE_TITLE, s.large_title)
+        v.set_bool(i, K_TRANSLUCENT, slides)
+        if s.large_title { v.set_color(i, K_LARGE_TITLE_BACKGROUND_COLOR, CLEAR) }
+        v.set_bool(i, K_LARGE_TITLE_HIDE_SHADOW, true)
+    }
+    if s.left.len() > 0 { v.part("left", s.left, S_LEFT, parts.left, s.tint) }
+    if s.right.len() > 0 { v.part("right", s.right, S_RIGHT, parts.right, s.tint) }
+    v.close()
+}
+
+priv fn View.part<Msg>(mut v: View<Msg>, key: str, label: str, side: u32, msg: u32, tint: Color) {
+    let i = v.begin(key, V_HEADER_PART, Style { dir: .Row, align: .Center, justify: .Center })
+    v.set_name(i, K_TYPE, side)
+    let b = v.begin("button", V_VIEW, Style { padding_x: 8.0, padding_y: 6.0, press_opacity: 0.4 })
+    if msg != NONE {
+        v.tree.nodes[b.to_u64()].press = msg
+        v.pressable(b.to_u64())
+    }
+    v.text("label", label, Style { font_size: 17.0, weight: .Semibold, color: if tint.argb != 0 { tint } else { rgb(0x007AFF) } })
+    v.close()
+    v.close()
+}
+
+pub fn View.on_back<Msg>(mut v: View<Msg>, move msg: Msg) {
+    let i = v.parent()
+    while i != NONE && !v.tree.nodes[i.to_u64()].takes_back() { i = v.tree.nodes[i.to_u64()].parent }
+    if i != NONE { v.tree.nodes[i.to_u64()].signal = v.keep(move msg) }
+}
+
+pub fn View.on_right<Msg>(mut v: View<Msg>, move msg: Msg) { v.parts.right = v.keep(move msg) }
+
+pub fn View.on_left<Msg>(mut v: View<Msg>, move msg: Msg) { v.parts.left = v.keep(move msg) }
+
+@derive(Copy)
+pub struct Sheet {
+    id: Id
+    slot: u32
+    detent: i64 = 0
+    armed: i64 = -1
+    before_keyboard: i64 = -1
+    dropped: bool = false
+    restore: bool = false
+}
+
+priv fn Runtime.sheet_at<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, id: Id) -> u64 {
+    for i in 0..r.sheets.len() {
+        if r.sheets[i].id == id { return i }
+    }
+    r.sheets.len()
+}
+
+priv fn Runtime.enclosing_sheet<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, from: u32) -> u64 {
+    let at = from
+    while at != NONE {
+        if r.view.tree.nodes[at.to_u64()].flags & F_HALF_SHEET != 0 {
+            return r.sheet_at(r.view.tree.nodes[at.to_u64()].id)
+        }
+        at = r.view.tree.nodes[at.to_u64()].parent
+    }
+    r.sheets.len()
+}
+
+pub fn Runtime.arm_sheet<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, from: u32) {
+    if r.env.keyboard > 0.0 { return }
+    let i = r.enclosing_sheet(from)
+    if i < r.sheets.len() && r.sheets[i].before_keyboard < 0 { r.sheets[i].armed = r.sheets[i].detent }
+}
+
+pub fn Runtime.disarm_sheet<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, from: u32) {
+    if r.env.keyboard > 0.0 { return }
+    let i = r.enclosing_sheet(from)
+    if i < r.sheets.len() && r.sheets[i].before_keyboard < 0 { r.sheets[i].armed = -1 }
+}
+
+pub fn Runtime.sheet_detent<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native) {
+    if e.n[0] == UNSET || e.n[1] != 1.0 { return }
+    let at = r.view.tree.find_slot(e.slot)
+    if at == NONE || r.view.tree.nodes[at.to_u64()].flags & F_HALF_SHEET == 0 { return }
+    let i = r.sheet_at(r.view.tree.nodes[at.to_u64()].id)
+    if i == r.sheets.len() { return }
+    let index = e.n[0].to_i64()
+    if index < 0 {
+        r.sheets[i].detent = index
+        r.sheets[i].armed = -1
+        r.sheets[i].before_keyboard = -1
+        r.sheets[i].dropped = false
+        r.sheets[i].restore = false
+        return
+    }
+    if r.sheets[i].before_keyboard == 0 && r.sheets[i].detent > 0 && index == 0 { r.sheets[i].dropped = true }
+    if index > 0 { r.sheets[i].dropped = false }
+    r.sheets[i].detent = index
+}
+
+pub fn Runtime.sheet_keyboard<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, prev: f32, next: f32) {
+    if prev == 0.0 && next > 0.0 {
+        for i in 0..r.sheets.len() {
+            if r.sheets[i].before_keyboard < 0 {
+                let reopen = r.sheets[i].restore
+                r.sheets[i].restore = false
+                r.sheets[i].before_keyboard = if reopen { 0 } else if r.sheets[i].armed >= 0 { r.sheets[i].armed } else { r.sheets[i].detent }
+                r.sheets[i].armed = -1
+                r.sheets[i].dropped = false
+            }
+        }
+    } else if prev > 0.0 && next == 0.0 {
+        for i in 0..r.sheets.len() {
+            let want = r.sheets[i].before_keyboard
+            let dropped = r.sheets[i].dropped
+            r.sheets[i].before_keyboard = -1
+            r.sheets[i].armed = -1
+            r.sheets[i].dropped = false
+            if want == 0 && !dropped && r.sheets[i].detent >= 0 { r.sheets[i].restore = true }
+        }
+    }
+}
+
+pub fn Runtime.sync_sheets<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    let old = std.mem.take(mut r.sheets)
+    for i in 0..r.view.tree.nodes.len() {
+        if r.view.tree.nodes[i].flags & F_HALF_SHEET == 0 { continue }
+        let id = r.view.tree.nodes[i].id
+        let slot = r.view.tree.nodes[i].slot
+        let found = false
+        for j in 0..old.len() {
+            if old[j].id == id && old[j].slot == slot {
+                r.sheets.push(old[j])
+                found = true
+                break
+            }
+        }
+        if !found { r.sheets.push(Sheet { id, slot }) }
+    }
+    if r.select_detent == NONE { return }
+    for i in 0..r.sheets.len() {
+        if r.sheets[i].restore {
+            r.sheets[i].restore = false
+            r.sheets[i].detent = 0
+            r.command(r.sheets[i].id, r.select_detent, "[0]")
+        }
+    }
+}

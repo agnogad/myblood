@@ -1,0 +1,192 @@
+// Generated from pkg/myblood-mobile via scripts/sync-mobile-example.sh — do not edit directly.
+
+namespace app.mobile
+
+/// Root page container style (`flex: 1`, background and foreground from tokens).
+pub fn page_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        flex: 1.0
+        background: dt.bg
+        color: dt.text
+    }
+}
+
+/// Safe-area-padded page content style derived from `native.Env` insets.
+pub fn safe_page_style(dt: MobileTokens, env: native.Env) -> native.Style {
+    native.Style {
+        flex: 1.0
+        background: dt.bg
+        color: dt.text
+        padding_top: env.top + 16.0
+        padding_bottom: env.bottom + 24.0
+        padding_left: env.left + 20.0
+        padding_right: env.right + 20.0
+        gap: 14.0
+    }
+}
+
+/// Unified card container style adapting radius, border weight, and elevation per design system.
+pub fn card_style(dt: MobileTokens) -> native.Style {
+    let s = native.Style {
+        background: dt.surface
+        color: dt.text
+        border_color: dt.border
+        border_width: dt.border_w
+        radius: dt.radius_lg
+        padding: 16.0
+        gap: 10.0
+    }
+    if dt.style == .Glass {
+        s.shadow_y = 10.0
+        s.shadow_blur = 24.0
+        s.shadow_color = native.BLACK.fade(if dt.is_dark { 0.32 } else { 0.12 })
+    } else if dt.style == .Fluent {
+        s.shadow_y = 2.0
+        s.shadow_blur = 8.0
+        s.shadow_color = native.BLACK.fade(if dt.is_dark { 0.22 } else { 0.08 })
+    }
+    s
+}
+
+/// Adaptive button style matching MyBlood's `ds_button` across all 5 visual systems.
+pub fn button_style(dt: MobileTokens, primary: bool) -> native.Style {
+    let has_border = dt.style == .Brutalist || !primary
+    let bw = if dt.style == .Brutalist { dt.border_w } else if !primary { 1.0 } else { 0.0 }
+    let bg = if primary { dt.accent } else { dt.surface_elevated }
+    let pressed = if primary { dt.accent.fade(0.84) } else { dt.surface }
+    native.Style {
+        padding_x: 18.0
+        padding_y: 13.0
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        background: bg
+        press_background: pressed
+        color: if primary { dt.on_accent } else { dt.text }
+        border_color: if has_border { dt.border } else { native.CLEAR }
+        border_width: bw
+        font_size: 16.0
+        weight: .Semibold
+        press_scale: 0.97
+    }
+}
+
+/// Display title text style.
+pub fn title_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        font_size: 28.0
+        line_height: 34.0
+        letter_spacing: -0.5
+        weight: .Bold
+        color: dt.text
+    }
+}
+
+/// Section heading text style.
+pub fn heading_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        font_size: 19.0
+        line_height: 25.0
+        weight: .Semibold
+        color: dt.text
+    }
+}
+
+/// Body copy text style.
+pub fn body_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        font_size: 16.0
+        line_height: 22.0
+        color: dt.text
+    }
+}
+
+/// Secondary / muted caption text style.
+pub fn muted_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        font_size: 14.0
+        line_height: 20.0
+        color: dt.text_muted
+    }
+}
+
+/// Monospace metadata text style.
+pub fn mono_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        font_size: 13.0
+        line_height: 18.0
+        font: .Mono
+        color: dt.text_muted
+    }
+}
+
+/// Pill/tag badge container style matching MyBlood's `ds_badge`.
+pub fn badge_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        background: if dt.style == .Brutalist { dt.surface_elevated } else { dt.accent.fade(0.16) }
+        border_color: if dt.style == .Brutalist { dt.border } else { dt.accent.fade(0.45) }
+        border_width: if dt.style == .Brutalist { 2.0 } else { 1.0 }
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        padding_x: 10.0
+        padding_y: 4.0
+        gap: 4.0
+        align: .Center
+    }
+}
+
+/// Badge text style matching MyBlood's `ds_badge`.
+pub fn badge_text_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        font_size: 11.0
+        line_height: 14.0
+        weight: .Medium
+        font: .Mono
+        color: if dt.style == .Brutalist { dt.text } else { dt.accent }
+    }
+}
+
+/// Native text input style adapting surface, border, and corner radius.
+pub fn field_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        background: dt.surface_elevated
+        color: dt.text
+        border_color: dt.border
+        border_width: dt.border_w
+        radius: dt.radius_md
+        padding_x: 14.0
+        padding_y: 12.0
+        font_size: 16.0
+    }
+}
+
+/// Horizontal row style for labeled controls such as switches.
+pub fn control_row_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        padding_y: 6.0
+        gap: 12.0
+        align: .Center
+        justify: .Between
+        color: dt.text
+    }
+}
+
+/// Card-like horizontal list row style.
+pub fn list_row_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        background: dt.surface
+        color: dt.text
+        border_color: dt.border
+        border_width: dt.border_w
+        radius: dt.radius_md
+        padding_x: 14.0
+        padding_y: 12.0
+        gap: 12.0
+        align: .Center
+    }
+}
+
+/// Hairline horizontal divider style.
+pub fn divider_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        height: if dt.style == .Brutalist { dt.border_w } else { 1.0 }
+        background: dt.border
+    }
+}

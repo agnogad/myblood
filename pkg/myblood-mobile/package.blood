@@ -1,0 +1,4 @@
+Package {
+    name: "myblood.mobile"
+    deps: [Dep { name: "native" }]
+}

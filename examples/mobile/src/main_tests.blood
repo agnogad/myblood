@@ -1,0 +1,68 @@
+namespace app
+
+test "initial render shows MyBlood Mobile title, badge, and zero counter" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    assert t.text("page/content/header/title") == "MyBlood Mobile"
+    assert t.text("page/content/header/style_badge") == "Material 3"
+    assert t.text("page/content/counter_card/count") == "0"
+    assert t.text("page/content/controls_card/greeting") == "Enter your name to test live native input."
+    assert t.has("page/content/controls_card/haptics_row/toggle")
+    assert t.has("page/content/theme_card/swatches/sw_m3")
+}
+
+test "pulse and reset buttons update counter and haptics" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.tap("page/content/counter_card/counter_actions/tap")
+    t.tap("page/content/counter_card/counter_actions/tap")
+    assert t.text("page/content/counter_card/count") == "2"
+    assert t.called("haptics", "play") == "[\"light\"]"
+
+    t.tap("page/content/counter_card/counter_actions/reset")
+    assert t.text("page/content/counter_card/count") == "0"
+    assert t.called("haptics", "play") == "[\"select\"]"
+}
+
+test "switch disables haptics and text field updates greeting" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.flip("page/content/controls_card/haptics_row/toggle", false)
+    assert !t.app.state.haptics
+    t.tap("page/content/counter_card/counter_actions/tap")
+    assert t.text("page/content/counter_card/count") == "1"
+    assert t.called("haptics", "play") == ""
+
+    t.type_text("page/content/controls_card/name_input", "Ada")
+    assert t.app.state.name == "Ada"
+    assert t.text("page/content/controls_card/greeting") == "Hello, Ada!"
+}
+
+test "cycling design systems and dark/light updates styles and labels" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    let m3_bg = t.prop("page/content", "backgroundColor")
+    assert t.text("page/content/header/style_badge") == "Material 3"
+
+    t.tap("page/content/theme_card/theme_actions/next_style")
+    assert t.text("page/content/header/style_badge") == "Liquid Glass"
+    let glass_bg = t.prop("page/content", "backgroundColor")
+    assert glass_bg != m3_bg
+
+    t.tap("page/content/theme_card/theme_actions/next_style")
+    assert t.text("page/content/header/style_badge") == "Fluent"
+
+    t.tap("page/content/theme_card/theme_actions/next_style")
+    assert t.text("page/content/header/style_badge") == "Monochrome"
+
+    t.tap("page/content/theme_card/theme_actions/next_style")
+    assert t.text("page/content/header/style_badge") == "Brutalist"
+    assert t.prop("page/content/counter_card", "borderRadius") == "0.0"
+    assert t.prop("page/content/counter_card", "borderWidth") == "2.5"
+
+    t.tap("page/content/theme_card/theme_actions/next_style")
+    assert t.text("page/content/header/style_badge") == "Material 3"
+
+    let dark_bg = t.prop("page/content", "backgroundColor")
+    assert t.text("page/content/theme_card/theme_actions/toggle_dark") == "Light"
+    t.tap("page/content/theme_card/theme_actions/toggle_dark")
+    assert !t.app.state.dark
+    assert t.text("page/content/theme_card/theme_actions/toggle_dark") == "Dark"
+    assert t.prop("page/content", "backgroundColor") != dark_bg
+}

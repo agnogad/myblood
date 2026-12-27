@@ -1,0 +1,44 @@
+namespace native
+
+@derive(Copy, std.Json)
+pub struct Spot { id: u64, row: u64, y: f32 }
+
+pub fn Runtime.spots<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>) -> Vec<Spot> {
+    let out: Vec<Spot> = []
+    for i in 0..r.view.scrolls.len() {
+        if r.view.scrolls[i].spot() is .Some(spot) { out.push(spot) }
+    }
+    out
+}
+
+pub fn Runtime.return_to<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, spots: Vec<Spot>) {
+    for spot in spots { r.pending.push(.Return { spot }) }
+}
+
+fn Runtime.go_back_to<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, spot: Spot, asked: bool) {
+    let goal = spot.goal()
+    let i = r.view.scroll_at(goal.id)
+    if i < r.view.scrolls.len() && r.view.scrolls[i].jump.on { r.scroll(goal, 0.0, asked) }
+}
+
+fn Spot.goal(s: Spot) -> Goal { Goal { id: Id { bits: s.id }, row: s.row, y: s.y, animated: false, returns: true } }
+
+fn Scroll.inside(s: Scroll, row: u64, y: f32) -> f32 {
+    let tall = s.tall(row)
+    let kept = if y < tall { y } else { std.f32.max(tall - 1.0, 0.0) }
+    std.f32.max(s.top + kept, 0.0 - s.place(row))
+}
+
+priv fn Scroll.tall(s: Scroll, row: u64) -> f32 { if s.row > 0.0 { s.row } else { s.heights.rows.height(row).to_f32() } }
+
+priv fn Scroll.spot(s: Scroll) -> Option<Spot> {
+    if s.count == 0 { return .None }
+    if s.jump.on { return .Some(Spot { id: s.id.bits, row: s.jump.row, y: s.jump.y - s.top }) }
+    let head = if s.page && s.head != UNSET { s.head } else { 0.0 }
+    let y = s.y + head
+    if y <= 0.0 { return .None }
+    let at = s.row_at(y)
+    let past = at + 1 < s.count && y - s.top - s.place(at) >= s.tall(at)
+    let row = if past { at + 1 } else { at }
+    .Some(Spot { id: s.id.bits, row, y: y - s.top - s.place(row) })
+}

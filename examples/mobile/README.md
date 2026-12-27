@@ -1,0 +1,44 @@
+# MyBlood Mobile Starter (`examples/mobile`)
+
+An Expo + [Blood Native](https://github.com/erkamyaman/blood-native) starter app powered by
+`myblood.mobile`, bringing MyBlood's 5 design systems (`Material 3`, `Liquid Glass`, `Fluent`,
+`Monochrome`, `Brutalist`) in dark and light polarity to native iOS and Android views.
+
+## Architecture
+
+- **Source of truth:** `pkg/myblood-mobile/` (`tokens.blood`, `styles.blood`, `widgets.blood`).
+- **Embedded adapter copy:** `examples/mobile/src/myblood_mobile/` is kept in sync via
+  `./scripts/sync-mobile-example.sh` (rewriting `namespace myblood.mobile` to `namespace app.mobile`
+  so both `pkg/myblood-mobile` and `examples/mobile/src` coexist cleanly in the root workspace).
+  Because `blood-native sync` regenerates `examples/mobile/workspace.blood` with only
+  `["src", ".blood-native/native", ".blood-native/host"]`, embedding the small adapter files
+  inside `src/myblood_mobile/` lets the exact same app package work both offline inside the
+  MyBlood root workspace (using `vendor/blood-native/native`) and standalone under Expo /
+  `blood-native`.
+- **Desktop isolation:** `pkg/myblood` (desktop `ui` 0.0.20) is untouched.
+
+## Offline Verification (MyBlood Workspace)
+
+From the repository root (Blood 0.0.20+, no Node/Expo install required):
+
+```bash
+./scripts/sync-mobile-example.sh --check
+blood check
+blood test pkg/myblood-mobile --engine vm
+blood test examples/mobile/src --engine native
+```
+
+## Running on iOS, Android, or Web (Blood Native + Expo)
+
+Upstream Blood Native targets **Blood 0.0.23**, **Node >= 22.13**, and **Expo 58**:
+
+```bash
+cd examples/mobile
+npm install
+npm run doctor
+npm run test
+npm run ios       # or: npm run android / npm run web
+```
+
+> **Note:** Icons and splash assets under `assets/` are adapted from the MIT-licensed
+> Blood Native template (`vendor/blood-native/LICENSE`).

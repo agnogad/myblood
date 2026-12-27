@@ -1,0 +1,318 @@
+namespace native
+
+@derive(Eq)
+enum CountMsg { Add, Clear, Held, Tick }
+
+@derive(Copy, Eq)
+struct Count { n: i64 = 0, ticking: bool = false }
+
+priv fn draw_count(s: Count, mut v: View<CountMsg>) {
+    v.col("card", Style { padding: 16.0, gap: 8.0 }) { v =>
+        v.text("count", "${s.n}", Style { font_size: 40.0, weight: .Bold })
+        v.button("add", "Add", .Add, Style { background: rgb(0x112233), color: WHITE, press_opacity: 0.5 })
+        if s.n > 0 { v.button("clear", "Clear", .Clear, Style {}) }
+        if s.ticking { v.every("tick", 1000.0, .Tick) }
+    }
+}
+
+priv fn on_count(mut s: Count, move msg: CountMsg, mut cmds: Cmds<CountMsg>) {
+    match msg {
+        .Add => { s.n += 1 }
+        .Clear => {
+            s.n = 0
+            cmds.after(200.0, .Add)
+        }
+        .Held => { s.n += 100 }
+        .Tick => { s.n += 10 }
+    }
+}
+
+test "a tap changes state and the screen" {
+    let t = Test.open<Count, CountMsg>(Count {}, draw_count, on_count)
+    assert t.text("card/count") == "0"
+    assert !t.has("card/clear")
+    t.tap("card/add")
+    assert t.text("card/count") == "1"
+    assert t.has("card/clear")
+    t.tap("card/clear")
+    assert t.text("card/count") == "0"
+    assert !t.has("card/clear")
+    t.wait(200.0)
+    assert t.text("card/count") == "1"
+}
+
+priv fn same_key_in(draw: fn(Count, mut View<CountMsg>) -> ()) -> str {
+    let t = Test<Count, CountMsg> { app: Runtime.new<Count, CountMsg>(Count {}), draw, on: on_count, screen: Mirror {} }
+    let w = Wire {}
+    w.word(EV_START)
+    Env {}.write(mut w)
+    t.step(w)
+    t.same_key()
+}
+
+priv fn draw_same_buttons(_: Count, mut v: View<CountMsg>) {
+    v.button("row", "First", .Add, Style {})
+    v.button("row", "Second", .Clear, Style {})
+}
+
+priv fn draw_same_boxes(_: Count, mut v: View<CountMsg>) {
+    v.col("list", Style {}) { v =>
+        v.space("dot", Style {})
+        v.col("dot", Style {}) { v => v.label("Red") }
+    }
+}
+
+priv fn draw_same_timers(_: Count, mut v: View<CountMsg>) {
+    v.after("tick", 100.0, .Add)
+    v.after("tick", 200.0, .Clear)
+}
+
+priv fn draw_own_keys(_: Count, mut v: View<CountMsg>) {
+    v.col("a", Style {}) { v => v.text("t", "One", Style {}) }
+    v.col("b", Style {}) { v => v.text("t", "Two", Style {}) }
+    v.after("a", 100.0, .Add)
+    v.every("a", 100.0, .Add)
+}
+
+test "two views or timers with the same key are found" {
+    assert same_key_in(draw_same_buttons) == "View 'First' and View 'Second' have the same key"
+    assert same_key_in(draw_same_boxes) == "View and View 'Red' have the same key"
+    assert same_key_in(draw_same_timers) == "after 100.0 ms and after 200.0 ms have the same key"
+    assert same_key_in(draw_own_keys) == ""
+}
+
+test "only what changed is sent" {
+    let t = Test.open<Count, CountMsg>(Count { n: 1 }, draw_count, on_count)
+    let before = t.screen.ops
+    t.press("card/add")
+    assert t.prop("card/add", "opacity") == "0.5"
+    let mid = t.screen.ops
+    assert mid - before == 5
+    t.release("card/add")
+    assert t.prop("card/add", "opacity") == ""
+    assert t.text("card/count") == "2"
+}
+
+test "a second finger does not end the first one's press" {
+    let t = Test.open<Count, CountMsg>(Count { n: 1 }, draw_count, on_count)
+    t.press_with("card/add", 0)
+    t.press_with("card/clear", 1)
+    t.release_with("card/clear", 1)
+    assert t.text("card/count") == "1"
+    assert t.prop("card/add", "opacity") == "0.5"
+    t.release_with("card/add", 0)
+    assert t.text("card/count") == "2"
+    assert t.prop("card/add", "opacity") == ""
+}
+
+priv fn draw_held(s: Count, mut v: View<CountMsg>) {
+    v.text("count", "${s.n}", Style {})
+    v.col("card", Style {}) { v =>
+        v.on_press(.Add)
+        v.on_long_press(.Held)
+    }
+}
+
+test "hold sends the long press and not the press" {
+    let t = Test.open<Count, CountMsg>(Count {}, draw_held, on_count)
+    t.hold("card")
+    assert t.text("count") == "100"
+    t.tap("card")
+    assert t.text("count") == "101"
+}
+
+test "a press ends with the last finger, whichever the phone names" {
+    let t = Test.open<Count, CountMsg>(Count {}, draw_count, on_count)
+    t.press_with("card/add", 0)
+    t.release_with("card/add", 1)
+    assert t.text("card/count") == "0"
+    t.fingers.clear()
+    t.release_with("card/add", 1)
+    assert t.text("card/count") == "1"
+    t.tap("card/add")
+    assert t.text("card/count") == "2"
+}
+
+test "timers live while they are declared" {
+    let t = Test.open<Count, CountMsg>(Count { ticking: true }, draw_count, on_count)
+    t.wait(3500.0)
+    assert t.text("card/count") == "30"
+    t.app.state.ticking = false
+    let w = Wire {}
+    w.word(EV_REDRAW)
+    t.feed(w)
+    t.wait(5000.0)
+    assert t.text("card/count") == "30"
+}
+
+@derive(Eq)
+enum SlideMsg { Slide, Bounce }
+
+priv fn draw_slide(s: Count, mut v: View<SlideMsg>) {
+    v.button("slide", "Slide", .Slide, Style {})
+    v.button("bounce", "Bounce", .Bounce, Style {})
+    v.text("count", "${s.n}", Style { height: 20.0 + s.n.to_f32() * 10.0 })
+}
+
+priv fn on_slide(mut s: Count, move msg: SlideMsg, mut cmds: Cmds<SlideMsg>) {
+    s.n += 1
+    match msg {
+        .Slide => cmds.animate()
+        .Bounce => cmds.animate_bouncy()
+    }
+}
+
+test "a change is not animated when the phone asks for less motion" {
+    for reduce_motion in [false, true] {
+        let t = Test.open_in<Count, SlideMsg>(Count {}, Env { reduce_motion }, draw_slide, on_slide)
+        t.tap("slide")
+        assert t.prop("count", "height") == "30.0"
+        t.tap("bounce")
+        assert t.prop("count", "height") == "40.0"
+        assert t.screen.animations == if reduce_motion { 0 } else { 2 }
+    }
+}
+
+priv fn draw_direction(s: Count, mut v: View<SlideMsg>) {
+    v.text("way", if v.env.rtl { "right to left" } else { "left to right" }, Style {})
+}
+
+test "the app is told which way the layout runs, and left to right when nobody says" {
+    let plain = Test.open<Count, SlideMsg>(Count {}, draw_direction, on_slide)
+    assert plain.text("way") == "left to right"
+    for platform in [Platform.Ios, .Android, .Web] {
+        for rtl in [false, true] {
+            let t = Test.open_in<Count, SlideMsg>(Count {}, Env { platform, rtl }, draw_direction, on_slide)
+            assert t.text("way") == if rtl { "right to left" } else { "left to right" }
+        }
+    }
+}
+
+@derive(Eq)
+enum SeekMsg { Open, Focus(str), Scroll(str), Row(str) }
+
+priv fn draw_seek(s: Count, mut v: View<SeekMsg>) {
+    v.scroll("page", Style {}) { v =>
+        if s.n > 0 { v.field("name", "", Field {}, Style {}) { move _ => .Open } }
+    }
+}
+
+priv fn on_seek(mut s: Count, move msg: SeekMsg, mut cmds: Cmds<SeekMsg>) {
+    match move msg {
+        .Open => {
+            s.n = 1
+            cmds.focus("page/name")
+        }
+        .Focus(path) => cmds.focus(path)
+        .Scroll(path) => cmds.scroll_to(path, 0.0)
+        .Row(path) => cmds.scroll_to_row(path, 3)
+    }
+}
+
+priv fn lost_after(move msg: SeekMsg) -> str {
+    let t = Test<Count, SeekMsg> { app: Runtime.new<Count, SeekMsg>(Count {}), draw: draw_seek, on: on_seek, screen: Mirror {} }
+    let w = Wire {}
+    w.word(EV_START)
+    Env {}.write(mut w)
+    t.step(w)
+    t.app.dispatch(move msg, on_seek)
+    t.step(Wire {})
+    t.lost.clone()
+}
+
+test "a command with a wrong path is found, and its path is named" {
+    let lost = "A command wants 'page/nmae', and no view has this path"
+    assert lost_after(.Focus("page/nmae")) == lost
+    assert lost_after(.Scroll("page/nmae")) == lost
+    assert lost_after(.Row("page/nmae")) == lost
+    assert lost_after(.Focus("page/name")) != ""
+    assert lost_after(.Scroll("page")) == ""
+}
+
+test "a command finds a field that is new in this step" {
+    assert lost_after(.Open) == ""
+}
+
+@derive(Eq)
+enum ParkMsg { Drag(Drag), None }
+
+priv fn draw_park(s: Count, mut v: View<ParkMsg>) {
+    if s.n == 0 { v.col("card", Style {}) { v => v.on_drag { d => .Drag(d) } } }
+    if s.n == 2 { v.field("name", "", Field {}, Style {}) { move _ => .None } }
+}
+
+priv fn on_park(mut s: Count, move msg: ParkMsg, mut cmds: Cmds<ParkMsg>) {
+    if msg is .Drag(d) {
+        if d.phase is .Start { cmds.focus("name") }
+        s.n = if d.phase is .Start { 1 } else { 2 }
+    }
+}
+
+test "a second drawing in the same step does not hide a wrong path" {
+    let t = Test.open<Count, ParkMsg>(Count {}, draw_park, on_park)
+    t.press("card")
+    let w = Wire {}
+    w.word(EV_NATIVE)
+    w.word(E_TOUCH_MOVE)
+    w.word(t.slot("card"))
+    w.word(4)
+    for n in [1.0f32, 0.0, 100.0, 1.0] {
+        w.word(1)
+        w.num(n)
+    }
+    t.step(w)
+    assert t.app.state.n == 2 && t.has("name")
+    assert t.lost == "A command wants 'name', and no view has this path"
+}
+priv fn draw_selectable(s: Count, mut v: View<CountMsg>) {
+    let selectable = s.n == 0
+    v.text("order", "Order 1042", Style { selectable })
+    v.text("plain", "Thank you", Style {})
+    v.button("add", "Add", .Add, Style { selectable })
+}
+
+test "a text can be selected until it says otherwise, and no other text can" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Count, CountMsg>(Count {}, Env { platform }, draw_selectable, on_count)
+        assert t.prop("order", "selectable") == "true"
+        assert t.prop("plain", "selectable") == ""
+        assert t.prop("add", "selectable") == ""
+        assert t.prop("add/label", "selectable") == "true"
+        t.tap("add")
+        assert t.prop("order", "selectable") == ""
+        assert t.prop("add/label", "selectable") == ""
+    }
+}
+
+priv fn draw_area(s: Count, mut v: View<CountMsg>) {
+    v.button("small", "x", .Add, Style { width: 20.0, height: 20.0, press_area: if s.n == 0 { 12.0 } else { UNSET } })
+}
+
+priv fn slide_off(mut t: Test<Count, CountMsg>, x: f32) {
+    t.press("small")
+    let w = Wire {}
+    w.word(EV_RECT)
+    w.word(t.slot("small"))
+    for side in [0.0f32, 0.0, 20.0, 20.0] { w.num(side) }
+    t.feed(w)
+    t.move_by("small", x, 0.0, 16.0)
+    t.release("small")
+    t.move_by("small", 0.0 - x, 0.0, 16.0)
+}
+
+test "a small button takes a finger outside of it, until its area goes away" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Count, CountMsg>(Count {}, Env { platform }, draw_area, on_count)
+        assert t.prop("small", "hitSlop") == "12.0"
+        assert t.prop("small/label", "hitSlop") == ""
+        slide_off(mut t, 60.0)
+        assert t.app.state.n == 0
+        slide_off(mut t, 50.0)
+        assert t.app.state.n == 1
+        assert t.prop("small", "hitSlop") == ""
+        slide_off(mut t, 50.0)
+        assert t.app.state.n == 1
+        slide_off(mut t, 40.0)
+        assert t.app.state.n == 2
+    }
+}

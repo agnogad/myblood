@@ -1,3 +1,14 @@
 Workspace {
-    members: ["pkg/myblood", "examples/studio", "examples/music", "examples/gallery", "examples/pulse", "examples/hybrid", "examples/cli"]
+    members: [
+        "pkg/myblood",
+        "pkg/myblood-mobile",
+        "vendor/blood-native/native",
+        "examples/mobile/src",
+        "examples/studio",
+        "examples/music",
+        "examples/gallery",
+        "examples/pulse",
+        "examples/hybrid",
+        "examples/cli",
+    ]
 }

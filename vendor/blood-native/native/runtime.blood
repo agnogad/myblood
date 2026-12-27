@@ -1,0 +1,1162 @@
+namespace native
+
+pub const EV_START: u32 = 1
+pub const EV_ENV: u32 = 2
+pub const EV_NATIVE: u32 = 3
+pub const EV_TIMER: u32 = 4
+pub const EV_FRAME: u32 = 5
+pub const EV_RECT: u32 = 6
+pub const EV_REPLY: u32 = 7
+pub const EV_REDRAW: u32 = 8
+pub const EV_BACK: u32 = 9
+pub const EV_FOREIGN: u32 = 11
+
+priv const HOLD_DELAY: f32 = 70.0
+priv const HOLD_MIN: f32 = 90.0
+priv const LONG_PRESS: f32 = 500.0
+priv const SLOP: f32 = 24.0
+priv const SETTLE: f32 = 60.0
+
+pub struct Press {
+    id: Id = Id {}
+    finger: f32 = 0.0
+    live: bool = false
+    inside: bool = false
+    fired: bool = false
+    known: bool = false
+    show: u32 = 0
+    long: u32 = 0
+    left: f32 = 0.0
+    top: f32 = 0.0
+    right: f32 = 0.0
+    bottom: f32 = 0.0
+    slot: u32 = NONE
+    room: f32 = SLOP
+}
+
+pub struct Timer<Msg> { token: u32, msg: Msg }
+
+pub struct Ask<Msg> { token: u32, msgs: Vec<Msg> }
+
+@derive(Copy)
+pub struct BarHeight { id: Id = Id {}, width: f32 = 0.0, now: f32 = 0.0, tall: f32 = 0.0 }
+
+pub struct Input {
+    id: Id
+    count: u32 = 0
+    text: str = ""
+}
+
+pub struct Runtime<S, Msg> {
+    pub state: S
+    capture: Recorder = Recorder {}
+    view: View<Msg>
+    spare: View<Msg>
+    slots: Slots = Slots {}
+    scratch: Scratch = Scratch {}
+    pub out: Wire = Wire {}
+    env: Env = Env {}
+    press: Press = Press {}
+    grab: Grab = Grab {}
+    parting: Option<Msg> = .None
+    release: u32 = 0
+    timers: Vec<Timer<Msg>> = []
+    asks: Vec<Ask<Msg>> = []
+    pending: Vec<Cmd<Msg>> = []
+    tested: bool = false
+    lost: str = ""
+    flips: Vec<(u32, bool)> = []
+    pulls: Vec<u32> = []
+    heights: Vec<BarHeight> = []
+    left: Id = Id {}
+    settle: u32 = 0
+    now: i64 = 0
+    offset: i64 = 0
+    named: u64 = 0
+    bar: Option<StatusBar> = .None
+    back: bool = false
+    token: u32 = 0
+    link_events: u32 = 0
+    app_events: u32 = 0
+    away: bool = false
+    loaded: bool = false
+    listening: u32 = 0
+    dirty: bool = false
+    sizes: Vec<Size> = []
+    again: bool = false
+    rounds: u32 = 0
+    framing: bool = false
+    started: bool = false
+    detent_event: u32 = NONE
+    select_detent: u32 = NONE
+    sheets: Vec<Sheet> = []
+}
+
+pub struct Native {
+    name: u32
+    slot: u32
+    n: [f32; 8]
+    by: str
+    text: str
+}
+
+priv fn read_native(mut r: Reader, src: [u8]) -> Native {
+    let name = r.word(src)
+    let slot = r.word(src)
+    let count = r.word(src).to_u64()
+    let n: [f32; 8] = [UNSET; 8]
+    let by = ""
+    let text = ""
+    for i in 0..count {
+        let kind = r.word(src)
+        if kind == 1 {
+            let v = r.num(src)
+            if i < 8 { n[i] = v }
+        } else if kind == 2 {
+            by = std.mem.replace(mut text, r.str(src))
+        }
+    }
+    Native { name, slot, n, by, text }
+}
+
+pub fn Runtime.new<S: std.Storable, Msg: std.Clone + std.Storable>(move state: S) -> Runtime<S, Msg> { Runtime<S, Msg> { state: move state, view: View.new<Msg>(), spare: View.new<Msg>() } }
+
+pub fn Runtime.step<S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut r: Runtime<S, Msg>,
+    input: [u8],
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) {
+    r.out.words.clear()
+    let src = Reader {}
+    let low = src.word(input)
+    let high = src.word(input)
+    let shift = src.word(input).to_i64()
+    r.now = high.to_i64() << 32 | low.to_i64()
+    r.offset = if shift > 0x7FFF_FFFF { shift - 0x1_0000_0000 } else { shift }
+    while src.at + 4 <= input.len {
+        let kind = src.word(input)
+        if kind == EV_START {
+            r.env = Env.read(mut src, input)
+            r.start()
+        } else if kind == EV_ENV {
+            let prev = r.env.keyboard
+            r.env = Env.read(mut src, input)
+            if r.env.platform is .Android { r.sheet_keyboard(prev, r.env.keyboard) }
+            r.bar = .None
+            r.again = true
+            r.dirty = true
+        } else if kind == EV_NATIVE {
+            let e = read_native(mut src, input)
+            r.native(e, draw, on)
+        } else if kind == EV_TIMER {
+            let token = src.word(input)
+            r.timer(token, on)
+        } else if kind == EV_FRAME {
+            let dt = src.num(input)
+            r.framing = false
+            r.view.advance_springs(dt / 1000.0)
+            r.dirty = true
+        } else if kind == EV_RECT {
+            let slot = src.word(input)
+            let x = src.num(input)
+            let y = src.num(input)
+            let w = src.num(input)
+            let h = src.num(input)
+            r.sizes.push(Size { slot, height: h })
+            if slot != r.press.slot { continue }
+            r.press.left = x
+            r.press.top = y
+            r.press.right = x + w
+            r.press.bottom = y + h
+            r.press.known = true
+        } else if kind == EV_REPLY {
+            let token = src.word(input)
+            let ok = src.word(input) != 0
+            let status = src.word(input)
+            let body = src.str(input)
+            r.answer(token, ok, status, body, draw, on)
+        } else if kind == EV_REDRAW {
+            r.dirty = true
+        } else if kind == EV_BACK {
+            r.go_back(on)
+        } else if kind == EV_FOREIGN {
+            let name = src.word(input)
+            let slot = src.word(input)
+            let body = src.str(input)
+            r.foreign_event(name, slot, body, draw, on)
+        } else {
+            break
+        }
+    }
+    if !r.sizes.is_empty() { r.learn() }
+    if r.dirty && r.started { r.render(draw) }
+    if r.grab.live && !r.can_drag() {
+        r.let_go(on)
+        if r.dirty { r.render(draw) }
+    }
+}
+
+priv fn Runtime.start<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    r.out.word(OP_NAMES)
+    r.out.word(0)
+    r.out.str(NAMES)
+    r.listen(E_TOUCH_START, "touches.length changedTouches.0.identifier changedTouches.0.pageX changedTouches.0.pageY")
+    r.listen(E_TOUCH_MOVE, "touches.length changedTouches.0.identifier changedTouches.0.pageX changedTouches.0.pageY")
+    r.listen(E_TOUCH_END, "touches.length changedTouches.0.identifier changedTouches.0.pageX changedTouches.0.pageY")
+    r.listen(E_TOUCH_CANCEL, "")
+    r.listen(E_INSETS_CHANGE, "insets.top insets.right insets.bottom insets.left frame.width frame.height")
+    r.started = true
+    r.dirty = true
+}
+
+priv fn Runtime.listen<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, name: u32, fields: str) {
+    r.out.word(OP_LISTEN)
+    r.out.word(name)
+    r.out.str(fields)
+}
+
+priv fn Runtime.listen_new<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, needs: u32) {
+    let fresh = needs & ~r.listening
+    if fresh == 0 { return }
+    r.listening |= fresh
+    if fresh & N_SCROLL != 0 {
+        r.listen(E_SCROLL, "contentOffset.x contentOffset.y layoutMeasurement.width layoutMeasurement.height contentSize.height contentSize.width")
+        r.listen(E_SCROLL_BEGIN_DRAG, "")
+    }
+    if fresh & (N_FIELD | N_SWITCH) != 0 && r.listening & (N_FIELD | N_SWITCH) == fresh & (N_FIELD | N_SWITCH) {
+        r.listen(E_CHANGE, "eventCount value text")
+    }
+    if fresh & N_FIELD != 0 {
+        r.listen(E_FOCUS, "")
+        r.listen(E_BLUR, "")
+        r.listen(E_SUBMIT_EDITING, "")
+    }
+    if fresh & N_REFRESH != 0 { r.listen(E_REFRESH, "") }
+    if fresh & N_LAYOUT != 0 { r.listen(E_LAYOUT, "layout.x layout.y layout.width layout.height") }
+    if fresh & N_PICTURE != 0 {
+        r.listen(E_LOAD, "")
+        r.listen(E_ERROR, "")
+    }
+    if fresh & N_TABS != 0 { r.listen(E_TAB_SELECTED, "provenance actionOrigin selectedScreenKey") }
+    if fresh & N_SCREEN != 0 {
+        r.listen(E_DISMISSED, "dismissCount")
+        r.listen(E_HEADER_BACK_BUTTON_CLICKED, "")
+        r.listen(E_NATIVE_DISMISS_CANCELLED, "dismissCount")
+        if r.env.platform is .Ios {
+            r.listen(E_HEADER_HEIGHT_CHANGE, "headerHeight")
+        } else if r.env.platform is .Android {
+            r.detent_event = r.spare.name("topSheetDetentChanged")
+            r.select_detent = r.spare.name("selectDetent")
+            r.send_names()
+            r.listen(r.detent_event, "index isStable")
+        }
+    }
+}
+
+fn Runtime.dispatch<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, move msg: Msg, on: fn(mut S, move Msg, mut Cmds<Msg>) -> ()) {
+    let queue: Vec<Msg> = [move msg]
+    let turns: u32 = 0
+    while !queue.is_empty() && turns < 1000 {
+        turns += 1
+        let cmds = Cmds<Msg> { now: r.now, offset: r.offset, tested: r.tested }
+        for m in move queue { on(mut r.state, move m, mut cmds) }
+        queue = []
+        for c in move cmds.list {
+            match move c {
+                .Send { msg } => queue.push(move msg)
+                .After { ms, msg } => {
+                    let token = r.set_timer(ms)
+                    r.timers.push(Timer<Msg> { token, msg: move msg })
+                }
+                .ScrollTo { id, x, y, animated, row } => {
+                    r.pending.retain { prior => if prior is .Return { spot } { spot.id != id.bits } else { true } }
+                    r.pending.push(.ScrollTo { id, x, y, animated, row })
+                }
+                other => r.pending.push(move other)
+            }
+        }
+    }
+    r.dirty = true
+}
+
+pub fn Runtime.set_timer<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, ms: f32) -> u32 {
+    r.token += 1
+    r.out.word(OP_TIMER)
+    r.out.word(r.token)
+    r.out.num(ms)
+    r.token
+}
+
+priv fn Runtime.clear_timer<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, token: u32) {
+    if token == 0 { return }
+    r.out.word(OP_CLEAR_TIMER)
+    r.out.word(token)
+}
+
+priv fn Runtime.timer<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, token: u32, on: fn(mut S, move Msg, mut Cmds<Msg>) -> ()) {
+    if token == r.press.show {
+        r.press.show = 0
+        r.hold(r.press.id)
+        return
+    }
+    if token == r.release {
+        r.release = 0
+        if !r.press.live { r.hold(Id {}) }
+        return
+    }
+    if token == r.settle {
+        r.settle = 0
+        r.settle_page()
+        return
+    }
+    if token == r.press.long {
+        r.press.long = 0
+        r.press.fired = true
+        r.hold(Id {})
+        let at = r.view.tree.find(r.press.id)
+        if at == NONE { return }
+        let m = r.view.tree.nodes[at.to_u64()].long_press
+        if m != NONE {
+            if r.view.capturing { r.capture.long_press(r.view.recorded_path(at), LONG_PRESS.to_u64()) }
+            r.dispatch(r.view.msgs[m.to_u64()].clone(), on)
+        }
+        return
+    }
+    for i in 0..r.timers.len() {
+        if r.timers[i].token == token {
+            let msg = r.timers[i].msg.clone()
+            r.timers.retain { t => t.token != token }
+            r.dispatch(move msg, on)
+            return
+        }
+    }
+    for i in 0..r.view.tasks.len() {
+        if r.view.tasks[i].token == token {
+            let m = r.view.tasks[i].msg.to_u64()
+            if r.view.tasks[i].kind == TASK_EVERY {
+                r.view.tasks[i].token = r.set_timer(r.view.tasks[i].ms)
+            } else {
+                r.view.tasks[i].token = 0
+                r.view.tasks[i].done = true
+            }
+            r.dispatch(r.view.msgs[m].clone(), on)
+            return
+        }
+    }
+}
+
+priv fn Runtime.hold<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, id: Id) {
+    if r.view.pressed == id { return }
+    r.view.pressed = id
+    r.dirty = true
+}
+
+priv fn Runtime.native<S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut r: Runtime<S, Msg>,
+    e: Native,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) {
+    if e.name == E_TOUCH_START {
+        r.touch_start(e)
+    } else if e.name == E_TOUCH_MOVE {
+        r.drag_move(e, draw, on)
+        r.touch_move(e)
+    } else if e.name == E_TOUCH_END {
+        r.drag_end(e, draw, on)
+        r.touch_end(e, on)
+    } else if e.name == E_TOUCH_CANCEL {
+        r.drag_cancel(draw, on)
+        r.touch_cancel()
+    } else if e.name == E_SCROLL_BEGIN_DRAG {
+        r.drag_cancel(draw, on)
+        r.touch_cancel()
+        r.dragged(e.slot)
+    } else if e.name == E_SCROLL {
+        r.scrolled(e)
+    } else if e.name == E_CHANGE {
+        r.changed(e, draw, on)
+    } else if e.name == E_FOCUS || e.name == E_BLUR {
+        r.focused(e)
+    } else if e.name == E_INSETS_CHANGE {
+        r.insets(e)
+    } else if e.name == E_HEADER_HEIGHT_CHANGE {
+        r.bar_height(e)
+    } else if e.name == r.detent_event {
+        r.sheet_detent(e)
+    } else if e.name == E_TAB_SELECTED {
+        r.tab_moved(e, on)
+    } else if e.name == E_LAYOUT {
+        r.tab_room(e)
+        r.resized(e)
+    } else if e.name == E_REFRESH {
+        r.pulls.push(e.slot)
+        r.signal(e, on)
+    } else {
+        r.signal(e, on)
+    }
+}
+
+priv fn Runtime.touch_start<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native) {
+    if r.press.live || r.grab.live { return }
+    let at = r.view.tree.find_slot(e.slot)
+    if at != NONE && r.env.platform is .Android && r.view.tree.nodes[at.to_u64()].flags & F_FIELD != 0 { r.arm_sheet(at) }
+    r.drag_start(at, e)
+    while at != NONE && r.view.tree.nodes[at.to_u64()].flags & F_PRESS == 0 { at = r.view.tree.nodes[at.to_u64()].parent }
+    if at == NONE { return }
+    let i = at.to_u64()
+    let scrolls = false
+    let up = r.view.tree.nodes[i].parent
+    while up != NONE {
+        if r.view.tree.nodes[up.to_u64()].flags & F_SCROLL != 0 { scrolls = true }
+        up = r.view.tree.nodes[up.to_u64()].parent
+    }
+    let id = r.view.tree.nodes[i].id
+    let slot = r.view.tree.nodes[i].slot
+    let area = r.view.tree.nodes[i].style.press_area
+    let room = if area == UNSET { SLOP } else { SLOP + area }
+    r.press = Press { id, finger: e.n[1], live: true, inside: true, slot, room }
+    r.out.word(OP_MEASURE)
+    r.out.word(slot)
+    if r.view.tree.nodes[i].long_press != NONE { r.press.long = r.set_timer(LONG_PRESS) }
+    if scrolls { r.press.show = r.set_timer(HOLD_DELAY) } else { r.hold(id) }
+}
+
+priv fn Runtime.drag_start<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, touched: u32, e: Native) {
+    let at = touched
+    while at != NONE && r.view.tree.nodes[at.to_u64()].flags & F_DRAG == 0 { at = r.view.tree.nodes[at.to_u64()].parent }
+    if at != NONE { r.grab.begin(r.view.tree.nodes[at.to_u64()].id, e.n[1], e.n[2], e.n[3], r.now) }
+}
+
+priv fn Runtime.drag_move<S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut r: Runtime<S, Msg>,
+    e: Native,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) {
+    if !r.grab.live || e.n[1] != r.grab.finger { return }
+    let x = e.n[2]
+    let y = e.n[3]
+    r.grab.note(x, y, r.now)
+    if r.grab.moving {
+        r.drag(.Move, x, y, draw, on)
+    } else if r.grab.starts(x, y) {
+        r.touch_cancel()
+        r.grab.moving = true
+        r.grab.x = x
+        r.grab.y = y
+        r.parting = r.ask_drag(Drag { phase: .Cancel }, draw)
+        r.drag(.Start, x, y, draw, on)
+    }
+}
+
+priv fn Runtime.drag_end<S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut r: Runtime<S, Msg>,
+    e: Native,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) {
+    if !r.grab.live { return }
+    let mine = e.n[1] == r.grab.finger
+    if !mine && e.n[0] > 0.0 { return }
+    if r.grab.moving {
+        let x = if mine { e.n[2] } else { r.grab.last_x }
+        let y = if mine { e.n[3] } else { r.grab.last_y }
+        if mine { r.grab.note(x, y, r.now) }
+        r.drag(.Lift, x, y, draw, on)
+    }
+    r.grab = Grab {}
+    r.parting = .None
+}
+
+priv fn Runtime.drag_cancel<S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut r: Runtime<S, Msg>,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) {
+    if r.grab.live && r.grab.moving {
+        let x = r.grab.last_x
+        let y = r.grab.last_y
+        r.drag(.Cancel, x, y, draw, on)
+    }
+    r.grab = Grab {}
+    r.parting = .None
+}
+
+priv fn Runtime.drag<S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut r: Runtime<S, Msg>,
+    phase: DragPhase,
+    x: f32,
+    y: f32,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) {
+    let drag = r.grab.report(phase, x, y, r.now)
+    if move r.ask_drag(drag, draw) is .Some(msg) { r.dispatch(move msg, on) }
+}
+
+priv fn Runtime.ask_drag<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, drag: Drag, draw: fn(S, mut View<Msg>) -> ()) -> Option<Msg> {
+    let at = r.view.tree.find(r.grab.id)
+    if at == NONE { return .None }
+    r.probe_view(Probe { id: r.grab.id, kind: P_DRAG, trail: r.trail(at), drag }, draw)
+}
+
+priv fn Runtime.can_drag<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>) -> bool {
+    let at = r.view.tree.find(r.grab.id)
+    at != NONE && r.view.tree.nodes[at.to_u64()].flags & F_DRAG != 0
+}
+
+pub fn Runtime.let_go<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, on: fn(mut S, move Msg, mut Cmds<Msg>) -> ()) {
+    r.grab = Grab {}
+    let parting = std.mem.replace(mut r.parting, .None)
+    if move parting is .Some(msg) { r.dispatch(move msg, on) }
+}
+
+priv fn Runtime.touch_move<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native) {
+    if !r.press.live || !r.press.known || e.n[1] != r.press.finger { return }
+    let x = e.n[2]
+    let y = e.n[3]
+    let room = r.press.room
+    let p = r.press.left - room <= x && x <= r.press.right + room && r.press.top - room <= y && y <= r.press.bottom + room
+    if p == r.press.inside { return }
+    r.press.inside = p
+    if !p { r.clear_timer(r.press.long) }
+    if !p { r.press.long = 0 }
+    r.hold(if p && !r.press.fired { r.press.id } else { Id {} })
+}
+
+priv fn Runtime.touch_end<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native, on: fn(mut S, move Msg, mut Cmds<Msg>) -> ()) {
+    if !r.press.live { return }
+    let others_down = e.n[0] > 0.0
+    if e.n[1] != r.press.finger && others_down { return }
+    let fire = r.press.inside && !r.press.fired
+    let quick = r.press.show != 0
+    let id = r.press.id
+    r.end_press()
+    if !fire {
+        r.hold(Id {})
+        return
+    }
+    if quick {
+        r.hold(id)
+        r.release = r.set_timer(HOLD_MIN)
+    } else {
+        r.hold(Id {})
+    }
+    let at = r.view.tree.find(id)
+    if at == NONE { return }
+    let m = r.view.tree.nodes[at.to_u64()].press
+    if m != NONE {
+        if r.view.capturing { let _ = r.capture.record(.Tap(r.view.recorded_path(at))) }
+        r.dispatch(r.view.msgs[m.to_u64()].clone(), on)
+    }
+}
+
+priv fn Runtime.end_press<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    r.clear_timer(r.press.show)
+    r.clear_timer(r.press.long)
+    r.press = Press {}
+}
+
+fn Runtime.touch_cancel<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    if !r.press.live { return }
+    r.end_press()
+    r.hold(Id {})
+}
+
+priv fn Runtime.scrolled<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native) {
+    let at = r.view.tree.find_slot(e.slot)
+    if at == NONE { return }
+    let id = r.view.tree.nodes[at.to_u64()].id
+    for i in 0..r.view.scrolls.len() {
+        if r.view.scrolls[i].id == id {
+            let previous = r.view.scrolls[i].y
+            r.view.scrolls[i].x = e.n[0]
+            r.view.scrolls[i].y = e.n[1] + r.view.scrolls[i].late(e.n[4], e.n[5] - e.n[2])
+            if r.view.scrolls[i].observed == r.view.turn && previous != r.view.scrolls[i].y { r.dirty = true }
+            if e.n[3] > 0.0 {
+                r.view.scrolls[i].width = e.n[2]
+                r.view.scrolls[i].height = e.n[3]
+            }
+            if e.n[4] != UNSET { r.view.scrolls[i].long = e.n[4] }
+            let over = e.n[1] < 0.0
+            if r.view.scrolls[i].page && over != r.view.scrolls[i].over { r.dirty = true }
+            r.view.scrolls[i].over = over
+            if r.view.scrolls[i].moved() { r.dirty = true }
+            return
+        }
+    }
+}
+
+priv fn Runtime.dragged<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, slot: u32) {
+    let at = r.view.tree.find_slot(slot)
+    if at == NONE { return }
+    let dragged = r.view.tree.nodes[at.to_u64()].id
+    let i = r.view.scroll_at(dragged)
+    if i == r.view.scrolls.len() || !r.view.scrolls[i].jump.on { return }
+    r.view.scrolls[i].jump.on = false
+    r.pending.retain { c => if c is .ScrollTo { id, .. } { id != dragged } else if c is .Return { spot } { spot.id != dragged.bits } else { true } }
+    r.dirty = true
+}
+
+priv fn Runtime.bar_height<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native) {
+    let at = r.view.tree.find_slot(e.slot)
+    if at == NONE { return }
+    let id = r.view.tree.nodes[at.to_u64()].id
+    let now = e.n[0]
+    let width = r.env.width
+    for i in 0..r.heights.len() {
+        if r.heights[i].id == id {
+            let tall = if r.heights[i].width == width && r.heights[i].tall > now { r.heights[i].tall } else { now }
+            r.heights[i] = BarHeight { id, width, now, tall }
+            return
+        }
+    }
+    let old = std.mem.take(mut r.heights)
+    r.heights.push(BarHeight { id, width, now, tall: now })
+    for h in move old {
+        if r.view.tree.find(h.id) != NONE { r.heights.push(move h) }
+    }
+}
+
+priv fn Runtime.page_of<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, id: Id) -> u64 {
+    for i in 0..r.view.scrolls.len() {
+        if r.view.scrolls[i].id == id && r.view.scrolls[i].page { return i }
+    }
+    r.view.scrolls.len()
+}
+
+priv fn Runtime.bar_over<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, id: Id) -> BarHeight {
+    let page = r.page_of(id)
+    if page == r.view.scrolls.len() { return BarHeight {} }
+    let head = r.view.scrolls[page].head
+    if head != UNSET { return BarHeight { now: head, tall: head } }
+    let at = r.view.tree.find(id)
+    while at != NONE {
+        let node = r.view.tree.nodes[at.to_u64()].id
+        for h in r.heights {
+            if h.id == node { return h }
+        }
+        at = r.view.tree.nodes[at.to_u64()].parent
+    }
+    BarHeight {}
+}
+
+fn Runtime.landing<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, id: Id, y: f32) -> f32 {
+    let bar = r.bar_over(id)
+    if y > 0.0 || bar.tall == bar.now { return y - bar.now }
+    if r.end_of(id) <= 0.0 - bar.now { 0.0 - bar.now - 0.5 } else { 0.0 - bar.tall }
+}
+
+priv fn Runtime.end_of<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, id: Id) -> f32 {
+    let page = r.page_of(id)
+    if page == r.view.scrolls.len() || r.view.scrolls[page].long == 0.0 { return 0.0 }
+    r.view.scrolls[page].long - r.view.scrolls[page].height + r.view.scrolls[page].foot
+}
+
+priv fn Runtime.settle_page<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    let nothing = Id {}
+    if r.view.focus != nothing { return }
+    let at = r.view.tree.find(r.left)
+    while at != NONE {
+        let id = r.view.tree.nodes[at.to_u64()].id
+        let page = r.page_of(id)
+        if page < r.view.scrolls.len() {
+            let bar = r.bar_over(id)
+            let end = r.end_of(id)
+            let fits = end <= 0.0 - bar.tall
+            let rest = if fits { 0.0 - bar.tall } else { end }
+            if r.view.scrolls[page].long > 0.0 && r.view.scrolls[page].y > rest + 1.0 {
+                r.pending.push(.ScrollTo { id, x: 0.0, y: if fits { 0.0 } else { end + bar.now }, animated: true, row: 0 })
+                r.dirty = true
+            }
+            return
+        }
+        at = r.view.tree.nodes[at.to_u64()].parent
+    }
+}
+
+priv fn Runtime.aim<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    for i in 0..r.pending.len() {
+        if r.pending[i] is .ScrollTo { id, y, row, animated, .. } {
+            r.spare.goals.push(Goal { id, row, y, animated })
+            let page = r.page_of(id)
+            if page < r.view.scrolls.len() && row == 0 && r.landing(id, y) < 0.0 { r.view.scrolls[page].over = true }
+        }
+        if r.pending[i] is .Return { spot } { r.spare.goals.push(spot.goal()) }
+    }
+}
+
+priv fn Runtime.focused<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native) {
+    let at = r.view.tree.find_slot(e.slot)
+    if at == NONE { return }
+    let id = r.view.tree.nodes[at.to_u64()].id
+    if e.name == E_FOCUS {
+        if r.view.capturing && r.view.focus != id { let _ = r.capture.record(.Focus(r.view.recorded_path(at))) }
+        r.view.focus = id
+        if r.env.platform is .Android { r.arm_sheet(at) }
+        r.dirty = true
+    } else if r.view.focus == id {
+        if r.view.capturing { let _ = r.capture.record(.Blur(r.view.recorded_path(at))) }
+        r.view.focus = Id {}
+        if r.env.platform is .Android { r.disarm_sheet(at) }
+        r.dirty = true
+        if r.env.platform is .Ios {
+            r.left = id
+            r.settle = r.set_timer(SETTLE)
+        }
+    }
+}
+
+priv fn Runtime.signal<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native, on: fn(mut S, move Msg, mut Cmds<Msg>) -> ()) {
+    let at = r.view.tree.find_slot(e.slot)
+    if at == NONE { return }
+    let i = at.to_u64()
+    let m = if e.name == E_ERROR { r.view.tree.nodes[i].failed } else { r.view.tree.nodes[i].signal }
+    if m != NONE {
+        if r.view.capturing {
+            if e.name == E_REFRESH { let _ = r.capture.record(.Pull(r.view.recorded_path(at))) }
+            if e.name == E_DISMISSED { let _ = r.capture.record(.SwipeBack(r.view.recorded_path(at))) }
+            if e.name == E_HEADER_BACK_BUTTON_CLICKED && at == r.view.back_node() && !r.view.recorded_path(at).is_empty() {
+                let _ = r.capture.record(.Back)
+            }
+        }
+        r.dispatch(r.view.msgs[m.to_u64()].clone(), on)
+    }
+}
+
+priv fn Runtime.changed<S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut r: Runtime<S, Msg>,
+    e: Native,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) {
+    let at = r.view.tree.find_slot(e.slot)
+    if at == NONE { return }
+    let i = at.to_u64()
+    let id = r.view.tree.nodes[i].id
+    let parent = r.view.tree.nodes[i].parent
+    if r.view.tree.nodes[i].flags & F_FIELD != 0 {
+        let count = if e.n[0] == UNSET { 0 } else { e.n[0].to_u32() }
+        r.view.note_input(id, count, e.text)
+        r.ask_view(Probe { id, kind: P_TEXT, trail: r.trail(parent), text: e.text.clone() }, draw, on)
+    } else {
+        r.flips.push((e.slot, e.n[1] == 1.0))
+        r.ask_view(Probe { id, kind: P_FLAG, trail: r.trail(parent), flag: e.n[1] == 1.0 }, draw, on)
+    }
+    r.dirty = true
+}
+
+priv fn Runtime.insets<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native) {
+    let next = Env { top: e.n[0], right: e.n[1], bottom: e.n[2], left: e.n[3], ..r.env }
+    if e.n[4] > 0.0 && e.n[5] > 0.0 {
+        next.width = e.n[4]
+        next.height = e.n[5]
+    }
+    if next != r.env {
+        r.env = next
+        r.dirty = true
+    }
+}
+
+priv fn Runtime.go_back<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, on: fn(mut S, move Msg, mut Cmds<Msg>) -> ()) {
+    let at = r.view.back_node()
+    if at != NONE {
+        if r.view.capturing && !r.view.recorded_path(at).is_empty() { let _ = r.capture.record(.Back) }
+        let m = r.view.tree.nodes[at.to_u64()].signal
+        r.dispatch(r.view.msgs[m.to_u64()].clone(), on)
+    }
+}
+
+priv fn View.back_node<Msg>(v: View<Msg>) -> u32 {
+    let found = NONE
+    let i: u64 = 0
+    while i < v.tree.nodes.len() {
+        if v.tree.nodes[i].flags & F_CLOSED != 0 {
+            i = v.tree.nodes[i].end.to_u64()
+            continue
+        }
+        if v.tree.nodes[i].takes_back() && v.tree.nodes[i].signal != NONE { found = i.to_u32() }
+        i += 1
+    }
+    found
+}
+
+priv fn View.note_input<Msg>(mut v: View<Msg>, id: Id, count: u32, text: str) {
+    for i in 0..v.inputs.len() {
+        if v.inputs[i].id == id {
+            v.inputs[i].count = count
+            v.inputs[i].text = text.clone()
+            return
+        }
+    }
+    v.inputs.push(Input { id, count, text: text.clone() })
+}
+
+priv fn View.known_input<Msg>(v: View<Msg>, id: Id) -> u64 {
+    for i in 0..v.inputs.len() {
+        if v.inputs[i].id == id { return i }
+    }
+    v.inputs.len()
+}
+
+priv fn Runtime.sync_inputs<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    let kept: Vec<Input> = []
+    for i in 0..r.view.tree.nodes.len() {
+        if r.view.tree.nodes[i].flags & F_FIELD == 0 { continue }
+        let id = r.view.tree.nodes[i].id
+        let want = r.view.tree.attr_str(i.to_u32(), K_TEXT)
+        let at = r.view.known_input(id)
+        if at == r.view.inputs.len() {
+            kept.push(Input { id, text: move want })
+            continue
+        }
+        let count = r.view.inputs[at].count
+        if r.view.inputs[at].text != want {
+            let q = quoted(want)
+            r.command(id, C_SET_TEXT_AND_SELECTION, "[$count,$q,-1,-1]")
+        }
+        kept.push(Input { id, count, text: move want })
+    }
+    r.view.inputs = move kept
+}
+
+priv fn Runtime.sync_switches<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    let android = r.env.platform is .Android
+    for i in 0..r.flips.len() {
+        let slot = r.flips[i].0
+        let native = r.flips[i].1
+        let at = r.view.tree.find_slot(slot)
+        if at == NONE { continue }
+        let value = r.view.tree.attr(at, if android { K_ON } else { K_VALUE })
+        if value == NONE { continue }
+        let want = r.view.tree.attrs[value.to_u64()].kind == T_TRUE
+        if want != native {
+            let id = r.view.tree.nodes[at.to_u64()].id
+            r.command(id, if android { C_SET_NATIVE_VALUE } else { C_SET_VALUE }, "[$want]")
+        }
+    }
+    r.flips.clear()
+}
+
+priv fn Runtime.sync_pulls<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    for i in 0..r.pulls.len() {
+        let at = r.view.tree.find_slot(r.pulls[i])
+        if at == NONE { continue }
+        let value = r.view.tree.attr(at, K_REFRESHING)
+        if value == NONE || r.view.tree.attrs[value.to_u64()].kind == T_TRUE { continue }
+        let id = r.view.tree.nodes[at.to_u64()].id
+        r.command(id, C_SET_NATIVE_REFRESHING, "[false]")
+    }
+    r.pulls.clear()
+}
+
+priv fn Runtime.sync_bar<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    let bar = match r.view.top_bar {
+        .Some(b) => b
+        .None => r.view.bar
+    }
+    let same = match r.bar {
+        .Some(b) => b == bar
+        .None => false
+    }
+    if same { return }
+    r.bar = .Some(bar)
+    r.out.word(OP_CALL)
+    r.out.word(0)
+    r.out.str("statusbar")
+    r.out.str("style")
+    r.out.str(match bar {
+        .Auto => "[\"auto\"]"
+        .Light => "[\"light\"]"
+        .Dark => "[\"dark\"]"
+    })
+}
+
+priv fn Runtime.send_names<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    while r.named < r.spare.names.len() {
+        r.out.word(OP_NAMES)
+        r.out.word(NAME_COUNT + r.named.to_u32())
+        r.out.str(r.spare.names[r.named])
+        r.named += 1
+    }
+}
+
+priv fn Runtime.report<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    if r.spare.problem.len() == 0 || r.spare.problem == r.view.problem { return }
+    r.pending.push(.Call { module: "console", method: "log", args: "[${quoted(r.spare.problem)}]" })
+}
+
+priv fn Runtime.foreign_event<S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut r: Runtime<S, Msg>,
+    name: u32,
+    slot: u32,
+    body: str,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) {
+    let at = r.view.tree.find_slot(slot)
+    if at == NONE { return }
+    let id = r.view.tree.nodes[at.to_u64()].id
+    r.ask_view(Probe { id, kind: P_EVENT, trail: r.trail(at), status: name, text: body.clone() }, draw, on)
+}
+
+fn Runtime.trail<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, from: u32) -> Vec<Id> {
+    let out: Vec<Id> = []
+    let at = from
+    while at != NONE {
+        out.push(r.view.tree.nodes[at.to_u64()].id)
+        at = r.view.tree.nodes[at.to_u64()].parent
+    }
+    out
+}
+
+fn Runtime.ask_view<S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut r: Runtime<S, Msg>,
+    move probe: Probe,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) {
+    if move r.probe_view(move probe, draw) is .Some(msg) { r.dispatch(move msg, on) }
+}
+
+priv fn Runtime.probe_view<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, move probe: Probe, draw: fn(S, mut View<Msg>) -> ()) -> Option<Msg> {
+    r.lend()
+    r.spare.probe = move probe
+    r.spare.start(r.env)
+    if r.view.capturing { r.spare.pending_recording = r.capture.clone() }
+    draw(r.state, mut r.spare)
+    r.spare.pending_recording = Recorder {}
+    r.spare.finish()
+    let reply = std.mem.replace(mut r.spare.reply, .None)
+    r.spare.probe = Probe {}
+    r.view.scrolls = std.mem.take(mut r.spare.scrolls)
+    r.view.springs = std.mem.take(mut r.spare.springs)
+    r.view.inputs = std.mem.take(mut r.spare.inputs)
+    r.view.names = std.mem.take(mut r.spare.names)
+    r.view.tab_bars = std.mem.take(mut r.spare.tab_bars)
+    reply
+}
+
+priv fn Runtime.lend<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    r.spare.scrolls = std.mem.take(mut r.view.scrolls)
+    r.spare.springs = std.mem.take(mut r.view.springs)
+    r.spare.inputs = std.mem.take(mut r.view.inputs)
+    r.spare.names = std.mem.take(mut r.view.names)
+    r.spare.tab_bars = std.mem.take(mut r.view.tab_bars)
+    r.spare.now = r.now
+    r.spare.offset = r.offset
+    r.spare.pressed = r.view.pressed
+    r.spare.focus = r.view.focus
+    r.spare.turn = r.view.turn
+    r.spare.needs = 0
+}
+
+priv fn Runtime.answer<S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut r: Runtime<S, Msg>,
+    token: u32,
+    ok: bool,
+    status: u32,
+    body: str,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) {
+    for i in 0..r.asks.len() {
+        if r.asks[i].token == token {
+            let picked = status.to_u64()
+            if picked < r.asks[i].msgs.len() {
+                let msg = r.asks[i].msgs[picked].clone()
+                r.asks.retain { a => a.token != token }
+                r.dispatch(move msg, on)
+            }
+            return
+        }
+    }
+    if token == r.link_events && ok { return r.open_link(body, draw, on) }
+    if token == r.app_events && ok {
+        let away = body == "background"
+        if r.view.capturing && away != r.away {
+            let _ = r.capture.record(if away { Recorded.Leave } else { Recorded.ComeBack })
+            r.dirty = true
+        }
+        return r.app_moved(body, on)
+    }
+    for i in 0..r.view.tasks.len() {
+        if r.view.tasks[i].token == token {
+            if r.view.tasks[i].kind == TASK_CALL || !ok {
+                r.view.tasks[i].token = 0
+                r.view.tasks[i].done = true
+            }
+            let probe = Probe { id: r.view.tasks[i].id, kind: P_REPLY, trail: r.trail(r.view.tasks[i].parent), text: body.clone(), status, flag: ok }
+            r.ask_view(move probe, draw, on)
+            return
+        }
+    }
+}
+
+priv fn Runtime.render<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, draw: fn(S, mut View<Msg>) -> ()) {
+    r.dirty = false
+    if !r.pending.is_empty() { r.aim() }
+    r.lend()
+    r.spare.start(r.env)
+    if r.view.capturing { r.spare.pending_recording = r.capture.clone() }
+    draw(r.state, mut r.spare)
+    r.spare.pending_recording = Recorder {}
+    r.spare.finish()
+    if !r.spare.capturing && r.view.capturing {
+        r.capture = Recorder {}
+        r.view.recorded = Recorder {}
+        r.view.capture_keys.clear()
+    }
+    r.spare.goals.clear()
+    r.listen_new(r.spare.needs)
+    r.send_names()
+    r.before_commit()
+    let _ = reconcile(r.view.tree, mut r.spare.tree, mut r.slots, mut r.scratch, mut r.out, r.env.platform)
+    r.sync_tasks()
+    r.report()
+    std.mem.swap(mut r.view, mut r.spare)
+    r.view.drop_springs()
+    r.view.drop_scrolls()
+    r.view.keep_tab_bars()
+    if r.listening & N_FIELD != 0 { r.sync_inputs() }
+    if !r.flips.is_empty() { r.sync_switches() }
+    if !r.pulls.is_empty() { r.sync_pulls() }
+    if r.listening & N_SCREEN != 0 && r.env.platform is .Android { r.sync_sheets() }
+    let asked = r.measure_rows()
+    r.after_commit(asked)
+    r.sync_bar()
+    let back = r.view.back_node() != NONE
+    if back != r.back {
+        r.back = back
+        r.out.word(OP_BACK)
+        r.out.word(if back { 1 } else { 0 })
+    }
+    if r.view.moving && !r.framing {
+        r.framing = true
+        r.out.word(OP_FRAME)
+    }
+}
+
+priv fn Task.matches(a: Task, b: Task) -> bool {
+    if a.id != b.id || a.kind != b.kind || a.sig != b.sig { return false }
+    if a.kind != TASK_CALL && a.kind != TASK_LISTEN { return true }
+    a.module == b.module && a.method == b.method && a.args == b.args
+}
+
+priv fn Runtime.sync_tasks<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    for i in 0..r.spare.tasks.len() {
+        let kept = false
+        for j in 0..r.view.tasks.len() {
+            if r.view.tasks[j].matches(r.spare.tasks[i]) {
+                r.spare.tasks[i].token = r.view.tasks[j].token
+                r.spare.tasks[i].done = r.view.tasks[j].done
+                r.view.tasks[j].token = 0
+                kept = true
+                break
+            }
+        }
+        if !kept { r.begin_task(i) }
+    }
+    for j in 0..r.view.tasks.len() {
+        let token = r.view.tasks[j].token
+        if token == 0 { continue }
+        r.out.word(if r.view.tasks[j].kind == TASK_CALL || r.view.tasks[j].kind == TASK_LISTEN { OP_CANCEL } else { OP_CLEAR_TIMER })
+        r.out.word(token)
+    }
+}
+
+priv fn Runtime.begin_task<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, i: u64) {
+    let kind = r.spare.tasks[i].kind
+    if kind == TASK_PHONE { return r.hear_phone(r.spare.tasks[i].sig) }
+    if kind != TASK_CALL && kind != TASK_LISTEN {
+        r.spare.tasks[i].token = r.set_timer(r.spare.tasks[i].ms)
+        return
+    }
+    r.token += 1
+    r.spare.tasks[i].token = r.token
+    r.out.word(if kind == TASK_LISTEN { OP_SUBSCRIBE } else { OP_CALL })
+    r.out.word(r.token)
+    r.out.str(r.spare.tasks[i].module)
+    r.out.str(r.spare.tasks[i].method)
+    r.out.str(r.spare.tasks[i].args)
+}
+
+priv fn Runtime.before_commit<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    if r.env.reduce_motion { return }
+    for i in 0..r.pending.len() {
+        if r.pending[i] is .Animate { ms, bouncy } {
+            r.out.word(OP_ANIMATE)
+            r.out.num(ms)
+            let comes = r.view.tree.lacks_screen(r.spare.tree)
+            let goes = r.spare.tree.lacks_screen(r.view.tree)
+            r.out.word(if bouncy { A_BOUNCY } else { 0 } | if comes { A_SCREEN_COMES } else { 0 } | if goes { A_SCREEN_GOES } else { 0 })
+        }
+    }
+}
+
+priv fn Runtime.after_commit<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, asked: bool) {
+    let list = std.mem.take(mut r.pending)
+    for c in move list {
+        match move c {
+            .Focus { id } => r.command(id, C_FOCUS, "[]")
+            .Blur => r.command(r.view.focus, C_BLUR, "[]")
+            .ScrollTo { id, x, y, animated, row } => r.scroll(Goal { id, row, y, animated }, x, asked)
+            .Return { spot } => r.go_back_to(spot, asked)
+            .Call { module, method, args } => {
+                r.out.word(OP_CALL)
+                r.out.word(0)
+                r.out.str(module)
+                r.out.str(method)
+                r.out.str(args)
+            }
+            .Ask { title, message, choices } => r.begin_ask(title, message, move choices)
+            .ViewCall { id, name, args } => {
+                let at = r.view.tree.find(id)
+                if at != NONE {
+                    r.out.word(OP_VIEW_CALL)
+                    r.out.word(r.view.tree.nodes[at.to_u64()].slot)
+                    r.out.str(name)
+                    r.out.str(args)
+                }
+            }
+            .Look { path } => { if r.view.tree.find(Id.of(path)) == NONE { r.lost = move path } }
+            _ => ()
+        }
+    }
+}
+
+pub fn Runtime.command<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, id: Id, name: u32, args: str) {
+    let at = r.view.tree.find(id)
+    if at == NONE { return }
+    r.out.word(OP_COMMAND)
+    r.out.word(r.view.tree.nodes[at.to_u64()].slot)
+    r.out.word(name)
+    r.out.str(args)
+}
+
+priv fn Runtime.begin_ask<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, title: str, message: str, move choices: Vec<Choice<Msg>>) {
+    r.token += 1
+    let out = std.bytes.Bytes.new()
+    out.push_str("[")
+    quote(mut out, title)
+    out.push_str(",")
+    quote(mut out, message)
+    out.push_str(",[")
+    let msgs: Vec<Msg> = []
+    for c in move choices {
+        if msgs.len() > 0 { out.push_str(",") }
+        out.push_str("[")
+        quote(mut out, c.label)
+        out.push_str(if c.danger { ",\"destructive\"]" } else if c.cancel { ",\"cancel\"]" } else { ",\"default\"]" })
+        msgs.push(c.msg)
+    }
+    out.push_str("]]")
+    r.asks.push(Ask<Msg> { token: r.token, msgs: move msgs })
+    r.out.word(OP_CALL)
+    r.out.word(r.token)
+    r.out.str("alert")
+    r.out.str("ask")
+    r.out.str(out.into_str_lossy())
+}

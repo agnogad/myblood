@@ -1,0 +1,298 @@
+namespace native
+
+@derive(Copy, Eq)
+enum Around { Nothing, Bar, Tabs }
+
+enum SpotMsg { Far, Stay, Grow }
+
+struct SpotState { count: u64 = 10_000, row: f32 = 50.0, fixed: bool = true, plain: bool = false, top: f32 = 100.0, gap: f32 = 0.0, twin: bool = false, key: str = "rows", around: Around = .Nothing }
+
+priv fn draw_spot_rows(s: SpotState, mut v: View<SpotMsg>) {
+    let look = Style { flex: 1.0, padding_top: if s.around is .Nothing { s.top } else { UNSET } }
+    let keys: Vec<str> = [s.key.clone()]
+    if s.twin { keys.push("twin") }
+    for key in keys {
+        if s.plain {
+            v.scroll(key, look) { v => v.text("text", "Plain", Style { height: 9000.0 }) }
+        } else if s.fixed {
+            v.list(key, s.count, s.row, look) { v, i => v.text("text", "$i", Style {}) }
+        } else {
+            v.feed(key, s.count, { _ => s.row }, Style { gap: s.gap, ..look }) { v, i => v.text("text", "$i", Style {}) }
+        }
+    }
+}
+
+priv fn draw_spot(s: SpotState, mut v: View<SpotMsg>) {
+    match s.around {
+        .Nothing => draw_spot_rows(s, mut v)
+        .Bar => v.stack("nav") { v => v.screen("page", Screen { title: "Rows", large_title: true }) { v => draw_spot_rows(s, mut v) } }
+        .Tabs => v.tabs("tabs", Tabs {}) { v => v.tab("page", Tab { title: "Rows" }, true, .Stay) { v => draw_spot_rows(s, mut v) } }
+    }
+}
+
+priv fn on_spot(mut s: SpotState, move msg: SpotMsg, mut cmds: Cmds<SpotMsg>) {
+    match move msg {
+        .Far => { cmds.scroll_to_row("rows", 5000) }
+        .Grow => { s.count = 10 }
+        .Stay => ()
+    }
+}
+
+priv fn spot_test(move state: SpotState, platform: Platform) -> Test<SpotState, SpotMsg> {
+    Test.open_in<SpotState, SpotMsg>(move state, Env { platform }, draw_spot, on_spot)
+}
+
+priv fn reopened(t: Test<SpotState, SpotMsg>, move state: SpotState, platform: Platform) -> Test<SpotState, SpotMsg> {
+    let spots = std.json.decode<Vec<Spot>>(std.json.encode(t.app.spots())) catch { _ => [] }
+    let next = Test<SpotState, SpotMsg> { app: Runtime.new<SpotState, SpotMsg>(SpotState {}), draw: draw_spot, on: on_spot, screen: Mirror {} }
+    next.app.load(move state)
+    next.app.return_to(spots)
+    let w = Wire {}
+    w.word(EV_START)
+    Env { platform }.write(mut w)
+    next.feed(w)
+    next
+}
+
+priv fn sent_to(t: Test<SpotState, SpotMsg>, path: str) -> str {
+    let start = "${t.slot(path)} scrollTo "
+    let last = ""
+    for line in t.screen.commands { if line.starts_with(start) { last = line[start.len()..line.len()].clone() } }
+    last
+}
+
+test "a reload returns to the first visible row and its offset" {
+    for platform in [Platform.Ios, Platform.Android, Platform.Web] {
+        for fixed in [true, false] {
+            let t = spot_test(SpotState { fixed }, platform)
+            t.scroll_to("rows", 250_120.0)
+            let next = reopened(t, SpotState { fixed }, platform)
+            assert next.has("rows/5000")
+            if platform is .Android { assert next.screen.commands.is_empty() }
+            next.settle()
+            assert sent_to(next, "rows") == "[0.0,250120.0,false]"
+            next.scroll_to("rows", 250_120.0)
+            assert !next.app.view.scrolls[0].jump.on
+            assert next.app.pending.is_empty()
+            assert next.has("rows/5000") && !next.has("rows/0")
+        }
+    }
+}
+
+test "a page under a bar and a tab return to the same offset" {
+    for around in [Around.Bar, Around.Tabs] {
+        for platform in [Platform.Ios, Platform.Android] {
+            for fixed in [true, false] {
+                let path = if around is .Bar { "nav/page/rows" } else { "tabs/page/rows" }
+                let t = spot_test(SpotState { around, fixed }, platform)
+                if around is .Bar && platform is .Ios { t.bar_height("nav/page", 116.0) }
+                t.settle()
+                t.scroll_to(path, 250_020.0)
+                let next = reopened(t, SpotState { around, fixed }, platform)
+                next.settle()
+                assert sent_to(next, path) == "[0.0,250020.0,false]"
+                if around is .Bar && platform is .Ios { next.bar_height("nav/page", 116.0) }
+                next.scroll_to(path, 250_020.0)
+                next.settle()
+                assert next.has("$path/5000") && !next.has("$path/0")
+            }
+        }
+    }
+}
+
+test "a page in a tab counts from below the top of the phone" {
+    let t = spot_test(SpotState { around: .Tabs }, .Ios)
+    t.settle()
+    t.scroll_to("tabs/page/rows", -59.0)
+    assert t.app.spots().is_empty()
+    t.scroll_to("tabs/page/rows", -20.0)
+    let next = reopened(t, SpotState { around: .Tabs }, .Ios)
+    next.settle()
+    assert sent_to(next, "tabs/page/rows") == "[0.0,-20.0,false]"
+}
+
+test "every list on the screen returns to its own row" {
+    let t = spot_test(SpotState { twin: true }, .Android)
+    t.scroll_to("rows", 250_120.0)
+    t.scroll_to("twin", 5120.0)
+    let next = reopened(t, SpotState { twin: true }, .Android)
+    next.settle()
+    assert sent_to(next, "rows") == "[0.0,250120.0,false]"
+    assert sent_to(next, "twin") == "[0.0,5120.0,false]"
+}
+
+test "an edit that changes the rows still returns to the same one" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = spot_test(SpotState {}, platform)
+        t.scroll_to("rows", 250_120.0)
+        let taller = reopened(t, SpotState { row: 80.0 }, platform)
+        taller.settle()
+        assert sent_to(taller, "rows") == "[0.0,400120.0,false]"
+        let feed = reopened(t, SpotState { fixed: false }, platform)
+        feed.settle()
+        assert sent_to(feed, "rows") == "[0.0,250120.0,false]"
+        assert feed.has("rows/5000")
+    }
+}
+
+test "a row stays in its place when the space above the list changes" {
+    for platform in [Platform.Ios, Platform.Android] {
+        for fixed in [true, false] {
+            let t = spot_test(SpotState { fixed }, platform)
+            t.scroll_to("rows", 250_120.0)
+            let next = reopened(t, SpotState { fixed, top: 200.0 }, platform)
+            next.settle()
+            assert sent_to(next, "rows") == "[0.0,250220.0,false]"
+            t.scroll_to("rows", 30.0)
+            let less = reopened(t, SpotState { fixed, top: 0.0 }, platform)
+            less.settle()
+            assert !sent_to(less, "rows").contains("-")
+        }
+    }
+}
+
+test "a row that got shorter is still on the screen" {
+    let t = spot_test(SpotState {}, .Ios)
+    t.scroll_to("rows", 250_140.0)
+    let next = reopened(t, SpotState { row: 10.0 }, .Ios)
+    assert sent_to(next, "rows") == "[0.0,50109.0,false]"
+    let feed = reopened(t, SpotState { row: 10.0, fixed: false }, .Ios)
+    assert sent_to(feed, "rows") == "[0.0,50109.0,false]"
+}
+
+test "an offset inside a row keeps its fraction" {
+    for fixed in [true, false] {
+        let t = spot_test(SpotState { fixed }, .Ios)
+        t.scroll_to("rows", 250_149.5)
+        assert sent_to(reopened(t, SpotState { fixed }, .Ios), "rows") == "[0.0,250149.5,false]"
+    }
+}
+
+test "a gap above the first visible row belongs to that row" {
+    let t = spot_test(SpotState { fixed: false, gap: 20.0, top: 0.0 }, .Ios)
+    t.scroll_to("rows", 70_060.0)
+    assert t.app.spots()[0].row == 1001
+    assert t.app.spots()[0].y == -10.0
+    let next = reopened(t, SpotState { fixed: false, gap: 20.0, top: 0.0 }, .Ios)
+    assert sent_to(next, "rows") == "[0.0,70060.0,false]"
+}
+
+test "a tab returns to the first row below the top of the phone" {
+    let t = spot_test(SpotState { around: .Tabs }, .Ios)
+    t.settle()
+    t.scroll_to("tabs/page/rows", 250_020.0)
+    let next = reopened(t, SpotState { around: .Tabs, row: 80.0 }, .Ios)
+    next.settle()
+    assert sent_to(next, "tabs/page/rows") == "[0.0,400050.0,false]"
+}
+
+test "a list that became a plain scroll opens at its top" {
+    let t = spot_test(SpotState {}, .Ios)
+    t.scroll_to("rows", 250_120.0)
+    let next = reopened(t, SpotState { plain: true }, .Ios)
+    next.settle()
+    assert next.screen.commands.is_empty()
+    assert next.app.pending.is_empty()
+}
+
+test "a second reload before the first return finishes keeps the row" {
+    let t = spot_test(SpotState {}, .Android)
+    t.scroll_to("rows", 250_120.0)
+    let once = reopened(t, SpotState {}, .Android)
+    let twice = reopened(once, SpotState {}, .Android)
+    twice.settle()
+    assert sent_to(twice, "rows") == "[0.0,250120.0,false]"
+    t.scroll_to("rows", 0.5)
+    let small = reopened(reopened(t, SpotState {}, .Ios), SpotState {}, .Ios)
+    assert sent_to(small, "rows") == "[0.0,0.5,false]"
+}
+
+test "a reload during a jump goes on to its row" {
+    let t = spot_test(SpotState {}, .Ios)
+    t.app.dispatch(.Far, on_spot)
+    t.feed(Wire {})
+    let next = reopened(t, SpotState {}, .Ios)
+    assert next.has("rows/5000")
+}
+
+test "a finger before the return ends it" {
+    for fixed in [true, false] {
+        let t = spot_test(SpotState { fixed }, .Android)
+        t.scroll_to("rows", 250_120.0)
+        let next = reopened(t, SpotState { fixed }, .Android)
+        next.numbers(next.slot("rows"), E_SCROLL_BEGIN_DRAG, [])
+        next.settle()
+        assert next.screen.commands.is_empty()
+        assert next.has("rows/0") && !next.has("rows/5000")
+    }
+}
+
+test "a return to a list that got shorter shows its last rows" {
+    for platform in [Platform.Ios, Platform.Android] {
+        for fixed in [true, false] {
+            let t = spot_test(SpotState { fixed }, platform)
+            t.scroll_to("rows", 250_120.0)
+            let next = reopened(t, SpotState { fixed, count: 100 }, platform)
+            next.settle()
+            assert next.has("rows/99") && !next.has("rows/100")
+            next.scroll_to("rows", 4248.0)
+            assert next.has("rows/99") && !next.has("rows/0")
+            assert next.app.pending.is_empty()
+            let empty = reopened(t, SpotState { fixed, count: 0 }, platform)
+            empty.settle()
+            assert !empty.has("rows/0")
+            assert empty.app.pending.is_empty()
+        }
+    }
+}
+
+test "another list and a list at its top open normally" {
+    let t = spot_test(SpotState {}, .Ios)
+    assert t.app.spots().is_empty()
+    t.scroll_to("rows", 250_120.0)
+    let next = reopened(t, SpotState { key: "others" }, .Ios)
+    assert next.has("others/0")
+    assert next.screen.commands.is_empty()
+    assert next.app.pending.is_empty()
+    t.scroll_to("rows", 0.0)
+    assert t.app.spots().is_empty()
+    t.scroll_to("rows", -40.0)
+    assert t.app.spots().is_empty()
+}
+
+test "a list too short to scroll still draws the rows it gets after a jump" {
+    for platform in [Platform.Ios, Platform.Android, Platform.Web] {
+        for fixed in [true, false] {
+            for around in [Around.Nothing, Around.Tabs] {
+                let path = if around is .Tabs { "tabs/page/rows" } else { "rows" }
+                let t = spot_test(SpotState { fixed, around }, platform)
+                t.settle()
+                t.scroll_to(path, 250_120.0)
+                let next = reopened(t, SpotState { fixed, around, count: 3 }, platform)
+                next.settle()
+                assert next.has("$path/0") && next.has("$path/2")
+                next.app.dispatch(.Grow, on_spot)
+                next.feed(Wire {})
+                assert next.has("$path/9")
+            }
+            let short = spot_test(SpotState { fixed, count: 3 }, platform)
+            short.app.dispatch(.Far, on_spot)
+            short.feed(Wire {})
+            short.settle()
+            short.app.dispatch(.Grow, on_spot)
+            short.feed(Wire {})
+            assert short.has("rows/9")
+        }
+    }
+}
+
+test "an explicit scroll replaces the pending return for its list" {
+    let t = spot_test(SpotState {}, .Android)
+    t.scroll_to("rows", 100_120.0)
+    let next = reopened(t, SpotState {}, .Android)
+    assert !next.app.pending.is_empty()
+    next.app.dispatch(.Far, on_spot)
+    for command in next.app.pending { assert !(command is .Return) }
+    next.settle()
+    assert next.has("rows/5000")
+}

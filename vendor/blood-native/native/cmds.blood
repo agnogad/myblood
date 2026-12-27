@@ -1,0 +1,136 @@
+namespace native
+
+pub enum Cmd<Msg> {
+    Send { msg: Msg }
+    After { ms: f32, msg: Msg }
+    Focus { id: Id }
+    Blur
+    ScrollTo { id: Id, x: f32, y: f32, animated: bool, row: u64 }
+    Return { spot: Spot }
+    Animate { ms: f32, bouncy: bool }
+    Call { module: str, method: str, args: str }
+    Ask { title: str, message: str, choices: Vec<Choice<Msg>> }
+    ViewCall { id: Id, name: str, args: str }
+    Look { path: str }
+}
+
+pub struct Choice<Msg> {
+    pub label: str
+    pub msg: Msg
+    pub danger: bool = false
+    pub cancel: bool = false
+}
+
+pub struct Cmds<Msg> {
+    list: Vec<Cmd<Msg>> = []
+    now: i64 = 0
+    offset: i64 = 0
+    tested: bool = false
+}
+
+priv fn Cmds.aim<Msg>(mut c: Cmds<Msg>, path: str) -> Id {
+    if c.tested { c.list.push(.Look { path: path.clone() }) }
+    Id.of(path)
+}
+
+pub fn Cmds.time<Msg>(c: Cmds<Msg>) -> i64 { c.now }
+
+pub fn Cmds.clock<Msg>(c: Cmds<Msg>) -> Clock { Clock.at(c.now, c.offset) }
+
+pub fn Cmds.send<Msg>(mut c: Cmds<Msg>, move msg: Msg) { c.list.push(.Send { msg: move msg }) }
+
+pub fn Cmds.after<Msg>(mut c: Cmds<Msg>, ms: f32, move msg: Msg) { c.list.push(.After { ms, msg: move msg }) }
+
+pub fn Cmds.focus<Msg>(mut c: Cmds<Msg>, path: str) {
+    let id = c.aim(path)
+    c.list.push(.Focus { id })
+}
+
+pub fn Cmds.blur<Msg>(mut c: Cmds<Msg>) { c.list.push(.Blur) }
+
+pub fn Cmds.scroll_to<Msg>(mut c: Cmds<Msg>, path: str, y: f32) {
+    let id = c.aim(path)
+    c.list.push(.ScrollTo { id, x: 0.0, y, animated: true, row: 0 })
+}
+
+pub fn Cmds.slide_to<Msg>(mut c: Cmds<Msg>, path: str, x: f32) {
+    c.list.push(.ScrollTo { id: Id.of(path), x, y: 0.0, animated: true, row: 0 })
+}
+
+pub fn Cmds.jump_to<Msg>(mut c: Cmds<Msg>, path: str, offset: f32) {
+    c.list.push(.ScrollTo { id: Id.of(path), x: 0.0, y: offset, animated: false, row: 0 })
+}
+
+pub fn Cmds.scroll_to_row<Msg>(mut c: Cmds<Msg>, path: str, row: u64) {
+    let id = c.aim(path)
+    c.list.push(.ScrollTo { id, x: 0.0, y: 0.0, animated: true, row })
+}
+
+pub fn Cmds.animate<Msg>(mut c: Cmds<Msg>) { c.list.push(.Animate { ms: 280.0, bouncy: false }) }
+
+pub fn Cmds.animate_bouncy<Msg>(mut c: Cmds<Msg>) { c.list.push(.Animate { ms: 480.0, bouncy: true }) }
+
+pub fn Cmds.call<Msg>(mut c: Cmds<Msg>, module: str, method: str, args: str) {
+    c.list.push(.Call { module: module.clone(), method: method.clone(), args: args.clone() })
+}
+
+pub fn Cmds.view_call<Msg>(mut c: Cmds<Msg>, path: str, name: str, args: str) {
+    c.list.push(.ViewCall { id: Id.of(path), name: name.clone(), args: args.clone() })
+}
+
+@derive(Copy, Eq)
+pub enum Haptic { Light, Medium, Heavy, Success, Warning, Error, Select }
+
+pub fn Cmds.haptic<Msg>(mut c: Cmds<Msg>, kind: Haptic) {
+    let name = match kind {
+        .Light => "light"
+        .Medium => "medium"
+        .Heavy => "heavy"
+        .Success => "success"
+        .Warning => "warning"
+        .Error => "error"
+        .Select => "select"
+    }
+    let args = quoted(name)
+    c.call("haptics", "play", "[$args]")
+}
+
+pub fn Cmds.open_url<Msg>(mut c: Cmds<Msg>, url: str) {
+    let args = quoted(url)
+    c.call("linking", "openURL", "[$args]")
+}
+
+pub fn Cmds.share<Msg>(mut c: Cmds<Msg>, text: str) {
+    let args = quoted(text)
+    c.call("share", "text", "[$args]")
+}
+
+pub fn Cmds.copy_text<Msg>(mut c: Cmds<Msg>, text: str) {
+    let args = quoted(text)
+    c.call("clipboard", "copy", "[$args]")
+}
+
+pub fn Cmds.log<Msg>(mut c: Cmds<Msg>, text: str) {
+    let args = quoted(text)
+    c.call("console", "log", "[$args]")
+}
+
+pub fn Cmds.announce<Msg>(mut c: Cmds<Msg>, text: str) {
+    let args = quoted(text)
+    c.call("blood-native:screen-reader", "announce", "[$args]")
+}
+
+pub fn Cmds.save<Msg>(mut c: Cmds<Msg>, name: str, value: str) {
+    let k = quoted(name)
+    let v = quoted(value)
+    c.call("storage", "set", "[$k,$v]")
+}
+
+pub fn Cmds.forget<Msg>(mut c: Cmds<Msg>, name: str) {
+    let k = quoted(name)
+    c.call("storage", "remove", "[$k]")
+}
+
+pub fn Cmds.ask<Msg>(mut c: Cmds<Msg>, title: str, message: str, move choices: Vec<Choice<Msg>>) {
+    c.list.push(.Ask { title: title.clone(), message: message.clone(), choices: move choices })
+}

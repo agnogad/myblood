@@ -186,8 +186,26 @@ pub fn main() -> u8 {
 
 ```bash
 blood check
-blood test pkg/myblood --engine vm   # 336/336 passed
-node scripts/gen-docs.mjs            # refresh api.json, llms.txt, llms-full.txt
+blood test pkg/myblood --engine vm             # 336/336 passed
+blood test pkg/myblood-mobile --engine vm      # 3/3 passed (mobile tokens & styles)
+blood test examples/mobile/src --engine native # 4/4 passed (Blood Native widget tests)
+./scripts/test-mobile.sh                       # sync check + blood check + mobile suites
+node scripts/gen-docs.mjs                      # refresh api.json, llms.txt, llms-full.txt
+```
+
+### Mobile Target (Blood Native — iOS & Android)
+
+MyBlood includes an optional mobile adapter (`pkg/myblood-mobile`) and an Expo + [Blood Native](https://github.com/erkamyaman/blood-native) starter (`examples/mobile/`) bringing all 5 design systems (`Material3`, `Glass`, `Fluent`, `Monochrome`, `Brutalist` × Dark/Light) and `ds_*` widgets (`ds_page`, `ds_card`, `ds_button`, `ds_badge`, `ds_switch`, `ds_field`, `ds_list_row`, `ds_divider`) to native iOS and Android views without touching the desktop `pkg/myblood` core:
+
+```bash
+# Offline verification inside the MyBlood workspace (no Node/Expo required)
+./scripts/test-mobile.sh
+
+# Keep examples/mobile/src/myblood_mobile synced with pkg/myblood-mobile
+./scripts/sync-mobile-example.sh
+
+# Run on iOS, Android, or web via Expo + Blood Native (requires Node >= 22.13, Blood 0.0.23)
+cd examples/mobile && npm install && npm run ios
 ```
 
 ### Static Web Showcase
@@ -254,6 +272,7 @@ nix-shell --run "./bin/demo-gui-app"
 | [`examples/music/`](examples/music/) | **PulseWave** | Material 3 desktop music player with navigation rail, live search, genre chips, vinyl hero artwork, progress waveform, peak-hold equalizer, reorderable queue, shortcuts, and 4 themes. |
 | [`examples/gallery/`](examples/gallery/) | **M3 Gallery** | Interactive showcase of Material 3 widgets, `Router` back/forward, `History` undo/redo, `ToastQueue`, dialogs, canvas icons, and `Bridge` TypeScript client preview. |
 | [`examples/pulse/`](examples/pulse/) | **Crimson Pulse** | Original animated blood curtain, particle physics, and cardiac ECG monitor. |
+| [`examples/mobile/`](examples/mobile/) | **MyBlood Mobile** | Expo + Blood Native iOS/Android starter with `myblood.mobile` tokens, spring-animated pulse counter, native input/switch controls, and live 5-system × Dark/Light switching. |
 | [`examples/cli/`](examples/cli/) | **Terminal Demo** | Pure Blood zero-C native binary example. |
 | [`web/landing/`](web/landing/) | **Manifesto** | Circulation showcase: WebGL hero, token theatre, four interactive specimens, WCAG matrix, static and framework-free. |
 | [`web/demo/`](web/demo/) | **Live Lab** | WebGPU/WGSL fluid with adaptive Canvas 2D fallback, four tonal schemes, pulse, pause, keyboard shortcuts, and a Material 3 role sheet. |
@@ -446,9 +465,13 @@ myblood/
 │   ├── gallery/          # Material 3 kitchen sink gallery (demo_gallery)
 │   ├── pulse/            # Crimson Pulse ECG & particle monitor (demo)
 │   ├── hybrid/           # Dual-mode Native wgpu + WebView IPC starter (demo_hybrid)
+│   ├── mobile/           # Blood Native + Expo iOS/Android starter (5 design systems × dark/light)
 │   └── cli/              # Zero-C pure Blood terminal demo (demo_app)
 ├── pkg/
-│   └── myblood/          # Core framework library & 336 unit tests (101 files, 80 modules + 21 test suites)
+│   ├── myblood/          # Core framework library & 336 unit tests (101 files, 80 modules + 21 test suites)
+│   └── myblood-mobile/   # Optional Blood Native mobile tokens, styles, ds_* widgets & tests
+├── vendor/
+│   └── blood-native/     # Vendored MIT Blood Native `native` runtime for offline workspace checks
 ├── web/                  # Static browser showcase (no bundler)
 │   ├── landing/          # Circulation manifesto, specimens, shared web tokens & fonts
 │   ├── demo/             # Live Lab — WebGPU/Canvas 2D fluid study
@@ -458,7 +481,9 @@ myblood/
 │   ├── gen-docs.mjs      # Generate api.json, llms.txt and llms-full.txt from pkg/myblood
 │   ├── build-nixos.sh    # NixOS LLVM IR + clang/pkg-config native builder (outputs to ./bin/)
 │   ├── new-app.sh        # Project scaffolder (creates apps under examples/)
-│   └── run-demo.sh       # Demo launcher (studio|music|gallery|pulse|hybrid|cli, auto nix-shell)
+│   ├── run-demo.sh       # Demo launcher (studio|music|gallery|pulse|hybrid|cli, auto nix-shell)
+│   ├── sync-mobile-example.sh # Keep examples/mobile/src/myblood_mobile synced with pkg/myblood-mobile
+│   └── test-mobile.sh    # Verify mobile sync, workspace check, VM token tests, and native widget tests
 ├── api.json              # Generated machine-readable API catalog
 ├── llms.txt              # Generated agent usage guide
 ├── llms-full.txt         # Generated full API reference
