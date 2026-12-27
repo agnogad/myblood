@@ -1,0 +1,97 @@
+namespace demo_enterprise_suite
+
+/// Zero-C native Enterprise & Creative Suite CLI showcase unifying MyBlood's
+/// OLAP PivotTable, PrintDocument pagination, WorkflowDag, NotificationCenter,
+/// PolicyEngine (RBAC/ABAC + feature flags), and SpatialGrid 2D culling index.
+pub fn main() -> u8 {
+    // 1. RBAC + ABAC Policy Engine & Rollout Flags
+    let pe = myblood.PolicyEngine.new()
+    pe.add_inheritance("admin", "editor")
+    pe.add_inheritance("editor", "viewer")
+    pe.add_rule("viewer", "reports/*", "read", .Allow, "")
+    pe.add_rule("editor", "reports/*", "export", .Allow, "mfa")
+    pe.add_rule("admin", "reports/sealed/*", "export", .Deny, "")
+    pe.set_flag("olap_p95", true, 100u8, [])
+    let can_export = pe.can(["admin"], ["mfa"], "reports/q4", "export")
+    let sealed_blocked = !pe.can(["admin"], ["mfa"], "reports/sealed/board", "export")
+    let flag_on = pe.is_feature_enabled("olap_p95", "agno")
+
+    // 2. Visual Workflow DAG (type-checked parallel layer evaluation)
+    let dag = myblood.WorkflowDag.new()
+    let n0 = dag.add_node("Base FPS", .ConstNum, .Number, 60.0, 0.0)
+    let n1 = dag.add_node("Boost", .ConstNum, .Number, 2.0, 0.0)
+    let n2 = dag.add_node("Raw Hz", .Mul, .Number, 0.0, 0.0)
+    let n3 = dag.add_node("Clamped Hz", .Clamp, .Number, 30.0, 120.0)
+    let _ = dag.connect(n0, n2, 0u8, .Number)
+    let _ = dag.connect(n1, n2, 1u8, .Number)
+    let _ = dag.connect(n2, n3, 0u8, .Number)
+    let dag_rep = dag.evaluate()
+    let target_hz = match myblood.dag_report_value(dag_rep, n3) {
+        .Some(v) => v
+        .None => 0.0
+    }
+
+    // 3. OLAP PivotTable with P95 & Group Drill-Down
+    let pt = myblood.PivotTable.new()
+    pt.add_record("Desktop", "Linux", "Q1", 120.0)
+    pt.add_record("Desktop", "macOS", "Q1", 150.0)
+    pt.add_record("Desktop", "Linux", "Q2", 185.0)
+    pt.add_record("Desktop", "macOS", "Q2", 240.0)
+    pt.add_record("Mobile", "iOS", "Q1", 95.0)
+    pt.add_record("Mobile", "Android", "Q2", 130.0)
+    let _ = pt.toggle_group("Desktop")
+    let piv = pt.compute(.Sum, true)
+    let piv_md = myblood.pivot_to_markdown(piv)
+
+    // 4. Smart Notification Center (DND overnight + Critical bypass + Grouping)
+    let nc = myblood.NotificationCenter.new()
+    nc.set_dnd(true, 1320i32, 420i32, true)
+    let _ = nc.push("ci:release", .Build, .Info, "Build #101 started", "", 1000u64)
+    let _ = nc.push("ci:release", .Build, .Success, "Build #101 green", "", 2000u64)
+    let _ = nc.push("sec:key", .Security, .Critical, "Signing key rotated", "", 1800u64)
+    let crit_bypass = nc.should_alert_now(.Security, .Critical, 1380i32)
+    let info_quiet = !nc.should_alert_now(.Build, .Info, 1380i32)
+    let feed = nc.grouped_feed(3000u64)
+
+    // 5. 2D Spatial Hash Viewport Culling & Overlap Index
+    let sg = myblood.SpatialGrid.new(64.0)
+    for i in 0..80 {
+        let fx = (i % 10u64).to_f32() * 70.0
+        let fy = (i / 10u64).to_f32() * 70.0
+        sg.insert(i + 1u64, myblood.SpatialBounds { x: fx, y: fy, w: 60.0, h: 60.0 }, 1u16)
+    }
+    let culled = sg.query_rect(myblood.SpatialBounds { x: 0.0, y: 0.0, w: 200.0, h: 200.0 })
+
+    // 6. Print / PDF Paginated Report Layout with Repeated Table Headers
+    let pdoc = myblood.PrintDocument.new("MyBlood Enterprise Audit v2.3", .A4, .Portrait)
+    let _ = pdoc.add_block(.Heading, "Quarterly Telemetry", 28.0, true)
+    let _ = pdoc.add_block(.Paragraph, "Automated report generated with zero C dependencies.", 48.0, false)
+    let _ = pdoc.add_block(.TableHeader, "Region | Q1 | Q2 | Total", 24.0, true)
+    for i in 0..24 {
+        let _ = pdoc.add_block(.TableRow, "Node #${i} | 120Hz | 0 drop | OK", 34.0, false)
+    }
+    let pages = pdoc.paginate()
+    let html = pdoc.export_print_html()
+
+    let out = "MyBlood Enterprise & Creative Suite CLI (v${myblood.VERSION})\n"
+    out.push("=========================================================================\n")
+    out.push("[1/6 RBAC]    export=${can_export} | sealed_denied=${sealed_blocked} | flag_olap=${flag_on}\n")
+    out.push("[2/6 DAG]     layers=${dag_rep.layer_count} | cycle=${dag_rep.has_cycle} | target_hz=${target_hz}\n")
+    out.push("[3/6 Pivot]   rows=${piv.groups.len()} | grand_total=${piv.grand_total} | md=${piv_md.len()}B\n")
+    out.push("[4/6 Notif]   groups=${feed.len()} | top=${feed[0].group_key} | dnd_bypass=${crit_bypass}\n")
+    out.push("[5/6 Spatial] indexed=${sg.entries.len()} | buckets=${sg.bucket_count()} | viewport_hits=${culled.len()}\n")
+    out.push("[6/6 Print]   pages=${pages.len()} | footer=\"${pages[0].footer_text}\" | html=${html.len()}B\n")
+
+    provide { std.sys.Host } {
+        try {
+            std.sys.Stdio.write_out(out)?
+        } catch {
+            std.sys.IoError { .. } => ()
+        }
+    }
+
+    let ok = can_export && sealed_blocked && flag_on && !dag_rep.has_cycle
+        && target_hz == 120.0 && piv.grand_total == 920.0 && crit_bypass
+        && info_quiet && culled.len() == 9u64 && pages.len() >= 2u64
+    if ok { 0u8 } else { 1u8 }
+}

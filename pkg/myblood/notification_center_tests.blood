@@ -1,0 +1,40 @@
+namespace myblood
+
+test "NotificationCenter handles DND overnight windows, critical bypass, grouping, and snooze" {
+    let nc = NotificationCenter.new()
+    // Overnight DND: 22:00 (1320) -> 07:00 (420), allow critical alerts.
+    nc.set_dnd(true, 1320i32, 420i32, true)
+    assert !nc.should_alert_now(.Chat, .Info, 1380i32)
+    assert !nc.should_alert_now(.Build, .Warning, 120i32)
+    assert nc.should_alert_now(.Security, .Critical, 120i32)
+    assert nc.should_alert_now(.Chat, .Info, 600i32)
+
+    // Channel mute blocks non-critical alerts even outside DND.
+    nc.set_channel_muted(.Billing, true)
+    assert !nc.should_alert_now(.Billing, .Warning, 600i32)
+    assert nc.should_alert_now(.Billing, .Critical, 600i32)
+
+    let id1 = nc.push("ci:main", .Build, .Info, "Build #41 queued", "", 1000u64)
+    let id2 = nc.push("ci:main", .Build, .Warning, "Build #42 slow", "", 2000u64)
+    let id3 = nc.push("sec:auth", .Security, .Critical, "New SSH key added", "", 1500u64)
+    assert nc.unread_count(2500u64) == 3u64
+
+    // Snooze id1 until t=5000 -> only id2 and id3 visible at t=2500.
+    assert nc.snooze(id1, 5000u64)
+    assert nc.unread_count(2500u64) == 2u64
+
+    // Grouped feed puts Critical sec:auth ahead of Warning ci:main.
+    let feed = nc.grouped_feed(2500u64)
+    assert feed.len() == 2u64
+    assert feed[0].group_key == "sec:auth"
+    assert feed[0].max_severity == .Critical
+    assert feed[1].group_key == "ci:main"
+    assert feed[1].latest_id == id2
+
+    // After snooze expires at t=6000, ci:main collapses both id1 and id2.
+    let feed_later = nc.grouped_feed(6000u64)
+    assert feed_later[1].count == 2u64
+    assert nc.mark_group_read("ci:main") == 2u64
+    assert nc.mark_read(id3)
+    assert nc.unread_count(6000u64) == 0u64
+}

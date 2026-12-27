@@ -817,6 +817,181 @@ pub fn bench_url_router_nav(lookups: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark OLAP PivotTable cross-tabulation, P95 aggregation, and group drill-down.
+pub fn bench_pivot_olap_p95(records: u64) -> BenchWorkloadResult {
+    let n = if records < 24u64 { 24u64 } else { records }
+    let pt = PivotTable.new()
+    for i in 0..n {
+        let g = if i % 2u64 == 0u64 { "Desktop" } else { "Mobile" }
+        let sub = if i % 4u64 < 2u64 { "TierA" } else { "TierB" }
+        let col = if i % 3u64 == 0u64 { "Q1" } else if i % 3u64 == 1u64 { "Q2" } else { "Q3" }
+        pt.add_record(g, sub, col, 40.0 + ((i * 17u64) % 90u64).to_f64())
+    }
+    let _ = pt.toggle_group("Desktop")
+    let res_sum = pt.compute(.Sum, true)
+    let res_p95 = pt.compute(.P95, true)
+    let md = pivot_to_markdown(res_sum)
+    BenchWorkloadResult {
+        name: "pivot_olap_p95"
+        items: n
+        ops: res_sum.groups.len() * res_sum.col_keys.len() + res_p95.groups.len()
+        checksum: md.len() + res_sum.total_records * 7u64
+        passed: res_sum.groups.len() == 4u64 && res_p95.grand_total > 0.0 && md.len() > 60u64
+    }
+}
+
+/// Benchmark PDF/Print multi-page pagination with widow protection and repeating table headers.
+pub fn bench_print_pagination(rows: u64) -> BenchWorkloadResult {
+    let n = if rows < 20u64 { 20u64 } else { rows }
+    let doc = PrintDocument.new("MyBlood Telemetry Audit", .A4, .Portrait)
+    let _ = doc.add_block(.Heading, "Section 1", 28.0, true)
+    let _ = doc.add_block(.TableHeader, "Item | Metric | Status", 24.0, true)
+    for i in 0..n {
+        let _ = doc.add_block(.TableRow, "Row ${i} | 120Hz | PASS", 38.0, false)
+    }
+    let pages = doc.paginate()
+    let html = doc.export_print_html()
+    let repeated = 0u64
+    for pg in pages {
+        for b in pg.blocks {
+            if b.is_repeated_header { repeated += 1u64 }
+        }
+    }
+    BenchWorkloadResult {
+        name: "print_pagination_report"
+        items: n + 2u64
+        ops: pages.len() + repeated + n
+        checksum: html.len() + pages.len() * 19u64
+        passed: pages.len() >= 2u64 && repeated >= 1u64 && html.len() > 400u64
+    }
+}
+
+/// Benchmark visual WorkflowDag typed edges, cycle guards, parallel layers, and evaluation.
+pub fn bench_workflow_dag_eval(nodes: u64) -> BenchWorkloadResult {
+    let n = if nodes < 12u64 { 12u64 } else { nodes }
+    let dag = WorkflowDag.new()
+    let prev = dag.add_node("Seed", .ConstNum, .Number, 10.0, 0.0)
+    let unit = dag.add_node("Delta", .ConstNum, .Number, 2.0, 0.0)
+    for i in 0..n {
+        let cur = dag.add_node("Add_${i}", .Add, .Number, 0.0, 0.0)
+        let _ = dag.connect(prev, cur, 0u8, .Number)
+        let _ = dag.connect(unit, cur, 1u8, .Number)
+        prev = cur
+    }
+    let rep = dag.evaluate()
+    let dirty = dag.dirty_downstream(1u64)
+    let out_val = match dag_report_value(rep, prev) {
+        .Some(v) => v
+        .None => 0.0
+    }
+    let expected = 10.0 + (n.to_f64() * 2.0)
+    BenchWorkloadResult {
+        name: "workflow_dag_eval"
+        items: n + 2u64
+        ops: rep.eval_order.len() + dirty.len()
+        checksum: rep.layer_count * 29u64 + dirty.len()
+        passed: !rep.has_cycle && out_val == expected && dirty.len() == n + 1u64
+    }
+}
+
+/// Benchmark NotificationCenter DND windowing, critical bypass, snooze, and group collapsing.
+pub fn bench_notif_center_dnd(items: u64) -> BenchWorkloadResult {
+    let n = if items < 24u64 { 24u64 } else { items }
+    let nc = NotificationCenter.new()
+    nc.set_dnd(true, 1320i32, 420i32, true)
+    for i in 0..n {
+        let g = "grp:${i % 4u64}"
+        let sev = if i == 0u64 { NotifSeverity.Critical } else if i % 3u64 == 0u64 { NotifSeverity.Warning } else { NotifSeverity.Info }
+        let id = nc.push(g, .Build, sev, "Event #${i}", "", 1000u64 + i * 10u64)
+        if i % 5u64 == 0u64 && i > 0u64 {
+            let _ = nc.snooze(id, 99999u64)
+        }
+    }
+    let feed = nc.grouped_feed(5000u64)
+    let unread = nc.unread_count(5000u64)
+    let crit_ok = nc.should_alert_now(.Security, .Critical, 1380i32)
+    let info_muted = !nc.should_alert_now(.Build, .Info, 1380i32)
+    BenchWorkloadResult {
+        name: "notif_center_dnd_group"
+        items: n
+        ops: feed.len() + unread
+        checksum: feed.len() * 41u64 + unread
+        passed: feed.len() == 4u64 && feed[0].max_severity == .Critical && crit_ok && info_muted
+    }
+}
+
+/// Benchmark RBAC/ABAC transitive role expansion, deny-overrides, and FNV-1a rollout flags.
+pub fn bench_rbac_policy_eval(checks: u64) -> BenchWorkloadResult {
+    let n = if checks < 24u64 { 24u64 } else { checks }
+    let pe = PolicyEngine.new()
+    pe.add_inheritance("admin", "editor")
+    pe.add_inheritance("editor", "viewer")
+    pe.add_rule("viewer", "docs/*", "read", .Allow, "")
+    pe.add_rule("editor", "docs/*", "write", .Allow, "verified")
+    pe.add_rule("admin", "docs/locked/*", "write", .Deny, "")
+    pe.set_flag("fast_path", true, 50u8, ["vip_0"])
+
+    let allowed_cnt = 0u64
+    let flag_cnt = 0u64
+    for i in 0..n {
+        let res = if i % 3u64 == 0u64 { "docs/locked/a" } else { "docs/page_${i}" }
+        if pe.can(["admin"], ["verified"], res, "write") { allowed_cnt += 1u64 }
+        if pe.is_feature_enabled("fast_path", "user_${i}") { flag_cnt += 1u64 }
+    }
+    BenchWorkloadResult {
+        name: "rbac_policy_eval"
+        items: n
+        ops: n * 2u64
+        checksum: allowed_cnt * 17u64 + flag_cnt * 3u64
+        passed: allowed_cnt > 0u64 && allowed_cnt < n && pe.is_feature_enabled("fast_path", "vip_0")
+    }
+}
+
+/// Benchmark 2D SpatialGrid viewport rectangle culling, layer-sorted picking, and overlap broad-phase.
+pub fn bench_spatial_hash_cull(entities: u64) -> BenchWorkloadResult {
+    let n = if entities < 40u64 { 40u64 } else { entities }
+    let sg = SpatialGrid.new(64.0)
+    for i in 0..n {
+        let fx = (i % 10u64).to_f32() * 58.0
+        let fy = (i / 10u64).to_f32() * 58.0
+        sg.insert(i + 1u64, SpatialBounds { x: fx, y: fy, w: 62.0, h: 62.0 }, (i % 4u64).to_u16())
+    }
+    let vis = sg.query_rect(SpatialBounds { x: 0.0, y: 0.0, w: 180.0, h: 180.0 })
+    let pick = sg.query_point(60.0, 60.0)
+    let pairs = sg.find_overlaps()
+    BenchWorkloadResult {
+        name: "spatial_hash_cull"
+        items: n
+        ops: vis.len() + pick.len() + pairs.len()
+        checksum: sg.bucket_count() * 13u64 + pairs.len()
+        passed: vis.len() > 0u64 && vis.len() < n && pairs.len() > 0u64
+    }
+}
+
+/// End-to-end Enterprise pipeline combining PolicyEngine, WorkflowDag, PivotTable, and SpatialGrid.
+pub fn bench_enterprise_pipeline_e2e(scale: u64) -> BenchWorkloadResult {
+    let n = if scale < 16u64 { 16u64 } else { scale }
+    let pe = PolicyEngine.new()
+    pe.add_rule("ops", "suite/*", "run", .Allow, "ok")
+    let auth_ok = pe.can(["ops"], ["ok"], "suite/all", "run")
+
+    let pt = PivotTable.new()
+    let sg = SpatialGrid.new(64.0)
+    for i in 0..n {
+        pt.add_record("Cluster", "N${i % 2u64}", "Q1", 10.0 + i.to_f64())
+        sg.insert(i + 1u64, SpatialBounds { x: (i * 20u64).to_f32(), y: 0.0, w: 30.0, h: 30.0 }, 1u16)
+    }
+    let piv = pt.compute(.Sum, true)
+    let hits = sg.query_rect(SpatialBounds { x: 0.0, y: 0.0, w: 100.0, h: 40.0 })
+    BenchWorkloadResult {
+        name: "enterprise_pipeline_e2e"
+        items: n * 2u64
+        ops: piv.total_records + hits.len() + 1u64
+        checksum: piv.grand_total.to_u64() + hits.len() * 11u64
+        passed: auth_ok && piv.grand_total > 0.0 && hits.len() > 0u64
+    }
+}
+
 /// Execute all built-in MyBlood self-verifying performance workloads.
 pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     let out: Vec<BenchWorkloadResult> = []
@@ -853,5 +1028,12 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_calendar_collision_grid(32u64))
     out.push(bench_i18n_cldr_plural(48u64))
     out.push(bench_url_router_nav(48u64))
+    out.push(bench_pivot_olap_p95(36u64))
+    out.push(bench_print_pagination(24u64))
+    out.push(bench_workflow_dag_eval(24u64))
+    out.push(bench_notif_center_dnd(36u64))
+    out.push(bench_rbac_policy_eval(36u64))
+    out.push(bench_spatial_hash_cull(64u64))
+    out.push(bench_enterprise_pipeline_e2e(24u64))
     out
 }

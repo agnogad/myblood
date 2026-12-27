@@ -2,7 +2,7 @@
 
 > MyBlood is a multi-design-system desktop & WebGPU UI framework written in pure Blood (0.0.20). Write a view once, then switch the whole app live across Material 3, Liquid Glass, Fluent, Monochrome and Brutalist in dark and light mode — with headless state machines, canvas charts, typed IPC bridges and a browser showcase.
 
-Version 2.3.0 · 120 modules · 1688 public functions · 411 tests · 297 structs · 93 enums
+Version 2.3.0 · 126 modules · 1743 public functions · 417 tests · 325 structs · 102 enums
 
 ## Links
 
@@ -327,15 +327,19 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `markdown` — 6 fns, 1 struct — `pkg/myblood/markdown.blood`
 - `metrics` — 16 fns, 1 struct — `pkg/myblood/metrics.blood`
 - `motion` — 19 fns, 4 structs — `pkg/myblood/motion.blood`
+- `notification_center` — 12 fns, 4 structs — `pkg/myblood/notification_center.blood`
 - `number_field` — 13 fns, 1 struct — `pkg/myblood/number_field.blood`
 - `os_integration` — 23 fns, 6 structs — `pkg/myblood/os_integration.blood`
 - `overlay_layout` — 8 fns, 2 structs — `pkg/myblood/overlay_layout.blood`
 - `package` — 0 fns — `pkg/myblood/package.blood`
 - `palette_gen` — 3 fns, 1 struct — `pkg/myblood/palette_gen.blood`
-- `perf_bench` — 34 fns, 1 struct — `pkg/myblood/perf_bench.blood`
+- `perf_bench` — 41 fns, 1 struct — `pkg/myblood/perf_bench.blood`
 - `picker` — 37 fns, 2 structs — `pkg/myblood/picker.blood`
+- `pivot_table` — 7 fns, 5 structs — `pkg/myblood/pivot_table.blood`
 - `presets` — 5 fns — `pkg/myblood/presets.blood`
+- `print_layout` — 5 fns, 5 structs — `pkg/myblood/print_layout.blood`
 - `query_filter` — 3 fns, 3 structs — `pkg/myblood/query_filter.blood`
+- `rbac_policy` — 9 fns, 5 structs — `pkg/myblood/rbac_policy.blood`
 - `reactive` — 21 fns, 5 structs — `pkg/myblood/reactive.blood`
 - `render_target` — 11 fns, 1 struct — `pkg/myblood/render_target.blood`
 - `rich_text` — 13 fns, 3 structs — `pkg/myblood/rich_text.blood`
@@ -347,6 +351,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `selection` — 12 fns, 1 struct — `pkg/myblood/selection.blood`
 - `session` — 5 fns, 1 struct — `pkg/myblood/session.blood`
 - `shared_string` — 9 fns, 1 struct — `pkg/myblood/shared_string.blood`
+- `spatial_index` — 8 fns, 4 structs — `pkg/myblood/spatial_index.blood`
 - `split_pane` — 24 fns, 4 structs — `pkg/myblood/split_pane.blood`
 - `spreadsheet` — 15 fns, 4 structs — `pkg/myblood/spreadsheet.blood`
 - `state_machine` — 12 fns, 5 structs — `pkg/myblood/state_machine.blood`
@@ -368,6 +373,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `web` — 3 fns — `pkg/myblood/web.blood`
 - `webview` — 41 fns, 2 structs — `pkg/myblood/webview.blood`
 - `widgets` — 15 fns — `pkg/myblood/widgets.blood`
+- `workflow_dag` — 7 fns, 5 structs — `pkg/myblood/workflow_dag.blood`
 - `workspace_state` — 49 fns, 5 structs — `pkg/myblood/workspace_state.blood`
 
 ## Agent rules

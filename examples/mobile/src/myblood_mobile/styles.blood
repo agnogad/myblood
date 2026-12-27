@@ -447,3 +447,77 @@ pub fn accordion_header_style(dt: MobileTokens) -> native.Style {
         gap: 8.0
     }
 }
+
+/// Floating Action Button (FAB) style adapting elevation and shape per design system.
+pub fn fab_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        width: 56.0
+        height: 56.0
+        radius: if dt.style == .Brutalist { 0.0 } else if dt.pill_buttons { 28.0 } else { dt.radius_lg }
+        background: dt.accent
+        press_background: dt.accent.fade(0.84)
+        color: dt.on_accent
+        border_color: if dt.style == .Brutalist { dt.border } else { native.CLEAR }
+        border_width: if dt.style == .Brutalist { dt.border_w } else { 0.0 }
+        font_size: 22.0
+        weight: .Bold
+        shadow_color: if dt.style == .Brutalist { native.CLEAR } else { native.rgb(0x000000u32).fade(0.32) }
+        shadow_y: if dt.style == .Brutalist { 0.0 } else { 8.0 }
+        shadow_blur: if dt.style == .Brutalist { 0.0 } else { 18.0 }
+        press_scale: 0.94
+    }
+}
+
+/// Outer segmented control bar container style.
+pub fn segmented_bar_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        dir: .Row
+        align: .Center
+        gap: 4.0
+        background: dt.surface
+        border_color: dt.border
+        border_width: dt.border_w
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_md }
+        padding: 4.0
+    }
+}
+
+/// Individual segment button style inside `ds_segmented_control`.
+pub fn segmented_item_style(dt: MobileTokens, active: bool) -> native.Style {
+    native.Style {
+        flex: 1.0
+        padding_x: 10.0
+        padding_y: 8.0
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        background: if active { dt.accent } else { native.CLEAR }
+        color: if active { dt.on_accent } else { dt.text_muted }
+        border_color: if active && dt.style == .Brutalist { dt.border } else { native.CLEAR }
+        border_width: if active && dt.style == .Brutalist { 2.0 } else { 0.0 }
+        font_size: 13.0
+        weight: if active { .Bold } else { .Medium }
+        press_scale: 0.97
+    }
+}
+
+/// Inline top notice banner container style with tone border.
+pub fn banner_notice_style(dt: MobileTokens, tone: str) -> native.Style {
+    let tone_col = if tone == "warn" {
+        if dt.is_dark { native.rgb(0xFBBF24u32) } else { native.rgb(0xB45309u32) }
+    } else if tone == "success" {
+        if dt.is_dark { native.rgb(0x4ADE80u32) } else { native.rgb(0x15803Du32) }
+    } else {
+        dt.accent
+    }
+    native.Style {
+        dir: .Row
+        align: .Center
+        justify: .Between
+        gap: 10.0
+        background: tone_col.fade(if dt.is_dark { 0.16 } else { 0.12 })
+        border_color: if dt.style == .Brutalist { dt.border } else { tone_col.fade(0.55) }
+        border_width: if dt.style == .Brutalist { dt.border_w } else { 1.5 }
+        radius: dt.radius_md
+        padding_x: 14.0
+        padding_y: 10.0
+    }
+}

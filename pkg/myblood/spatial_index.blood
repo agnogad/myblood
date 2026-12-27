@@ -1,0 +1,251 @@
+namespace myblood
+
+/// Axis-aligned 2D bounding box stored in `SpatialGrid`.
+pub struct SpatialBounds {
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub h: f32
+}
+
+/// Indexed 2D scene entity.
+pub struct SpatialEntry {
+    pub id: u64
+    pub bounds: SpatialBounds
+    pub layer: u16
+}
+
+/// A colliding pair of indexed entity IDs (`a < b`).
+pub struct SpatialPair {
+    pub a: u64
+    pub b: u64
+}
+
+priv struct SpatialCellBucket {
+    cx: i32
+    cy: i32
+    ids: Vec<u64>
+}
+
+/// Zero-dependency 2D uniform-grid spatial hash index for high-speed viewport culling,
+/// point hit-testing, and broad-phase collision queries across large canvas scenes.
+pub struct SpatialGrid {
+    pub cell_size: f32
+    pub entries: Vec<SpatialEntry>
+    priv buckets: Vec<SpatialCellBucket>
+}
+
+priv fn si_floor_cell(v: f32, cell_size: f32) -> i32 {
+    let q = v / cell_size
+    let t = q.to_i32()
+    if q < t.to_f32() { t - 1i32 } else { t }
+}
+
+priv fn si_intersects(a: SpatialBounds, b: SpatialBounds) -> bool {
+    a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+}
+
+priv fn si_contains_point(b: SpatialBounds, px: f32, py: f32) -> bool {
+    px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h
+}
+
+priv fn si_contains_u64(list: Vec<u64>, target: u64) -> bool {
+    for v in list {
+        if v == target { return true }
+    }
+    false
+}
+
+priv fn si_add_to_bucket(mut buckets: Vec<SpatialCellBucket>, cx: i32, cy: i32, id: u64) {
+    let i = 0u64
+    while i < buckets.len() {
+        if buckets[i].cx == cx && buckets[i].cy == cy {
+            if !si_contains_u64(buckets[i].ids, id) {
+                buckets[i].ids.push(id)
+            }
+            return
+        }
+        i += 1u64
+    }
+    buckets.push(SpatialCellBucket { cx, cy, ids: [id] })
+}
+
+priv fn si_index_entry(mut g: SpatialGrid, id: u64, b: SpatialBounds) {
+    let x0 = si_floor_cell(b.x, g.cell_size)
+    let y0 = si_floor_cell(b.y, g.cell_size)
+    let x1 = si_floor_cell(b.x + b.w, g.cell_size)
+    let y1 = si_floor_cell(b.y + b.h, g.cell_size)
+    let cx = x0
+    while cx <= x1 {
+        let cy = y0
+        while cy <= y1 {
+            si_add_to_bucket(mut g.buckets, cx, cy, id)
+            cy += 1i32
+        }
+        cx += 1i32
+    }
+}
+
+priv fn si_find_entry(entries: Vec<SpatialEntry>, id: u64) -> Option<SpatialEntry> {
+    for e in entries {
+        if e.id == id { return .Some(e.clone()) }
+    }
+    .None
+}
+
+/// Create a 2D spatial hash grid with cell width `cell_size` (clamped >= 8.0).
+pub fn SpatialGrid.new(cell_size: f32) -> SpatialGrid {
+    let cs: f32 = if cell_size < 8.0 { 8.0 } else { cell_size }
+    SpatialGrid { cell_size: cs, entries: [], buckets: [] }
+}
+
+/// Insert or replace an entity bounding box inside the spatial hash.
+pub fn SpatialGrid.insert(mut g: SpatialGrid, id: u64, bounds: SpatialBounds, layer: u16) {
+    let found = false
+    let i = 0u64
+    while i < g.entries.len() {
+        if g.entries[i].id == id {
+            g.entries[i].bounds = bounds.clone()
+            g.entries[i].layer = layer
+            found = true
+            break
+        }
+        i += 1u64
+    }
+    if !found {
+        g.entries.push(SpatialEntry { id, bounds: bounds.clone(), layer })
+    }
+    si_index_entry(mut g, id, bounds)
+}
+
+/// Rebuild all spatial buckets cleanly after bulk updates or removals.
+pub fn SpatialGrid.rebuild(mut g: SpatialGrid) {
+    g.buckets = []
+    let snap = g.entries.clone()
+    for e in snap {
+        si_index_entry(mut g, e.id, e.bounds)
+    }
+}
+
+/// Remove an entity by ID and refresh grid buckets.
+pub fn SpatialGrid.remove(mut g: SpatialGrid, id: u64) -> bool {
+    let kept: Vec<SpatialEntry> = []
+    let removed = false
+    for e in g.entries {
+        if e.id == id {
+            removed = true
+        } else {
+            kept.push(e.clone())
+        }
+    }
+    if removed {
+        g.entries = kept
+        g.rebuild()
+    }
+    removed
+}
+
+/// Query all entity IDs whose bounding box intersects `viewport`.
+pub fn SpatialGrid.query_rect(g: SpatialGrid, viewport: SpatialBounds) -> Vec<u64> {
+    let x0 = si_floor_cell(viewport.x, g.cell_size)
+    let y0 = si_floor_cell(viewport.y, g.cell_size)
+    let x1 = si_floor_cell(viewport.x + viewport.w, g.cell_size)
+    let y1 = si_floor_cell(viewport.y + viewport.h, g.cell_size)
+
+    let candidates: Vec<u64> = []
+    for bkt in g.buckets {
+        if bkt.cx >= x0 && bkt.cx <= x1 && bkt.cy >= y0 && bkt.cy <= y1 {
+            for id in bkt.ids {
+                if !si_contains_u64(candidates, id) {
+                    candidates.push(id)
+                }
+            }
+        }
+    }
+
+    let out: Vec<u64> = []
+    for cid in candidates {
+        if si_find_entry(g.entries, cid) is .Some(ent) {
+            if si_intersects(ent.bounds, viewport) {
+                out.push(ent.id)
+            }
+        }
+    }
+    out
+}
+
+/// Query all entity IDs containing point `(px, py)`, ordered topmost `layer` first.
+pub fn SpatialGrid.query_point(g: SpatialGrid, px: f32, py: f32) -> Vec<u64> {
+    let cx = si_floor_cell(px, g.cell_size)
+    let cy = si_floor_cell(py, g.cell_size)
+    let hits: Vec<SpatialEntry> = []
+    for bkt in g.buckets {
+        if bkt.cx == cx && bkt.cy == cy {
+            for id in bkt.ids {
+                if si_find_entry(g.entries, id) is .Some(ent) {
+                    if si_contains_point(ent.bounds, px, py) {
+                        hits.push(ent)
+                    }
+                }
+            }
+            break
+        }
+    }
+
+    // Sort hits descending by layer, then id.
+    let n = hits.len()
+    let i = 1u64
+    while i < n {
+        let cur = hits[i].clone()
+        let j = i
+        while j > 0u64 && (hits[j - 1u64].layer < cur.layer
+            || (hits[j - 1u64].layer == cur.layer && hits[j - 1u64].id < cur.id))
+        {
+            hits[j] = hits[j - 1u64].clone()
+            j -= 1u64
+        }
+        hits[j] = cur
+        i += 1u64
+    }
+
+    let out: Vec<u64> = []
+    for h in hits { out.push(h.id) }
+    out
+}
+
+/// Return the active bucket count for density diagnostics.
+pub fn SpatialGrid.bucket_count(g: SpatialGrid) -> u64 {
+    g.buckets.len()
+}
+
+/// Find all unique overlapping entity pairs (`a < b`) across occupied spatial buckets.
+pub fn SpatialGrid.find_overlaps(g: SpatialGrid) -> Vec<SpatialPair> {
+    let pairs: Vec<SpatialPair> = []
+    for bkt in g.buckets {
+        let m = bkt.ids.len()
+        let i = 0u64
+        while i < m {
+            let j = i + 1u64
+            while j < m {
+                let id_a = if bkt.ids[i] < bkt.ids[j] { bkt.ids[i] } else { bkt.ids[j] }
+                let id_b = if bkt.ids[i] < bkt.ids[j] { bkt.ids[j] } else { bkt.ids[i] }
+                let seen = false
+                for p in pairs {
+                    if p.a == id_a && p.b == id_b { seen = true; break }
+                }
+                if !seen {
+                    if si_find_entry(g.entries, id_a) is .Some(ea) {
+                        if si_find_entry(g.entries, id_b) is .Some(eb) {
+                            if si_intersects(ea.bounds, eb.bounds) {
+                                pairs.push(SpatialPair { a: id_a, b: id_b })
+                            }
+                        }
+                    }
+                }
+                j += 1u64
+            }
+            i += 1u64
+        }
+    }
+    pairs
+}

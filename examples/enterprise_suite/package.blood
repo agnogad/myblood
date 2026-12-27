@@ -1,0 +1,8 @@
+Package {
+    name: "demo_enterprise_suite"
+    version: "0.1.0"
+    entry: "demo_enterprise_suite.main"
+    deps: [
+        Dep { name: "myblood", source: .Path { path: "../../pkg/myblood" } }
+    ]
+}

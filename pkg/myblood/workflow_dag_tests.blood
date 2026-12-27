@@ -1,0 +1,41 @@
+namespace myblood
+
+test "WorkflowDag enforces port types, prevents cycles, schedules layers, and evaluates graph" {
+    let dag = WorkflowDag.new()
+    let n_base = dag.add_node("Base FPS", .ConstNum, .Number, 60.0, 0.0)
+    let n_mult = dag.add_node("Boost", .ConstNum, .Number, 2.0, 0.0)
+    let n_prod = dag.add_node("Target Hz", .Mul, .Number, 0.0, 0.0)
+    let n_clamp = dag.add_node("Clamped Hz", .Clamp, .Number, 30.0, 120.0)
+    let n_text = dag.add_node("Label", .ConstNum, .Text, 0.0, 0.0)
+
+    assert dag.connect(n_base, n_prod, 0u8, .Number)
+    assert dag.connect(n_mult, n_prod, 1u8, .Number)
+    assert dag.connect(n_prod, n_clamp, 0u8, .Number)
+
+    // Port type mismatch rejected (Text -> Number).
+    assert !dag.connect(n_text, n_clamp, 1u8, .Number)
+    // Cycle rejected (n_clamp -> n_base).
+    assert !dag.connect(n_clamp, n_base, 0u8, .Number)
+
+    let rep = dag.evaluate()
+    assert !rep.has_cycle
+    assert rep.layer_count == 3u64
+    if dag_report_value(rep, n_clamp) is .Some(v) {
+        assert v == 120.0
+    } else {
+        assert false
+    }
+
+    // Dirty downstream from n_base includes n_base, n_prod, n_clamp (3 nodes).
+    let dirty = dag.dirty_downstream(n_base)
+    assert dirty.len() == 3u64
+
+    // Live parameter tweak updates output via clamp ceiling.
+    assert dag.set_params(n_base, 100.0, 0.0)
+    let rep2 = dag.evaluate()
+    if dag_report_value(rep2, n_clamp) is .Some(v2) {
+        assert v2 == 120.0
+    } else {
+        assert false
+    }
+}

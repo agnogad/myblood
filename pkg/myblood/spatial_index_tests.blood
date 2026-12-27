@@ -1,0 +1,27 @@
+namespace myblood
+
+test "SpatialGrid culls viewport rectangles, layer-sorts point hits, and detects overlaps" {
+    let g = SpatialGrid.new(64.0)
+    g.insert(1u64, SpatialBounds { x: 10.0, y: 10.0, w: 80.0, h: 60.0 }, 1u16)
+    g.insert(2u64, SpatialBounds { x: 50.0, y: 30.0, w: 70.0, h: 60.0 }, 5u16)
+    g.insert(3u64, SpatialBounds { x: 400.0, y: 400.0, w: 50.0, h: 50.0 }, 2u16)
+
+    // Viewport near origin hits 1 and 2, culls 3.
+    let vis = g.query_rect(SpatialBounds { x: 0.0, y: 0.0, w: 150.0, h: 150.0 })
+    assert vis.len() == 2u64
+
+    // Point (60, 40) hits both 1 (layer 1) and 2 (layer 5); layer 5 must come first.
+    let hits = g.query_point(60.0, 40.0)
+    assert hits.len() == 2u64
+    assert hits[0] == 2u64
+    assert hits[1] == 1u64
+
+    // Only pair (1, 2) overlaps.
+    let pairs = g.find_overlaps()
+    assert pairs.len() == 1u64
+    assert pairs[0].a == 1u64 && pairs[0].b == 2u64
+
+    assert g.remove(2u64)
+    assert g.find_overlaps().len() == 0u64
+    assert g.query_point(60.0, 40.0).len() == 1u64
+}

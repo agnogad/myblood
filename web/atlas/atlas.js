@@ -2898,4 +2898,276 @@
 
     renderVectorCanvas();
   }
+
+  /* ==========================================================================
+     B.11 — INTERACTIVE KANBAN WIP BOARD & CALENDAR COLLISION GRID
+     ========================================================================== */
+  const kcKanbanEl = $('#kc-kanban');
+  const kcCalEl = $('#kc-cal');
+  if (kcKanbanEl && kcCalEl) {
+    const initialCards = () => ([
+      { id: 1, title: 'Spatial hash culling', col: 0, pts: 5, prio: 'High' },
+      { id: 2, title: 'OLAP Pivot P95', col: 1, pts: 5, prio: 'Urgent' },
+      { id: 3, title: 'Print widow guard', col: 1, pts: 3, prio: 'High' },
+      { id: 4, title: 'CLDR plural rules', col: 2, pts: 5, prio: 'Med' },
+    ]);
+    const initialEvents = () => ([
+      { id: 1, title: 'Standup', start: 540, end: 585, color: '#0EA5E9' },
+      { id: 2, title: 'Arch Review', start: 600, end: 720, color: '#C8102E' },
+      { id: 3, title: 'Design Sync', start: 630, end: 705, color: '#2563EB' },
+      { id: 4, title: 'Release QA', start: 810, end: 900, color: '#16A34A' },
+    ]);
+    let kbCards = initialCards();
+    let calEvents = initialEvents();
+    let nextEvId = 5;
+    let wipMsg = 'Ready';
+    let wipWarn = false;
+
+    const renderKanban = () => {
+      const cols = [
+        { idx: 0, name: 'Backlog', wip: 0 },
+        { idx: 1, name: 'Doing', wip: 2 },
+        { idx: 2, name: 'Shipped', wip: 0 },
+      ];
+      kcKanbanEl.innerHTML = cols.map((col) => {
+        const list = kbCards.filter((c) => c.col === col.idx);
+        const over = col.wip > 0 && list.length >= col.wip && wipWarn;
+        const head = `${col.name} ${col.wip ? `(${list.length}/${col.wip})` : `(${list.length})`}`;
+        const cardsHtml = list.map((c) => `
+          <div class="at-kb-card">
+            <span>${c.title}</span>
+            <div class="at-kb-card-meta">
+              <span>${c.prio} · ${c.pts}pt</span>
+              <span class="at-kb-btns">
+                ${col.idx > 0 ? `<button type="button" data-kb-move="${c.id}" data-dir="-1" aria-label="Move ${c.title} left">←</button>` : ''}
+                ${col.idx < 2 ? `<button type="button" data-kb-move="${c.id}" data-dir="1" aria-label="Move ${c.title} right">→</button>` : ''}
+              </span>
+            </div>
+          </div>`).join('');
+        return `<div class="at-kb-col${over ? ' is-over' : ''}"><div class="at-kb-col-h"><span>${head}</span></div>${cardsHtml}</div>`;
+      }).join('');
+
+      const totalPts = kbCards.reduce((a, c) => a + c.pts, 0);
+      const donePts = kbCards.filter((c) => c.col === 2).reduce((a, c) => a + c.pts, 0);
+      const doingCnt = kbCards.filter((c) => c.col === 1).length;
+      const msgEl = $('#kc-wip-msg'), compEl = $('#kc-comp'), wipEl = $('#kc-wip'), statEl = $('#kc-stat');
+      if (msgEl) msgEl.textContent = wipMsg;
+      if (compEl) compEl.textContent = `${Math.round((donePts / Math.max(1, totalPts)) * 100)}%`;
+      if (wipEl) wipEl.textContent = `${doingCnt} / 2`;
+      if (statEl) statEl.textContent = wipWarn ? 'WIP Blocked' : 'Healthy';
+    };
+
+    kcKanbanEl.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-kb-move]');
+      if (!btn) return;
+      const cid = Number(btn.dataset.kbMove);
+      const dir = Number(btn.dataset.dir);
+      const card = kbCards.find((c) => c.id === cid);
+      if (!card) return;
+      const targetCol = card.col + dir;
+      if (targetCol === 1 && kbCards.filter((c) => c.col === 1).length >= 2) {
+        wipMsg = 'WipLimitExceeded (Doing max 2)';
+        wipWarn = true;
+      } else {
+        card.col = targetCol;
+        wipMsg = `Moved "${card.title}"`;
+        wipWarn = false;
+      }
+      renderKanban();
+    });
+
+    const renderCalendar = () => {
+      const dayStart = 540, dayEnd = 960;
+      const span = dayEnd - dayStart;
+      const sorted = calEvents.slice().sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
+      const placed = [];
+      let maxCols = 1;
+      let i = 0;
+      while (i < sorted.length) {
+        let j = i + 1;
+        let maxEnd = sorted[i].end;
+        while (j < sorted.length && sorted[j].start < maxEnd) {
+          maxEnd = Math.max(maxEnd, sorted[j].end);
+          j++;
+        }
+        const colEnds = [];
+        const assigned = [];
+        for (let k = i; k < j; k++) {
+          let c = colEnds.findIndex((e) => e <= sorted[k].start);
+          if (c === -1) { c = colEnds.length; colEnds.push(sorted[k].end); }
+          else colEnds[c] = sorted[k].end;
+          assigned.push(c);
+        }
+        const totalCols = colEnds.length;
+        if (totalCols > maxCols) maxCols = totalCols;
+        for (let k = i; k < j; k++) {
+          placed.push({ ...sorted[k], col: assigned[k - i], cols: totalCols });
+        }
+        i = j;
+      }
+
+      // Free slots >= 30m
+      let cursor = dayStart, freeSlots = 0;
+      sorted.forEach((e) => {
+        if (e.start - cursor >= 30) freeSlots++;
+        if (e.end > cursor) cursor = e.end;
+      });
+      if (dayEnd - cursor >= 30) freeSlots++;
+
+      const hoursHtml = [9, 10, 11, 12, 13, 14, 15].map((hr) => {
+        const topPct = (((hr * 60) - dayStart) / span) * 100;
+        return `<div class="at-cal-hour" style="top:${topPct.toFixed(1)}%">${String(hr).padStart(2, '0')}:00</div>`;
+      }).join('');
+
+      const evsHtml = placed.map((e) => {
+        const topPct = ((e.start - dayStart) / span) * 100;
+        const hPct = Math.max(10, ((e.end - e.start) / span) * 100);
+        const wPct = (100 / e.cols);
+        const leftPct = (e.col * wPct);
+        return `<div class="at-cal-ev" style="top:${topPct.toFixed(1)}%;height:${hPct.toFixed(1)}%;left:calc(40px + ${(leftPct * 0.85).toFixed(1)}%);width:calc(${(wPct * 0.85).toFixed(1)}% - 4px);background:${e.color}">${e.title}</div>`;
+      }).join('');
+
+      kcCalEl.innerHTML = `${hoursHtml}${evsHtml}`;
+      const cntEl = $('#kc-ev-cnt'), maxEl = $('#kc-max-col'), freeEl = $('#kc-free');
+      if (cntEl) cntEl.textContent = String(placed.length);
+      if (maxEl) maxEl.textContent = `${maxCols} cols`;
+      if (freeEl) freeEl.textContent = String(freeSlots);
+    };
+
+    $('#kc-add-meet')?.addEventListener('click', () => {
+      const palette = ['#9333EA', '#EA580C', '#0891B2', '#DB2777'];
+      const id = nextEvId++;
+      const start = 615 + ((id * 15) % 90);
+      calEvents.push({ id, title: `Sync #${id}`, start, end: start + 75, color: palette[id % palette.length] });
+      renderCalendar();
+    });
+    $('#kc-reset')?.addEventListener('click', () => {
+      kbCards = initialCards();
+      calEvents = initialEvents();
+      nextEvId = 5;
+      wipMsg = 'Ready';
+      wipWarn = false;
+      renderKanban();
+      renderCalendar();
+    });
+
+    renderKanban();
+    renderCalendar();
+  }
+
+  /* ==========================================================================
+     B.12 — VISUAL WORKFLOW DAG & OLAP PIVOT TABLE
+     ========================================================================== */
+  const dpDagEl = $('#dp-dag');
+  const dpPivotEl = $('#dp-pivot');
+  if (dpDagEl && dpPivotEl) {
+    const baseIn = $('#dp-base'), multIn = $('#dp-mult');
+    const baseVal = $('#dp-base-val'), multVal = $('#dp-mult-val');
+
+    const renderDag = () => {
+      const base = Number(baseIn?.value || 60);
+      const mult = Number(multIn?.value || 20) / 10;
+      if (baseVal) baseVal.textContent = String(base);
+      if (multVal) multVal.textContent = mult.toFixed(1);
+      if (baseIn) baseIn.style.setProperty('--fill', `${((base - 30) / 90) * 100}%`);
+      if (multIn) multIn.style.setProperty('--fill', `${((mult * 10 - 5) / 20) * 100}%`);
+
+      const prod = base * mult;
+      const clamped = Math.max(30, Math.min(120, prod));
+      const slaPass = clamped >= 90;
+
+      dpDagEl.innerHTML = `
+        <div class="at-dag-col">
+          <span class="at-dag-col-t">Layer 0 · Sources</span>
+          <div class="at-dag-node"><small>ConstNum · Base FPS</small><strong>${base.toFixed(1)}</strong></div>
+          <div class="at-dag-node"><small>ConstNum · Boost</small><strong>×${mult.toFixed(1)}</strong></div>
+        </div>
+        <div class="at-dag-col">
+          <span class="at-dag-col-t">Layer 1 · Compute</span>
+          <div class="at-dag-node"><small>Mul · Raw Target</small><strong>${prod.toFixed(1)} Hz</strong></div>
+        </div>
+        <div class="at-dag-col">
+          <span class="at-dag-col-t">Layer 2 · Clamp &amp; Gate</span>
+          <div class="at-dag-node"><small>Clamp [30..120]</small><strong>${clamped.toFixed(1)} Hz</strong></div>
+          <div class="at-dag-node ${slaPass ? 'is-pass' : 'is-fail'}"><small>Threshold &gt;= 90</small><strong>${slaPass ? '1.0 · PASS' : '0.0 · WARN'}</strong></div>
+        </div>`;
+
+      const hzEl = $('#dp-hz'), slaEl = $('#dp-sla'), snipEl = $('#snip-dp');
+      if (hzEl) hzEl.textContent = `${clamped.toFixed(1)} Hz`;
+      if (slaEl) slaEl.textContent = slaPass ? 'PASS (>= 90)' : 'WARN (< 90)';
+      if (snipEl) snipEl.textContent = `let rep = dag.evaluate() // clamped=${clamped.toFixed(1)}Hz, layers=3\nlet piv = pt.compute(.${currentAgg}, true) // cross-tab + drill-down`;
+    };
+
+    const pivotRecords = [
+      { g: 'Desktop', sub: 'Linux', c: 'Q1', v: 120 },
+      { g: 'Desktop', sub: 'Linux', c: 'Q2', v: 185 },
+      { g: 'Desktop', sub: 'macOS', c: 'Q1', v: 150 },
+      { g: 'Desktop', sub: 'macOS', c: 'Q2', v: 240 },
+      { g: 'Mobile', sub: 'iOS', c: 'Q1', v: 95 },
+      { g: 'Mobile', sub: 'Android', c: 'Q2', v: 130 },
+    ];
+    let currentAgg = 'Sum';
+    let drillDesktop = false;
+
+    const aggVals = (arr, kind) => {
+      if (!arr.length) return 0;
+      if (kind === 'Sum') return arr.reduce((a, b) => a + b, 0);
+      if (kind === 'Avg') return arr.reduce((a, b) => a + b, 0) / arr.length;
+      if (kind === 'Max') return Math.max(...arr);
+      const s = arr.slice().sort((a, b) => a - b);
+      const idx = Math.min(s.length - 1, Math.round(0.95 * (s.length - 1)));
+      return s[idx];
+    };
+
+    const renderPivot = () => {
+      const cols = ['Q1', 'Q2'];
+      const groups = ['Desktop', 'Mobile'];
+      const rows = [];
+      groups.forEach((g) => {
+        const gRecs = pivotRecords.filter((r) => r.g === g);
+        rows.push({
+          label: `<strong>${g}</strong>`,
+          q1: aggVals(gRecs.filter((r) => r.c === 'Q1').map((r) => r.v), currentAgg),
+          q2: aggVals(gRecs.filter((r) => r.c === 'Q2').map((r) => r.v), currentAgg),
+          tot: aggVals(gRecs.map((r) => r.v), currentAgg),
+        });
+        if (g === 'Desktop' && drillDesktop) {
+          ['Linux', 'macOS'].forEach((sub) => {
+            const sRecs = gRecs.filter((r) => r.sub === sub);
+            rows.push({
+              label: `&nbsp;&nbsp;↳ ${sub}`,
+              q1: aggVals(sRecs.filter((r) => r.c === 'Q1').map((r) => r.v), currentAgg),
+              q2: aggVals(sRecs.filter((r) => r.c === 'Q2').map((r) => r.v), currentAgg),
+              tot: aggVals(sRecs.map((r) => r.v), currentAgg),
+            });
+          });
+        }
+      });
+      const grand = aggVals(pivotRecords.map((r) => r.v), currentAgg);
+      dpPivotEl.innerHTML = `
+        <thead><tr><th>Group (${currentAgg})</th>${cols.map((c) => `<th>${c}</th>`).join('')}<th>Total</th></tr></thead>
+        <tbody>
+          ${rows.map((r) => `<tr><td>${r.label}</td><td>${r.q1.toFixed(1)}</td><td>${r.q2.toFixed(1)}</td><td class="at-ss-val">${r.tot.toFixed(1)}</td></tr>`).join('')}
+          <tr><td><strong>Grand Total</strong></td><td>${aggVals(pivotRecords.filter((r) => r.c === 'Q1').map((r) => r.v), currentAgg).toFixed(1)}</td><td>${aggVals(pivotRecords.filter((r) => r.c === 'Q2').map((r) => r.v), currentAgg).toFixed(1)}</td><td class="at-ss-val">${grand.toFixed(1)}</td></tr>
+        </tbody>`;
+    };
+
+    $('#dp-aggs')?.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-agg]');
+      if (!btn) return;
+      currentAgg = btn.dataset.agg;
+      $$('#dp-aggs [data-agg]').forEach((b) => b.classList.toggle('is-on', b.dataset.agg === currentAgg));
+      renderPivot();
+      renderDag();
+    });
+    $('#dp-drill')?.addEventListener('click', (ev) => {
+      drillDesktop = !drillDesktop;
+      ev.currentTarget.textContent = drillDesktop ? 'Collapse Desktop' : 'Drill Desktop';
+      renderPivot();
+    });
+    if (baseIn) baseIn.addEventListener('input', renderDag);
+    if (multIn) multIn.addEventListener('input', renderDag);
+    renderPivot();
+    renderDag();
+  }
 })();

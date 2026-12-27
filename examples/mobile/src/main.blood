@@ -7,6 +7,10 @@ pub struct State {
     pub dark: bool = true
     pub name: str = ""
     pub haptics: bool = true
+    pub density: u8 = 1u8
+    pub step_val: i64 = 3i64
+    pub details_open: bool = false
+    pub brand_seed: bool = false
 }
 
 @derive(Eq)
@@ -18,6 +22,10 @@ pub enum Msg {
     ToggleDark
     SetName(str)
     ToggleHaptics(bool)
+    PickDensity(u8)
+    SetStep(i64)
+    ToggleDetails
+    ToggleBrandSeed
 }
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
@@ -49,6 +57,21 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
         .ToggleHaptics(on) => {
             s.haptics = on
         }
+        .PickDensity(idx) => {
+            s.density = idx
+            if s.haptics { cmds.haptic(.Select) }
+        }
+        .SetStep(v) => {
+            s.step_val = v
+            if s.haptics { cmds.haptic(.Light) }
+        }
+        .ToggleDetails => {
+            s.details_open = !s.details_open
+        }
+        .ToggleBrandSeed => {
+            s.brand_seed = !s.brand_seed
+            if s.haptics { cmds.haptic(.Select) }
+        }
     }
 }
 
@@ -65,7 +88,11 @@ priv fn swatch_style(color: native.Color, active: bool, border: native.Color) ->
 
 pub fn draw(s: State, mut v: native.View<Msg>) {
     let ds = app.mobile.DesignStyle.from_id(s.style)
-    let dt = app.mobile.MobileTokens.for_style_mode(ds, s.dark)
+    let dt = if s.brand_seed {
+        app.mobile.MobileTokens.from_seed_rgb(ds, 0x2563EBu32, s.dark)
+    } else {
+        app.mobile.MobileTokens.for_style_mode(ds, s.dark)
+    }
     let taps = s.taps.to_f32()
     let beat = 1.0 + (taps - v.spring("beat", taps, native.BOUNCY)) * 0.14
     let mode_label = if s.dark { "dark" } else { "light" }
@@ -156,6 +183,40 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
                 v.row("theme_actions", native.Style { gap: 10.0 }) { v =>
                     app.mobile.ds_button(mut v, "next_style", "Next Style", true, dt, .NextStyle)
                     app.mobile.ds_button(mut v, "toggle_dark", toggle_label, false, dt, .ToggleDark)
+                }
+            }
+
+            app.mobile.ds_card(mut v, "studio_card", dt) { v =>
+                let seed_lbl = if s.brand_seed { "Preset" } else { "Cobalt Seed" }
+                app.mobile.ds_banner_notice(
+                    mut v,
+                    "seed_banner",
+                    "Dynamic WCAG seed synthesis ready",
+                    seed_lbl,
+                    "success",
+                    dt,
+                    .ToggleBrandSeed,
+                )
+                app.mobile.ds_segmented_control(
+                    mut v,
+                    "density_seg",
+                    "Compact",
+                    "Balanced",
+                    "Spacious",
+                    s.density,
+                    dt,
+                ) { idx => .PickDensity(idx) }
+                v.row("step_row", native.Style { align: .Center, justify: .Between, gap: 10.0 }) { v =>
+                    app.mobile.ds_body(mut v, "step_label", "Target refresh tier", dt)
+                    app.mobile.ds_stepper(mut v, "step_ctrl", s.step_val, 1i64, 10i64, dt) { next_v =>
+                        .SetStep(next_v)
+                    }
+                }
+                app.mobile.ds_accordion(mut v, "telemetry_acc", "Engine Telemetry", s.details_open, dt, .ToggleDetails) { v =>
+                    app.mobile.ds_metric_strip(mut v, "kpi_strip", "FPS", "120", "TIER", "${s.step_val}", "MODE", mode_label, dt)
+                }
+                v.row("fab_row", native.Style { justify: .End }) { v =>
+                    app.mobile.ds_fab(mut v, "quick_fab", "+", dt, .Tap)
                 }
             }
         }

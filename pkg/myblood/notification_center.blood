@@ -1,0 +1,271 @@
+namespace myblood
+
+/// Severity level for a notification entry.
+@derive(Copy, Eq, Show)
+pub enum NotifSeverity {
+    Info
+    Success
+    Warning
+    Critical
+}
+
+/// Functional channel for notification routing and mute controls.
+@derive(Copy, Eq, Show)
+pub enum NotifChannel {
+    System
+    Chat
+    Build
+    Billing
+    Security
+}
+
+/// Single notification record managed by `NotificationCenter`.
+pub struct NotifItem {
+    pub id: u64
+    pub group_key: str
+    pub channel: NotifChannel
+    pub severity: NotifSeverity
+    pub title: str
+    pub body: str
+    pub created_ms: u64
+    pub read: bool
+    pub snoozed_until_ms: u64
+}
+
+/// Collapsed group summary for notifications sharing a `group_key`.
+pub struct NotifGroup {
+    pub group_key: str
+    pub latest_id: u64
+    pub latest_title: str
+    pub count: u64
+    pub unread_count: u64
+    pub max_severity: NotifSeverity
+}
+
+/// Do-Not-Disturb quiet-hours schedule (minutes from midnight, supports overnight wrap).
+pub struct DndWindow {
+    pub enabled: bool
+    pub start_min: i32
+    pub end_min: i32
+    pub allow_critical: bool
+}
+
+/// Zero-dependency notification center engine with smart group collapsing,
+/// Do-Not-Disturb quiet hours with critical bypass, snoozing, and channel muting.
+pub struct NotificationCenter {
+    pub items: Vec<NotifItem>
+    pub muted_channels: Vec<NotifChannel>
+    pub dnd: DndWindow
+    priv next_id: u64
+}
+
+pub fn notif_severity_rank(s: NotifSeverity) -> u8 {
+    match s {
+        .Info => 0u8
+        .Success => 1u8
+        .Warning => 2u8
+        .Critical => 3u8
+    }
+}
+
+priv fn nc_is_channel_muted(muted: Vec<NotifChannel>, ch: NotifChannel) -> bool {
+    for m in muted {
+        if m == ch { return true }
+    }
+    false
+}
+
+/// Check whether `minute_of_day` falls inside a Do-Not-Disturb window (supports overnight wrap e.g. 22:00..07:00).
+pub fn dnd_is_active(dnd: DndWindow, minute_of_day: i32) -> bool {
+    if !dnd.enabled { return false }
+    if dnd.start_min <= dnd.end_min {
+        minute_of_day >= dnd.start_min && minute_of_day < dnd.end_min
+    } else {
+        minute_of_day >= dnd.start_min || minute_of_day < dnd.end_min
+    }
+}
+
+/// Create a new notification center with DND disabled.
+pub fn NotificationCenter.new() -> NotificationCenter {
+    NotificationCenter {
+        items: []
+        muted_channels: []
+        dnd: DndWindow { enabled: false, start_min: 1320i32, end_min: 420i32, allow_critical: true }
+        next_id: 1u64
+    }
+}
+
+/// Configure quiet hours Do-Not-Disturb window.
+pub fn NotificationCenter.set_dnd(
+    mut nc: NotificationCenter,
+    enabled: bool,
+    start_min: i32,
+    end_min: i32,
+    allow_critical: bool,
+) {
+    nc.dnd = DndWindow { enabled, start_min, end_min, allow_critical }
+}
+
+/// Mute or unmute a notification channel.
+pub fn NotificationCenter.set_channel_muted(
+    mut nc: NotificationCenter,
+    ch: NotifChannel,
+    muted: bool,
+) {
+    let kept: Vec<NotifChannel> = []
+    for m in nc.muted_channels {
+        if m != ch { kept.push(m) }
+    }
+    if muted { kept.push(ch) }
+    nc.muted_channels = kept
+}
+
+/// Enqueue a notification and return its ID.
+pub fn NotificationCenter.push(
+    mut nc: NotificationCenter,
+    group_key: str,
+    channel: NotifChannel,
+    severity: NotifSeverity,
+    title: str,
+    body: str,
+    now_ms: u64,
+) -> u64 {
+    let id = nc.next_id
+    nc.next_id += 1u64
+    nc.items.push(NotifItem {
+        id
+        group_key: group_key.clone()
+        channel
+        severity
+        title: title.clone()
+        body: body.clone()
+        created_ms: now_ms
+        read: false
+        snoozed_until_ms: 0u64
+    })
+    id
+}
+
+/// Determine whether an incoming notification should trigger an immediate alert popup/sound.
+pub fn NotificationCenter.should_alert_now(
+    nc: NotificationCenter,
+    channel: NotifChannel,
+    severity: NotifSeverity,
+    minute_of_day: i32,
+) -> bool {
+    if nc_is_channel_muted(nc.muted_channels, channel) && severity != .Critical {
+        return false
+    }
+    if dnd_is_active(nc.dnd, minute_of_day) {
+        return nc.dnd.allow_critical && severity == .Critical
+    }
+    true
+}
+
+/// Mark a single notification as read.
+pub fn NotificationCenter.mark_read(mut nc: NotificationCenter, id: u64) -> bool {
+    let i = 0u64
+    while i < nc.items.len() {
+        if nc.items[i].id == id {
+            nc.items[i].read = true
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Mark all notifications in a `group_key` as read.
+pub fn NotificationCenter.mark_group_read(mut nc: NotificationCenter, group_key: str) -> u64 {
+    let changed = 0u64
+    let i = 0u64
+    while i < nc.items.len() {
+        if nc.items[i].group_key == group_key && !nc.items[i].read {
+            nc.items[i].read = true
+            changed += 1u64
+        }
+        i += 1u64
+    }
+    changed
+}
+
+/// Snooze a notification until `until_ms`.
+pub fn NotificationCenter.snooze(mut nc: NotificationCenter, id: u64, until_ms: u64) -> bool {
+    let i = 0u64
+    while i < nc.items.len() {
+        if nc.items[i].id == id {
+            nc.items[i].snoozed_until_ms = until_ms
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Count currently visible (unsnoozed) unread notifications at `now_ms`.
+pub fn NotificationCenter.unread_count(nc: NotificationCenter, now_ms: u64) -> u64 {
+    let n = 0u64
+    for item in nc.items {
+        if !item.read && item.snoozed_until_ms <= now_ms {
+            n += 1u64
+        }
+    }
+    n
+}
+
+/// Collapse visible notifications at `now_ms` into groups ordered by max severity then recency.
+pub fn NotificationCenter.grouped_feed(nc: NotificationCenter, now_ms: u64) -> Vec<NotifGroup> {
+    let groups: Vec<NotifGroup> = []
+    for item in nc.items {
+        if item.snoozed_until_ms > now_ms { continue }
+        let key = if item.group_key.len() > 0u64 { item.group_key.clone() } else { "id:${item.id}" }
+        let found = false
+        let i = 0u64
+        while i < groups.len() {
+            if groups[i].group_key == key {
+                groups[i].count = groups[i].count + 1u64
+                if !item.read { groups[i].unread_count = groups[i].unread_count + 1u64 }
+                if item.id > groups[i].latest_id {
+                    groups[i].latest_id = item.id
+                    groups[i].latest_title = item.title.clone()
+                }
+                if notif_severity_rank(item.severity) > notif_severity_rank(groups[i].max_severity) {
+                    groups[i].max_severity = item.severity
+                }
+                found = true
+                break
+            }
+            i += 1u64
+        }
+        if !found {
+            groups.push(NotifGroup {
+                group_key: key
+                latest_id: item.id
+                latest_title: item.title.clone()
+                count: 1u64
+                unread_count: if item.read { 0u64 } else { 1u64 }
+                max_severity: item.severity
+            })
+        }
+    }
+
+    // Sort groups: highest severity first, then latest_id descending.
+    let n = groups.len()
+    let i = 1u64
+    while i < n {
+        let cur = groups[i].clone()
+        let cur_r = notif_severity_rank(cur.max_severity)
+        let j = i
+        while j > 0u64 {
+            let prev = groups[j - 1u64].clone()
+            let prev_r = notif_severity_rank(prev.max_severity)
+            let swap = prev_r < cur_r || (prev_r == cur_r && prev.latest_id < cur.latest_id)
+            if !swap { break }
+            groups[j] = prev
+            j -= 1u64
+        }
+        groups[j] = cur
+        i += 1u64
+    }
+    groups
+}

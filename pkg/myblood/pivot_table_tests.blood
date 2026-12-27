@@ -1,0 +1,34 @@
+namespace myblood
+
+test "PivotTable computes cross-tab Sum/Avg/P95, sorts descending, and supports drill-down" {
+    let pt = PivotTable.new()
+    pt.add_record("Desktop", "Linux", "Q1", 120.0)
+    pt.add_record("Desktop", "macOS", "Q1", 180.0)
+    pt.add_record("Desktop", "Linux", "Q2", 200.0)
+    pt.add_record("Mobile", "iOS", "Q1", 90.0)
+    pt.add_record("Mobile", "Android", "Q2", 110.0)
+
+    let sum_res = pt.compute(.Sum, true)
+    assert sum_res.col_keys.len() == 2u64
+    assert sum_res.groups.len() == 2u64
+    // Desktop (500) sorts above Mobile (200).
+    assert sum_res.groups[0].group_key == "Desktop"
+    assert sum_res.groups[0].row_total == 500.0
+    assert sum_res.groups[1].group_key == "Mobile"
+    assert sum_res.groups[1].row_total == 200.0
+    assert sum_res.grand_total == 700.0
+
+    // Drill down into Desktop -> adds Linux and macOS child rows.
+    assert pt.toggle_group("Desktop")
+    let expanded = pt.compute(.Sum, true)
+    assert expanded.groups.len() == 4u64
+    assert expanded.groups[1].is_child
+    assert expanded.groups[2].is_child
+
+    // P95 aggregation on latency samples.
+    let p95 = pivot_aggregate([10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 250.0], .P95)
+    assert p95 == 250.0
+
+    let md = pivot_to_markdown(expanded)
+    assert md.len() > 80u64
+}

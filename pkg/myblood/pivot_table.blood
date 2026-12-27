@@ -1,0 +1,320 @@
+namespace myblood
+
+/// Aggregation operator for OLAP pivot computations.
+@derive(Copy, Eq, Show)
+pub enum PivotAgg {
+    Sum
+    Avg
+    Min
+    Max
+    Count
+    P95
+}
+
+/// A single structured dimension/metric observation for `PivotTable`.
+pub struct PivotRecord {
+    pub row_key: str
+    pub sub_key: str
+    pub col_key: str
+    pub value: f64
+}
+
+/// One computed cross-tab cell value.
+pub struct PivotCell {
+    pub col_key: str
+    pub value: f64
+    pub count: u64
+}
+
+/// A grouped row inside a computed OLAP pivot view (supports drill-down children).
+pub struct PivotGroupRow {
+    pub group_key: str
+    pub sub_key: str
+    pub is_child: bool
+    pub cells: Vec<PivotCell>
+    pub row_total: f64
+    pub record_count: u64
+}
+
+/// Complete cross-tabulation result produced by `PivotTable.compute`.
+pub struct PivotResult {
+    pub col_keys: Vec<str>
+    pub groups: Vec<PivotGroupRow>
+    pub col_totals: Vec<PivotCell>
+    pub grand_total: f64
+    pub total_records: u64
+}
+
+/// Zero-dependency OLAP data pivot, grouping, drill-down, and P95 aggregation engine.
+pub struct PivotTable {
+    pub records: Vec<PivotRecord>
+    pub expanded_groups: Vec<str>
+}
+
+priv fn pv_sort_f64(vals: Vec<f64>) -> Vec<f64> {
+    let out = vals.clone()
+    let n = out.len()
+    let i = 1u64
+    while i < n {
+        let cur = out[i]
+        let j = i
+        while j > 0u64 && out[j - 1u64] > cur {
+            out[j] = out[j - 1u64]
+            j -= 1u64
+        }
+        out[j] = cur
+        i += 1u64
+    }
+    out
+}
+
+/// Aggregate a slice of `f64` samples using `Sum`, `Avg`, `Min`, `Max`, `Count`, or `P95`.
+pub fn pivot_aggregate(vals: Vec<f64>, agg: PivotAgg) -> f64 {
+    let n = vals.len()
+    if n == 0u64 { return 0.0 }
+    match agg {
+        .Count => n.to_f64()
+        .Sum => {
+            let s: f64 = 0.0
+            for v in vals { s = s + v }
+            s
+        }
+        .Avg => {
+            let s: f64 = 0.0
+            for v in vals { s = s + v }
+            s / n.to_f64()
+        }
+        .Min => {
+            let m: f64 = vals[0]
+            for v in vals { if v < m { m = v } }
+            m
+        }
+        .Max => {
+            let m: f64 = vals[0]
+            for v in vals { if v > m { m = v } }
+            m
+        }
+        .P95 => {
+            let sorted = pv_sort_f64(vals)
+            let rank_f: f64 = 0.95 * (n - 1u64).to_f64()
+            let idx = (rank_f + 0.5).to_u64()
+            let clamped = if idx >= n { n - 1u64 } else { idx }
+            sorted[clamped]
+        }
+    }
+}
+
+priv fn pv_contains_str(list: Vec<str>, target: str) -> bool {
+    for s in list {
+        if s == target { return true }
+    }
+    false
+}
+
+priv fn pv_unique_col_keys(records: Vec<PivotRecord>) -> Vec<str> {
+    let out: Vec<str> = []
+    for r in records {
+        if !pv_contains_str(out, r.col_key) {
+            out.push(r.col_key.clone())
+        }
+    }
+    out
+}
+
+priv fn pv_unique_row_keys(records: Vec<PivotRecord>) -> Vec<str> {
+    let out: Vec<str> = []
+    for r in records {
+        if !pv_contains_str(out, r.row_key) {
+            out.push(r.row_key.clone())
+        }
+    }
+    out
+}
+
+priv fn pv_unique_sub_keys(records: Vec<PivotRecord>, row_key: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for r in records {
+        if r.row_key == row_key && r.sub_key.len() > 0u64 && !pv_contains_str(out, r.sub_key) {
+            out.push(r.sub_key.clone())
+        }
+    }
+    out
+}
+
+/// Create an empty OLAP pivot table.
+pub fn PivotTable.new() -> PivotTable {
+    PivotTable { records: [], expanded_groups: [] }
+}
+
+/// Append a typed observation record.
+pub fn PivotTable.add_record(
+    mut pt: PivotTable,
+    row_key: str,
+    sub_key: str,
+    col_key: str,
+    value: f64,
+) {
+    pt.records.push(PivotRecord {
+        row_key: row_key.clone()
+        sub_key: sub_key.clone()
+        col_key: col_key.clone()
+        value
+    })
+}
+
+/// Expand or collapse a parent row group for drill-down inspection.
+pub fn PivotTable.toggle_group(mut pt: PivotTable, group_key: str) -> bool {
+    let kept: Vec<str> = []
+    let was_open = false
+    for g in pt.expanded_groups {
+        if g == group_key {
+            was_open = true
+        } else {
+            kept.push(g.clone())
+        }
+    }
+    if !was_open {
+        kept.push(group_key.clone())
+    }
+    pt.expanded_groups = kept
+    !was_open
+}
+
+/// Return whether a parent row group is currently expanded.
+pub fn PivotTable.is_expanded(pt: PivotTable, group_key: str) -> bool {
+    pv_contains_str(pt.expanded_groups, group_key)
+}
+
+/// Compute the cross-tabulated OLAP pivot table with optional descending sort by row total
+/// and inline drill-down rows for expanded groups.
+pub fn PivotTable.compute(pt: PivotTable, agg: PivotAgg, sort_desc: bool) -> PivotResult {
+    let col_keys = pv_unique_col_keys(pt.records)
+    let row_keys = pv_unique_row_keys(pt.records)
+
+    let parents: Vec<PivotGroupRow> = []
+    for rk in row_keys {
+        let cells: Vec<PivotCell> = []
+        let all_row_vals: Vec<f64> = []
+        for ck in col_keys {
+            let bucket: Vec<f64> = []
+            for r in pt.records {
+                if r.row_key == rk && r.col_key == ck {
+                    bucket.push(r.value)
+                    all_row_vals.push(r.value)
+                }
+            }
+            cells.push(PivotCell {
+                col_key: ck.clone()
+                value: pivot_aggregate(bucket, agg)
+                count: bucket.len()
+            })
+        }
+        parents.push(PivotGroupRow {
+            group_key: rk.clone()
+            sub_key: ""
+            is_child: false
+            cells
+            row_total: pivot_aggregate(all_row_vals, agg)
+            record_count: all_row_vals.len()
+        })
+    }
+
+    if sort_desc {
+        let n = parents.len()
+        let i = 1u64
+        while i < n {
+            let cur = parents[i].clone()
+            let j = i
+            while j > 0u64 && parents[j - 1u64].row_total < cur.row_total {
+                parents[j] = parents[j - 1u64].clone()
+                j -= 1u64
+            }
+            parents[j] = cur
+            i += 1u64
+        }
+    }
+
+    // Splice drill-down child rows immediately under expanded parent groups.
+    let groups: Vec<PivotGroupRow> = []
+    for p in parents {
+        groups.push(p.clone())
+        if pt.is_expanded(p.group_key) {
+            let subs = pv_unique_sub_keys(pt.records, p.group_key)
+            for sk in subs {
+                let cells: Vec<PivotCell> = []
+                let sub_vals: Vec<f64> = []
+                for ck in col_keys {
+                    let bucket: Vec<f64> = []
+                    for r in pt.records {
+                        if r.row_key == p.group_key && r.sub_key == sk && r.col_key == ck {
+                            bucket.push(r.value)
+                            sub_vals.push(r.value)
+                        }
+                    }
+                    cells.push(PivotCell {
+                        col_key: ck.clone()
+                        value: pivot_aggregate(bucket, agg)
+                        count: bucket.len()
+                    })
+                }
+                groups.push(PivotGroupRow {
+                    group_key: p.group_key.clone()
+                    sub_key: sk.clone()
+                    is_child: true
+                    cells
+                    row_total: pivot_aggregate(sub_vals, agg)
+                    record_count: sub_vals.len()
+                })
+            }
+        }
+    }
+
+    let col_totals: Vec<PivotCell> = []
+    let grand_vals: Vec<f64> = []
+    for ck in col_keys {
+        let bucket: Vec<f64> = []
+        for r in pt.records {
+            if r.col_key == ck {
+                bucket.push(r.value)
+                grand_vals.push(r.value)
+            }
+        }
+        col_totals.push(PivotCell {
+            col_key: ck.clone()
+            value: pivot_aggregate(bucket, agg)
+            count: bucket.len()
+        })
+    }
+
+    PivotResult {
+        col_keys
+        groups
+        col_totals
+        grand_total: pivot_aggregate(grand_vals, agg)
+        total_records: pt.records.len()
+    }
+}
+
+/// Export a computed `PivotResult` as a Markdown summary table.
+pub fn pivot_to_markdown(res: PivotResult) -> str {
+    let hdr = "| Group |"
+    let sep = "|---|"
+    for ck in res.col_keys {
+        hdr = "${hdr} ${ck} |"
+        sep = "${sep}---:|"
+    }
+    hdr = "${hdr} Total |\n"
+    sep = "${sep}---:|\n"
+    let out = "${hdr}${sep}"
+    for g in res.groups {
+        let label = if g.is_child { "  ↳ ${g.sub_key}" } else { "**${g.group_key}**" }
+        let row = "| ${label} |"
+        for c in g.cells {
+            let v = (c.value * 10.0 + 0.5).to_i64().to_f64() / 10.0
+            row = "${row} ${v} |"
+        }
+        let tot = (g.row_total * 10.0 + 0.5).to_i64().to_f64() / 10.0
+        out = "${out}${row} ${tot} |\n"
+    }
+    out
+}

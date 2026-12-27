@@ -1,0 +1,233 @@
+namespace myblood
+
+/// Policy authorization effect (explicit `Deny` always overrides `Allow`).
+@derive(Copy, Eq, Show)
+pub enum PolicyEffect {
+    Allow
+    Deny
+}
+
+/// A single RBAC/ABAC permission rule supporting trailing `*` resource wildcards.
+pub struct PolicyRule {
+    pub role: str
+    pub resource_pattern: str
+    pub action: str
+    pub effect: PolicyEffect
+    pub required_attr: str
+}
+
+/// Role hierarchy entry (`role` inherits all permissions of `parent_role`).
+pub struct RoleInheritance {
+    pub role: str
+    pub parent_role: str
+}
+
+/// Deterministic rollout feature flag with percentage bucket + explicit allowlist.
+pub struct FeatureFlag {
+    pub key: str
+    pub enabled: bool
+    pub rollout_pct: u8
+    pub allow_users: Vec<str>
+}
+
+/// Structured access decision with audit explanation.
+pub struct AccessDecision {
+    pub allowed: bool
+    pub reason: str
+    pub matched_role: str
+}
+
+/// Zero-dependency RBAC + ABAC permission & deterministic feature-flag engine
+/// for guarding UI routes, toolbar commands, and tenant views.
+pub struct PolicyEngine {
+    pub rules: Vec<PolicyRule>
+    pub hierarchy: Vec<RoleInheritance>
+    pub flags: Vec<FeatureFlag>
+}
+
+priv fn rb_str_matches_wildcard(pattern: str, value: str) -> bool {
+    if pattern == "*" || pattern == value { return true }
+    let pb = std.bytes.of_str(pattern)
+    let vb = std.bytes.of_str(value)
+    if pb.len() > 0u64 && pb[pb.len() - 1u64] == 42u8 {
+        let prefix_len = pb.len() - 1u64
+        if vb.len() < prefix_len { return false }
+        let i = 0u64
+        while i < prefix_len {
+            if pb[i] != vb[i] { return false }
+            i += 1u64
+        }
+        return true
+    }
+    false
+}
+
+priv fn rb_contains(list: Vec<str>, target: str) -> bool {
+    for s in list {
+        if s == target { return true }
+    }
+    false
+}
+
+/// Deterministic overflow-safe 0..99 rollout bucket for a `(flag_key, user_id)` pair.
+pub fn rollout_bucket_pct(flag_key: str, user_id: str) -> u8 {
+    let mod_p: u64 = 2147483647u64
+    let h: u64 = 5381u64
+    let kb = std.bytes.of_str(flag_key)
+    for b in kb {
+        h = (h * 131u64 + b.to_u64()) % mod_p
+    }
+    h = (h * 131u64 + 58u64) % mod_p
+    let ub = std.bytes.of_str(user_id)
+    for b in ub {
+        h = (h * 131u64 + b.to_u64()) % mod_p
+    }
+    (h % 100u64).to_u8()
+}
+
+/// Create an empty RBAC/ABAC policy & feature-flag engine.
+pub fn PolicyEngine.new() -> PolicyEngine {
+    PolicyEngine { rules: [], hierarchy: [], flags: [] }
+}
+
+/// Declare that `role` inherits all permissions of `parent_role`.
+pub fn PolicyEngine.add_inheritance(mut pe: PolicyEngine, role: str, parent_role: str) {
+    if role == parent_role { return }
+    pe.hierarchy.push(RoleInheritance { role: role.clone(), parent_role: parent_role.clone() })
+}
+
+/// Register an allow or deny rule for `(role, resource_pattern, action)` with optional ABAC attribute tag.
+pub fn PolicyEngine.add_rule(
+    mut pe: PolicyEngine,
+    role: str,
+    resource_pattern: str,
+    action: str,
+    effect: PolicyEffect,
+    required_attr: str,
+) {
+    pe.rules.push(PolicyRule {
+        role: role.clone()
+        resource_pattern: resource_pattern.clone()
+        action: action.clone()
+        effect
+        required_attr: required_attr.clone()
+    })
+}
+
+/// Register or update a feature flag with percentage rollout (`0..=100`) and allowlist.
+pub fn PolicyEngine.set_flag(
+    mut pe: PolicyEngine,
+    key: str,
+    enabled: bool,
+    rollout_pct: u8,
+    allow_users: Vec<str>,
+) {
+    let pct = if rollout_pct > 100u8 { 100u8 } else { rollout_pct }
+    let copy_users: Vec<str> = []
+    for u in allow_users { copy_users.push(u.clone()) }
+    let i = 0u64
+    while i < pe.flags.len() {
+        if pe.flags[i].key == key {
+            pe.flags[i].enabled = enabled
+            pe.flags[i].rollout_pct = pct
+            pe.flags[i].allow_users = copy_users
+            return
+        }
+        i += 1u64
+    }
+    pe.flags.push(FeatureFlag {
+        key: key.clone()
+        enabled
+        rollout_pct: pct
+        allow_users: copy_users
+    })
+}
+
+/// Resolve all transitive roles for a subject (cycle-safe BFS).
+pub fn PolicyEngine.expand_roles(pe: PolicyEngine, roles: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    let queue: Vec<str> = []
+    for r in roles { queue.push(r.clone()) }
+    let qi = 0u64
+    while qi < queue.len() {
+        let cur = queue[qi].clone()
+        qi += 1u64
+        if rb_contains(out, cur) { continue }
+        out.push(cur.clone())
+        for edge in pe.hierarchy {
+            if edge.role == cur && !rb_contains(out, edge.parent_role) {
+                queue.push(edge.parent_role.clone())
+            }
+        }
+    }
+    out
+}
+
+/// Evaluate access using deny-overrides-allow across all inherited roles and ABAC attributes.
+pub fn PolicyEngine.evaluate(
+    pe: PolicyEngine,
+    roles: Vec<str>,
+    attrs: Vec<str>,
+    resource: str,
+    action: str,
+) -> AccessDecision {
+    let effective = pe.expand_roles(roles)
+    let allowed_role = ""
+    let has_allow = false
+
+    for rule in pe.rules {
+        if !rb_contains(effective, rule.role) { continue }
+        if !rb_str_matches_wildcard(rule.resource_pattern, resource) { continue }
+        if rule.action != "*" && rule.action != action { continue }
+        if rule.required_attr.len() > 0u64 && !rb_contains(attrs, rule.required_attr) { continue }
+
+        if rule.effect == .Deny {
+            return AccessDecision {
+                allowed: false
+                reason: "Explicit deny by role '${rule.role}' on '${rule.resource_pattern}'"
+                matched_role: rule.role.clone()
+            }
+        }
+        has_allow = true
+        allowed_role = rule.role.clone()
+    }
+
+    if has_allow {
+        AccessDecision {
+            allowed: true
+            reason: "Allowed by role '${allowed_role}'"
+            matched_role: allowed_role
+        }
+    } else {
+        AccessDecision {
+            allowed: false
+            reason: "Default deny (no matching allow rule)"
+            matched_role: ""
+        }
+    }
+}
+
+/// Convenience boolean check for UI visibility / action guards.
+pub fn PolicyEngine.can(
+    pe: PolicyEngine,
+    roles: Vec<str>,
+    attrs: Vec<str>,
+    resource: str,
+    action: str,
+) -> bool {
+    pe.evaluate(roles, attrs, resource, action).allowed
+}
+
+/// Evaluate whether `flag_key` is active for `user_id` via allowlist or deterministic rollout bucket.
+pub fn PolicyEngine.is_feature_enabled(pe: PolicyEngine, flag_key: str, user_id: str) -> bool {
+    for f in pe.flags {
+        if f.key == flag_key {
+            if !f.enabled { return false }
+            if rb_contains(f.allow_users, user_id) { return true }
+            if f.rollout_pct == 0u8 { return false }
+            if f.rollout_pct >= 100u8 { return true }
+            return rollout_bucket_pct(flag_key, user_id) < f.rollout_pct
+        }
+    }
+    false
+}

@@ -1,0 +1,31 @@
+namespace myblood
+
+test "PolicyEngine enforces role inheritance, deny-overrides-allow, ABAC, and feature flags" {
+    let pe = PolicyEngine.new()
+    pe.add_inheritance("admin", "editor")
+    pe.add_inheritance("editor", "viewer")
+
+    pe.add_rule("viewer", "docs/*", "read", .Allow, "")
+    pe.add_rule("editor", "docs/*", "write", .Allow, "verified")
+    pe.add_rule("admin", "docs/legal/*", "write", .Deny, "")
+
+    // Admin inherits viewer's read access.
+    assert pe.can(["admin"], ["verified"], "docs/guide", "read")
+    // Editor needs ABAC attribute "verified" to write.
+    assert !pe.can(["editor"], [], "docs/guide", "write")
+    assert pe.can(["editor"], ["verified"], "docs/guide", "write")
+    // Explicit deny overrides inherited editor allow on docs/legal/*.
+    let dec = pe.evaluate(["admin"], ["verified"], "docs/legal/terms", "write")
+    assert !dec.allowed
+    assert dec.matched_role == "admin"
+
+    // Feature flag allowlist and deterministic 0%/100% rollout.
+    pe.set_flag("gpu_v2", true, 0u8, ["beta_agno"])
+    assert pe.is_feature_enabled("gpu_v2", "beta_agno")
+    assert !pe.is_feature_enabled("gpu_v2", "regular_user")
+
+    pe.set_flag("new_dock", true, 100u8, [])
+    assert pe.is_feature_enabled("new_dock", "anyone")
+    pe.set_flag("new_dock", false, 100u8, ["anyone"])
+    assert !pe.is_feature_enabled("new_dock", "anyone")
+}

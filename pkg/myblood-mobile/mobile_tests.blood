@@ -202,3 +202,24 @@ test "MobileTokens.from_seed_rgb and accordion styles synthesize dynamic brand p
     assert acc_open.gap == 10.0 && acc_closed.gap == 0.0
     assert accordion_header_style(cobalt_dark).dir == .Row
 }
+
+test "Mobile FAB, segmented control, and banner notice styles adapt per design system" {
+    let m3 = MobileTokens.for_style(.Material3)
+    let brutal = MobileTokens.for_style_mode(.Brutalist, false)
+
+    let m3_fab = fab_style(m3)
+    let br_fab = fab_style(brutal)
+    assert m3_fab.width == 56.0 && m3_fab.radius == 28.0 && m3_fab.shadow_blur == 18.0
+    assert br_fab.radius == 0.0 && br_fab.border_width == 2.5 && br_fab.shadow_blur == 0.0
+
+    assert segmented_bar_style(m3).radius == 999.0
+    assert segmented_bar_style(brutal).radius == 0.0
+    assert segmented_item_style(m3, true).background == m3.accent
+    assert segmented_item_style(m3, false).background == native.CLEAR
+    assert segmented_item_style(brutal, true).border_width == 2.0
+
+    let b_ok = banner_notice_style(m3, "success")
+    let b_warn = banner_notice_style(m3, "warn")
+    assert b_ok.border_color != b_warn.border_color
+    assert banner_notice_style(brutal, "info").border_width == 2.5
+}

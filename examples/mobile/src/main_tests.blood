@@ -82,3 +82,29 @@ test "direct style chips and goal progress bar react live" {
     t.tap("page/content/theme_card/style_chips/chip_fluent")
     assert t.text("page/content/header/style_badge") == "Fluent"
 }
+
+test "studio card segmented control, stepper, accordion, and FAB interact cleanly" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    assert t.app.state.density == 1u8
+    t.tap("page/content/studio_card/density_seg/s2")
+    assert t.app.state.density == 2u8
+
+    assert t.text("page/content/studio_card/step_row/step_ctrl/val") == "3"
+    t.tap("page/content/studio_card/step_row/step_ctrl/inc")
+    assert t.text("page/content/studio_card/step_row/step_ctrl/val") == "4"
+
+    assert !t.has("page/content/studio_card/telemetry_acc/kpi_strip")
+    t.tap("page/content/studio_card/telemetry_acc/hdr")
+    assert t.has("page/content/studio_card/telemetry_acc/kpi_strip")
+
+    t.tap("page/content/studio_card/fab_row/quick_fab")
+    assert t.text("page/content/counter_card/count") == "1"
+}
+
+test "seed banner toggles dynamic MobileTokens.from_seed_rgb palette" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    let preset_bg = t.prop("page/content", "backgroundColor")
+    t.tap("page/content/studio_card/seed_banner/action")
+    assert t.app.state.brand_seed
+    assert t.prop("page/content", "backgroundColor") != preset_bg
+}

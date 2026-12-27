@@ -1,0 +1,36 @@
+namespace myblood
+
+test "PrintDocument paginates with keep-with-next widow protection and repeating table headers" {
+    let (w, h) = page_dimensions_pt(.A4, .Portrait)
+    assert w > 595.0 && h > 841.0
+    let (lw, lh) = page_dimensions_pt(.A4, .Landscape)
+    assert lw > lh
+
+    let doc = PrintDocument.new("MyBlood Q4 Audit", .Letter, .Portrait)
+    let _ = doc.add_block(.Heading, "Executive Summary", 28.0, true)
+    let _ = doc.add_block(.Paragraph, "Opening telemetry block.", 260.0, false)
+    let _ = doc.add_block(.Paragraph, "Second telemetry block.", 260.0, false)
+    // Heading + table header near bottom must not orphan; table rows spill with repeated header.
+    let _ = doc.add_block(.Heading, "Performance Breakdown", 28.0, true)
+    let _ = doc.add_block(.TableHeader, "Workload | Ops | Status", 24.0, true)
+    for i in 0..22 {
+        let _ = doc.add_block(.TableRow, "Row ${i} | 120 | PASS", 36.0, false)
+    }
+
+    let pages = doc.paginate()
+    assert pages.len() >= 2u64
+    assert pages[0].total_pages == pages.len()
+    assert pages[0].footer_text == "Page 1 of ${pages.len()}"
+
+    // Check that at least one subsequent page repeated the table header automatically.
+    let repeated = false
+    for pg in pages {
+        for b in pg.blocks {
+            if b.is_repeated_header { repeated = true }
+        }
+    }
+    assert repeated
+
+    let html = doc.export_print_html()
+    assert html.len() > 400u64
+}

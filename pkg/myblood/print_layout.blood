@@ -1,0 +1,320 @@
+namespace myblood
+
+/// Standard physical paper formats (in typographic points, 72pt = 1 inch).
+@derive(Copy, Eq, Show)
+pub enum PageFormat {
+    A4
+    Letter
+    Legal
+}
+
+/// Page orientation.
+@derive(Copy, Eq, Show)
+pub enum PageOrientation {
+    Portrait
+    Landscape
+}
+
+/// Semantic kind of printable flow block.
+@derive(Copy, Eq, Show)
+pub enum PrintBlockKind {
+    Heading
+    Paragraph
+    TableHeader
+    TableRow
+    Callout
+    ChartBox
+    PageBreak
+}
+
+/// Physical page margins in points.
+pub struct PageMargins {
+    pub top: f32
+    pub right: f32
+    pub bottom: f32
+    pub left: f32
+}
+
+/// A flow block submitted to `PrintDocument` for automatic pagination.
+pub struct PrintBlock {
+    pub id: u64
+    pub kind: PrintBlockKind
+    pub text: str
+    pub height_pt: f32
+    pub keep_with_next: bool
+    pub repeat_table_header: bool
+}
+
+/// A positioned block assigned to a specific physical page.
+pub struct PlacedPrintBlock {
+    pub block_id: u64
+    pub kind: PrintBlockKind
+    pub text: str
+    pub x_pt: f32
+    pub y_pt: f32
+    pub width_pt: f32
+    pub height_pt: f32
+    pub is_repeated_header: bool
+}
+
+/// A single paginated sheet with resolved header/footer text and placed blocks.
+pub struct PrintPage {
+    pub page_number: u64
+    pub total_pages: u64
+    pub width_pt: f32
+    pub height_pt: f32
+    pub header_text: str
+    pub footer_text: str
+    pub blocks: Vec<PlacedPrintBlock>
+}
+
+/// Zero-dependency PDF/Print pagination and report layout engine with
+/// keep-with-next widow/orphan protection, repeating table headers, and HTML print export.
+pub struct PrintDocument {
+    pub title: str
+    pub format: PageFormat
+    pub orientation: PageOrientation
+    pub margins: PageMargins
+    pub header_template: str
+    pub footer_template: str
+    pub blocks: Vec<PrintBlock>
+    priv next_id: u64
+}
+
+/// Return `(width_pt, height_pt)` for a paper format and orientation (72pt/inch).
+pub fn page_dimensions_pt(format: PageFormat, orientation: PageOrientation) -> (f32, f32) {
+    let base_w: f32 = match format {
+        .A4 => 595.28
+        .Letter => 612.0
+        .Legal => 612.0
+    }
+    let base_h: f32 = match format {
+        .A4 => 841.89
+        .Letter => 792.0
+        .Legal => 1008.0
+    }
+    match orientation {
+        .Portrait => (base_w, base_h)
+        .Landscape => (base_h, base_w)
+    }
+}
+
+priv fn pl_replace_token(tpl: str, token: str, value: str) -> str {
+    let tb = std.bytes.of_str(tpl)
+    let kb = std.bytes.of_str(token)
+    let vb = std.bytes.of_str(value)
+    if kb.len() == 0u64 || kb.len() > tb.len() { return tpl.clone() }
+    let out: Vec<u8> = []
+    let i = 0u64
+    while i < tb.len() {
+        let matched = false
+        if i + kb.len() <= tb.len() {
+            matched = true
+            let j = 0u64
+            while j < kb.len() {
+                if tb[i + j] != kb[j] { matched = false; break }
+                j += 1u64
+            }
+        }
+        if matched {
+            for ch in vb { out.push(ch) }
+            i += kb.len()
+        } else {
+            out.push(tb[i])
+            i += 1u64
+        }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Create a printable report document with standard 48pt margins.
+pub fn PrintDocument.new(title: str, format: PageFormat, orientation: PageOrientation) -> PrintDocument {
+    PrintDocument {
+        title: title.clone()
+        format
+        orientation
+        margins: PageMargins { top: 48.0, right: 48.0, bottom: 48.0, left: 48.0 }
+        header_template: title.clone()
+        footer_template: "Page {page} of {total}"
+        blocks: []
+        next_id: 1u64
+    }
+}
+
+/// Append a flow block to the print document.
+pub fn PrintDocument.add_block(
+    mut doc: PrintDocument,
+    kind: PrintBlockKind,
+    text: str,
+    height_pt: f32,
+    keep_with_next: bool,
+) -> u64 {
+    let id = doc.next_id
+    doc.next_id += 1u64
+    let h: f32 = if kind == .PageBreak {
+        0.0
+    } else if height_pt < 8.0 {
+        8.0
+    } else {
+        height_pt
+    }
+    let repeat_hdr = kind == .TableHeader
+    doc.blocks.push(PrintBlock {
+        id
+        kind
+        text: text.clone()
+        height_pt: h
+        keep_with_next: keep_with_next || kind == .Heading || kind == .TableHeader
+        repeat_table_header: repeat_hdr
+    })
+    id
+}
+
+/// Paginate all blocks into physical pages with widow/orphan protection (`keep_with_next`)
+/// and automatic table header repetition when a table spans a page break.
+pub fn PrintDocument.paginate(doc: PrintDocument) -> Vec<PrintPage> {
+    let (page_w, page_h) = page_dimensions_pt(doc.format, doc.orientation)
+    let content_x = doc.margins.left
+    let content_w = page_w - doc.margins.left - doc.margins.right
+    let content_top = doc.margins.top + 18.0
+    let content_bottom = page_h - doc.margins.bottom - 18.0
+    let gap: f32 = 6.0
+
+    let pages: Vec<PrintPage> = []
+    let cur_blocks: Vec<PlacedPrintBlock> = []
+    let y = content_top
+    let active_table_header: Option<PrintBlock> = .None
+
+    let n = doc.blocks.len()
+    let i = 0u64
+    while i < n {
+        let blk = doc.blocks[i].clone()
+        if blk.kind == .PageBreak {
+            pages.push(PrintPage {
+                page_number: pages.len() + 1u64
+                total_pages: 0u64
+                width_pt: page_w
+                height_pt: page_h
+                header_text: ""
+                footer_text: ""
+                blocks: cur_blocks
+            })
+            cur_blocks = []
+            y = content_top
+            active_table_header = .None
+            i += 1u64
+            continue
+        }
+
+        if blk.kind == .TableHeader {
+            active_table_header = .Some(blk.clone())
+        } else if blk.kind != .TableRow {
+            active_table_header = .None
+        }
+
+        // Widow/orphan protection: if `keep_with_next`, ensure block + next block fit together.
+        let needed_h = blk.height_pt
+        if blk.keep_with_next && i + 1u64 < n && doc.blocks[i + 1u64].kind != .PageBreak {
+            needed_h = blk.height_pt + gap + doc.blocks[i + 1u64].height_pt
+        }
+
+        if y + needed_h > content_bottom && cur_blocks.len() > 0u64 {
+            pages.push(PrintPage {
+                page_number: pages.len() + 1u64
+                total_pages: 0u64
+                width_pt: page_w
+                height_pt: page_h
+                header_text: ""
+                footer_text: ""
+                blocks: cur_blocks
+            })
+            cur_blocks = []
+            y = content_top
+
+            // Repeat table header automatically on continued table pages.
+            if blk.kind == .TableRow {
+                if active_table_header is .Some(hdr) {
+                    cur_blocks.push(PlacedPrintBlock {
+                        block_id: hdr.id
+                        kind: hdr.kind
+                        text: hdr.text.clone()
+                        x_pt: content_x
+                        y_pt: y
+                        width_pt: content_w
+                        height_pt: hdr.height_pt
+                        is_repeated_header: true
+                    })
+                    y = y + hdr.height_pt + gap
+                }
+            }
+        }
+
+        cur_blocks.push(PlacedPrintBlock {
+            block_id: blk.id
+            kind: blk.kind
+            text: blk.text.clone()
+            x_pt: content_x
+            y_pt: y
+            width_pt: content_w
+            height_pt: blk.height_pt
+            is_repeated_header: false
+        })
+        y = y + blk.height_pt + gap
+        i += 1u64
+    }
+
+    if cur_blocks.len() > 0u64 || pages.len() == 0u64 {
+        pages.push(PrintPage {
+            page_number: pages.len() + 1u64
+            total_pages: 0u64
+            width_pt: page_w
+            height_pt: page_h
+            header_text: ""
+            footer_text: ""
+            blocks: cur_blocks
+        })
+    }
+
+    let total = pages.len()
+    let p = 0u64
+    while p < total {
+        let pno = "${pages[p].page_number}"
+        let ptot = "${total}"
+        pages[p].total_pages = total
+        pages[p].header_text = pl_replace_token(pl_replace_token(doc.header_template, "{page}", pno), "{total}", ptot)
+        pages[p].footer_text = pl_replace_token(pl_replace_token(doc.footer_template, "{page}", pno), "{total}", ptot)
+        p += 1u64
+    }
+    pages
+}
+
+/// Export paginated sheets as printable multi-page HTML with `@page` CSS rules.
+pub fn PrintDocument.export_print_html(doc: PrintDocument) -> str {
+    let pages = doc.paginate()
+    let out = "<!doctype html><html><head><meta charset=\"utf-8\"><title>${doc.title}</title></head><body>\n"
+    for pg in pages {
+        out = "${out}<section class=\"page\" data-page=\"${pg.page_number}\" data-total=\"${pg.total_pages}\">\n"
+        out = "${out}  <header>${pg.header_text}</header>\n"
+        for b in pg.blocks {
+            let tag = match b.kind {
+                .Heading => "h2"
+                .TableHeader => "div class=\"th\""
+                .TableRow => "div class=\"tr\""
+                .Callout => "aside"
+                .ChartBox => "figure"
+                _ => "p"
+            }
+            let close_tag = match b.kind {
+                .Heading => "h2"
+                .TableHeader => "div"
+                .TableRow => "div"
+                .Callout => "aside"
+                .ChartBox => "figure"
+                _ => "p"
+            }
+            out = "${out}  <${tag}>${b.text}</${close_tag}>\n"
+        }
+        out = "${out}  <footer>${pg.footer_text}</footer>\n</section>\n"
+    }
+    "${out}</body></html>\n"
+}

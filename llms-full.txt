@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-120 modules · 1688 public functions · 411 tests.
+126 modules · 1743 public functions · 417 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -1277,6 +1277,22 @@ Constants: `PI`, `TAU`
 - `pub fn BloodPool.seed_curtain(mut p: myblood.BloodPool, width: f32, height: f32, count: u64)`
 - `pub fn BloodPool.step(mut p: myblood.BloodPool, dt: f32, width: f32, height: f32, gravity: f32, viscosity: f32, drip_rate: f32)`
 
+### `pkg/myblood/notification_center.blood` (12 functions)
+Structs: `NotifItem`, `NotifGroup`, `DndWindow`, `NotificationCenter`
+Enums: `NotifSeverity`, `NotifChannel`
+- `pub fn notif_severity_rank(s: NotifSeverity) -> u8`
+- `pub fn dnd_is_active(dnd: DndWindow, minute_of_day: i32) -> bool`
+- `pub fn NotificationCenter.new() -> NotificationCenter`
+- `pub fn NotificationCenter.set_dnd( mut nc: NotificationCenter, enabled: bool, start_min: i32, end_min: i32, allow_critical: bool, )`
+- `pub fn NotificationCenter.set_channel_muted( mut nc: NotificationCenter, ch: NotifChannel, muted: bool, )`
+- `pub fn NotificationCenter.push( mut nc: NotificationCenter, group_key: str, channel: NotifChannel, severity: NotifSeverity, title: str, body: str, now_ms: u64, ) -> u64`
+- `pub fn NotificationCenter.should_alert_now( nc: NotificationCenter, channel: NotifChannel, severity: NotifSeverity, minute_of_day: i32, ) -> bool`
+- `pub fn NotificationCenter.mark_read(mut nc: NotificationCenter, id: u64) -> bool`
+- `pub fn NotificationCenter.mark_group_read(mut nc: NotificationCenter, group_key: str) -> u64`
+- `pub fn NotificationCenter.snooze(mut nc: NotificationCenter, id: u64, until_ms: u64) -> bool`
+- `pub fn NotificationCenter.unread_count(nc: NotificationCenter, now_ms: u64) -> u64`
+- `pub fn NotificationCenter.grouped_feed(nc: NotificationCenter, now_ms: u64) -> Vec<NotifGroup>`
+
 ### `pkg/myblood/number_field.blood` (13 functions)
 Structs: `NumberFieldState`
 Enums: `NumberEvent`
@@ -1341,7 +1357,7 @@ Structs: `TonalRamp`
 - `pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color`
 - `pub fn generate_tokens_from_seed( style: DesignStyle, seed: ui.Color, is_dark: bool, ) -> DesignTokens`
 
-### `pkg/myblood/perf_bench.blood` (34 functions)
+### `pkg/myblood/perf_bench.blood` (41 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1376,6 +1392,13 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_calendar_collision_grid(events: u64) -> BenchWorkloadResult`
 - `pub fn bench_i18n_cldr_plural(iterations: u64) -> BenchWorkloadResult`
 - `pub fn bench_url_router_nav(lookups: u64) -> BenchWorkloadResult`
+- `pub fn bench_pivot_olap_p95(records: u64) -> BenchWorkloadResult`
+- `pub fn bench_print_pagination(rows: u64) -> BenchWorkloadResult`
+- `pub fn bench_workflow_dag_eval(nodes: u64) -> BenchWorkloadResult`
+- `pub fn bench_notif_center_dnd(items: u64) -> BenchWorkloadResult`
+- `pub fn bench_rbac_policy_eval(checks: u64) -> BenchWorkloadResult`
+- `pub fn bench_spatial_hash_cull(entities: u64) -> BenchWorkloadResult`
+- `pub fn bench_enterprise_pipeline_e2e(scale: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -1419,6 +1442,17 @@ Enums: `PickerMode`, `PickerEvent`
 - `pub fn PickerState.commit_active<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>) -> Option<T>`
 - `pub fn PickerState.apply<T: std.Eq + std.Clone>(mut s: myblood.PickerState<T>, event: myblood.PickerEvent) -> Option<T>`
 
+### `pkg/myblood/pivot_table.blood` (7 functions)
+Structs: `PivotRecord`, `PivotCell`, `PivotGroupRow`, `PivotResult`, `PivotTable`
+Enums: `PivotAgg`
+- `pub fn pivot_aggregate(vals: Vec<f64>, agg: PivotAgg) -> f64`
+- `pub fn PivotTable.new() -> PivotTable`
+- `pub fn PivotTable.add_record( mut pt: PivotTable, row_key: str, sub_key: str, col_key: str, value: f64, )`
+- `pub fn PivotTable.toggle_group(mut pt: PivotTable, group_key: str) -> bool`
+- `pub fn PivotTable.is_expanded(pt: PivotTable, group_key: str) -> bool`
+- `pub fn PivotTable.compute(pt: PivotTable, agg: PivotAgg, sort_desc: bool) -> PivotResult`
+- `pub fn pivot_to_markdown(res: PivotResult) -> str`
+
 ### `pkg/myblood/presets.blood` (5 functions)
 - `pub fn M3Scheme.ocean_dark() -> myblood.M3Scheme`
 - `pub fn M3Scheme.forest_dark() -> myblood.M3Scheme`
@@ -1426,11 +1460,33 @@ Enums: `PickerMode`, `PickerEvent`
 - `pub fn scheme_from_id(id: str) -> myblood.M3Scheme`
 - `pub fn scheme_id_list() -> Vec<str>`
 
+### `pkg/myblood/print_layout.blood` (5 functions)
+Structs: `PageMargins`, `PrintBlock`, `PlacedPrintBlock`, `PrintPage`, `PrintDocument`
+Enums: `PageFormat`, `PageOrientation`, `PrintBlockKind`
+- `pub fn page_dimensions_pt(format: PageFormat, orientation: PageOrientation) -> (f32, f32)`
+- `pub fn PrintDocument.new(title: str, format: PageFormat, orientation: PageOrientation) -> PrintDocument`
+- `pub fn PrintDocument.add_block( mut doc: PrintDocument, kind: PrintBlockKind, text: str, height_pt: f32, keep_with_next: bool, ) -> u64`
+- `pub fn PrintDocument.paginate(doc: PrintDocument) -> Vec<PrintPage>`
+- `pub fn PrintDocument.export_print_html(doc: PrintDocument) -> str`
+
 ### `pkg/myblood/query_filter.blood` (3 functions)
 Structs: `QueryTerm`, `QueryField`, `QueryRecord`
 - `pub fn parse_search_query(raw_query: str) -> Vec<QueryTerm>`
 - `pub fn matches_search_query(terms: Vec<QueryTerm>, record: QueryRecord) -> bool`
 - `pub fn filter_record_ids(raw_query: str, records: Vec<QueryRecord>) -> Vec<u64>`
+
+### `pkg/myblood/rbac_policy.blood` (9 functions)
+Structs: `PolicyRule`, `RoleInheritance`, `FeatureFlag`, `AccessDecision`, `PolicyEngine`
+Enums: `PolicyEffect`
+- `pub fn rollout_bucket_pct(flag_key: str, user_id: str) -> u8`
+- `pub fn PolicyEngine.new() -> PolicyEngine`
+- `pub fn PolicyEngine.add_inheritance(mut pe: PolicyEngine, role: str, parent_role: str)`
+- `pub fn PolicyEngine.add_rule( mut pe: PolicyEngine, role: str, resource_pattern: str, action: str, effect: PolicyEffect, required_attr: str, )`
+- `pub fn PolicyEngine.set_flag( mut pe: PolicyEngine, key: str, enabled: bool, rollout_pct: u8, allow_users: Vec<str>, )`
+- `pub fn PolicyEngine.expand_roles(pe: PolicyEngine, roles: Vec<str>) -> Vec<str>`
+- `pub fn PolicyEngine.evaluate( pe: PolicyEngine, roles: Vec<str>, attrs: Vec<str>, resource: str, action: str, ) -> AccessDecision`
+- `pub fn PolicyEngine.can( pe: PolicyEngine, roles: Vec<str>, attrs: Vec<str>, resource: str, action: str, ) -> bool`
+- `pub fn PolicyEngine.is_feature_enabled(pe: PolicyEngine, flag_key: str, user_id: str) -> bool`
 
 ### `pkg/myblood/reactive.blood` (21 functions)
 Structs: `EntityHandle`, `EntityNotification`, `EntityPool`, `SignalId`, `SignalGraph`
@@ -1613,6 +1669,17 @@ Structs: `SharedString`
 - `pub fn SharedString.contains(s: SharedString, needle: str) -> bool`
 - `pub fn SharedString.hash_value(s: SharedString) -> u64`
 - `pub fn SharedString.to_owned_str(s: SharedString) -> str`
+
+### `pkg/myblood/spatial_index.blood` (8 functions)
+Structs: `SpatialBounds`, `SpatialEntry`, `SpatialPair`, `SpatialGrid`
+- `pub fn SpatialGrid.new(cell_size: f32) -> SpatialGrid`
+- `pub fn SpatialGrid.insert(mut g: SpatialGrid, id: u64, bounds: SpatialBounds, layer: u16)`
+- `pub fn SpatialGrid.rebuild(mut g: SpatialGrid)`
+- `pub fn SpatialGrid.remove(mut g: SpatialGrid, id: u64) -> bool`
+- `pub fn SpatialGrid.query_rect(g: SpatialGrid, viewport: SpatialBounds) -> Vec<u64>`
+- `pub fn SpatialGrid.query_point(g: SpatialGrid, px: f32, py: f32) -> Vec<u64>`
+- `pub fn SpatialGrid.bucket_count(g: SpatialGrid) -> u64`
+- `pub fn SpatialGrid.find_overlaps(g: SpatialGrid) -> Vec<SpatialPair>`
 
 ### `pkg/myblood/split_pane.blood` (24 functions)
 Structs: `SpringPhysics`, `Spring2D`, `SplitPane`, `SplitPaneState`
@@ -2022,6 +2089,17 @@ Enums: `ButtonVariant`
 - `pub fn draw_blood_curtain(mut c: ui.canvas.Ctx, w: f32, t_sec: f32, t: myblood.Theme, count: u64)`
 - `pub fn draw_ecg_wave( mut c: ui.canvas.Ctx, x0: f32, y_mid: f32, w: f32, amp: f32, phase: f32, t: myblood.Theme, )`
 - `pub fn draw_blood_drops(mut c: ui.canvas.Ctx, pool: myblood.BloodPool, t: myblood.Theme, max_draw: u64)`
+
+### `pkg/myblood/workflow_dag.blood` (7 functions)
+Structs: `DagNode`, `DagEdge`, `DagNodeValue`, `DagEvalReport`, `WorkflowDag`
+Enums: `DagPortType`, `DagOp`
+- `pub fn WorkflowDag.new() -> WorkflowDag`
+- `pub fn WorkflowDag.add_node( mut dag: WorkflowDag, label: str, op: DagOp, out_type: DagPortType, param_a: f64, param_b: f64, ) -> u64`
+- `pub fn WorkflowDag.set_params(mut dag: WorkflowDag, node_id: u64, param_a: f64, param_b: f64) -> bool`
+- `pub fn WorkflowDag.connect( mut dag: WorkflowDag, from_id: u64, to_id: u64, input_slot: u8, expected_type: DagPortType, ) -> bool`
+- `pub fn WorkflowDag.dirty_downstream(dag: WorkflowDag, source_id: u64) -> Vec<u64>`
+- `pub fn WorkflowDag.evaluate(dag: WorkflowDag) -> DagEvalReport`
+- `pub fn dag_report_value(rep: DagEvalReport, node_id: u64) -> Option<f64>`
 
 ### `pkg/myblood/workspace_state.blood` (49 functions)
 Structs: `TabBarState`, `ModalStack`, `StepFlow`, `AccordionState`, `FilterBarState`

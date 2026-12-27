@@ -109,9 +109,9 @@
           </div>
         </div>
         <dl class="at-stats" aria-label="Atlas totals">
-          <div><dt><span data-api-count="modules">120</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
-          <div><dt><span data-api-count="publicFunctions">1688</span></dt><dd>Public functions<br />documented live</dd></div>
-          <div><dt><span data-api-count="tests">411</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
+          <div><dt><span data-api-count="modules">126</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
+          <div><dt><span data-api-count="publicFunctions">1743</span></dt><dd>Public functions<br />documented live</dd></div>
+          <div><dt><span data-api-count="tests">417</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
           <div><dt>5<i>×</i>2</dt><dd>Design systems<br />and polarities</dd></div>
         </dl>
       </div>
@@ -1207,6 +1207,94 @@ let svg = vc.export_svg() // 4 shapes · live vector markup</code></pre>
             </div>
           </article>
 
+          <!-- B.11 Interactive Kanban WIP Board & Calendar Collision Grid -->
+          <article class="at-bench at-bench--wide ds-scope ds-stage" id="bench-kanban-cal" data-ds="material3" data-mode="dark">
+            <span class="at-stage-tag" data-stage-tag>Material 3 · Dark</span>
+            <header class="at-bench-head">
+              <div>
+                <span class="at-bench-k">B.11 · KanbanBoard &amp; CalendarGrid</span>
+                <h3>WIP-enforced Kanban &amp; side-by-side calendar collision packing</h3>
+                <p>Live mirror of <code>kanban_board.blood</code> and <code>calendar_grid.blood</code>: move cards across columns with WIP limit enforcement (max 2 in Doing), and add overlapping meetings to watch connected interval clusters pack into equal-width columns.</p>
+              </div>
+              <div class="at-vc-tools">
+                <button type="button" class="btn-ds btn-ghost at-sm" id="kc-add-meet">+ Overlapping Event</button>
+                <button type="button" class="btn-ds btn-primary at-sm" id="kc-reset">Reset Both</button>
+              </div>
+            </header>
+            <div class="at-kc-grid">
+              <div class="at-gc-panel">
+                <span class="at-ide-label">KanbanBoard (Doing WIP limit = 2) · <strong id="kc-wip-msg">Ready</strong></span>
+                <div class="at-kb-cols" id="kc-kanban"></div>
+                <dl class="at-readout">
+                  <div><dt>Completion</dt><dd id="kc-comp">38%</dd></div>
+                  <div><dt>Doing Load</dt><dd id="kc-wip">2 / 2</dd></div>
+                  <div><dt>Status</dt><dd id="kc-stat">Healthy</dd></div>
+                </dl>
+              </div>
+              <div class="at-gc-panel">
+                <span class="at-ide-label">CalendarGrid Collision Layout (09:00–16:00)</span>
+                <div class="at-cal-stage" id="kc-cal" role="region" aria-label="Collision-packed calendar day"></div>
+                <dl class="at-readout">
+                  <div><dt>Events</dt><dd id="kc-ev-cnt">4</dd></div>
+                  <div><dt>Max Overlap</dt><dd id="kc-max-col">2 cols</dd></div>
+                  <div><dt>Free Slots</dt><dd id="kc-free">2</dd></div>
+                </dl>
+              </div>
+            </div>
+            <div class="at-code-wrap">
+              <pre class="at-code"><code id="snip-kc">let st = board.move_card(card_id, doing_col, 0u64, true) // WipLimitExceeded when >= 2
+let placed = cal.layout_day(1i32, 0.0, 320.0, 60.0) // greedy interval column packing</code></pre>
+              <button type="button" class="at-copy" data-copy-target="snip-kc" aria-label="Copy Kanban and Calendar snippet"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+            </div>
+          </article>
+
+          <!-- B.12 Visual Workflow DAG & OLAP Pivot Table -->
+          <article class="at-bench at-bench--wide ds-scope ds-stage" id="bench-dag-pivot" data-ds="material3" data-mode="dark">
+            <span class="at-stage-tag" data-stage-tag>Material 3 · Dark</span>
+            <header class="at-bench-head">
+              <div>
+                <span class="at-bench-k">B.12 · WorkflowDag &amp; OLAP PivotTable</span>
+                <h3>Layered DAG execution &amp; real-time P95 pivot aggregation</h3>
+                <p>Live mirror of <code>workflow_dag.blood</code> and <code>pivot_table.blood</code>: tune live compute nodes across parallel Kahn execution layers, then switch OLAP aggregation (<code>Sum</code> / <code>Avg</code> / <code>Max</code> / <code>P95</code>) with inline group drill-down.</p>
+              </div>
+              <div class="at-gc-controls">
+                <label class="at-ide-label" for="dp-base">Base FPS: <b id="dp-base-val">60</b></label>
+                <input class="range" id="dp-base" type="range" min="30" max="120" value="60" aria-label="Workflow DAG base FPS" style="--fill:33%" />
+                <label class="at-ide-label" for="dp-mult">Boost ×: <b id="dp-mult-val">2.0</b></label>
+                <input class="range" id="dp-mult" type="range" min="5" max="25" value="20" aria-label="Workflow DAG boost multiplier" style="--fill:75%" />
+              </div>
+            </header>
+            <div class="at-kc-grid">
+              <div class="at-gc-panel">
+                <span class="at-ide-label">WorkflowDag Parallel Layers (3 layers · type-checked &amp; acyclic)</span>
+                <div class="at-dag-stage" id="dp-dag"></div>
+                <dl class="at-readout">
+                  <div><dt>Clamped Hz</dt><dd id="dp-hz">120.0</dd></div>
+                  <div><dt>SLA Gate</dt><dd id="dp-sla">PASS (&gt;= 90)</dd></div>
+                  <div><dt>Dirty Nodes</dt><dd id="dp-dirty">4</dd></div>
+                </dl>
+              </div>
+              <div class="at-gc-panel">
+                <div class="at-dp-bar">
+                  <span class="at-ide-label">OLAP PivotTable</span>
+                  <div class="at-dp-aggs" id="dp-aggs">
+                    <button type="button" class="chip is-on" data-agg="Sum">Sum</button>
+                    <button type="button" class="chip" data-agg="Avg">Avg</button>
+                    <button type="button" class="chip" data-agg="Max">Max</button>
+                    <button type="button" class="chip" data-agg="P95">P95</button>
+                    <button type="button" class="btn-ds btn-ghost at-sm" id="dp-drill">Drill Desktop</button>
+                  </div>
+                </div>
+                <table class="at-ss-table" id="dp-pivot"></table>
+              </div>
+            </div>
+            <div class="at-code-wrap">
+              <pre class="at-code"><code id="snip-dp">let rep = dag.evaluate() // 3 parallel layers, has_cycle=false
+let piv = pt.compute(.Sum, true) // cross-tab + drill-down + P95</code></pre>
+              <button type="button" class="at-copy" data-copy-target="snip-dp" aria-label="Copy DAG and Pivot snippet"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+            </div>
+          </article>
+
         </div>
       </div>
     </section>
@@ -1421,7 +1509,7 @@ let svg = vc.export_svg() // 4 shapes · live vector markup</code></pre>
         <div class="foot-brand">
           <a class="brand" href="../" aria-label="MyBlood — back to manifesto"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
-          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 120 modules · 411 tests</span>
+          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 126 modules · 417 tests</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div><span class="micro">Atlas</span><a href="#gallery">Gallery</a><a href="#workbenches">Workbenches</a><a href="#matrix">Skin matrix</a><a href="#a11y">Accessibility</a><a href="#api">API index</a></div>

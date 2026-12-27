@@ -3,6 +3,6 @@ Run `blood guide` for syntax/laws, `blood guide std` for typed stdlib signatures
 Run `blood check` and `blood test` after edits (both auto-sync disk).
 After changing any public Blood API, run `node scripts/gen-docs.mjs` to regenerate
 `api.json`, `llms.txt` and `llms-full.txt` from source; do not hand-edit those artifacts.
-Documentation counts must match the generated output (currently 120 modules, 1688 public
-functions, 411 tests). The static showcase is assembled with `./scripts/assemble-site.sh _site`
+Documentation counts must match the generated output (currently 126 modules, 1743 public
+functions, 417 tests). The static showcase is assembled with `./scripts/assemble-site.sh _site`
 (landing `/`, Live Lab `/demo/`, Component Atlas `/atlas/`, generated docs at the site root).

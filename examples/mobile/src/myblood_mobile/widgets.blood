@@ -379,3 +379,76 @@ pub fn ds_accordion<Msg>(
         }
     }
 }
+
+/// Render a token-themed Floating Action Button (FAB).
+pub fn ds_fab<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    label: str,
+    dt: MobileTokens,
+    move msg: Msg,
+) {
+    v.button(key, label, move msg, fab_style(dt))
+}
+
+/// Render a 3-way mobile segmented control invoking `on_pick(0u8 | 1u8 | 2u8)`.
+pub fn ds_segmented_control<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    opt0: str,
+    opt1: str,
+    opt2: str,
+    active_idx: u8,
+    dt: MobileTokens,
+    on_pick: |u8| -> Msg,
+) {
+    let _ = v.begin(key, native.V_VIEW, segmented_bar_style(dt))
+    defer v.close()
+    if !v.skips() {
+        let m0 = on_pick(0u8)
+        let m1 = on_pick(1u8)
+        let m2 = on_pick(2u8)
+        v.button("s0", opt0, move m0, segmented_item_style(dt, active_idx == 0u8))
+        v.button("s1", opt1, move m1, segmented_item_style(dt, active_idx == 1u8))
+        v.button("s2", opt2, move m2, segmented_item_style(dt, active_idx == 2u8))
+    }
+}
+
+/// Render an inline tone-tinted notice banner with a trailing action button.
+pub fn ds_banner_notice<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    title: str,
+    action_label: str,
+    tone: str,
+    dt: MobileTokens,
+    move on_action: Msg,
+) {
+    let _ = v.begin(key, native.V_VIEW, banner_notice_style(dt, tone))
+    defer v.close()
+    if !v.skips() {
+        v.text("title", title, native.Style { flex: 1.0, ..body_style(dt) })
+        v.button("action", action_label, move on_action, chip_style(dt, true))
+    }
+}
+
+/// Render a compact 3-column KPI metric strip.
+pub fn ds_metric_strip<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    l1: str,
+    v1: str,
+    l2: str,
+    v2: str,
+    l3: str,
+    v3: str,
+    dt: MobileTokens,
+) {
+    let _ = v.begin(key, native.V_VIEW, native.Style { dir: .Row, gap: 8.0 })
+    defer v.close()
+    if !v.skips() {
+        ds_stat_card(mut v, "m1", l1, v1, "", dt)
+        ds_stat_card(mut v, "m2", l2, v2, "", dt)
+        ds_stat_card(mut v, "m3", l3, v3, "", dt)
+    }
+}

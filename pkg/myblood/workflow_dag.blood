@@ -1,0 +1,311 @@
+namespace myblood
+
+/// Data type contract carried across workflow node ports.
+@derive(Copy, Eq, Show)
+pub enum DagPortType {
+    Number
+    Text
+    Bool
+    Any
+}
+
+/// Built-in deterministic evaluation operator for a workflow DAG node.
+@derive(Copy, Eq, Show)
+pub enum DagOp {
+    ConstNum
+    Add
+    Mul
+    Sub
+    Clamp
+    Threshold
+    Negate
+}
+
+/// A compute node inside a visual workflow / shader / automation DAG.
+pub struct DagNode {
+    pub id: u64
+    pub label: str
+    pub op: DagOp
+    pub out_type: DagPortType
+    pub param_a: f64
+    pub param_b: f64
+}
+
+/// A directed typed connection between two workflow nodes.
+pub struct DagEdge {
+    pub from_id: u64
+    pub to_id: u64
+    pub input_slot: u8
+    pub port_type: DagPortType
+}
+
+/// Evaluated scalar result for a single DAG node.
+pub struct DagNodeValue {
+    pub node_id: u64
+    pub value: f64
+    pub layer: u64
+}
+
+/// Full execution report including parallel topological layers and cycle status.
+pub struct DagEvalReport {
+    pub has_cycle: bool
+    pub layer_count: u64
+    pub eval_order: Vec<u64>
+    pub values: Vec<DagNodeValue>
+}
+
+/// Zero-dependency visual node-graph / workflow DAG execution engine with
+/// port type checking, cycle rejection, parallel execution layer scheduling,
+/// and dirty-downstream invalidation.
+pub struct WorkflowDag {
+    pub nodes: Vec<DagNode>
+    pub edges: Vec<DagEdge>
+    priv next_id: u64
+}
+
+priv fn wd_ports_compatible(src: DagPortType, dst: DagPortType) -> bool {
+    src == .Any || dst == .Any || src == dst
+}
+
+priv fn wd_has_node(dag: WorkflowDag, id: u64) -> bool {
+    for n in dag.nodes {
+        if n.id == id { return true }
+    }
+    false
+}
+
+priv fn wd_node_out_type(dag: WorkflowDag, id: u64) -> Option<DagPortType> {
+    for n in dag.nodes {
+        if n.id == id { return .Some(n.out_type) }
+    }
+    .None
+}
+
+priv fn wd_reachable(edges: Vec<DagEdge>, start: u64, goal: u64) -> bool {
+    let stack: Vec<u64> = [start]
+    let visited: Vec<u64> = []
+    let idx = 0u64
+    while idx < stack.len() {
+        let cur = stack[idx]
+        idx += 1u64
+        if cur == goal { return true }
+        let seen = false
+        for v in visited { if v == cur { seen = true; break } }
+        if seen { continue }
+        visited.push(cur)
+        for e in edges {
+            if e.from_id == cur {
+                stack.push(e.to_id)
+            }
+        }
+    }
+    false
+}
+
+priv fn wd_lookup_val(vals: Vec<DagNodeValue>, node_id: u64) -> f64 {
+    for v in vals {
+        if v.node_id == node_id { return v.value }
+    }
+    0.0
+}
+
+/// Create an empty visual workflow DAG.
+pub fn WorkflowDag.new() -> WorkflowDag {
+    WorkflowDag { nodes: [], edges: [], next_id: 1u64 }
+}
+
+/// Add a compute node and return its ID.
+pub fn WorkflowDag.add_node(
+    mut dag: WorkflowDag,
+    label: str,
+    op: DagOp,
+    out_type: DagPortType,
+    param_a: f64,
+    param_b: f64,
+) -> u64 {
+    let id = dag.next_id
+    dag.next_id += 1u64
+    dag.nodes.push(DagNode {
+        id
+        label: label.clone()
+        op
+        out_type
+        param_a
+        param_b
+    })
+    id
+}
+
+/// Update numeric parameters on an existing node (e.g. slider drag on a live graph).
+pub fn WorkflowDag.set_params(mut dag: WorkflowDag, node_id: u64, param_a: f64, param_b: f64) -> bool {
+    let i = 0u64
+    while i < dag.nodes.len() {
+        if dag.nodes[i].id == node_id {
+            dag.nodes[i].param_a = param_a
+            dag.nodes[i].param_b = param_b
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Connect `from_id` -> `to_id` (slot 0 or 1), rejecting missing nodes, port type mismatches,
+/// and any edge that would introduce a cycle.
+pub fn WorkflowDag.connect(
+    mut dag: WorkflowDag,
+    from_id: u64,
+    to_id: u64,
+    input_slot: u8,
+    expected_type: DagPortType,
+) -> bool {
+    if from_id == to_id { return false }
+    if !wd_has_node(dag, from_id) || !wd_has_node(dag, to_id) { return false }
+    let src_type = match wd_node_out_type(dag, from_id) {
+        .Some(t) => t
+        .None => return false
+    }
+    if !wd_ports_compatible(src_type, expected_type) { return false }
+    if wd_reachable(dag.edges, to_id, from_id) { return false }
+    dag.edges.push(DagEdge { from_id, to_id, input_slot, port_type: expected_type })
+    true
+}
+
+/// Return all downstream node IDs impacted when `source_id` changes (for incremental recompute).
+pub fn WorkflowDag.dirty_downstream(dag: WorkflowDag, source_id: u64) -> Vec<u64> {
+    let queue: Vec<u64> = [source_id]
+    let out: Vec<u64> = []
+    let qi = 0u64
+    while qi < queue.len() {
+        let cur = queue[qi]
+        qi += 1u64
+        let seen = false
+        for v in out { if v == cur { seen = true; break } }
+        if seen { continue }
+        out.push(cur)
+        for e in dag.edges {
+            if e.from_id == cur { queue.push(e.to_id) }
+        }
+    }
+    out
+}
+
+/// Compute Kahn topological parallel execution layers and evaluate every node deterministically.
+pub fn WorkflowDag.evaluate(dag: WorkflowDag) -> DagEvalReport {
+    let n = dag.nodes.len()
+    let indeg: Vec<u64> = []
+    let layer_of: Vec<u64> = []
+    for _ in dag.nodes {
+        indeg.push(0u64)
+        layer_of.push(0u64)
+    }
+    for e in dag.edges {
+        let j = 0u64
+        while j < n {
+            if dag.nodes[j].id == e.to_id {
+                indeg[j] = indeg[j] + 1u64
+                break
+            }
+            j += 1u64
+        }
+    }
+
+    let order_idx: Vec<u64> = []
+    let ready: Vec<u64> = []
+    let i = 0u64
+    while i < n {
+        if indeg[i] == 0u64 { ready.push(i) }
+        i += 1u64
+    }
+
+    let ri = 0u64
+    let max_layer = 0u64
+    while ri < ready.len() {
+        let u_idx = ready[ri]
+        ri += 1u64
+        order_idx.push(u_idx)
+        let u_id = dag.nodes[u_idx].id
+        let u_layer = layer_of[u_idx]
+        if u_layer > max_layer { max_layer = u_layer }
+        for e in dag.edges {
+            if e.from_id == u_id {
+                let v_idx = 0u64
+                while v_idx < n {
+                    if dag.nodes[v_idx].id == e.to_id {
+                        if u_layer + 1u64 > layer_of[v_idx] {
+                            layer_of[v_idx] = u_layer + 1u64
+                        }
+                        if indeg[v_idx] > 0u64 {
+                            indeg[v_idx] = indeg[v_idx] - 1u64
+                            if indeg[v_idx] == 0u64 { ready.push(v_idx) }
+                        }
+                        break
+                    }
+                    v_idx += 1u64
+                }
+            }
+        }
+    }
+
+    if order_idx.len() < n {
+        return DagEvalReport { has_cycle: true, layer_count: 0u64, eval_order: [], values: [] }
+    }
+
+    let eval_order: Vec<u64> = []
+    let values: Vec<DagNodeValue> = []
+    for u_idx in order_idx {
+        let node = dag.nodes[u_idx].clone()
+        eval_order.push(node.id)
+        let in0: f64 = node.param_a
+        let in1: f64 = node.param_b
+        let has_in0 = false
+        let has_in1 = false
+        for e in dag.edges {
+            if e.to_id == node.id {
+                let src_val = wd_lookup_val(values, e.from_id)
+                if e.input_slot == 0u8 {
+                    in0 = src_val
+                    has_in0 = true
+                } else {
+                    in1 = src_val
+                    has_in1 = true
+                }
+            }
+        }
+        let _ = has_in0
+        let _ = has_in1
+        let res: f64 = match node.op {
+            .ConstNum => node.param_a
+            .Add => in0 + in1
+            .Mul => in0 * in1
+            .Sub => in0 - in1
+            .Negate => 0.0 - in0
+            .Clamp => {
+                if in0 < node.param_a {
+                    node.param_a
+                } else if in0 > node.param_b {
+                    node.param_b
+                } else {
+                    in0
+                }
+            }
+            .Threshold => if in0 >= node.param_a { 1.0 } else { 0.0 }
+        }
+        values.push(DagNodeValue { node_id: node.id, value: res, layer: layer_of[u_idx] })
+    }
+
+    DagEvalReport {
+        has_cycle: false
+        layer_count: if n == 0u64 { 0u64 } else { max_layer + 1u64 }
+        eval_order
+        values
+    }
+}
+
+/// Look up an evaluated node's numeric output from a `DagEvalReport`.
+pub fn dag_report_value(rep: DagEvalReport, node_id: u64) -> Option<f64> {
+    for v in rep.values {
+        if v.node_id == node_id { return .Some(v.value) }
+    }
+    .None
+}

@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 120,
-    "sourceFiles": 181,
-    "testFiles": 61,
-    "publicFunctions": 1688,
-    "structs": 297,
-    "enums": 93,
+    "modules": 126,
+    "sourceFiles": 193,
+    "testFiles": 67,
+    "publicFunctions": 1743,
+    "structs": 325,
+    "enums": 102,
     "constants": 11,
-    "tests": 411
+    "tests": 417
   },
   "featured": [
     "date",
@@ -6986,6 +6986,101 @@
       ]
     },
     {
+      "name": "notification_center",
+      "path": "pkg/myblood/notification_center.blood",
+      "functions": [
+        {
+          "name": "notif_severity_rank",
+          "signature": "pub fn notif_severity_rank(s: NotifSeverity) -> u8",
+          "line": 62
+        },
+        {
+          "name": "dnd_is_active",
+          "signature": "pub fn dnd_is_active(dnd: DndWindow, minute_of_day: i32) -> bool",
+          "line": 79
+        },
+        {
+          "name": "NotificationCenter.new",
+          "signature": "pub fn NotificationCenter.new() -> NotificationCenter",
+          "line": 89
+        },
+        {
+          "name": "NotificationCenter.set_dnd",
+          "signature": "pub fn NotificationCenter.set_dnd( mut nc: NotificationCenter, enabled: bool, start_min: i32, end_min: i32, allow_critical: bool, )",
+          "line": 99
+        },
+        {
+          "name": "NotificationCenter.set_channel_muted",
+          "signature": "pub fn NotificationCenter.set_channel_muted( mut nc: NotificationCenter, ch: NotifChannel, muted: bool, )",
+          "line": 110
+        },
+        {
+          "name": "NotificationCenter.push",
+          "signature": "pub fn NotificationCenter.push( mut nc: NotificationCenter, group_key: str, channel: NotifChannel, severity: NotifSeverity, title: str, body: str, now_ms: u64, ) -> u64",
+          "line": 124
+        },
+        {
+          "name": "NotificationCenter.should_alert_now",
+          "signature": "pub fn NotificationCenter.should_alert_now( nc: NotificationCenter, channel: NotifChannel, severity: NotifSeverity, minute_of_day: i32, ) -> bool",
+          "line": 150
+        },
+        {
+          "name": "NotificationCenter.mark_read",
+          "signature": "pub fn NotificationCenter.mark_read(mut nc: NotificationCenter, id: u64) -> bool",
+          "line": 166
+        },
+        {
+          "name": "NotificationCenter.mark_group_read",
+          "signature": "pub fn NotificationCenter.mark_group_read(mut nc: NotificationCenter, group_key: str) -> u64",
+          "line": 179
+        },
+        {
+          "name": "NotificationCenter.snooze",
+          "signature": "pub fn NotificationCenter.snooze(mut nc: NotificationCenter, id: u64, until_ms: u64) -> bool",
+          "line": 193
+        },
+        {
+          "name": "NotificationCenter.unread_count",
+          "signature": "pub fn NotificationCenter.unread_count(nc: NotificationCenter, now_ms: u64) -> u64",
+          "line": 206
+        },
+        {
+          "name": "NotificationCenter.grouped_feed",
+          "signature": "pub fn NotificationCenter.grouped_feed(nc: NotificationCenter, now_ms: u64) -> Vec<NotifGroup>",
+          "line": 217
+        }
+      ],
+      "structs": [
+        {
+          "name": "NotifItem",
+          "line": 23
+        },
+        {
+          "name": "NotifGroup",
+          "line": 36
+        },
+        {
+          "name": "DndWindow",
+          "line": 46
+        },
+        {
+          "name": "NotificationCenter",
+          "line": 55
+        }
+      ],
+      "enums": [
+        {
+          "name": "NotifSeverity",
+          "line": 5
+        },
+        {
+          "name": "NotifChannel",
+          "line": 14
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "number_field",
       "path": "pkg/myblood/number_field.blood",
       "functions": [
@@ -7501,9 +7596,44 @@
           "line": 789
         },
         {
+          "name": "bench_pivot_olap_p95",
+          "signature": "pub fn bench_pivot_olap_p95(records: u64) -> BenchWorkloadResult",
+          "line": 821
+        },
+        {
+          "name": "bench_print_pagination",
+          "signature": "pub fn bench_print_pagination(rows: u64) -> BenchWorkloadResult",
+          "line": 844
+        },
+        {
+          "name": "bench_workflow_dag_eval",
+          "signature": "pub fn bench_workflow_dag_eval(nodes: u64) -> BenchWorkloadResult",
+          "line": 870
+        },
+        {
+          "name": "bench_notif_center_dnd",
+          "signature": "pub fn bench_notif_center_dnd(items: u64) -> BenchWorkloadResult",
+          "line": 898
+        },
+        {
+          "name": "bench_rbac_policy_eval",
+          "signature": "pub fn bench_rbac_policy_eval(checks: u64) -> BenchWorkloadResult",
+          "line": 924
+        },
+        {
+          "name": "bench_spatial_hash_cull",
+          "signature": "pub fn bench_spatial_hash_cull(entities: u64) -> BenchWorkloadResult",
+          "line": 951
+        },
+        {
+          "name": "bench_enterprise_pipeline_e2e",
+          "signature": "pub fn bench_enterprise_pipeline_e2e(scale: u64) -> BenchWorkloadResult",
+          "line": 972
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 821
+          "line": 996
         }
       ],
       "structs": [
@@ -7728,6 +7858,76 @@
       "constants": []
     },
     {
+      "name": "pivot_table",
+      "path": "pkg/myblood/pivot_table.blood",
+      "functions": [
+        {
+          "name": "pivot_aggregate",
+          "signature": "pub fn pivot_aggregate(vals: Vec<f64>, agg: PivotAgg) -> f64",
+          "line": 72
+        },
+        {
+          "name": "PivotTable.new",
+          "signature": "pub fn PivotTable.new() -> PivotTable",
+          "line": 145
+        },
+        {
+          "name": "PivotTable.add_record",
+          "signature": "pub fn PivotTable.add_record( mut pt: PivotTable, row_key: str, sub_key: str, col_key: str, value: f64, )",
+          "line": 150
+        },
+        {
+          "name": "PivotTable.toggle_group",
+          "signature": "pub fn PivotTable.toggle_group(mut pt: PivotTable, group_key: str) -> bool",
+          "line": 166
+        },
+        {
+          "name": "PivotTable.is_expanded",
+          "signature": "pub fn PivotTable.is_expanded(pt: PivotTable, group_key: str) -> bool",
+          "line": 184
+        },
+        {
+          "name": "PivotTable.compute",
+          "signature": "pub fn PivotTable.compute(pt: PivotTable, agg: PivotAgg, sort_desc: bool) -> PivotResult",
+          "line": 190
+        },
+        {
+          "name": "pivot_to_markdown",
+          "signature": "pub fn pivot_to_markdown(res: PivotResult) -> str",
+          "line": 299
+        }
+      ],
+      "structs": [
+        {
+          "name": "PivotRecord",
+          "line": 15
+        },
+        {
+          "name": "PivotCell",
+          "line": 23
+        },
+        {
+          "name": "PivotGroupRow",
+          "line": 30
+        },
+        {
+          "name": "PivotResult",
+          "line": 40
+        },
+        {
+          "name": "PivotTable",
+          "line": 49
+        }
+      ],
+      "enums": [
+        {
+          "name": "PivotAgg",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "presets",
       "path": "pkg/myblood/presets.blood",
       "functions": [
@@ -7759,6 +7959,74 @@
       ],
       "structs": [],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "print_layout",
+      "path": "pkg/myblood/print_layout.blood",
+      "functions": [
+        {
+          "name": "page_dimensions_pt",
+          "signature": "pub fn page_dimensions_pt(format: PageFormat, orientation: PageOrientation) -> (f32, f32)",
+          "line": 85
+        },
+        {
+          "name": "PrintDocument.new",
+          "signature": "pub fn PrintDocument.new(title: str, format: PageFormat, orientation: PageOrientation) -> PrintDocument",
+          "line": 131
+        },
+        {
+          "name": "PrintDocument.add_block",
+          "signature": "pub fn PrintDocument.add_block( mut doc: PrintDocument, kind: PrintBlockKind, text: str, height_pt: f32, keep_with_next: bool, ) -> u64",
+          "line": 145
+        },
+        {
+          "name": "PrintDocument.paginate",
+          "signature": "pub fn PrintDocument.paginate(doc: PrintDocument) -> Vec<PrintPage>",
+          "line": 175
+        },
+        {
+          "name": "PrintDocument.export_print_html",
+          "signature": "pub fn PrintDocument.export_print_html(doc: PrintDocument) -> str",
+          "line": 292
+        }
+      ],
+      "structs": [
+        {
+          "name": "PageMargins",
+          "line": 31
+        },
+        {
+          "name": "PrintBlock",
+          "line": 39
+        },
+        {
+          "name": "PlacedPrintBlock",
+          "line": 49
+        },
+        {
+          "name": "PrintPage",
+          "line": 61
+        },
+        {
+          "name": "PrintDocument",
+          "line": 73
+        }
+      ],
+      "enums": [
+        {
+          "name": "PageFormat",
+          "line": 5
+        },
+        {
+          "name": "PageOrientation",
+          "line": 13
+        },
+        {
+          "name": "PrintBlockKind",
+          "line": 20
+        }
+      ],
       "constants": []
     },
     {
@@ -7796,6 +8064,86 @@
         }
       ],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "rbac_policy",
+      "path": "pkg/myblood/rbac_policy.blood",
+      "functions": [
+        {
+          "name": "rollout_bucket_pct",
+          "signature": "pub fn rollout_bucket_pct(flag_key: str, user_id: str) -> u8",
+          "line": 73
+        },
+        {
+          "name": "PolicyEngine.new",
+          "signature": "pub fn PolicyEngine.new() -> PolicyEngine",
+          "line": 89
+        },
+        {
+          "name": "PolicyEngine.add_inheritance",
+          "signature": "pub fn PolicyEngine.add_inheritance(mut pe: PolicyEngine, role: str, parent_role: str)",
+          "line": 94
+        },
+        {
+          "name": "PolicyEngine.add_rule",
+          "signature": "pub fn PolicyEngine.add_rule( mut pe: PolicyEngine, role: str, resource_pattern: str, action: str, effect: PolicyEffect, required_attr: str, )",
+          "line": 100
+        },
+        {
+          "name": "PolicyEngine.set_flag",
+          "signature": "pub fn PolicyEngine.set_flag( mut pe: PolicyEngine, key: str, enabled: bool, rollout_pct: u8, allow_users: Vec<str>, )",
+          "line": 118
+        },
+        {
+          "name": "PolicyEngine.expand_roles",
+          "signature": "pub fn PolicyEngine.expand_roles(pe: PolicyEngine, roles: Vec<str>) -> Vec<str>",
+          "line": 147
+        },
+        {
+          "name": "PolicyEngine.evaluate",
+          "signature": "pub fn PolicyEngine.evaluate( pe: PolicyEngine, roles: Vec<str>, attrs: Vec<str>, resource: str, action: str, ) -> AccessDecision",
+          "line": 167
+        },
+        {
+          "name": "PolicyEngine.can",
+          "signature": "pub fn PolicyEngine.can( pe: PolicyEngine, roles: Vec<str>, attrs: Vec<str>, resource: str, action: str, ) -> bool",
+          "line": 211
+        },
+        {
+          "name": "PolicyEngine.is_feature_enabled",
+          "signature": "pub fn PolicyEngine.is_feature_enabled(pe: PolicyEngine, flag_key: str, user_id: str) -> bool",
+          "line": 222
+        }
+      ],
+      "structs": [
+        {
+          "name": "PolicyRule",
+          "line": 11
+        },
+        {
+          "name": "RoleInheritance",
+          "line": 20
+        },
+        {
+          "name": "FeatureFlag",
+          "line": 26
+        },
+        {
+          "name": "AccessDecision",
+          "line": 34
+        },
+        {
+          "name": "PolicyEngine",
+          "line": 42
+        }
+      ],
+      "enums": [
+        {
+          "name": "PolicyEffect",
+          "line": 5
+        }
+      ],
       "constants": []
     },
     {
@@ -8784,6 +9132,72 @@
         {
           "name": "SharedString",
           "line": 4
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "spatial_index",
+      "path": "pkg/myblood/spatial_index.blood",
+      "functions": [
+        {
+          "name": "SpatialGrid.new",
+          "signature": "pub fn SpatialGrid.new(cell_size: f32) -> SpatialGrid",
+          "line": 97
+        },
+        {
+          "name": "SpatialGrid.insert",
+          "signature": "pub fn SpatialGrid.insert(mut g: SpatialGrid, id: u64, bounds: SpatialBounds, layer: u16)",
+          "line": 103
+        },
+        {
+          "name": "SpatialGrid.rebuild",
+          "signature": "pub fn SpatialGrid.rebuild(mut g: SpatialGrid)",
+          "line": 122
+        },
+        {
+          "name": "SpatialGrid.remove",
+          "signature": "pub fn SpatialGrid.remove(mut g: SpatialGrid, id: u64) -> bool",
+          "line": 131
+        },
+        {
+          "name": "SpatialGrid.query_rect",
+          "signature": "pub fn SpatialGrid.query_rect(g: SpatialGrid, viewport: SpatialBounds) -> Vec<u64>",
+          "line": 149
+        },
+        {
+          "name": "SpatialGrid.query_point",
+          "signature": "pub fn SpatialGrid.query_point(g: SpatialGrid, px: f32, py: f32) -> Vec<u64>",
+          "line": 178
+        },
+        {
+          "name": "SpatialGrid.bucket_count",
+          "signature": "pub fn SpatialGrid.bucket_count(g: SpatialGrid) -> u64",
+          "line": 217
+        },
+        {
+          "name": "SpatialGrid.find_overlaps",
+          "signature": "pub fn SpatialGrid.find_overlaps(g: SpatialGrid) -> Vec<SpatialPair>",
+          "line": 222
+        }
+      ],
+      "structs": [
+        {
+          "name": "SpatialBounds",
+          "line": 4
+        },
+        {
+          "name": "SpatialEntry",
+          "line": 12
+        },
+        {
+          "name": "SpatialPair",
+          "line": 19
+        },
+        {
+          "name": "SpatialGrid",
+          "line": 32
         }
       ],
       "enums": [],
@@ -11014,6 +11428,80 @@
       "constants": []
     },
     {
+      "name": "workflow_dag",
+      "path": "pkg/myblood/workflow_dag.blood",
+      "functions": [
+        {
+          "name": "WorkflowDag.new",
+          "signature": "pub fn WorkflowDag.new() -> WorkflowDag",
+          "line": 113
+        },
+        {
+          "name": "WorkflowDag.add_node",
+          "signature": "pub fn WorkflowDag.add_node( mut dag: WorkflowDag, label: str, op: DagOp, out_type: DagPortType, param_a: f64, param_b: f64, ) -> u64",
+          "line": 118
+        },
+        {
+          "name": "WorkflowDag.set_params",
+          "signature": "pub fn WorkflowDag.set_params(mut dag: WorkflowDag, node_id: u64, param_a: f64, param_b: f64) -> bool",
+          "line": 140
+        },
+        {
+          "name": "WorkflowDag.connect",
+          "signature": "pub fn WorkflowDag.connect( mut dag: WorkflowDag, from_id: u64, to_id: u64, input_slot: u8, expected_type: DagPortType, ) -> bool",
+          "line": 155
+        },
+        {
+          "name": "WorkflowDag.dirty_downstream",
+          "signature": "pub fn WorkflowDag.dirty_downstream(dag: WorkflowDag, source_id: u64) -> Vec<u64>",
+          "line": 175
+        },
+        {
+          "name": "WorkflowDag.evaluate",
+          "signature": "pub fn WorkflowDag.evaluate(dag: WorkflowDag) -> DagEvalReport",
+          "line": 194
+        },
+        {
+          "name": "dag_report_value",
+          "signature": "pub fn dag_report_value(rep: DagEvalReport, node_id: u64) -> Option<f64>",
+          "line": 306
+        }
+      ],
+      "structs": [
+        {
+          "name": "DagNode",
+          "line": 25
+        },
+        {
+          "name": "DagEdge",
+          "line": 35
+        },
+        {
+          "name": "DagNodeValue",
+          "line": 43
+        },
+        {
+          "name": "DagEvalReport",
+          "line": 50
+        },
+        {
+          "name": "WorkflowDag",
+          "line": 60
+        }
+      ],
+      "enums": [
+        {
+          "name": "DagPortType",
+          "line": 5
+        },
+        {
+          "name": "DagOp",
+          "line": 14
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "workspace_state",
       "path": "pkg/myblood/workspace_state.blood",
       "functions": [
@@ -11323,19 +11811,24 @@
     "layout_engine_tests.blood": 11,
     "markdown_tests.blood": 2,
     "myblood_tests.blood": 33,
+    "notification_center_tests.blood": 1,
     "number_field_tests.blood": 3,
     "os_integration_tests.blood": 4,
     "overlay_layout_tests.blood": 2,
     "palette_gen_tests.blood": 1,
     "perf_bench_tests.blood": 1,
     "picker_tests.blood": 5,
+    "pivot_table_tests.blood": 1,
+    "print_layout_tests.blood": 1,
     "query_filter_tests.blood": 2,
+    "rbac_policy_tests.blood": 1,
     "reactive_tests.blood": 2,
     "rich_text_tests.blood": 1,
     "scene_tests.blood": 2,
     "scheduler_tests.blood": 2,
     "scroll_tests.blood": 4,
     "session_tests.blood": 1,
+    "spatial_index_tests.blood": 1,
     "split_pane_tests.blood": 2,
     "spreadsheet_tests.blood": 3,
     "state_machine_tests.blood": 2,
@@ -11350,6 +11843,7 @@
     "vector_canvas_tests.blood": 2,
     "virtual_masonry_tests.blood": 1,
     "webview_tests.blood": 20,
+    "workflow_dag_tests.blood": 1,
     "workspace_tests.blood": 55
   }
 }
