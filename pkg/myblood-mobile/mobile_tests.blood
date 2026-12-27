@@ -223,3 +223,17 @@ test "Mobile FAB, segmented control, and banner notice styles adapt per design s
     assert b_ok.border_color != b_warn.border_color
     assert banner_notice_style(brutal, "info").border_width == 2.5
 }
+
+test "Mobile timeline dot and spotlight card styles adapt per design system" {
+    let m3 = MobileTokens.for_style(.Material3)
+    let brutal = MobileTokens.for_style_mode(.Brutalist, false)
+
+    assert timeline_dot_style(m3, true).radius == 999.0
+    assert timeline_dot_style(m3, true).background == m3.accent
+    assert timeline_dot_style(brutal, false).radius == 0.0
+
+    let sp_m3 = spotlight_card_style(m3)
+    let sp_br = spotlight_card_style(brutal)
+    assert sp_m3.border_color == m3.accent && sp_m3.shadow_blur == 20.0
+    assert sp_br.border_width == 2.5 && sp_br.shadow_blur == 0.0
+}

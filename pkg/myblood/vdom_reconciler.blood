@@ -1,0 +1,205 @@
+namespace myblood
+
+/// Key-value attribute attached to a virtual UI node.
+pub struct VProp {
+    pub key: str
+    pub value: str
+}
+
+/// Lightweight keyed virtual tree node shared across Desktop, WebView, and Mobile reconcilers.
+pub struct VNode {
+    pub key: str
+    pub tag: str
+    pub text: str
+    pub props: Vec<VProp>
+    pub children: Vec<VNode>
+}
+
+/// Kind of minimal patch operation emitted by `reconcile_trees`.
+@derive(Copy, Eq, Show)
+pub enum VPatchKind {
+    ReplaceNode
+    UpdateText
+    SetProp
+    RemoveProp
+    InsertChild
+    RemoveChild
+    MoveChild
+}
+
+/// A single atomic tree mutation instruction.
+pub struct VPatch {
+    pub kind: VPatchKind
+    pub path: str
+    pub key: str
+    pub detail: str
+    pub index: u64
+}
+
+/// Summary metrics for a reconciliation pass.
+pub struct ReconcileReport {
+    pub patches: Vec<VPatch>
+    pub inserts: u64
+    pub removes: u64
+    pub moves: u64
+    pub updates: u64
+}
+
+/// Construct a leaf `VNode` with key, tag, and text payload.
+pub fn vnode_text(key: str, tag: str, text: str) -> VNode {
+    VNode { key: key.clone(), tag: tag.clone(), text: text.clone(), props: [], children: [] }
+}
+
+/// Construct a container `VNode` with children and props.
+pub fn vnode_elem(key: str, tag: str, props: Vec<VProp>, children: Vec<VNode>) -> VNode {
+    let p_copy: Vec<VProp> = []
+    for p in props { p_copy.push(p.clone()) }
+    let c_copy: Vec<VNode> = []
+    for c in children { c_copy.push(c.clone()) }
+    VNode { key: key.clone(), tag: tag.clone(), text: "", props: p_copy, children: c_copy }
+}
+
+priv fn vd_find_prop(props: Vec<VProp>, key: str) -> Option<str> {
+    for p in props {
+        if p.key == key { return .Some(p.value.clone()) }
+    }
+    .None
+}
+
+priv fn vd_find_child_idx(children: Vec<VNode>, key: str) -> Option<u64> {
+    let i = 0u64
+    while i < children.len() {
+        if children[i].key == key { return .Some(i) }
+        i += 1u64
+    }
+    .None
+}
+
+priv fn vd_diff_node(old: VNode, next: VNode, path: str, mut patches: Vec<VPatch>) {
+    if old.tag != next.tag || old.key != next.key {
+        patches.push(VPatch {
+            kind: .ReplaceNode
+            path: path.clone()
+            key: next.key.clone()
+            detail: "${old.tag}->${next.tag}"
+            index: 0u64
+        })
+        return
+    }
+
+    if old.text != next.text {
+        patches.push(VPatch {
+            kind: .UpdateText
+            path: path.clone()
+            key: next.key.clone()
+            detail: next.text.clone()
+            index: 0u64
+        })
+    }
+
+    // Diff props: added/changed first, then removed.
+    for np in next.props {
+        match vd_find_prop(old.props, np.key) {
+            .Some(ov) => {
+                if ov != np.value {
+                    patches.push(VPatch {
+                        kind: .SetProp
+                        path: path.clone()
+                        key: np.key.clone()
+                        detail: np.value.clone()
+                        index: 0u64
+                    })
+                }
+            }
+            .None => {
+                patches.push(VPatch {
+                    kind: .SetProp
+                    path: path.clone()
+                    key: np.key.clone()
+                    detail: np.value.clone()
+                    index: 0u64
+                })
+            }
+        }
+    }
+    for op in old.props {
+        if vd_find_prop(next.props, op.key) is .None {
+            patches.push(VPatch {
+                kind: .RemoveProp
+                path: path.clone()
+                key: op.key.clone()
+                detail: ""
+                index: 0u64
+            })
+        }
+    }
+
+    // Keyed children reconciliation:
+    // 1. Emit RemoveChild for old keys absent in `next`.
+    for oc in old.children {
+        if vd_find_child_idx(next.children, oc.key) is .None {
+            patches.push(VPatch {
+                kind: .RemoveChild
+                path: path.clone()
+                key: oc.key.clone()
+                detail: oc.tag.clone()
+                index: 0u64
+            })
+        }
+    }
+
+    // 2. Walk `next.children` tracking highest seen old index (`last_old_idx`) to detect moves.
+    let last_old_idx = 0u64
+    let seen_any = false
+    let ni = 0u64
+    while ni < next.children.len() {
+        let nc = next.children[ni].clone()
+        let child_path = "${path}/${nc.key}"
+        match vd_find_child_idx(old.children, nc.key) {
+            .None => {
+                patches.push(VPatch {
+                    kind: .InsertChild
+                    path: path.clone()
+                    key: nc.key.clone()
+                    detail: nc.tag.clone()
+                    index: ni
+                })
+            }
+            .Some(oi) => {
+                if seen_any && oi < last_old_idx {
+                    patches.push(VPatch {
+                        kind: .MoveChild
+                        path: path.clone()
+                        key: nc.key.clone()
+                        detail: "${oi}->${ni}"
+                        index: ni
+                    })
+                } else {
+                    last_old_idx = oi
+                    seen_any = true
+                }
+                vd_diff_node(old.children[oi].clone(), nc, child_path, mut patches)
+            }
+        }
+        ni += 1u64
+    }
+}
+
+/// Reconcile two keyed `VNode` trees and return minimal patch instructions with summary counts.
+pub fn reconcile_trees(old: VNode, next: VNode) -> ReconcileReport {
+    let patches: Vec<VPatch> = []
+    vd_diff_node(old, next, "/${next.key}", mut patches)
+    let inserts = 0u64
+    let removes = 0u64
+    let moves = 0u64
+    let updates = 0u64
+    for p in patches {
+        match p.kind {
+            .InsertChild => inserts += 1u64
+            .RemoveChild => removes += 1u64
+            .MoveChild => moves += 1u64
+            _ => updates += 1u64
+        }
+    }
+    ReconcileReport { patches, inserts, removes, moves, updates }
+}

@@ -109,9 +109,9 @@
           </div>
         </div>
         <dl class="at-stats" aria-label="Atlas totals">
-          <div><dt><span data-api-count="modules">126</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
-          <div><dt><span data-api-count="publicFunctions">1743</span></dt><dd>Public functions<br />documented live</dd></div>
-          <div><dt><span data-api-count="tests">417</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
+          <div><dt><span data-api-count="modules">130</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
+          <div><dt><span data-api-count="publicFunctions">1775</span></dt><dd>Public functions<br />documented live</dd></div>
+          <div><dt><span data-api-count="tests">421</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
           <div><dt>5<i>×</i>2</dt><dd>Design systems<br />and polarities</dd></div>
         </dl>
       </div>
@@ -1295,6 +1295,46 @@ let piv = pt.compute(.Sum, true) // cross-tab + drill-down + P95</code></pre>
             </div>
           </article>
 
+          <!-- B.13 BM25 Full-Text Search & Keyed VDOM Patch Reconciler -->
+          <article class="at-bench at-bench--wide ds-scope ds-stage" id="bench-search-vdom" data-ds="material3" data-mode="dark">
+            <span class="at-stage-tag" data-stage-tag>Material 3 · Dark</span>
+            <header class="at-bench-head">
+              <div>
+                <span class="at-bench-k">B.13 · FullTextIndex (BM25) &amp; Keyed VDOM Reconciler</span>
+                <h3>Ranked BM25 snippets &amp; minimal keyed tree patching</h3>
+                <p>Live mirror of <code>fulltext_index.blood</code> and <code>vdom_reconciler.blood</code>: type any multi-term or prefix query to rank MyBlood docs via BM25 with highlighted excerpts, and mutate a keyed virtual list to inspect minimal <code>Insert</code>/<code>Remove</code>/<code>Move</code>/<code>UpdateText</code> patches.</p>
+              </div>
+              <div class="at-fg-tools">
+                <input class="at-input" id="sv-query" type="search" value="bm25 native" placeholder="BM25 query (e.g. wgpu, offline, pivot)…" aria-label="BM25 search query" />
+              </div>
+            </header>
+            <div class="at-kc-grid">
+              <div class="at-gc-panel">
+                <span class="at-ide-label">BM25 Ranked Hits (<span id="sv-hit-cnt">0</span>)</span>
+                <div class="at-bm25-list" id="sv-hits" role="region" aria-label="BM25 search results"></div>
+              </div>
+              <div class="at-gc-panel">
+                <div class="at-dp-bar">
+                  <span class="at-ide-label">Keyed VDOM Diff (old: [a, b, c])</span>
+                  <div class="at-vc-tools">
+                    <button type="button" class="btn-ds btn-ghost at-sm" id="sv-mut-rev">Reverse</button>
+                    <button type="button" class="btn-ds btn-ghost at-sm" id="sv-mut-add">+ Insert d</button>
+                    <button type="button" class="btn-ds btn-ghost at-sm" id="sv-mut-rm">− Drop b</button>
+                    <button type="button" class="btn-ds btn-ghost at-sm" id="sv-mut-txt">Edit c</button>
+                    <button type="button" class="btn-ds btn-primary at-sm" id="sv-mut-reset">Reset</button>
+                  </div>
+                </div>
+                <div class="at-vdom-bar" id="sv-next-list"></div>
+                <ul class="at-vdom-patches" id="sv-patches" aria-label="Emitted VDOM patches"></ul>
+              </div>
+            </div>
+            <div class="at-code-wrap">
+              <pre class="at-code"><code id="snip-sv">let hits = idx.search("bm25 native", 5u64) // BM25 TF-IDF + snippet highlight
+let rep = reconcile_trees(old_tree, new_tree) // minimal keyed patch ops</code></pre>
+              <button type="button" class="at-copy" data-copy-target="snip-sv" aria-label="Copy BM25 and VDOM snippet"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+            </div>
+          </article>
+
         </div>
       </div>
     </section>
@@ -1509,7 +1549,7 @@ let piv = pt.compute(.Sum, true) // cross-tab + drill-down + P95</code></pre>
         <div class="foot-brand">
           <a class="brand" href="../" aria-label="MyBlood — back to manifesto"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
-          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 126 modules · 417 tests</span>
+          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 130 modules · 421 tests</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div><span class="micro">Atlas</span><a href="#gallery">Gallery</a><a href="#workbenches">Workbenches</a><a href="#matrix">Skin matrix</a><a href="#a11y">Accessibility</a><a href="#api">API index</a></div>

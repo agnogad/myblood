@@ -452,3 +452,42 @@ pub fn ds_metric_strip<Msg>(
         ds_stat_card(mut v, "m3", l3, v3, "", dt)
     }
 }
+
+/// Render an activity timeline row with indicator dot, title, and timestamp caption.
+pub fn ds_timeline_row<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    title: str,
+    time_label: str,
+    active: bool,
+    dt: MobileTokens,
+) {
+    let _ = v.begin(key, native.V_VIEW, native.Style { dir: .Row, align: .Center, gap: 10.0, padding_y: 4.0 })
+    defer v.close()
+    if !v.skips() {
+        v.space("dot", timeline_dot_style(dt, active))
+        v.text("title", title, native.Style { flex: 1.0, ..body_style(dt) })
+        v.text("time", time_label, mono_style(dt))
+    }
+}
+
+/// Render an onboarding spotlight coachmark card with step badge and next action.
+pub fn ds_spotlight_card<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    step_label: str,
+    title: str,
+    body: str,
+    cta_label: str,
+    dt: MobileTokens,
+    move on_next: Msg,
+) {
+    let _ = v.begin(key, native.V_VIEW, spotlight_card_style(dt))
+    defer v.close()
+    if !v.skips() {
+        ds_badge(mut v, "step", step_label, dt)
+        v.text("title", title, heading_style(dt))
+        v.text("body", body, muted_style(dt))
+        v.button("cta", cta_label, move on_next, button_style(dt, true))
+    }
+}

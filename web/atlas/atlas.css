@@ -924,3 +924,16 @@
 .at-dp-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .at-dp-aggs { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
 
+/* B.13 — BM25 Full-Text Search & Keyed VDOM Reconciler */
+.at-bm25-list { display: flex; flex-direction: column; gap: 8px; max-height: 210px; overflow-y: auto; }
+.at-bm25-hit { padding: 8px 10px; border-radius: var(--ds-r1); border: var(--ds-border-w) solid var(--ds-border); background: var(--ds-surf); display: flex; flex-direction: column; gap: 4px; }
+.at-bm25-top { display: flex; justify-content: space-between; align-items: center; font: 600 11.5px var(--ds-font); }
+.at-bm25-score { font: 600 10px var(--mono); color: var(--ds-accent); }
+.at-bm25-snip { font: 400 11px/1.45 var(--mono); color: var(--ds-muted); }
+.at-bm25-snip mark { background: color-mix(in srgb, var(--ds-accent) 28%, transparent); color: var(--ds-text); border-radius: 2px; padding: 0 2px; }
+.at-vdom-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+.at-vdom-chip { padding: 4px 8px; border-radius: var(--ds-r1); border: 1px solid var(--ds-border); background: var(--ds-surf); font: 600 11px var(--mono); }
+.at-vdom-patches { list-style: none; margin: 0; padding: 8px 10px; border: var(--ds-border-w) solid var(--ds-border); border-radius: var(--ds-r1); background: var(--ds-surf); display: flex; flex-direction: column; gap: 4px; font: 500 11px var(--mono); min-height: 112px; }
+.at-vdom-patches li { display: flex; justify-content: space-between; gap: 8px; }
+.at-vdom-op { font-weight: 700; color: var(--ds-accent); }
+

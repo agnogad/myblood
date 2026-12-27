@@ -2,7 +2,7 @@
 
 > MyBlood is a multi-design-system desktop & WebGPU UI framework written in pure Blood (0.0.20). Write a view once, then switch the whole app live across Material 3, Liquid Glass, Fluent, Monochrome and Brutalist in dark and light mode — with headless state machines, canvas charts, typed IPC bridges and a browser showcase.
 
-Version 2.3.0 · 126 modules · 1743 public functions · 417 tests · 325 structs · 102 enums
+Version 2.3.0 · 130 modules · 1775 public functions · 421 tests · 338 structs · 106 enums
 
 ## Links
 
@@ -296,6 +296,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `form_schema` — 21 fns, 3 structs — `pkg/myblood/form_schema.blood`
 - `format` — 7 fns — `pkg/myblood/format.blood`
 - `forms` — 15 fns, 1 struct — `pkg/myblood/forms.blood`
+- `fulltext_index` — 7 fns, 3 structs — `pkg/myblood/fulltext_index.blood`
 - `fuzzy` — 3 fns — `pkg/myblood/fuzzy.blood`
 - `gantt` — 12 fns, 6 structs — `pkg/myblood/gantt.blood`
 - `geometry` — 26 fns, 10 structs — `pkg/myblood/geometry.blood`
@@ -329,11 +330,12 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `motion` — 19 fns, 4 structs — `pkg/myblood/motion.blood`
 - `notification_center` — 12 fns, 4 structs — `pkg/myblood/notification_center.blood`
 - `number_field` — 13 fns, 1 struct — `pkg/myblood/number_field.blood`
+- `onboarding_tour` — 10 fns, 4 structs — `pkg/myblood/onboarding_tour.blood`
 - `os_integration` — 23 fns, 6 structs — `pkg/myblood/os_integration.blood`
 - `overlay_layout` — 8 fns, 2 structs — `pkg/myblood/overlay_layout.blood`
 - `package` — 0 fns — `pkg/myblood/package.blood`
 - `palette_gen` — 3 fns, 1 struct — `pkg/myblood/palette_gen.blood`
-- `perf_bench` — 41 fns, 1 struct — `pkg/myblood/perf_bench.blood`
+- `perf_bench` — 45 fns, 1 struct — `pkg/myblood/perf_bench.blood`
 - `picker` — 37 fns, 2 structs — `pkg/myblood/picker.blood`
 - `pivot_table` — 7 fns, 5 structs — `pkg/myblood/pivot_table.blood`
 - `presets` — 5 fns — `pkg/myblood/presets.blood`
@@ -358,6 +360,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `storage` — 8 fns — `pkg/myblood/storage.blood`
 - `store` — 27 fns, 3 structs — `pkg/myblood/store.blood`
 - `style` — 1 fn, 2 structs — `pkg/myblood/style.blood`
+- `sync_queue` — 8 fns, 2 structs — `pkg/myblood/sync_queue.blood`
 - `syntax` — 5 fns, 3 structs — `pkg/myblood/syntax.blood`
 - `table` — 14 fns, 1 struct — `pkg/myblood/table.blood`
 - `terminal_buf` — 15 fns, 4 structs — `pkg/myblood/terminal_buf.blood`
@@ -368,6 +371,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `theme_json` — 4 fns, 1 struct — `pkg/myblood/theme_json.blood`
 - `timeline` — 16 fns, 3 structs — `pkg/myblood/timeline.blood`
 - `url_router` — 16 fns, 5 structs — `pkg/myblood/url_router.blood`
+- `vdom_reconciler` — 3 fns, 4 structs — `pkg/myblood/vdom_reconciler.blood`
 - `vector_canvas` — 23 fns, 3 structs — `pkg/myblood/vector_canvas.blood`
 - `virtual_masonry` — 7 fns, 3 structs — `pkg/myblood/virtual_masonry.blood`
 - `web` — 3 fns — `pkg/myblood/web.blood`

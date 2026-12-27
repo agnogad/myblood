@@ -3170,4 +3170,117 @@
     renderPivot();
     renderDag();
   }
+
+  /* ==========================================================================
+     B.13 — BM25 FULL-TEXT SEARCH & KEYED VDOM RECONCILER
+     ========================================================================== */
+  const svHitsEl = $('#sv-hits');
+  const svPatchesEl = $('#sv-patches');
+  if (svHitsEl && svPatchesEl) {
+    const corpus = [
+      { id: 1, title: 'BM25 Full-Text Index', body: 'Native Blood BM25 ranking engine with prefix matching, stop-word filtering, and highlighted snippet extraction.' },
+      { id: 2, title: 'Keyed VDOM Reconciler', body: 'Minimal tree diffing across desktop, WebView, and Blood Native views emitting Insert, Remove, Move, and UpdateText patches.' },
+      { id: 3, title: 'Offline Sync Queue', body: 'Optimistic local mutations with idempotency deduplication, exponential backoff retries, and LastWriteWins conflict resolution.' },
+      { id: 4, title: 'OLAP Pivot & P95 Engine', body: 'Cross-tab grouping, Sum/Avg/Max/P95 aggregation, drill-down rows, and Markdown export in zero-dependency Blood.' },
+      { id: 5, title: 'Blood Native Mobile Kit', body: 'Five design systems rendered through native iOS and Android views with seed-to-WCAG palettes and FAB widgets.' },
+    ];
+    const stopWords = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'to', 'in', 'is', 'on', 'for', 'with']);
+    const tokenize = (s) => (s.toLowerCase().match(/[a-z0-9_]+/g) || []).filter((w) => w.length >= 2 && !stopWords.has(w));
+    const indexed = corpus.map((d) => {
+      const toks = [...tokenize(d.title), ...tokenize(d.title), ...tokenize(d.body)];
+      return { ...d, toks, len: toks.length };
+    });
+    const avgdl = indexed.reduce((a, d) => a + d.len, 0) / indexed.length;
+    const svQueryEl = $('#sv-query');
+    const svCntEl = $('#sv-hit-cnt');
+
+    const renderBm25 = () => {
+      const q = (svQueryEl?.value || '').trim();
+      const qterms = tokenize(q);
+      if (!qterms.length) {
+        svHitsEl.innerHTML = '<div class="at-bm25-hit"><span class="at-bm25-snip">Type keywords (e.g. bm25, offline, pivot, native)…</span></div>';
+        if (svCntEl) svCntEl.textContent = '0';
+        return;
+      }
+      const tfOf = (toks, qt) => toks.filter((t) => t === qt || (qt.length >= 3 && t.startsWith(qt))).length;
+      const dfs = qterms.map((qt) => indexed.filter((d) => tfOf(d.toks, qt) > 0).length);
+      const k1 = 1.5, b = 0.75;
+      const scored = indexed.map((d) => {
+        let score = 0;
+        qterms.forEach((qt, idx) => {
+          const tf = tfOf(d.toks, qt);
+          if (tf > 0) {
+            const df = dfs[idx];
+            const idf = Math.log(((indexed.length - df + 0.5) / (df + 0.5)) + 1);
+            score += idf * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + b * (d.len / avgdl))));
+          }
+        });
+        return { ...d, score };
+      }).filter((d) => d.score > 0).sort((a, b2) => b2.score - a.score);
+
+      if (svCntEl) svCntEl.textContent = String(scored.length);
+      svHitsEl.innerHTML = scored.length ? scored.map((h) => {
+        let snip = h.body;
+        qterms.forEach((qt) => {
+          const re = new RegExp(`(${qt}[a-z0-9_]*)`, 'ig');
+          snip = snip.replace(re, '<mark>$1</mark>');
+        });
+        return `<div class="at-bm25-hit"><div class="at-bm25-top"><span>#${h.id} ${h.title}</span><span class="at-bm25-score">BM25 ${h.score.toFixed(2)}</span></div><div class="at-bm25-snip">${snip}</div></div>`;
+      }).join('') : '<div class="at-bm25-hit"><span class="at-bm25-snip">No matching documents.</span></div>';
+      updateSvSnip(q, scored.length);
+    };
+
+    const oldList = [
+      { key: 'a', text: 'Alpha' },
+      { key: 'b', text: 'Beta' },
+      { key: 'c', text: 'Gamma' },
+    ];
+    let nextList = oldList.map((x) => ({ ...x }));
+    const svNextEl = $('#sv-next-list');
+    let lastPatchCount = 0;
+
+    const updateSvSnip = (q, hitsLen) => {
+      const snipEl = $('#snip-sv');
+      if (snipEl) snipEl.textContent = `let hits = idx.search("${q}", 5u64) // ${hitsLen} BM25 ranked hits\nlet rep = reconcile_trees(old_tree, new_tree) // ${lastPatchCount} minimal patches`;
+    };
+
+    const renderVdom = () => {
+      const patches = [];
+      const nextKeys = new Set(nextList.map((n) => n.key));
+      oldList.forEach((o) => {
+        if (!nextKeys.has(o.key)) patches.push({ op: 'RemoveChild', detail: `key="${o.key}"` });
+      });
+      let lastOldIdx = -1;
+      nextList.forEach((n, ni) => {
+        const oi = oldList.findIndex((o) => o.key === n.key);
+        if (oi === -1) {
+          patches.push({ op: 'InsertChild', detail: `key="${n.key}" @ idx ${ni}` });
+        } else {
+          if (lastOldIdx >= 0 && oi < lastOldIdx) {
+            patches.push({ op: 'MoveChild', detail: `key="${n.key}" (${oi} → ${ni})` });
+          } else {
+            lastOldIdx = oi;
+          }
+          if (oldList[oi].text !== n.text) {
+            patches.push({ op: 'UpdateText', detail: `key="${n.key}" → "${n.text}"` });
+          }
+        }
+      });
+      lastPatchCount = patches.length;
+      if (svNextEl) svNextEl.innerHTML = nextList.map((n) => `<span class="at-vdom-chip">${n.key}: ${n.text}</span>`).join('');
+      svPatchesEl.innerHTML = patches.length
+        ? patches.map((p) => `<li><span class="at-vdom-op">${p.op}</span><span>${p.detail}</span></li>`).join('')
+        : '<li><span>0 patches — trees identical</span></li>';
+      updateSvSnip((svQueryEl?.value || '').trim(), Number(svCntEl?.textContent || 0));
+    };
+
+    $('#sv-mut-rev')?.addEventListener('click', () => { nextList = nextList.slice().reverse(); renderVdom(); });
+    $('#sv-mut-add')?.addEventListener('click', () => { if (!nextList.some((x) => x.key === 'd')) nextList.push({ key: 'd', text: 'Delta' }); renderVdom(); });
+    $('#sv-mut-rm')?.addEventListener('click', () => { nextList = nextList.filter((x) => x.key !== 'b'); renderVdom(); });
+    $('#sv-mut-txt')?.addEventListener('click', () => { const c = nextList.find((x) => x.key === 'c'); if (c) c.text = c.text === 'Gamma' ? 'Gamma v2' : 'Gamma'; renderVdom(); });
+    $('#sv-mut-reset')?.addEventListener('click', () => { nextList = oldList.map((x) => ({ ...x })); renderVdom(); });
+    if (svQueryEl) svQueryEl.addEventListener('input', renderBm25);
+    renderVdom();
+    renderBm25();
+  }
 })();

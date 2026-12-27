@@ -1,0 +1,27 @@
+namespace myblood
+
+test "reconcile_trees computes minimal keyed inserts, removes, moves, prop & text updates" {
+    let old = vnode_elem("list", "ul", [VProp { key: "role", value: "list" }, VProp { key: "stale", value: "1" }], [
+        vnode_text("a", "li", "Alpha"),
+        vnode_text("b", "li", "Beta"),
+        vnode_text("c", "li", "Gamma"),
+    ])
+    // Remove "b", move "a" after "c", update "c" text, insert "d", update prop and drop "stale".
+    let next = vnode_elem("list", "ul", [VProp { key: "role", value: "listbox" }], [
+        vnode_text("c", "li", "Gamma v2"),
+        vnode_text("a", "li", "Alpha"),
+        vnode_text("d", "li", "Delta"),
+    ])
+
+    let rep = reconcile_trees(old, next)
+    assert rep.removes == 1u64
+    assert rep.inserts == 1u64
+    assert rep.moves == 1u64
+    // SetProp(role), RemoveProp(stale), UpdateText(c) => 3 updates
+    assert rep.updates == 3u64
+    assert rep.patches.len() == 6u64
+
+    // Identical trees emit zero patches.
+    let same = reconcile_trees(next.clone(), next)
+    assert same.patches.len() == 0u64
+}

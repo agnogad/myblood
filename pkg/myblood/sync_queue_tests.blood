@@ -1,0 +1,31 @@
+namespace myblood
+
+test "SyncQueue deduplicates idempotency keys, retries with exponential backoff, and resolves conflicts" {
+    let q = SyncQueue.new(100u64, 3u32)
+    let id1 = q.enqueue("req-1", "doc:42", "local v1", 1000u64)
+    // Duplicate idempotency key returns same mutation ID.
+    assert q.enqueue("req-1", "doc:42", "local v1", 1005u64) == id1
+    let id2 = q.enqueue("req-2", "doc:99", "local edit", 1010u64)
+    assert q.pending_count() == 2u64
+
+    let batch = q.claim_ready_batch(1020u64, 4u64)
+    assert batch.len() == 2u64
+    assert q.ack(id1)
+    assert q.pending_count() == 1u64
+
+    // Fail id2 -> backoff = 100 * 2^1 = 200ms -> due at 1220ms.
+    assert q.record_failure(id2, 1020u64) == .Pending
+    assert q.claim_ready_batch(1150u64, 4u64).len() == 0u64
+    let retry_batch = q.claim_ready_batch(1250u64, 4u64)
+    assert retry_batch.len() == 1u64
+
+    // LastWriteWins conflict: server_ts=1500 > local_ts=1010 -> server wins.
+    if q.resolve_conflict(id2, "server v2", 1500u64, .LastWriteWins) is .Some(w) {
+        assert w == "server v2"
+    } else {
+        assert false
+    }
+    assert q.pending_count() == 0u64
+    assert q.compact_acked() == 2u64
+    assert q.items.len() == 0u64
+}

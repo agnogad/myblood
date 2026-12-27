@@ -1,0 +1,229 @@
+namespace myblood
+
+/// Preferred popover placement relative to a spotlighted target widget.
+@derive(Copy, Eq, Show)
+pub enum TourPlacement {
+    Top
+    Bottom
+    Left
+    Right
+    Center
+}
+
+/// Single step in an interactive product tour / coachmark flow.
+pub struct TourStep {
+    pub id: str
+    pub target_key: str
+    pub title: str
+    pub body: str
+    pub preferred: TourPlacement
+    pub enabled: bool
+}
+
+/// Target bounding box in viewport coordinates.
+pub struct TourRect {
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub h: f32
+}
+
+/// Computed spotlight cutout and flip-safe coachmark popover geometry.
+pub struct SpotlightLayout {
+    pub cutout: TourRect
+    pub popover: TourRect
+    pub resolved_placement: TourPlacement
+    pub step_index: u64
+    pub total_enabled: u64
+}
+
+/// Zero-dependency interactive onboarding tour, spotlight mask cutout,
+/// and viewport-aware coachmark popover layout engine.
+pub struct TourState {
+    pub steps: Vec<TourStep>
+    pub active_idx: u64
+    pub active: bool
+    pub completed: bool
+}
+
+priv fn ot_clamp_f32(v: f32, lo: f32, hi: f32) -> f32 {
+    if hi < lo { return lo }
+    if v < lo { lo } else if v > hi { hi } else { v }
+}
+
+/// Create an empty onboarding tour.
+pub fn TourState.new() -> TourState {
+    TourState { steps: [], active_idx: 0u64, active: false, completed: false }
+}
+
+/// Append a tour step.
+pub fn TourState.add_step(
+    mut t: TourState,
+    id: str,
+    target_key: str,
+    title: str,
+    body: str,
+    preferred: TourPlacement,
+    enabled: bool,
+) {
+    t.steps.push(TourStep {
+        id: id.clone()
+        target_key: target_key.clone()
+        title: title.clone()
+        body: body.clone()
+        preferred
+        enabled
+    })
+}
+
+/// Count currently enabled tour steps.
+pub fn TourState.enabled_count(t: TourState) -> u64 {
+    let n = 0u64
+    for s in t.steps {
+        if s.enabled { n += 1u64 }
+    }
+    n
+}
+
+/// Start (or restart) the tour at the first enabled step.
+pub fn TourState.start(mut t: TourState) -> bool {
+    let i = 0u64
+    while i < t.steps.len() {
+        if t.steps[i].enabled {
+            t.active_idx = i
+            t.active = true
+            t.completed = false
+            return true
+        }
+        i += 1u64
+    }
+    t.active = false
+    false
+}
+
+/// Advance to the next enabled step, completing the tour if no further step exists.
+pub fn TourState.next(mut t: TourState) -> bool {
+    if !t.active { return false }
+    let i = t.active_idx + 1u64
+    while i < t.steps.len() {
+        if t.steps[i].enabled {
+            t.active_idx = i
+            return true
+        }
+        i += 1u64
+    }
+    t.active = false
+    t.completed = true
+    false
+}
+
+/// Step backward to the previous enabled step.
+pub fn TourState.prev(mut t: TourState) -> bool {
+    if !t.active || t.active_idx == 0u64 { return false }
+    let i = t.active_idx
+    while i > 0u64 {
+        i -= 1u64
+        if t.steps[i].enabled {
+            t.active_idx = i
+            return true
+        }
+    }
+    false
+}
+
+/// Dismiss the tour without marking it completed.
+pub fn TourState.dismiss(mut t: TourState) {
+    t.active = false
+}
+
+/// Return the currently active step, if any.
+pub fn TourState.current_step(t: TourState) -> Option<TourStep> {
+    if !t.active || t.active_idx >= t.steps.len() { return .None }
+    .Some(t.steps[t.active_idx].clone())
+}
+
+/// Normalized tour progress (`0.0..=1.0`).
+pub fn TourState.progress(t: TourState) -> f32 {
+    let total = t.enabled_count()
+    if total == 0u64 { return 1.0 }
+    if t.completed { return 1.0 }
+    if !t.active { return 0.0 }
+    let pos = 0u64
+    let i = 0u64
+    while i <= t.active_idx && i < t.steps.len() {
+        if t.steps[i].enabled { pos += 1u64 }
+        i += 1u64
+    }
+    pos.to_f32() / total.to_f32()
+}
+
+/// Compute padded spotlight cutout and viewport-clamped, auto-flipping coachmark popover coordinates.
+pub fn compute_spotlight_layout(
+    t: TourState,
+    target: TourRect,
+    viewport_w: f32,
+    viewport_h: f32,
+    pop_w: f32,
+    pop_h: f32,
+    pad: f32,
+) -> Option<SpotlightLayout> {
+    let step = match t.current_step() {
+        .Some(s) => s
+        .None => return .None
+    }
+    let gap: f32 = 12.0
+    let margin: f32 = 8.0
+    let cutout = TourRect {
+        x: ot_clamp_f32(target.x - pad, 0.0, viewport_w)
+        y: ot_clamp_f32(target.y - pad, 0.0, viewport_h)
+        w: target.w + pad * 2.0
+        h: target.h + pad * 2.0
+    }
+
+    let placed = step.preferred
+    // Auto-flip vertically/horizontally when preferred side overflows the viewport.
+    if placed == .Bottom && cutout.y + cutout.h + gap + pop_h + margin > viewport_h {
+        if cutout.y - gap - pop_h >= margin { placed = .Top }
+    } else if placed == .Top && cutout.y - gap - pop_h < margin {
+        if cutout.y + cutout.h + gap + pop_h + margin <= viewport_h { placed = .Bottom }
+    } else if placed == .Right && cutout.x + cutout.w + gap + pop_w + margin > viewport_w {
+        if cutout.x - gap - pop_w >= margin { placed = .Left }
+    } else if placed == .Left && cutout.x - gap - pop_w < margin {
+        if cutout.x + cutout.w + gap + pop_w + margin <= viewport_w { placed = .Right }
+    }
+
+    let cx = cutout.x + (cutout.w - pop_w) * 0.5
+    let cy = cutout.y + (cutout.h - pop_h) * 0.5
+    let raw_x: f32 = match placed {
+        .Top => cx
+        .Bottom => cx
+        .Left => cutout.x - gap - pop_w
+        .Right => cutout.x + cutout.w + gap
+        .Center => (viewport_w - pop_w) * 0.5
+    }
+    let raw_y: f32 = match placed {
+        .Top => cutout.y - gap - pop_h
+        .Bottom => cutout.y + cutout.h + gap
+        .Left => cy
+        .Right => cy
+        .Center => (viewport_h - pop_h) * 0.5
+    }
+
+    let px = ot_clamp_f32(raw_x, margin, viewport_w - pop_w - margin)
+    let py = ot_clamp_f32(raw_y, margin, viewport_h - pop_h - margin)
+
+    let pos = 0u64
+    let i = 0u64
+    while i < t.active_idx && i < t.steps.len() {
+        if t.steps[i].enabled { pos += 1u64 }
+        i += 1u64
+    }
+
+    .Some(SpotlightLayout {
+        cutout
+        popover: TourRect { x: px, y: py, w: pop_w, h: pop_h }
+        resolved_placement: placed
+        step_index: pos
+        total_enabled: t.enabled_count()
+    })
+}

@@ -1,0 +1,74 @@
+namespace demo_sync_search_lab
+
+/// Zero-C native CLI showcase combining MyBlood's BM25 FullTextIndex,
+/// Keyed VDOM Reconciler, Offline-First SyncQueue, and Spotlight TourState.
+pub fn main() -> u8 {
+    // 1. BM25 Full-Text Search + Snippet Extraction
+    let idx = myblood.FullTextIndex.new()
+    idx.add_doc(1u64, "MyBlood Layout Engine", "Flexbox and CSS Grid engine with zero C dependencies.")
+    idx.add_doc(2u64, "Offline Sync Queue", "Optimistic mutations with exponential backoff and conflict resolution.")
+    idx.add_doc(3u64, "Keyed VDOM Reconciler", "Minimal tree diffing emitting Insert, Remove, Move, and Update patches.")
+    let hits = idx.search("offline conflict backoff", 3u64)
+
+    // 2. Keyed Virtual Tree Reconciliation
+    let old_tree = myblood.vnode_elem("root", "ul", [], [
+        myblood.vnode_text("a", "li", "Alpha"),
+        myblood.vnode_text("b", "li", "Beta"),
+        myblood.vnode_text("c", "li", "Gamma"),
+    ])
+    let new_tree = myblood.vnode_elem("root", "ul", [], [
+        myblood.vnode_text("c", "li", "Gamma+"),
+        myblood.vnode_text("a", "li", "Alpha"),
+        myblood.vnode_text("d", "li", "Delta"),
+    ])
+    let vrep = myblood.reconcile_trees(old_tree, new_tree)
+
+    // 3. Offline-First Optimistic Sync Queue
+    let sq = myblood.SyncQueue.new(100u64, 3u32)
+    let m1 = sq.enqueue("op-1", "note:1", "draft v1", 1000u64)
+    let m2 = sq.enqueue("op-2", "note:2", "local title", 1020u64)
+    let _ = sq.claim_ready_batch(1050u64, 4u64)
+    let _ = sq.ack(m1)
+    let winner = match sq.resolve_conflict(m2, "server title", 1500u64, .LastWriteWins) {
+        .Some(s) => s
+        .None => ""
+    }
+    let purged = sq.compact_acked()
+
+    // 4. Spotlight Product Tour Auto-Flip
+    let tour = myblood.TourState.new()
+    tour.add_step("welcome", "toolbar_theme", "Theme Switcher", "Swap 5 design systems live.", .Bottom, true)
+    tour.add_step("finish", "export_btn", "Export", "Share SVG or HTML output.", .Bottom, true)
+    let _ = tour.start()
+    let flipped = match myblood.compute_spotlight_layout(
+        tour,
+        myblood.TourRect { x: 200.0, y: 740.0, w: 120.0, h: 36.0 },
+        1024.0,
+        800.0,
+        240.0,
+        100.0,
+        6.0,
+    ) {
+        .Some(lay) => lay.resolved_placement == .Top
+        .None => false
+    }
+
+    let out = "MyBlood Sync, Search & Reconciler Lab (v${myblood.VERSION})\n"
+    out.push("=========================================================================\n")
+    out.push("[1/4 BM25]   docs=${idx.doc_count()} | top_hit=#${hits[0].doc_id} | snippet=\"${hits[0].snippet}\"\n")
+    out.push("[2/4 VDOM]   patches=${vrep.patches.len()} (ins=${vrep.inserts}, rem=${vrep.removes}, mov=${vrep.moves}, upd=${vrep.updates})\n")
+    out.push("[3/4 Sync]   resolved=\"${winner}\" | purged=${purged} | pending=${sq.pending_count()}\n")
+    out.push("[4/4 Tour]   steps=${tour.enabled_count()} | edge_auto_flip_top=${flipped}\n")
+
+    provide { std.sys.Host } {
+        try {
+            std.sys.Stdio.write_out(out)?
+        } catch {
+            std.sys.IoError { .. } => ()
+        }
+    }
+
+    let ok = hits.len() == 1u64 && hits[0].doc_id == 2u64 && vrep.patches.len() == 4u64
+        && winner == "server title" && purged == 2u64 && flipped
+    if ok { 0u8 } else { 1u8 }
+}

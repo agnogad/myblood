@@ -1,0 +1,286 @@
+namespace myblood
+
+/// Indexed document stored inside `FullTextIndex`.
+pub struct IndexedDoc {
+    pub id: u64
+    pub title: str
+    pub body: str
+    pub tokens: Vec<str>
+    pub doc_len: u64
+}
+
+/// Ranked BM25 full-text search result with highlighted excerpt snippet.
+pub struct SearchHit {
+    pub doc_id: u64
+    pub title: str
+    pub score: f64
+    pub snippet: str
+    pub matched_terms: u64
+}
+
+/// Zero-dependency BM25 full-text search engine with ASCII/UTF-8 tokenization,
+/// stop-word filtering, prefix matching, and highlighted context snippet extraction.
+pub struct FullTextIndex {
+    pub docs: Vec<IndexedDoc>
+    pub k1: f64
+    pub b: f64
+}
+
+priv fn ft_is_word_byte(c: u8) -> bool {
+    (c >= 48u8 && c <= 57u8)
+        || (c >= 65u8 && c <= 90u8)
+        || (c >= 97u8 && c <= 122u8)
+        || c == 95u8
+        || c >= 128u8
+}
+
+priv fn ft_is_stopword(tok: str) -> bool {
+    tok == "a" || tok == "an" || tok == "the" || tok == "and" || tok == "or"
+        || tok == "of" || tok == "to" || tok == "in" || tok == "is" || tok == "on"
+        || tok == "for" || tok == "with"
+}
+
+/// Tokenize text into lowercase indexable terms, skipping common stop-words.
+pub fn fulltext_tokenize(text: str) -> Vec<str> {
+    let low = ascii_lower(text)
+    let bytes = std.bytes.of_str(low)
+    let n = bytes.len()
+    let out: Vec<str> = []
+    let i = 0u64
+    while i < n {
+        while i < n && !ft_is_word_byte(bytes[i]) { i += 1u64 }
+        let start = i
+        while i < n && ft_is_word_byte(bytes[i]) { i += 1u64 }
+        if i > start {
+            let buf: Vec<u8> = []
+            let k = start
+            while k < i { buf.push(bytes[k]); k += 1u64 }
+            let tok = std.text.from_utf8_lossy(buf)
+            if tok.len() >= 2u64 && !ft_is_stopword(tok) {
+                out.push(tok)
+            }
+        }
+    }
+    out
+}
+
+priv fn ft_starts_with(word: str, prefix: str) -> bool {
+    let wb = std.bytes.of_str(word)
+    let pb = std.bytes.of_str(prefix)
+    if pb.len() == 0u64 || pb.len() > wb.len() { return false }
+    let i = 0u64
+    while i < pb.len() {
+        if wb[i] != pb[i] { return false }
+        i += 1u64
+    }
+    true
+}
+
+priv fn ft_approx_ln(x: f64) -> f64 {
+    if x <= 0.0 { return 0.0 }
+    // Range-reduce x into [0.5, 2.0] via powers of 2, then evaluate atanh series.
+    let ln2: f64 = 0.6931471805599453
+    let v: f64 = x
+    let k: i32 = 0i32
+    while v > 2.0 {
+        v = v * 0.5
+        k += 1i32
+    }
+    while v < 0.5 {
+        v = v * 2.0
+        k -= 1i32
+    }
+    let t: f64 = (v - 1.0) / (v + 1.0)
+    let t2: f64 = t * t
+    let sum: f64 = t + (t * t2) / 3.0 + (t * t2 * t2) / 5.0 + (t * t2 * t2 * t2) / 7.0
+    2.0 * sum + k.to_f64() * ln2
+}
+
+priv fn ft_term_freq(tokens: Vec<str>, qterm: str) -> u64 {
+    let tf = 0u64
+    for tok in tokens {
+        if tok == qterm || (qterm.len() >= 3u64 && ft_starts_with(tok, qterm)) {
+            tf += 1u64
+        }
+    }
+    tf
+}
+
+/// Extract a compact excerpt around the first matching query term and wrap matches in `[...]`.
+pub fn extract_snippet(body: str, query_terms: Vec<str>, max_len: u64) -> str {
+    let lim = if max_len < 24u64 { 24u64 } else { max_len }
+    let low_bytes = std.bytes.of_str(ascii_lower(body))
+    let raw_bytes = std.bytes.of_str(body)
+    let n = raw_bytes.len()
+    if n == 0u64 { return "" }
+
+    let first_hit = n
+    let hit_len = 0u64
+    for qt in query_terms {
+        let qb = std.bytes.of_str(qt)
+        if qb.len() == 0u64 || qb.len() > n { continue }
+        let i = 0u64
+        while i + qb.len() <= n {
+            let ok = true
+            let j = 0u64
+            while j < qb.len() {
+                if low_bytes[i + j] != qb[j] { ok = false; break }
+                j += 1u64
+            }
+            if ok {
+                if i < first_hit {
+                    first_hit = i
+                    hit_len = qb.len()
+                }
+                break
+            }
+            i += 1u64
+        }
+    }
+
+    let win_start = if first_hit < n && first_hit > 16u64 { first_hit - 16u64 } else { 0u64 }
+    let win_end = if win_start + lim < n { win_start + lim } else { n }
+
+    let out: Vec<u8> = []
+    if win_start > 0u64 {
+        out.push(46u8); out.push(46u8); out.push(46u8)
+    }
+    let idx = win_start
+    while idx < win_end {
+        if first_hit < n && idx == first_hit { out.push(91u8) }
+        out.push(raw_bytes[idx])
+        idx += 1u64
+        if first_hit < n && idx == first_hit + hit_len { out.push(93u8) }
+    }
+    if win_end < n {
+        out.push(46u8); out.push(46u8); out.push(46u8)
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Create an empty BM25 full-text index (`k1 = 1.5`, `b = 0.75`).
+pub fn FullTextIndex.new() -> FullTextIndex {
+    FullTextIndex { docs: [], k1: 1.5, b: 0.75 }
+}
+
+/// Insert or replace a document by `id`, weighting title terms 2× alongside body terms.
+pub fn FullTextIndex.add_doc(mut idx: FullTextIndex, id: u64, title: str, body: str) {
+    let title_toks = fulltext_tokenize(title)
+    let body_toks = fulltext_tokenize(body)
+    let all: Vec<str> = []
+    for t in title_toks {
+        all.push(t.clone())
+        all.push(t.clone())
+    }
+    for t in body_toks {
+        all.push(t.clone())
+    }
+    let doc = IndexedDoc {
+        id
+        title: title.clone()
+        body: body.clone()
+        doc_len: all.len()
+        tokens: all
+    }
+    let i = 0u64
+    while i < idx.docs.len() {
+        if idx.docs[i].id == id {
+            idx.docs[i] = doc
+            return
+        }
+        i += 1u64
+    }
+    idx.docs.push(doc)
+}
+
+/// Remove a document by `id`.
+pub fn FullTextIndex.remove_doc(mut idx: FullTextIndex, id: u64) -> bool {
+    let kept: Vec<IndexedDoc> = []
+    let removed = false
+    for d in idx.docs {
+        if d.id == id { removed = true } else { kept.push(d.clone()) }
+    }
+    idx.docs = kept
+    removed
+}
+
+/// Total number of indexed documents.
+pub fn FullTextIndex.doc_count(idx: FullTextIndex) -> u64 {
+    idx.docs.len()
+}
+
+/// Execute a BM25-ranked full-text query returning up to `limit` hits with highlighted snippets.
+pub fn FullTextIndex.search(idx: FullTextIndex, query: str, limit: u64) -> Vec<SearchHit> {
+    let qterms = fulltext_tokenize(query)
+    let n_docs = idx.docs.len()
+    if qterms.len() == 0u64 || n_docs == 0u64 || limit == 0u64 { return [] }
+
+    let total_len: u64 = 0u64
+    for d in idx.docs { total_len += d.doc_len }
+    let avgdl: f64 = if total_len == 0u64 { 1.0 } else { total_len.to_f64() / n_docs.to_f64() }
+
+    // Precompute document frequencies for each query term.
+    let dfs: Vec<u64> = []
+    for qt in qterms {
+        let df = 0u64
+        for d in idx.docs {
+            if ft_term_freq(d.tokens, qt) > 0u64 { df += 1u64 }
+        }
+        dfs.push(df)
+    }
+
+    let hits: Vec<SearchHit> = []
+    for d in idx.docs {
+        let score: f64 = 0.0
+        let matched = 0u64
+        let qi = 0u64
+        while qi < qterms.len() {
+            let tf = ft_term_freq(d.tokens, qterms[qi])
+            if tf > 0u64 {
+                matched += 1u64
+                let df_f = dfs[qi].to_f64()
+                let n_f = n_docs.to_f64()
+                let idf: f64 = ft_approx_ln(((n_f - df_f + 0.5) / (df_f + 0.5)) + 1.0)
+                let tf_f = tf.to_f64()
+                let dl_f = d.doc_len.to_f64()
+                let denom: f64 = tf_f + idx.k1 * (1.0 - idx.b + idx.b * (dl_f / avgdl))
+                score = score + idf * ((tf_f * (idx.k1 + 1.0)) / denom)
+            }
+            qi += 1u64
+        }
+        if matched > 0u64 {
+            hits.push(SearchHit {
+                doc_id: d.id
+                title: d.title.clone()
+                score
+                snippet: extract_snippet(d.body, qterms, 84u64)
+                matched_terms: matched
+            })
+        }
+    }
+
+    // Sort hits descending by score, then matched_terms.
+    let m = hits.len()
+    let i = 1u64
+    while i < m {
+        let cur = hits[i].clone()
+        let j = i
+        while j > 0u64 && (hits[j - 1u64].score < cur.score
+            || (hits[j - 1u64].score == cur.score && hits[j - 1u64].matched_terms < cur.matched_terms))
+        {
+            hits[j] = hits[j - 1u64].clone()
+            j -= 1u64
+        }
+        hits[j] = cur
+        i += 1u64
+    }
+
+    if hits.len() <= limit { return hits }
+    let capped: Vec<SearchHit> = []
+    let k = 0u64
+    while k < limit {
+        capped.push(hits[k].clone())
+        k += 1u64
+    }
+    capped
+}

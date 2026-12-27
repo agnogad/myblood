@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-126 modules · 1743 public functions · 417 tests.
+130 modules · 1775 public functions · 421 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -819,6 +819,16 @@ Structs: `ValidationResult`
 - `pub fn m3_field_error<Msg>( mut v: ui.View<Msg>, key: str, res: myblood.ValidationResult, s: myblood.M3Scheme, )`
 - `pub fn m3_labeled_value<Msg>( mut v: ui.View<Msg>, key: str, label: str, value: str, s: myblood.M3Scheme, )`
 
+### `pkg/myblood/fulltext_index.blood` (7 functions)
+Structs: `IndexedDoc`, `SearchHit`, `FullTextIndex`
+- `pub fn fulltext_tokenize(text: str) -> Vec<str>`
+- `pub fn extract_snippet(body: str, query_terms: Vec<str>, max_len: u64) -> str`
+- `pub fn FullTextIndex.new() -> FullTextIndex`
+- `pub fn FullTextIndex.add_doc(mut idx: FullTextIndex, id: u64, title: str, body: str)`
+- `pub fn FullTextIndex.remove_doc(mut idx: FullTextIndex, id: u64) -> bool`
+- `pub fn FullTextIndex.doc_count(idx: FullTextIndex) -> u64`
+- `pub fn FullTextIndex.search(idx: FullTextIndex, query: str, limit: u64) -> Vec<SearchHit>`
+
 ### `pkg/myblood/fuzzy.blood` (3 functions)
 - `pub fn is_word_sep(b: u8) -> bool`
 - `pub fn fuzzy_match(query: str, candidate: str) -> bool`
@@ -1310,6 +1320,20 @@ Enums: `NumberEvent`
 - `pub fn NumberFieldState.apply(mut s: myblood.NumberFieldState, event: myblood.NumberEvent)`
 - `pub fn NumberFieldState.set_value(mut s: myblood.NumberFieldState, value: f32)`
 
+### `pkg/myblood/onboarding_tour.blood` (10 functions)
+Structs: `TourStep`, `TourRect`, `SpotlightLayout`, `TourState`
+Enums: `TourPlacement`
+- `pub fn TourState.new() -> TourState`
+- `pub fn TourState.add_step( mut t: TourState, id: str, target_key: str, title: str, body: str, preferred: TourPlacement, enabled: bool, )`
+- `pub fn TourState.enabled_count(t: TourState) -> u64`
+- `pub fn TourState.start(mut t: TourState) -> bool`
+- `pub fn TourState.next(mut t: TourState) -> bool`
+- `pub fn TourState.prev(mut t: TourState) -> bool`
+- `pub fn TourState.dismiss(mut t: TourState)`
+- `pub fn TourState.current_step(t: TourState) -> Option<TourStep>`
+- `pub fn TourState.progress(t: TourState) -> f32`
+- `pub fn compute_spotlight_layout( t: TourState, target: TourRect, viewport_w: f32, viewport_h: f32, pop_w: f32, pop_h: f32, pad: f32, ) -> Option<SpotlightLayout>`
+
 ### `pkg/myblood/os_integration.blood` (23 functions)
 Structs: `DragDropState`, `DropResult`, `OsMenu`, `TextRange`, `ImeState`, `A11yNode`
 Enums: `OsMenuItem`, `ImeError`, `A11yRole`
@@ -1357,7 +1381,7 @@ Structs: `TonalRamp`
 - `pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color`
 - `pub fn generate_tokens_from_seed( style: DesignStyle, seed: ui.Color, is_dark: bool, ) -> DesignTokens`
 
-### `pkg/myblood/perf_bench.blood` (41 functions)
+### `pkg/myblood/perf_bench.blood` (45 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1399,6 +1423,10 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_rbac_policy_eval(checks: u64) -> BenchWorkloadResult`
 - `pub fn bench_spatial_hash_cull(entities: u64) -> BenchWorkloadResult`
 - `pub fn bench_enterprise_pipeline_e2e(scale: u64) -> BenchWorkloadResult`
+- `pub fn bench_bm25_fulltext(docs: u64) -> BenchWorkloadResult`
+- `pub fn bench_vdom_reconcile(items: u64) -> BenchWorkloadResult`
+- `pub fn bench_offline_sync_queue(ops: u64) -> BenchWorkloadResult`
+- `pub fn bench_spotlight_tour(steps: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -1789,6 +1817,18 @@ Structs: `BoxShadow`, `Style`
 Enums: `CursorStyle`, `StyleRefinement`
 - `pub fn Style.refine(mut style: Style, move refinement: StyleRefinement)`
 
+### `pkg/myblood/sync_queue.blood` (8 functions)
+Structs: `PendingMutation`, `SyncQueue`
+Enums: `MutationStatus`, `ConflictStrategy`
+- `pub fn SyncQueue.new(base_backoff_ms: u64, max_attempts: u32) -> SyncQueue`
+- `pub fn SyncQueue.enqueue( mut q: SyncQueue, idempotency_key: str, entity_id: str, payload: str, now_ms: u64, ) -> u64`
+- `pub fn SyncQueue.claim_ready_batch(mut q: SyncQueue, now_ms: u64, max_batch: u64) -> Vec<PendingMutation>`
+- `pub fn SyncQueue.ack(mut q: SyncQueue, mutation_id: u64) -> bool`
+- `pub fn SyncQueue.record_failure(mut q: SyncQueue, mutation_id: u64, now_ms: u64) -> MutationStatus`
+- `pub fn SyncQueue.resolve_conflict( mut q: SyncQueue, mutation_id: u64, server_payload: str, server_ts_ms: u64, strategy: ConflictStrategy, ) -> Option<str>`
+- `pub fn SyncQueue.pending_count(q: SyncQueue) -> u64`
+- `pub fn SyncQueue.compact_acked(mut q: SyncQueue) -> u64`
+
 ### `pkg/myblood/syntax.blood` (5 functions)
 Structs: `SyntaxToken`, `TokenizedLine`, `SyntaxTheme`
 Enums: `SyntaxLang`, `SyntaxTokenKind`, `SyntaxLineState`
@@ -1984,6 +2024,13 @@ Enums: `NavResult`
 - `pub fn UrlRouter.current_url(r: UrlRouter) -> str`
 - `pub fn UrlRouter.current_match(r: UrlRouter) -> Option<RouteMatch>`
 - `pub fn UrlRouter.breadcrumbs(r: UrlRouter, url: str) -> Vec<RouteBreadcrumb>`
+
+### `pkg/myblood/vdom_reconciler.blood` (3 functions)
+Structs: `VProp`, `VNode`, `VPatch`, `ReconcileReport`
+Enums: `VPatchKind`
+- `pub fn vnode_text(key: str, tag: str, text: str) -> VNode`
+- `pub fn vnode_elem(key: str, tag: str, props: Vec<VProp>, children: Vec<VNode>) -> VNode`
+- `pub fn reconcile_trees(old: VNode, next: VNode) -> ReconcileReport`
 
 ### `pkg/myblood/vector_canvas.blood` (23 functions)
 Structs: `VectorShape`, `SnapGuide`, `VectorCanvas`

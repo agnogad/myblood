@@ -992,6 +992,112 @@ pub fn bench_enterprise_pipeline_e2e(scale: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark BM25 full-text indexing, ranked multi-term search, and highlighted snippet extraction.
+pub fn bench_bm25_fulltext(docs: u64) -> BenchWorkloadResult {
+    let n = if docs < 16u64 { 16u64 } else { docs }
+    let idx = FullTextIndex.new()
+    for i in 0..n {
+        let extra = if i % 4u64 == 0u64 { "bm25 shader pipeline fast" } else { "layout widget theme" }
+        idx.add_doc(i + 1u64, "Document ${i}", "MyBlood native engine ${extra} frame pacing ${i}")
+    }
+    let hits = idx.search("bm25 shader", 10u64)
+    BenchWorkloadResult {
+        name: "bm25_fulltext_search"
+        items: n
+        ops: n + hits.len()
+        checksum: hits.len() * 23u64 + hits[0].snippet.len()
+        passed: hits.len() > 0u64 && hits[0].score > 0.0 && hits[0].snippet.len() > 8u64
+    }
+}
+
+/// Benchmark keyed virtual DOM tree reconciliation with inserts, removes, moves, and prop diffs.
+pub fn bench_vdom_reconcile(items: u64) -> BenchWorkloadResult {
+    let n = if items < 12u64 { 12u64 } else { items }
+    let old_kids: Vec<VNode> = []
+    let new_kids: Vec<VNode> = []
+    for i in 0..n {
+        old_kids.push(vnode_text("k${i}", "li", "Item ${i}"))
+    }
+    // Reverse middle slice, update text, drop first, insert tail.
+    let i = 1u64
+    while i < n {
+        let idx = if i < 4u64 { 4u64 - i } else { i }
+        let label = if idx % 3u64 == 0u64 { "Updated ${idx}" } else { "Item ${idx}" }
+        new_kids.push(vnode_text("k${idx}", "li", label))
+        i += 1u64
+    }
+    new_kids.push(vnode_text("k_new", "li", "Inserted"))
+    let old_root = vnode_elem("list", "ul", [VProp { key: "mode", value: "a" }], old_kids)
+    let new_root = vnode_elem("list", "ul", [VProp { key: "mode", value: "b" }], new_kids)
+    let rep = reconcile_trees(old_root, new_root)
+    BenchWorkloadResult {
+        name: "vdom_keyed_reconcile"
+        items: n * 2u64
+        ops: rep.patches.len()
+        checksum: rep.inserts * 7u64 + rep.removes * 11u64 + rep.moves * 13u64 + rep.updates
+        passed: rep.inserts == 1u64 && rep.removes == 1u64 && rep.moves >= 1u64 && rep.updates >= 2u64
+    }
+}
+
+/// Benchmark offline-first optimistic SyncQueue deduplication, backoff retry, and conflict resolution.
+pub fn bench_offline_sync_queue(ops: u64) -> BenchWorkloadResult {
+    let n = if ops < 16u64 { 16u64 } else { ops }
+    let q = SyncQueue.new(50u64, 3u32)
+    for i in 0..n {
+        let _ = q.enqueue("key-${i}", "rec:${i}", "v1_${i}", 1000u64 + i)
+    }
+    let batch = q.claim_ready_batch(1200u64, n)
+    let acked = 0u64
+    for m in batch {
+        if m.id % 3u64 == 0u64 {
+            let _ = q.resolve_conflict(m.id, "srv_${m.id}", 2000u64, .LastWriteWins)
+            acked += 1u64
+        } else if m.id % 5u64 == 0u64 {
+            let _ = q.record_failure(m.id, 1200u64)
+        } else {
+            let _ = q.ack(m.id)
+            acked += 1u64
+        }
+    }
+    let purged = q.compact_acked()
+    BenchWorkloadResult {
+        name: "offline_sync_queue"
+        items: n
+        ops: batch.len() + purged
+        checksum: purged * 19u64 + q.pending_count()
+        passed: purged == acked && purged > 0u64 && q.pending_count() > 0u64
+    }
+}
+
+/// Benchmark onboarding spotlight tour step progression and viewport edge auto-flip layout.
+pub fn bench_spotlight_tour(steps: u64) -> BenchWorkloadResult {
+    let n = if steps < 10u64 { 10u64 } else { steps }
+    let t = TourState.new()
+    for i in 0..n {
+        t.add_step("s${i}", "w_${i}", "Step ${i}", "Walkthrough ${i}", .Bottom, i % 3u64 != 1u64)
+    }
+    let _ = t.start()
+    let laid_out = 0u64
+    let flips = 0u64
+    let guard = 0u64
+    while t.active && guard < n + 2u64 {
+        let ty = if guard % 2u64 == 0u64 { 740.0 } else { 120.0 }
+        if compute_spotlight_layout(t, TourRect { x: 260.0, y: ty, w: 120.0, h: 36.0 }, 1000.0, 800.0, 220.0, 100.0, 6.0) is .Some(lay) {
+            laid_out += 1u64
+            if lay.resolved_placement == .Top { flips += 1u64 }
+        }
+        let _ = t.next()
+        guard += 1u64
+    }
+    BenchWorkloadResult {
+        name: "spotlight_tour_layout"
+        items: n
+        ops: laid_out + flips
+        checksum: laid_out * 29u64 + flips * 7u64
+        passed: t.completed && laid_out == t.enabled_count() && flips > 0u64
+    }
+}
+
 /// Execute all built-in MyBlood self-verifying performance workloads.
 pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     let out: Vec<BenchWorkloadResult> = []
@@ -1035,5 +1141,9 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_rbac_policy_eval(36u64))
     out.push(bench_spatial_hash_cull(64u64))
     out.push(bench_enterprise_pipeline_e2e(24u64))
+    out.push(bench_bm25_fulltext(24u64))
+    out.push(bench_vdom_reconcile(20u64))
+    out.push(bench_offline_sync_queue(24u64))
+    out.push(bench_spotlight_tour(16u64))
     out
 }

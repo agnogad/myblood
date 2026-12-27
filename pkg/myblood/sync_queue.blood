@@ -1,0 +1,193 @@
+namespace myblood
+
+/// Lifecycle state of a queued offline-first optimistic mutation.
+@derive(Copy, Eq, Show)
+pub enum MutationStatus {
+    Pending
+    InFlight
+    Acked
+    Conflict
+    Failed
+}
+
+/// Strategy used to resolve a version conflict between local and remote payloads.
+@derive(Copy, Eq, Show)
+pub enum ConflictStrategy {
+    ClientWins
+    ServerWins
+    LastWriteWins
+}
+
+/// A single optimistic mutation entry tracked by `SyncQueue`.
+pub struct PendingMutation {
+    pub id: u64
+    pub idempotency_key: str
+    pub entity_id: str
+    pub payload: str
+    pub local_ts_ms: u64
+    pub status: MutationStatus
+    pub attempts: u32
+    pub next_retry_ms: u64
+    pub resolved_payload: str
+}
+
+/// Zero-dependency offline-first optimistic mutation queue with idempotency deduplication,
+/// exponential backoff retries, and deterministic conflict resolution.
+pub struct SyncQueue {
+    pub items: Vec<PendingMutation>
+    pub base_backoff_ms: u64
+    pub max_attempts: u32
+    priv next_id: u64
+}
+
+priv fn sq_backoff_delay(base_ms: u64, attempts: u32) -> u64 {
+    let mult = 1u64
+    let k = 0u32
+    let capped = if attempts > 8u32 { 8u32 } else { attempts }
+    while k < capped {
+        mult = mult * 2u64
+        k += 1u32
+    }
+    base_ms * mult
+}
+
+/// Create a new offline mutation queue with exponential retry backoff.
+pub fn SyncQueue.new(base_backoff_ms: u64, max_attempts: u32) -> SyncQueue {
+    let base = if base_backoff_ms < 50u64 { 50u64 } else { base_backoff_ms }
+    let max_a = if max_attempts < 1u32 { 1u32 } else { max_attempts }
+    SyncQueue { items: [], base_backoff_ms: base, max_attempts: max_a, next_id: 1u64 }
+}
+
+/// Enqueue an optimistic mutation. If an identical `idempotency_key` already exists,
+/// returns the existing mutation ID without creating a duplicate.
+pub fn SyncQueue.enqueue(
+    mut q: SyncQueue,
+    idempotency_key: str,
+    entity_id: str,
+    payload: str,
+    now_ms: u64,
+) -> u64 {
+    for it in q.items {
+        if it.idempotency_key == idempotency_key {
+            return it.id
+        }
+    }
+    let id = q.next_id
+    q.next_id += 1u64
+    q.items.push(PendingMutation {
+        id
+        idempotency_key: idempotency_key.clone()
+        entity_id: entity_id.clone()
+        payload: payload.clone()
+        local_ts_ms: now_ms
+        status: .Pending
+        attempts: 0u32
+        next_retry_ms: now_ms
+        resolved_payload: payload.clone()
+    })
+    id
+}
+
+/// Claim up to `max_batch` pending mutations whose retry schedule is due at `now_ms`.
+pub fn SyncQueue.claim_ready_batch(mut q: SyncQueue, now_ms: u64, max_batch: u64) -> Vec<PendingMutation> {
+    let batch: Vec<PendingMutation> = []
+    let i = 0u64
+    while i < q.items.len() && batch.len() < max_batch {
+        if q.items[i].status == .Pending && q.items[i].next_retry_ms <= now_ms {
+            q.items[i].status = .InFlight
+            q.items[i].attempts = q.items[i].attempts + 1u32
+            batch.push(q.items[i].clone())
+        }
+        i += 1u64
+    }
+    batch
+}
+
+/// Mark an in-flight mutation as acknowledged by the server.
+pub fn SyncQueue.ack(mut q: SyncQueue, mutation_id: u64) -> bool {
+    let i = 0u64
+    while i < q.items.len() {
+        if q.items[i].id == mutation_id {
+            q.items[i].status = .Acked
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Record a transient network failure, rescheduling with exponential backoff or marking `Failed`.
+pub fn SyncQueue.record_failure(mut q: SyncQueue, mutation_id: u64, now_ms: u64) -> MutationStatus {
+    let i = 0u64
+    while i < q.items.len() {
+        if q.items[i].id == mutation_id {
+            if q.items[i].attempts >= q.max_attempts {
+                q.items[i].status = .Failed
+                return .Failed
+            }
+            let delay = sq_backoff_delay(q.base_backoff_ms, q.items[i].attempts)
+            q.items[i].status = .Pending
+            q.items[i].next_retry_ms = now_ms + delay
+            return .Pending
+        }
+        i += 1u64
+    }
+    .Failed
+}
+
+/// Resolve a server version conflict according to `ConflictStrategy` and mark the mutation resolved.
+pub fn SyncQueue.resolve_conflict(
+    mut q: SyncQueue,
+    mutation_id: u64,
+    server_payload: str,
+    server_ts_ms: u64,
+    strategy: ConflictStrategy,
+) -> Option<str> {
+    let i = 0u64
+    while i < q.items.len() {
+        if q.items[i].id == mutation_id {
+            let winner = match strategy {
+                .ClientWins => q.items[i].payload.clone()
+                .ServerWins => server_payload.clone()
+                .LastWriteWins => {
+                    if q.items[i].local_ts_ms >= server_ts_ms {
+                        q.items[i].payload.clone()
+                    } else {
+                        server_payload.clone()
+                    }
+                }
+            }
+            q.items[i].resolved_payload = winner.clone()
+            q.items[i].status = .Acked
+            return .Some(winner)
+        }
+        i += 1u64
+    }
+    .None
+}
+
+/// Count unacknowledged mutations remaining in the queue.
+pub fn SyncQueue.pending_count(q: SyncQueue) -> u64 {
+    let n = 0u64
+    for it in q.items {
+        if it.status == .Pending || it.status == .InFlight || it.status == .Conflict {
+            n += 1u64
+        }
+    }
+    n
+}
+
+/// Purge all acknowledged mutations to reclaim memory after sync.
+pub fn SyncQueue.compact_acked(mut q: SyncQueue) -> u64 {
+    let kept: Vec<PendingMutation> = []
+    let purged = 0u64
+    for it in q.items {
+        if it.status == .Acked {
+            purged += 1u64
+        } else {
+            kept.push(it.clone())
+        }
+    }
+    q.items = kept
+    purged
+}

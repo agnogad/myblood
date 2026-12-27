@@ -519,3 +519,26 @@ pub fn banner_notice_style(dt: MobileTokens, tone: str) -> native.Style {
         padding_y: 10.0
     }
 }
+
+/// Accent indicator dot style inside `ds_timeline_row`.
+pub fn timeline_dot_style(dt: MobileTokens, active: bool) -> native.Style {
+    native.Style {
+        width: 10.0
+        height: 10.0
+        radius: if dt.style == .Brutalist { 0.0 } else { 999.0 }
+        background: if active { dt.accent } else { dt.text_muted.fade(0.45) }
+    }
+}
+
+/// Elevated coachmark / onboarding spotlight card style.
+pub fn spotlight_card_style(dt: MobileTokens) -> native.Style {
+    let s = card_style(dt)
+    native.Style {
+        border_color: dt.accent
+        border_width: if dt.style == .Brutalist { dt.border_w } else { 1.5 }
+        shadow_color: if dt.style == .Brutalist { native.CLEAR } else { dt.accent.fade(0.28) }
+        shadow_y: if dt.style == .Brutalist { 0.0 } else { 8.0 }
+        shadow_blur: if dt.style == .Brutalist { 0.0 } else { 20.0 }
+        ..s
+    }
+}

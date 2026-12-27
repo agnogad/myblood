@@ -1,0 +1,24 @@
+namespace myblood
+
+test "FullTextIndex ranks BM25 hits, supports prefix search, and extracts highlighted snippets" {
+    let idx = FullTextIndex.new()
+    idx.add_doc(1u64, "MyBlood GPU Renderer", "Zero-dependency wgpu batching and 120Hz frame pacing for desktop apps.")
+    idx.add_doc(2u64, "Blood Native Mobile", "Five design systems rendered through native iOS and Android views.")
+    idx.add_doc(3u64, "BM25 Search Engine", "Full-text BM25 ranking with fast prefix matching and snippet extraction.")
+
+    assert idx.doc_count() == 3u64
+    let hits = idx.search("bm25 prefix", 5u64)
+    assert hits.len() == 1u64
+    assert hits[0].doc_id == 3u64
+    assert hits[0].score > 0.0
+    assert hits[0].matched_terms == 2u64
+    assert hits[0].snippet.len() > 10u64
+
+    // Title weight ranks doc 2 first for "mobile native".
+    let mhits = idx.search("native mobile", 3u64)
+    assert mhits.len() >= 1u64
+    assert mhits[0].doc_id == 2u64
+
+    assert idx.remove_doc(1u64)
+    assert idx.doc_count() == 2u64
+}

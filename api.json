@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 126,
-    "sourceFiles": 193,
-    "testFiles": 67,
-    "publicFunctions": 1743,
-    "structs": 325,
-    "enums": 102,
+    "modules": 130,
+    "sourceFiles": 201,
+    "testFiles": 71,
+    "publicFunctions": 1775,
+    "structs": 338,
+    "enums": 106,
     "constants": 11,
-    "tests": 417
+    "tests": 421
   },
   "featured": [
     "date",
@@ -4407,6 +4407,63 @@
       "constants": []
     },
     {
+      "name": "fulltext_index",
+      "path": "pkg/myblood/fulltext_index.blood",
+      "functions": [
+        {
+          "name": "fulltext_tokenize",
+          "signature": "pub fn fulltext_tokenize(text: str) -> Vec<str>",
+          "line": 44
+        },
+        {
+          "name": "extract_snippet",
+          "signature": "pub fn extract_snippet(body: str, query_terms: Vec<str>, max_len: u64) -> str",
+          "line": 110
+        },
+        {
+          "name": "FullTextIndex.new",
+          "signature": "pub fn FullTextIndex.new() -> FullTextIndex",
+          "line": 162
+        },
+        {
+          "name": "FullTextIndex.add_doc",
+          "signature": "pub fn FullTextIndex.add_doc(mut idx: FullTextIndex, id: u64, title: str, body: str)",
+          "line": 167
+        },
+        {
+          "name": "FullTextIndex.remove_doc",
+          "signature": "pub fn FullTextIndex.remove_doc(mut idx: FullTextIndex, id: u64) -> bool",
+          "line": 197
+        },
+        {
+          "name": "FullTextIndex.doc_count",
+          "signature": "pub fn FullTextIndex.doc_count(idx: FullTextIndex) -> u64",
+          "line": 208
+        },
+        {
+          "name": "FullTextIndex.search",
+          "signature": "pub fn FullTextIndex.search(idx: FullTextIndex, query: str, limit: u64) -> Vec<SearchHit>",
+          "line": 213
+        }
+      ],
+      "structs": [
+        {
+          "name": "IndexedDoc",
+          "line": 4
+        },
+        {
+          "name": "SearchHit",
+          "line": 13
+        },
+        {
+          "name": "FullTextIndex",
+          "line": 23
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
       "name": "fuzzy",
       "path": "pkg/myblood/fuzzy.blood",
       "functions": [
@@ -7165,6 +7222,87 @@
       "constants": []
     },
     {
+      "name": "onboarding_tour",
+      "path": "pkg/myblood/onboarding_tour.blood",
+      "functions": [
+        {
+          "name": "TourState.new",
+          "signature": "pub fn TourState.new() -> TourState",
+          "line": 55
+        },
+        {
+          "name": "TourState.add_step",
+          "signature": "pub fn TourState.add_step( mut t: TourState, id: str, target_key: str, title: str, body: str, preferred: TourPlacement, enabled: bool, )",
+          "line": 60
+        },
+        {
+          "name": "TourState.enabled_count",
+          "signature": "pub fn TourState.enabled_count(t: TourState) -> u64",
+          "line": 80
+        },
+        {
+          "name": "TourState.start",
+          "signature": "pub fn TourState.start(mut t: TourState) -> bool",
+          "line": 89
+        },
+        {
+          "name": "TourState.next",
+          "signature": "pub fn TourState.next(mut t: TourState) -> bool",
+          "line": 105
+        },
+        {
+          "name": "TourState.prev",
+          "signature": "pub fn TourState.prev(mut t: TourState) -> bool",
+          "line": 121
+        },
+        {
+          "name": "TourState.dismiss",
+          "signature": "pub fn TourState.dismiss(mut t: TourState)",
+          "line": 135
+        },
+        {
+          "name": "TourState.current_step",
+          "signature": "pub fn TourState.current_step(t: TourState) -> Option<TourStep>",
+          "line": 140
+        },
+        {
+          "name": "TourState.progress",
+          "signature": "pub fn TourState.progress(t: TourState) -> f32",
+          "line": 146
+        },
+        {
+          "name": "compute_spotlight_layout",
+          "signature": "pub fn compute_spotlight_layout( t: TourState, target: TourRect, viewport_w: f32, viewport_h: f32, pop_w: f32, pop_h: f32, pad: f32, ) -> Option<SpotlightLayout>",
+          "line": 161
+        }
+      ],
+      "structs": [
+        {
+          "name": "TourStep",
+          "line": 14
+        },
+        {
+          "name": "TourRect",
+          "line": 24
+        },
+        {
+          "name": "SpotlightLayout",
+          "line": 32
+        },
+        {
+          "name": "TourState",
+          "line": 42
+        }
+      ],
+      "enums": [
+        {
+          "name": "TourPlacement",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "os_integration",
       "path": "pkg/myblood/os_integration.blood",
       "functions": [
@@ -7631,9 +7769,29 @@
           "line": 972
         },
         {
+          "name": "bench_bm25_fulltext",
+          "signature": "pub fn bench_bm25_fulltext(docs: u64) -> BenchWorkloadResult",
+          "line": 996
+        },
+        {
+          "name": "bench_vdom_reconcile",
+          "signature": "pub fn bench_vdom_reconcile(items: u64) -> BenchWorkloadResult",
+          "line": 1014
+        },
+        {
+          "name": "bench_offline_sync_queue",
+          "signature": "pub fn bench_offline_sync_queue(ops: u64) -> BenchWorkloadResult",
+          "line": 1043
+        },
+        {
+          "name": "bench_spotlight_tour",
+          "signature": "pub fn bench_spotlight_tour(steps: u64) -> BenchWorkloadResult",
+          "line": 1073
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 996
+          "line": 1102
         }
       ],
       "structs": [
@@ -9798,6 +9956,73 @@
       "constants": []
     },
     {
+      "name": "sync_queue",
+      "path": "pkg/myblood/sync_queue.blood",
+      "functions": [
+        {
+          "name": "SyncQueue.new",
+          "signature": "pub fn SyncQueue.new(base_backoff_ms: u64, max_attempts: u32) -> SyncQueue",
+          "line": 55
+        },
+        {
+          "name": "SyncQueue.enqueue",
+          "signature": "pub fn SyncQueue.enqueue( mut q: SyncQueue, idempotency_key: str, entity_id: str, payload: str, now_ms: u64, ) -> u64",
+          "line": 63
+        },
+        {
+          "name": "SyncQueue.claim_ready_batch",
+          "signature": "pub fn SyncQueue.claim_ready_batch(mut q: SyncQueue, now_ms: u64, max_batch: u64) -> Vec<PendingMutation>",
+          "line": 92
+        },
+        {
+          "name": "SyncQueue.ack",
+          "signature": "pub fn SyncQueue.ack(mut q: SyncQueue, mutation_id: u64) -> bool",
+          "line": 107
+        },
+        {
+          "name": "SyncQueue.record_failure",
+          "signature": "pub fn SyncQueue.record_failure(mut q: SyncQueue, mutation_id: u64, now_ms: u64) -> MutationStatus",
+          "line": 120
+        },
+        {
+          "name": "SyncQueue.resolve_conflict",
+          "signature": "pub fn SyncQueue.resolve_conflict( mut q: SyncQueue, mutation_id: u64, server_payload: str, server_ts_ms: u64, strategy: ConflictStrategy, ) -> Option<str>",
+          "line": 139
+        },
+        {
+          "name": "SyncQueue.pending_count",
+          "signature": "pub fn SyncQueue.pending_count(q: SyncQueue) -> u64",
+          "line": 170
+        },
+        {
+          "name": "SyncQueue.compact_acked",
+          "signature": "pub fn SyncQueue.compact_acked(mut q: SyncQueue) -> u64",
+          "line": 181
+        }
+      ],
+      "structs": [
+        {
+          "name": "PendingMutation",
+          "line": 22
+        },
+        {
+          "name": "SyncQueue",
+          "line": 36
+        }
+      ],
+      "enums": [
+        {
+          "name": "MutationStatus",
+          "line": 5
+        },
+        {
+          "name": "ConflictStrategy",
+          "line": 15
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "syntax",
       "path": "pkg/myblood/syntax.blood",
       "functions": [
@@ -10876,6 +11101,52 @@
       "constants": []
     },
     {
+      "name": "vdom_reconciler",
+      "path": "pkg/myblood/vdom_reconciler.blood",
+      "functions": [
+        {
+          "name": "vnode_text",
+          "signature": "pub fn vnode_text(key: str, tag: str, text: str) -> VNode",
+          "line": 49
+        },
+        {
+          "name": "vnode_elem",
+          "signature": "pub fn vnode_elem(key: str, tag: str, props: Vec<VProp>, children: Vec<VNode>) -> VNode",
+          "line": 54
+        },
+        {
+          "name": "reconcile_trees",
+          "signature": "pub fn reconcile_trees(old: VNode, next: VNode) -> ReconcileReport",
+          "line": 189
+        }
+      ],
+      "structs": [
+        {
+          "name": "VProp",
+          "line": 4
+        },
+        {
+          "name": "VNode",
+          "line": 10
+        },
+        {
+          "name": "VPatch",
+          "line": 31
+        },
+        {
+          "name": "ReconcileReport",
+          "line": 40
+        }
+      ],
+      "enums": [
+        {
+          "name": "VPatchKind",
+          "line": 20
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "vector_canvas",
       "path": "pkg/myblood/vector_canvas.blood",
       "functions": [
@@ -11800,6 +12071,7 @@
     "flamegraph_tests.blood": 2,
     "focus_keymap_tests.blood": 3,
     "form_schema_tests.blood": 2,
+    "fulltext_index_tests.blood": 1,
     "gantt_tests.blood": 2,
     "geometry_tests.blood": 4,
     "gesture_tests.blood": 1,
@@ -11813,6 +12085,7 @@
     "myblood_tests.blood": 33,
     "notification_center_tests.blood": 1,
     "number_field_tests.blood": 3,
+    "onboarding_tour_tests.blood": 1,
     "os_integration_tests.blood": 4,
     "overlay_layout_tests.blood": 2,
     "palette_gen_tests.blood": 1,
@@ -11833,6 +12106,7 @@
     "spreadsheet_tests.blood": 3,
     "state_machine_tests.blood": 2,
     "studio_tests.blood": 45,
+    "sync_queue_tests.blood": 1,
     "syntax_tests.blood": 3,
     "taffy_conformance_tests.blood": 9,
     "terminal_buf_tests.blood": 2,
@@ -11840,6 +12114,7 @@
     "text_system_tests.blood": 8,
     "timeline_tests.blood": 2,
     "url_router_tests.blood": 2,
+    "vdom_reconciler_tests.blood": 1,
     "vector_canvas_tests.blood": 2,
     "virtual_masonry_tests.blood": 1,
     "webview_tests.blood": 20,
