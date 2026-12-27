@@ -197,6 +197,11 @@ node scripts/gen-docs.mjs                      # refresh api.json, llms.txt, llm
 
 MyBlood includes an optional mobile adapter (`pkg/myblood-mobile`) and an Expo + [Blood Native](https://github.com/erkamyaman/blood-native) starter (`examples/mobile/`) bringing all 5 design systems (`Material3`, `Glass`, `Fluent`, `Monochrome`, `Brutalist` × Dark/Light) and `ds_*` widgets (`ds_page`, `ds_card`, `ds_button`, `ds_badge`, `ds_switch`, `ds_field`, `ds_list_row`, `ds_divider`) to native iOS and Android views without touching the desktop `pkg/myblood` core:
 
+<p align="center">
+  <img src="assets/specimen-mobile.jpg" alt="MyBlood Mobile running across Material 3 Dark, Liquid Glass Dark, and Brutalist Light" width="920" />
+</p>
+<p align="center"><em><code>examples/mobile/src/main.blood</code> rendered across <strong>Material 3</strong> (Crimson Dark), <strong>Liquid Glass</strong> (Frosted Dark), and <strong>Brutalist</strong> (Ink Light) using <code>myblood.mobile</code> tokens and <code>ds_*</code> native widgets.</em></p>
+
 ```bash
 # Offline verification inside the MyBlood workspace (no Node/Expo required)
 ./scripts/test-mobile.sh
@@ -261,6 +266,16 @@ nix-shell --run "./bin/demo-gui-app"
     <td align="center" width="50%">
       <img src="assets/specimen-pulse.jpg" alt="Crimson Pulse live browser specimen" width="100%" /><br />
       <strong>Crimson Pulse</strong> (<code>examples/pulse/</code>) — Live ECG &amp; particle monitor
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/specimen-mobile.jpg" alt="MyBlood Mobile demo in Material 3 Dark, Liquid Glass Dark, and Brutalist Light" width="100%" /><br />
+      <strong>MyBlood Mobile</strong> (<code>examples/mobile/</code>) — Blood Native iOS/Android starter
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/specimen-mobile-modes.jpg" alt="MyBlood Mobile tokens in Fluent Light, Monochrome Dark, and Material 3 Rose Light" width="100%" /><br />
+      <strong>Mobile Polarity &amp; Tokens</strong> (<code>pkg/myblood-mobile/</code>) — 5 systems × Dark/Light
     </td>
   </tr>
 </table>

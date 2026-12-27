@@ -4,6 +4,14 @@ An Expo + [Blood Native](https://github.com/erkamyaman/blood-native) starter app
 `myblood.mobile`, bringing MyBlood's 5 design systems (`Material 3`, `Liquid Glass`, `Fluent`,
 `Monochrome`, `Brutalist`) in dark and light polarity to native iOS and Android views.
 
+<p align="center">
+  <img src="../../assets/specimen-mobile.jpg" alt="MyBlood Mobile in Material 3 Dark, Liquid Glass Dark, and Brutalist Light" width="900" />
+</p>
+
+<p align="center">
+  <img src="../../assets/specimen-mobile-modes.jpg" alt="MyBlood Mobile in Fluent Light, Monochrome Dark, and Material 3 Rose Light" width="900" />
+</p>
+
 ## Architecture
 
 - **Source of truth:** `pkg/myblood-mobile/` (`tokens.blood`, `styles.blood`, `widgets.blood`).
