@@ -1,0 +1,389 @@
+namespace myblood
+
+/// Base text writing direction for BiDi layout mirroring.
+@derive(Copy, Eq, Show)
+pub enum TextDirection {
+    Ltr
+    Rtl
+}
+
+/// CLDR cardinal plural categories.
+@derive(Copy, Eq, Show)
+pub enum PluralCategory {
+    Zero
+    One
+    Two
+    Few
+    Many
+    Other
+}
+
+/// Named interpolation parameter (`{key}` -> `value`).
+pub struct I18nParam {
+    pub key: str
+    pub value: str
+}
+
+/// A catalog message entry keyed by normalized `(locale, key, plural)`.
+pub struct I18nEntry {
+    pub locale: str
+    pub key: str
+    pub plural: PluralCategory
+    pub template: str
+}
+
+/// Zero-dependency internationalization catalog with BCP-47 fallback chains,
+/// CLDR pluralization, `{param}` interpolation, RTL detection, and coverage metrics.
+pub struct I18nCatalog {
+    pub active_locale: str
+    pub fallback_locale: str
+    pub entries: Vec<I18nEntry>
+}
+
+priv fn i18n_normalize_locale(raw: str) -> str {
+    let bytes = std.bytes.of_str(ascii_lower(raw))
+    let out: Vec<u8> = []
+    for b in bytes {
+        if b == 95u8 { out.push(45u8) } else { out.push(b) }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn i18n_base_lang(locale: str) -> str {
+    let norm = i18n_normalize_locale(locale)
+    let bytes = std.bytes.of_str(norm)
+    let out: Vec<u8> = []
+    for b in bytes {
+        if b == 45u8 { break }
+        out.push(b)
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn i18n_abs_i64(n: i64) -> i64 {
+    if n < 0i64 { 0i64 - n } else { n }
+}
+
+/// Determine base writing direction (`Rtl` vs `Ltr`) for a BCP-47 locale tag.
+pub fn locale_direction(locale: str) -> TextDirection {
+    let base = i18n_base_lang(locale)
+    if base == "ar" || base == "he" || base == "iw" || base == "fa"
+        || base == "ur" || base == "ps" || base == "yi" || base == "dv"
+    {
+        return .Rtl
+    }
+    let norm = i18n_normalize_locale(locale)
+    if norm == "ku-arab" || norm == "az-arab" { return .Rtl }
+    .Ltr
+}
+
+/// Compute ordered BCP-47 lookup fallback chain (e.g. `"tr-TR"` -> `["tr-tr", "tr", "en"]`).
+pub fn locale_fallback_chain(locale: str, fallback: str) -> Vec<str> {
+    let chain: Vec<str> = []
+    let norm = i18n_normalize_locale(locale)
+    if norm.len() > 0u64 { chain.push(norm.clone()) }
+    let base = i18n_base_lang(norm)
+    if base.len() > 0u64 && base != norm { chain.push(base.clone()) }
+    let fb = i18n_normalize_locale(fallback)
+    if fb.len() > 0u64 {
+        let exists = false
+        for c in chain {
+            if c == fb { exists = true; break }
+        }
+        if !exists { chain.push(fb.clone()) }
+        let fb_base = i18n_base_lang(fb)
+        if fb_base.len() > 0u64 && fb_base != fb {
+            let exists2 = false
+            for c in chain {
+                if c == fb_base { exists2 = true; break }
+            }
+            if !exists2 { chain.push(fb_base) }
+        }
+    }
+    chain
+}
+
+/// Evaluate CLDR cardinal plural category for integer `n` in `locale`.
+pub fn select_plural_category(locale: str, n: i64) -> PluralCategory {
+    let lang = i18n_base_lang(locale)
+    let a = i18n_abs_i64(n)
+    if lang == "ja" || lang == "zh" || lang == "ko" || lang == "vi" || lang == "th" {
+        return .Other
+    }
+    if lang == "ar" {
+        if a == 0i64 { return .Zero }
+        if a == 1i64 { return .One }
+        if a == 2i64 { return .Two }
+        let m100 = a % 100i64
+        if m100 >= 3i64 && m100 <= 10i64 { return .Few }
+        if m100 >= 11i64 && m100 <= 99i64 { return .Many }
+        return .Other
+    }
+    if lang == "ru" || lang == "uk" || lang == "sr" || lang == "hr" {
+        let m10 = a % 10i64
+        let m100 = a % 100i64
+        if m10 == 1i64 && m100 != 11i64 { return .One }
+        if m10 >= 2i64 && m10 <= 4i64 && (m100 < 12i64 || m100 > 14i64) { return .Few }
+        return .Many
+    }
+    if lang == "fr" {
+        if a == 0i64 || a == 1i64 { return .One }
+        return .Other
+    }
+    if a == 1i64 { .One } else { .Other }
+}
+
+/// Substitute `{key}` placeholders in `template`. Supports `{{` and `}}` literal braces.
+pub fn interpolate_template(template: str, params: Vec<I18nParam>) -> str {
+    let bytes = std.bytes.of_str(template)
+    let n = bytes.len()
+    let out: Vec<u8> = []
+    let i = 0u64
+    while i < n {
+        let b = bytes[i]
+        if b == 123u8 {
+            if i + 1u64 < n && bytes[i + 1u64] == 123u8 {
+                out.push(123u8)
+                i += 2u64
+                continue
+            }
+            let end = i + 1u64
+            while end < n && bytes[end] != 125u8 {
+                end += 1u64
+            }
+            if end < n {
+                let key_bytes: Vec<u8> = []
+                let k = i + 1u64
+                while k < end {
+                    key_bytes.push(bytes[k])
+                    k += 1u64
+                }
+                let key = std.text.from_utf8_lossy(key_bytes)
+                let replaced = false
+                for p in params {
+                    if p.key == key {
+                        let vb = std.bytes.of_str(p.value)
+                        for ch in vb { out.push(ch) }
+                        replaced = true
+                        break
+                    }
+                }
+                if !replaced {
+                    let r = i
+                    while r <= end {
+                        out.push(bytes[r])
+                        r += 1u64
+                    }
+                }
+                i = end + 1u64
+                continue
+            }
+        } else if b == 125u8 && i + 1u64 < n && bytes[i + 1u64] == 125u8 {
+            out.push(125u8)
+            i += 2u64
+            continue
+        }
+        out.push(b)
+        i += 1u64
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Format a number with configurable thousands and decimal separators.
+pub fn format_grouped_number(
+    value: f64,
+    decimals: u32,
+    thousands_sep: str,
+    decimal_sep: str,
+) -> str {
+    let neg = value < 0.0
+    let abs_v = if neg { 0.0 - value } else { value }
+    let scale: f64 = 1.0
+    let d = 0u32
+    while d < decimals {
+        scale = scale * 10.0
+        d += 1u32
+    }
+    let scaled = (abs_v * scale + 0.5).to_i64()
+    let scale_i = scale.to_i64()
+    let int_part = scaled / scale_i
+    let frac_part = scaled % scale_i
+
+    let int_str = "${int_part}"
+    let ib = std.bytes.of_str(int_str)
+    let sep_b = std.bytes.of_str(thousands_sep)
+    let grouped: Vec<u8> = []
+    if neg { grouped.push(45u8) }
+    let len = ib.len()
+    let i = 0u64
+    while i < len {
+        if i > 0u64 && ((len - i) % 3u64) == 0u64 {
+            for sb in sep_b { grouped.push(sb) }
+        }
+        grouped.push(ib[i])
+        i += 1u64
+    }
+    let head = std.text.from_utf8_lossy(grouped)
+    if decimals == 0u32 { return head }
+
+    let frac_str = "${frac_part}"
+    while frac_str.len() < decimals.to_u64() {
+        frac_str = "0${frac_str}"
+    }
+    "${head}${decimal_sep}${frac_str}"
+}
+
+/// Format currency according to locale grouping conventions (`tr`/`de`/`fr` use `.` + `,`, `en` uses `,` + `.`).
+pub fn format_currency(locale: str, amount: f64, currency_code: str) -> str {
+    let lang = i18n_base_lang(locale)
+    let sym = if currency_code == "USD" {
+        "$"
+    } else if currency_code == "EUR" {
+        "€"
+    } else if currency_code == "TRY" {
+        "₺"
+    } else if currency_code == "GBP" {
+        "£"
+    } else {
+        currency_code.clone()
+    }
+    if lang == "tr" || lang == "de" || lang == "es" || lang == "it" {
+        let num = format_grouped_number(amount, 2u32, ".", ",")
+        return "${num} ${sym}"
+    }
+    if lang == "fr" {
+        let num = format_grouped_number(amount, 2u32, " ", ",")
+        return "${num} ${sym}"
+    }
+    let num = format_grouped_number(amount, 2u32, ",", ".")
+    "${sym}${num}"
+}
+
+priv fn i18n_lookup_template(cat: I18nCatalog, key: str, pcat: PluralCategory) -> Option<str> {
+    let chain = locale_fallback_chain(cat.active_locale, cat.fallback_locale)
+    for loc in chain {
+        for e in cat.entries {
+            if e.locale == loc && e.key == key && e.plural == pcat {
+                return .Some(e.template.clone())
+            }
+        }
+        if pcat != .Other {
+            for e in cat.entries {
+                if e.locale == loc && e.key == key && e.plural == .Other {
+                    return .Some(e.template.clone())
+                }
+            }
+        }
+    }
+    .None
+}
+
+/// Create a new translation catalog with an active locale and fallback locale.
+pub fn I18nCatalog.new(active_locale: str, fallback_locale: str) -> I18nCatalog {
+    I18nCatalog {
+        active_locale: i18n_normalize_locale(active_locale)
+        fallback_locale: i18n_normalize_locale(fallback_locale)
+        entries: []
+    }
+}
+
+/// Switch active locale.
+pub fn I18nCatalog.set_locale(mut cat: I18nCatalog, locale: str) {
+    cat.active_locale = i18n_normalize_locale(locale)
+}
+
+/// Return the BiDi text direction for the currently active locale.
+pub fn I18nCatalog.direction(cat: I18nCatalog) -> TextDirection {
+    locale_direction(cat.active_locale)
+}
+
+/// Register or overwrite a standard (`Other`) message template for `(locale, key)`.
+pub fn I18nCatalog.add_message(mut cat: I18nCatalog, locale: str, key: str, template: str) {
+    cat.add_plural(locale, key, .Other, template)
+}
+
+/// Register or overwrite a plural-specific message template.
+pub fn I18nCatalog.add_plural(
+    mut cat: I18nCatalog,
+    locale: str,
+    key: str,
+    pcat: PluralCategory,
+    template: str,
+) {
+    let norm = i18n_normalize_locale(locale)
+    let i = 0u64
+    while i < cat.entries.len() {
+        if cat.entries[i].locale == norm
+            && cat.entries[i].key == key
+            && cat.entries[i].plural == pcat
+        {
+            cat.entries[i].template = template.clone()
+            return
+        }
+        i += 1u64
+    }
+    cat.entries.push(I18nEntry {
+        locale: norm
+        key: key.clone()
+        plural: pcat.clone()
+        template: template.clone()
+    })
+}
+
+/// Translate `key` with named parameter interpolation. Falls back to `key` if missing.
+pub fn I18nCatalog.t(cat: I18nCatalog, key: str, params: Vec<I18nParam>) -> str {
+    match i18n_lookup_template(cat, key, .Other) {
+        .Some(tpl) => interpolate_template(tpl, params)
+        .None => key.clone()
+    }
+}
+
+/// Translate pluralized `key` for `count`, automatically injecting `{count}` into params.
+pub fn I18nCatalog.t_plural(
+    cat: I18nCatalog,
+    key: str,
+    count: i64,
+    params: Vec<I18nParam>,
+) -> str {
+    let pcat = select_plural_category(cat.active_locale, count)
+    let all_params: Vec<I18nParam> = []
+    let has_count = false
+    for p in params {
+        if p.key == "count" { has_count = true }
+        all_params.push(p.clone())
+    }
+    if !has_count {
+        all_params.push(I18nParam { key: "count", value: "${count}" })
+    }
+    match i18n_lookup_template(cat, key, pcat) {
+        .Some(tpl) => interpolate_template(tpl, all_params)
+        .None => key.clone()
+    }
+}
+
+/// Measure fraction of fallback-locale keys translated in `target_locale` (`0.0..=1.0`).
+pub fn I18nCatalog.coverage_ratio(cat: I18nCatalog, target_locale: str) -> f32 {
+    let fb = cat.fallback_locale.clone()
+    let tgt = i18n_normalize_locale(target_locale)
+    let fb_keys: Vec<str> = []
+    for e in cat.entries {
+        if e.locale == fb {
+            let seen = false
+            for k in fb_keys {
+                if k == e.key { seen = true; break }
+            }
+            if !seen { fb_keys.push(e.key.clone()) }
+        }
+    }
+    if fb_keys.len() == 0u64 { return 1.0 }
+    let hit = 0u64
+    for k in fb_keys {
+        for e in cat.entries {
+            if e.locale == tgt && e.key == k {
+                hit += 1u64
+                break
+            }
+        }
+    }
+    hit.to_f32() / fb_keys.len().to_f32()
+}

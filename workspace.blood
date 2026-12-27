@@ -12,6 +12,7 @@ Workspace {
         "examples/bench",
         "examples/ide",
         "examples/agent_lab",
+        "examples/pro_suite",
         "examples/cli",
     ]
 }

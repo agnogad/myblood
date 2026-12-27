@@ -1,0 +1,419 @@
+namespace myblood
+
+/// Priority level for a Kanban work item.
+@derive(Copy, Eq, Show)
+pub enum KanbanPriority {
+    Low
+    Medium
+    High
+    Urgent
+}
+
+/// Result status of moving a card between or within Kanban columns.
+@derive(Copy, Eq, Show)
+pub enum KanbanMoveStatus {
+    Moved
+    WipLimitExceeded
+    NotFound
+}
+
+/// A single Kanban board card with ordering, estimation points, tags, and blocker state.
+pub struct KanbanCard {
+    pub id: u64
+    pub column_id: u64
+    pub order: u64
+    pub title: str
+    pub assignee: str
+    pub priority: KanbanPriority
+    pub points: u32
+    pub tags: Vec<str>
+    pub blocked: bool
+}
+
+/// A Kanban column with optional Work-In-Progress limit (0 = unlimited).
+pub struct KanbanColumn {
+    pub id: u64
+    pub title: str
+    pub wip_limit: u64
+    pub is_done: bool
+}
+
+/// Aggregated metrics for one Kanban column.
+pub struct KanbanColumnMetrics {
+    pub column_id: u64
+    pub title: str
+    pub card_count: u64
+    pub total_points: u32
+    pub blocked_count: u64
+    pub wip_limit: u64
+    pub over_wip: bool
+}
+
+/// Zero-dependency Kanban / swimlane board engine with WIP enforcement,
+/// drag-drop reordering, multi-criteria filtering, and bottleneck diagnostics.
+pub struct KanbanBoard {
+    pub columns: Vec<KanbanColumn>
+    pub cards: Vec<KanbanCard>
+    priv next_col_id: u64
+    priv next_card_id: u64
+}
+
+pub fn kanban_priority_rank(p: KanbanPriority) -> u8 {
+    match p {
+        .Low => 0u8
+        .Medium => 1u8
+        .High => 2u8
+        .Urgent => 3u8
+    }
+}
+
+pub fn kanban_priority_label(p: KanbanPriority) -> str {
+    match p {
+        .Low => "Low"
+        .Medium => "Medium"
+        .High => "High"
+        .Urgent => "Urgent"
+    }
+}
+
+priv fn kb_str_contains_ci(haystack: str, needle: str) -> bool {
+    let h = std.bytes.of_str(ascii_lower(haystack))
+    let n = std.bytes.of_str(ascii_lower(needle))
+    if n.len() == 0u64 { return true }
+    if n.len() > h.len() { return false }
+    let limit = h.len() - n.len()
+    let i = 0u64
+    while i <= limit {
+        let ok = true
+        let j = 0u64
+        while j < n.len() {
+            if h[i + j] != n[j] {
+                ok = false
+                break
+            }
+            j += 1u64
+        }
+        if ok { return true }
+        i += 1u64
+    }
+    false
+}
+
+priv fn kb_sort_cards_by_order(cards: Vec<KanbanCard>) -> Vec<KanbanCard> {
+    let out = cards.clone()
+    let n = out.len()
+    let i = 1u64
+    while i < n {
+        let cur = out[i].clone()
+        let j = i
+        while j > 0u64 && out[j - 1u64].order > cur.order {
+            out[j] = out[j - 1u64].clone()
+            j -= 1u64
+        }
+        out[j] = cur
+        i += 1u64
+    }
+    out
+}
+
+/// Create an empty Kanban board.
+pub fn KanbanBoard.new() -> KanbanBoard {
+    KanbanBoard {
+        columns: []
+        cards: []
+        next_col_id: 1u64
+        next_card_id: 1u64
+    }
+}
+
+/// Add a column. Pass `wip_limit = 0` for unlimited capacity.
+pub fn KanbanBoard.add_column(mut b: KanbanBoard, title: str, wip_limit: u64, is_done: bool) -> u64 {
+    let id = b.next_col_id
+    b.next_col_id += 1u64
+    b.columns.push(KanbanColumn { id, title: title.clone(), wip_limit, is_done })
+    id
+}
+
+/// Check whether a column exists.
+pub fn KanbanBoard.has_column(b: KanbanBoard, column_id: u64) -> bool {
+    for c in b.columns {
+        if c.id == column_id { return true }
+    }
+    false
+}
+
+/// Count cards currently placed in a column.
+pub fn KanbanBoard.column_card_count(b: KanbanBoard, column_id: u64) -> u64 {
+    let n = 0u64
+    for card in b.cards {
+        if card.column_id == column_id { n += 1u64 }
+    }
+    n
+}
+
+/// Add a card to the end of `column_id`. Returns `None` if the column does not exist.
+pub fn KanbanBoard.add_card(
+    mut b: KanbanBoard,
+    column_id: u64,
+    title: str,
+    assignee: str,
+    priority: KanbanPriority,
+    points: u32,
+    tags: Vec<str>,
+) -> Option<u64> {
+    if !b.has_column(column_id) { return .None }
+    let id = b.next_card_id
+    b.next_card_id += 1u64
+    let order = b.column_card_count(column_id)
+    let tags_copy: Vec<str> = []
+    for t in tags { tags_copy.push(t.clone()) }
+    b.cards.push(KanbanCard {
+        id
+        column_id
+        order
+        title: title.clone()
+        assignee: assignee.clone()
+        priority: priority.clone()
+        points
+        tags: tags_copy
+        blocked: false
+    })
+    .Some(id)
+}
+
+/// Mark or unmark a card as blocked.
+pub fn KanbanBoard.set_blocked(mut b: KanbanBoard, card_id: u64, blocked: bool) -> bool {
+    let i = 0u64
+    while i < b.cards.len() {
+        if b.cards[i].id == card_id {
+            b.cards[i].blocked = blocked
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Return cards in a column ordered by their drag-drop `order` index.
+pub fn KanbanBoard.cards_in_column(b: KanbanBoard, column_id: u64) -> Vec<KanbanCard> {
+    let raw: Vec<KanbanCard> = []
+    for card in b.cards {
+        if card.column_id == column_id {
+            raw.push(card.clone())
+        }
+    }
+    kb_sort_cards_by_order(raw)
+}
+
+/// Move a card to `target_col_id` at `target_index` (clamped).
+/// When `enforce_wip` is true and moving into a different column that has reached
+/// its `wip_limit > 0`, returns `WipLimitExceeded` without modifying state.
+pub fn KanbanBoard.move_card(
+    mut b: KanbanBoard,
+    card_id: u64,
+    target_col_id: u64,
+    target_index: u64,
+    enforce_wip: bool,
+) -> KanbanMoveStatus {
+    let target_wip = 0u64
+    let found_col = false
+    for col in b.columns {
+        if col.id == target_col_id {
+            target_wip = col.wip_limit
+            found_col = true
+            break
+        }
+    }
+    if !found_col { return .NotFound }
+
+    let source_col_id = 0u64
+    let found_card = false
+    for card in b.cards {
+        if card.id == card_id {
+            source_col_id = card.column_id
+            found_card = true
+            break
+        }
+    }
+    if !found_card { return .NotFound }
+
+    if enforce_wip && source_col_id != target_col_id && target_wip > 0u64 {
+        let cur_count = b.column_card_count(target_col_id)
+        if cur_count >= target_wip {
+            return .WipLimitExceeded
+        }
+    }
+
+    let target_ordered = b.cards_in_column(target_col_id)
+    let target_without: Vec<u64> = []
+    for c in target_ordered {
+        if c.id != card_id { target_without.push(c.id) }
+    }
+    let clamped_idx = if target_index > target_without.len() {
+        target_without.len()
+    } else {
+        target_index
+    }
+
+    let new_target_ids: Vec<u64> = []
+    let k = 0u64
+    while k < target_without.len() {
+        if k == clamped_idx { new_target_ids.push(card_id) }
+        new_target_ids.push(target_without[k])
+        k += 1u64
+    }
+    if clamped_idx == target_without.len() {
+        new_target_ids.push(card_id)
+    }
+
+    let source_ids: Vec<u64> = []
+    if source_col_id != target_col_id {
+        let src_ordered = b.cards_in_column(source_col_id)
+        for c in src_ordered {
+            if c.id != card_id { source_ids.push(c.id) }
+        }
+    }
+
+    let i = 0u64
+    while i < b.cards.len() {
+        let cid = b.cards[i].id
+        if cid == card_id {
+            b.cards[i].column_id = target_col_id
+        }
+        let pos = 0u64
+        while pos < new_target_ids.len() {
+            if new_target_ids[pos] == cid {
+                b.cards[i].order = pos
+                break
+            }
+            pos += 1u64
+        }
+        if source_col_id != target_col_id {
+            let spos = 0u64
+            while spos < source_ids.len() {
+                if source_ids[spos] == cid {
+                    b.cards[i].order = spos
+                    break
+                }
+                spos += 1u64
+            }
+        }
+        i += 1u64
+    }
+    .Moved
+}
+
+/// Filter cards across all columns by text query (title/tags), assignee, minimum priority, and blocker flag.
+pub fn KanbanBoard.filter_cards(
+    b: KanbanBoard,
+    query: str,
+    assignee: str,
+    min_priority: Option<KanbanPriority>,
+    only_blocked: bool,
+) -> Vec<KanbanCard> {
+    let out: Vec<KanbanCard> = []
+    let min_rank = match min_priority {
+        .Some(p) => kanban_priority_rank(p)
+        .None => 0u8
+    }
+    let check_assignee = assignee.len() > 0u64
+    let check_query = query.len() > 0u64
+    for card in b.cards {
+        if only_blocked && !card.blocked { continue }
+        if kanban_priority_rank(card.priority) < min_rank { continue }
+        if check_assignee && !kb_str_contains_ci(card.assignee, assignee) { continue }
+        if check_query {
+            let matched = kb_str_contains_ci(card.title, query)
+            if !matched {
+                for t in card.tags {
+                    if kb_str_contains_ci(t, query) {
+                        matched = true
+                        break
+                    }
+                }
+            }
+            if !matched { continue }
+        }
+        out.push(card.clone())
+    }
+    out
+}
+
+/// Compute per-column counts, story points, blockers, and WIP overflow status.
+pub fn KanbanBoard.column_metrics(b: KanbanBoard) -> Vec<KanbanColumnMetrics> {
+    let out: Vec<KanbanColumnMetrics> = []
+    for col in b.columns {
+        let count = 0u64
+        let pts = 0u32
+        let blocked = 0u64
+        for card in b.cards {
+            if card.column_id == col.id {
+                count += 1u64
+                pts += card.points
+                if card.blocked { blocked += 1u64 }
+            }
+        }
+        let over_wip = col.wip_limit > 0u64 && count > col.wip_limit
+        out.push(KanbanColumnMetrics {
+            column_id: col.id
+            title: col.title.clone()
+            card_count: count
+            total_points: pts
+            blocked_count: blocked
+            wip_limit: col.wip_limit
+            over_wip
+        })
+    }
+    out
+}
+
+/// Identify column IDs that violate WIP limits or contain blocked items.
+pub fn KanbanBoard.bottleneck_columns(b: KanbanBoard) -> Vec<u64> {
+    let metrics = b.column_metrics()
+    let out: Vec<u64> = []
+    for m in metrics {
+        if m.over_wip || m.blocked_count > 0u64 {
+            out.push(m.column_id)
+        }
+    }
+    out
+}
+
+/// Fraction of story points sitting in `is_done` columns (`0.0..=1.0`).
+pub fn KanbanBoard.completion_ratio(b: KanbanBoard) -> f32 {
+    let total = 0u32
+    let done = 0u32
+    for card in b.cards {
+        total += card.points
+        for col in b.columns {
+            if col.id == card.column_id && col.is_done {
+                done += card.points
+                break
+            }
+        }
+    }
+    if total == 0u32 { return 0.0 }
+    done.to_f32() / total.to_f32()
+}
+
+/// Render the board as a compact Markdown summary.
+pub fn KanbanBoard.to_markdown(b: KanbanBoard) -> str {
+    let out = ""
+    for col in b.columns {
+        let cards = b.cards_in_column(col.id)
+        let wip_str = if col.wip_limit > 0u64 {
+            " (WIP ${cards.len()}/${col.wip_limit})"
+        } else {
+            " (${cards.len()})"
+        }
+        out = "${out}## ${col.title}${wip_str}\n"
+        for card in cards {
+            let mark = if col.is_done { "x" } else { " " }
+            let blk = if card.blocked { " [BLOCKED]" } else { "" }
+            let prio = kanban_priority_label(card.priority)
+            out = "${out}- [${mark}] **${card.title}** (${prio}, ${card.points}pt, @${card.assignee})${blk}\n"
+        }
+        out = "${out}\n"
+    }
+    out
+}

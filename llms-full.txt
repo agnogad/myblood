@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-116 modules · 1629 public functions · 403 tests.
+120 modules · 1688 public functions · 411 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -153,6 +153,20 @@ Structs: `RpcMethod`, `RpcRequest`, `RpcResponse`, `RpcEvent`, `Bridge`
 - `pub fn encode_response(resp: myblood.RpcResponse) -> str`
 - `pub fn decode_request(raw: str) -> myblood.RpcRequest fails`
 - `pub fn Bridge.generate_ts_client(b: myblood.Bridge) -> str`
+
+### `pkg/myblood/calendar_grid.blood` (10 functions)
+Structs: `CalendarEvent`, `CalendarPlacedEvent`, `CalendarTimeSlot`, `CalendarGrid`
+Enums: `RecurrenceRule`
+- `pub fn calendar_pixel_to_minute( day_start_min: i32, hour_height: f32, py: f32, snap_min: i32, ) -> i32`
+- `pub fn hit_test_calendar(placed: Vec<CalendarPlacedEvent>, px: f32, py: f32) -> Option<u64>`
+- `pub fn CalendarGrid.new(day_start_hour: i32, day_end_hour: i32) -> CalendarGrid`
+- `pub fn CalendarGrid.add_event( mut g: CalendarGrid, title: str, day_index: i32, start_min: i32, end_min: i32, color: str, recurrence: RecurrenceRule, ) -> u64`
+- `pub fn CalendarGrid.move_event( mut g: CalendarGrid, event_id: u64, new_day: i32, new_start_min: i32, ) -> bool`
+- `pub fn CalendarGrid.resize_event(mut g: CalendarGrid, event_id: u64, new_end_min: i32) -> bool`
+- `pub fn CalendarGrid.expand_day(g: CalendarGrid, day_index: i32) -> Vec<CalendarEvent>`
+- `pub fn CalendarGrid.layout_day( g: CalendarGrid, day_index: i32, origin_x: f32, width: f32, hour_height: f32, ) -> Vec<CalendarPlacedEvent>`
+- `pub fn CalendarGrid.layout_week( g: CalendarGrid, week_start_day: i32, num_days: i32, origin_x: f32, day_width: f32, hour_height: f32, ) -> Vec<CalendarPlacedEvent>`
+- `pub fn CalendarGrid.find_free_slots( g: CalendarGrid, day_index: i32, min_duration_min: i32, ) -> Vec<CalendarTimeSlot>`
 
 ### `pkg/myblood/canvas_fx.blood` (12 functions)
 - `pub fn draw_ds_dot_grid( mut c: ui.canvas.Ctx, w: f32, h: f32, spacing: f32, dt: myblood.DesignTokens, )`
@@ -964,6 +978,24 @@ Structs: `LocaleEntry`, `MessageCatalog`
 - `pub fn plural_cardinal(count: u64, singular: str, plural: str) -> str`
 - `pub fn format_compact(n: u64) -> str`
 
+### `pkg/myblood/i18n_engine.blood` (14 functions)
+Structs: `I18nParam`, `I18nEntry`, `I18nCatalog`
+Enums: `TextDirection`, `PluralCategory`
+- `pub fn locale_direction(locale: str) -> TextDirection`
+- `pub fn locale_fallback_chain(locale: str, fallback: str) -> Vec<str>`
+- `pub fn select_plural_category(locale: str, n: i64) -> PluralCategory`
+- `pub fn interpolate_template(template: str, params: Vec<I18nParam>) -> str`
+- `pub fn format_grouped_number( value: f64, decimals: u32, thousands_sep: str, decimal_sep: str, ) -> str`
+- `pub fn format_currency(locale: str, amount: f64, currency_code: str) -> str`
+- `pub fn I18nCatalog.new(active_locale: str, fallback_locale: str) -> I18nCatalog`
+- `pub fn I18nCatalog.set_locale(mut cat: I18nCatalog, locale: str)`
+- `pub fn I18nCatalog.direction(cat: I18nCatalog) -> TextDirection`
+- `pub fn I18nCatalog.add_message(mut cat: I18nCatalog, locale: str, key: str, template: str)`
+- `pub fn I18nCatalog.add_plural( mut cat: I18nCatalog, locale: str, key: str, pcat: PluralCategory, template: str, )`
+- `pub fn I18nCatalog.t(cat: I18nCatalog, key: str, params: Vec<I18nParam>) -> str`
+- `pub fn I18nCatalog.t_plural( cat: I18nCatalog, key: str, count: i64, params: Vec<I18nParam>, ) -> str`
+- `pub fn I18nCatalog.coverage_ratio(cat: I18nCatalog, target_locale: str) -> f32`
+
 ### `pkg/myblood/ide_workbench.blood` (15 functions)
 Structs: `IdeBuffer`, `IdeSummary`, `IdeWorkbench`
 - `pub fn IdeWorkbench.new(style: DesignStyle, dark: bool) -> IdeWorkbench`
@@ -1017,6 +1049,25 @@ Enums: `TaskStatus`
 - `pub fn TaskStatus.from_id(id: str) -> myblood.TaskStatus`
 - `pub fn m3_kanban_header<Msg>( mut v: ui.View<Msg>, key: str, title: str, count: u64, s: myblood.M3Scheme, )`
 - `pub fn m3_kanban_card<Msg>( mut v: ui.View<Msg>, key: str, title: str, tag: str, action_label: str, s: myblood.M3Scheme, move on_action: Msg, )`
+
+### `pkg/myblood/kanban_board.blood` (15 functions)
+Structs: `KanbanCard`, `KanbanColumn`, `KanbanColumnMetrics`, `KanbanBoard`
+Enums: `KanbanPriority`, `KanbanMoveStatus`
+- `pub fn kanban_priority_rank(p: KanbanPriority) -> u8`
+- `pub fn kanban_priority_label(p: KanbanPriority) -> str`
+- `pub fn KanbanBoard.new() -> KanbanBoard`
+- `pub fn KanbanBoard.add_column(mut b: KanbanBoard, title: str, wip_limit: u64, is_done: bool) -> u64`
+- `pub fn KanbanBoard.has_column(b: KanbanBoard, column_id: u64) -> bool`
+- `pub fn KanbanBoard.column_card_count(b: KanbanBoard, column_id: u64) -> u64`
+- `pub fn KanbanBoard.add_card( mut b: KanbanBoard, column_id: u64, title: str, assignee: str, priority: KanbanPriority, points: u32, tags: Vec<str>, ) -> Option<u64>`
+- `pub fn KanbanBoard.set_blocked(mut b: KanbanBoard, card_id: u64, blocked: bool) -> bool`
+- `pub fn KanbanBoard.cards_in_column(b: KanbanBoard, column_id: u64) -> Vec<KanbanCard>`
+- `pub fn KanbanBoard.move_card( mut b: KanbanBoard, card_id: u64, target_col_id: u64, target_index: u64, enforce_wip: bool, ) -> KanbanMoveStatus`
+- `pub fn KanbanBoard.filter_cards( b: KanbanBoard, query: str, assignee: str, min_priority: Option<KanbanPriority>, only_blocked: bool, ) -> Vec<KanbanCard>`
+- `pub fn KanbanBoard.column_metrics(b: KanbanBoard) -> Vec<KanbanColumnMetrics>`
+- `pub fn KanbanBoard.bottleneck_columns(b: KanbanBoard) -> Vec<u64>`
+- `pub fn KanbanBoard.completion_ratio(b: KanbanBoard) -> f32`
+- `pub fn KanbanBoard.to_markdown(b: KanbanBoard) -> str`
 
 ### `pkg/myblood/keymap.blood` (10 functions)
 Structs: `KeyContext`, `KeyBinding`, `Keymap`
@@ -1290,7 +1341,7 @@ Structs: `TonalRamp`
 - `pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color`
 - `pub fn generate_tokens_from_seed( style: DesignStyle, seed: ui.Color, is_dark: bool, ) -> DesignTokens`
 
-### `pkg/myblood/perf_bench.blood` (30 functions)
+### `pkg/myblood/perf_bench.blood` (34 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1321,6 +1372,10 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_gantt_cpm(tasks: u64) -> BenchWorkloadResult`
 - `pub fn bench_rich_text_doc(blocks: u64) -> BenchWorkloadResult`
 - `pub fn bench_chart_engine(points: u64) -> BenchWorkloadResult`
+- `pub fn bench_kanban_wip_rebalance(cards: u64) -> BenchWorkloadResult`
+- `pub fn bench_calendar_collision_grid(events: u64) -> BenchWorkloadResult`
+- `pub fn bench_i18n_cldr_plural(iterations: u64) -> BenchWorkloadResult`
+- `pub fn bench_url_router_nav(lookups: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -1842,6 +1897,26 @@ Enums: `TrackEasing`, `LoopMode`, `PlaybackState`
 - `pub fn TimelineState.add_stagger_tracks( mut tl: TimelineState, prefix: str, count: u64, stagger_s: f32, item_duration_s: f32, from: f32, to: f32, easing: TrackEasing, )`
 - `pub fn TimelineState.step(mut tl: TimelineState, dt_s: f32) -> PlaybackState`
 - `pub fn TimelineState.sample(tl: TimelineState, track_name: str) -> f32`
+
+### `pkg/myblood/url_router.blood` (16 functions)
+Structs: `RouteParam`, `RouteDef`, `RouteMatch`, `RouteBreadcrumb`, `UrlRouter`
+Enums: `NavResult`
+- `pub fn parse_query_string(raw: str) -> Vec<RouteParam>`
+- `pub fn build_url(path: str, query: Vec<RouteParam>, fragment: str) -> str`
+- `pub fn route_param_get(params: Vec<RouteParam>, key: str) -> Option<str>`
+- `pub fn UrlRouter.new() -> UrlRouter`
+- `pub fn UrlRouter.add_route(mut r: UrlRouter, name: str, pattern: str, title: str, requires_auth: bool)`
+- `pub fn UrlRouter.set_auth_guard(mut r: UrlRouter, authenticated: bool, redirect_path: str)`
+- `pub fn UrlRouter.resolve(r: UrlRouter, url: str) -> Option<RouteMatch>`
+- `pub fn UrlRouter.navigate(mut r: UrlRouter, url: str) -> NavResult`
+- `pub fn UrlRouter.replace(mut r: UrlRouter, url: str) -> NavResult`
+- `pub fn UrlRouter.can_go_back(r: UrlRouter) -> bool`
+- `pub fn UrlRouter.can_go_forward(r: UrlRouter) -> bool`
+- `pub fn UrlRouter.go_back(mut r: UrlRouter) -> Option<RouteMatch>`
+- `pub fn UrlRouter.go_forward(mut r: UrlRouter) -> Option<RouteMatch>`
+- `pub fn UrlRouter.current_url(r: UrlRouter) -> str`
+- `pub fn UrlRouter.current_match(r: UrlRouter) -> Option<RouteMatch>`
+- `pub fn UrlRouter.breadcrumbs(r: UrlRouter, url: str) -> Vec<RouteBreadcrumb>`
 
 ### `pkg/myblood/vector_canvas.blood` (23 functions)
 Structs: `VectorShape`, `SnapGuide`, `VectorCanvas`

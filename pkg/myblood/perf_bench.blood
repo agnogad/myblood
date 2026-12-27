@@ -700,6 +700,123 @@ pub fn bench_chart_engine(points: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark Kanban WIP enforcement, drag-drop rebalancing, filtering, and metrics.
+pub fn bench_kanban_wip_rebalance(cards: u64) -> BenchWorkloadResult {
+    let n = if cards < 12u64 { 12u64 } else { cards }
+    let b = KanbanBoard.new()
+    let c_todo = b.add_column("Todo", 0u64, false)
+    let c_wip = b.add_column("Doing", 6u64, false)
+    let c_done = b.add_column("Done", 0u64, true)
+    let ids: Vec<u64> = []
+    for i in 0..n {
+        let prio = if i % 3u64 == 0u64 { KanbanPriority.Urgent } else { KanbanPriority.High }
+        if b.add_card(c_todo, "Task ${i}", "Eng", prio, 3u32, ["core"]) is .Some(id) {
+            ids.push(id)
+        }
+    }
+    let moved = 0u64
+    let blocked_wip = 0u64
+    for i in 0..ids.len() {
+        let status = b.move_card(ids[i], c_wip, 0u64, true)
+        if status == .Moved {
+            moved += 1u64
+            if i % 2u64 == 0u64 {
+                let _ = b.move_card(ids[i], c_done, 0u64, true)
+            }
+        } else if status == .WipLimitExceeded {
+            blocked_wip += 1u64
+        }
+    }
+    let metrics = b.column_metrics()
+    let filt = b.filter_cards("Task", "Eng", .Some(.High), false)
+    BenchWorkloadResult {
+        name: "kanban_wip_rebalance"
+        items: n
+        ops: moved + blocked_wip + filt.len()
+        checksum: metrics.len() * 31u64 + filt.len() + moved * 5u64
+        passed: moved > 0u64 && blocked_wip > 0u64 && b.completion_ratio() > 0.0
+    }
+}
+
+/// Benchmark Google Calendar-style overlap collision packing, recurrence expansion, and hit-testing.
+pub fn bench_calendar_collision_grid(events: u64) -> BenchWorkloadResult {
+    let n = if events < 16u64 { 16u64 } else { events }
+    let g = CalendarGrid.new(8i32, 20i32)
+    let _ = g.add_event("Standup", 0i32, 540i32, 570i32, "#0EA5E9", .Daily(5u32))
+    for i in 0..n {
+        let day = (i % 5u64).to_i32()
+        let start = 540i32 + ((i % 8u64).to_i32()) * 45i32
+        let _ = g.add_event("Block ${i}", day, start, start + 75i32, "#C8102E", .Once)
+    }
+    let week = g.layout_week(0i32, 5i32, 0.0, 220.0, 60.0)
+    let slots = g.find_free_slots(1i32, 30i32)
+    let probe = week[0].clone()
+    let hit = hit_test_calendar(week, probe.x + 4.0, probe.y + 4.0)
+    BenchWorkloadResult {
+        name: "calendar_collision_grid"
+        items: n + 5u64
+        ops: week.len() + slots.len()
+        checksum: week.len() * 13u64 + slots.len() * 7u64
+        passed: week.len() == n + 5u64 && hit is .Some(_)
+    }
+}
+
+/// Benchmark CLDR plural resolution, fallback chains, template interpolation, and currency formatting.
+pub fn bench_i18n_cldr_plural(iterations: u64) -> BenchWorkloadResult {
+    let n = if iterations < 16u64 { 16u64 } else { iterations }
+    let cat = I18nCatalog.new("tr-TR", "en")
+    cat.add_plural("en", "items", .One, "{count} item in {box}")
+    cat.add_plural("en", "items", .Other, "{count} items in {box}")
+    cat.add_plural("tr", "items", .One, "{box} icinde {count} oge")
+    cat.add_plural("tr", "items", .Other, "{box} icinde {count} oge")
+    let total_len = 0u64
+    for i in 0..n {
+        let s = cat.t_plural("items", i.to_i64(), [I18nParam { key: "box", value: "Atlas" }])
+        total_len += s.len()
+    }
+    let cur = format_currency("tr-TR", 12345.5, "TRY")
+    let rtl_ok = locale_direction("ar-SA") == .Rtl
+    BenchWorkloadResult {
+        name: "i18n_cldr_plural"
+        items: n
+        ops: n + 2u64
+        checksum: total_len + cur.len()
+        passed: rtl_ok && total_len > n * 10u64 && cur == "12.345,50 ₺"
+    }
+}
+
+/// Benchmark client-side UrlRouter specificity matching, guards, history stack, and breadcrumbs.
+pub fn bench_url_router_nav(lookups: u64) -> BenchWorkloadResult {
+    let n = if lookups < 16u64 { 16u64 } else { lookups }
+    let r = UrlRouter.new()
+    r.add_route("home", "/", "Home", false)
+    r.add_route("login", "/login", "Login", false)
+    r.add_route("users_new", "/users/new", "New User", false)
+    r.add_route("users_id", "/users/:id", "User", false)
+    r.add_route("files", "/users/:id/files/*path", "Files", true)
+    r.set_auth_guard(true, "/login")
+
+    let hits = 0u64
+    for i in 0..n {
+        let url = "/users/${i}/files/pkg/mod_${i}.blood?tab=code#L1"
+        if r.resolve(url) is .Some(m) {
+            if m.name == "files" { hits += 1u64 }
+        }
+    }
+    let _ = r.navigate("/")
+    let _ = r.navigate("/users/new")
+    let _ = r.navigate("/users/7/files/main.blood")
+    let crumbs = r.breadcrumbs("/users/7/files/main.blood")
+    let backed = r.go_back() is .Some(_)
+    BenchWorkloadResult {
+        name: "url_router_nav"
+        items: n
+        ops: hits + crumbs.len() + 3u64
+        checksum: hits * 11u64 + crumbs.len()
+        passed: hits == n && backed && crumbs.len() >= 4u64
+    }
+}
+
 /// Execute all built-in MyBlood self-verifying performance workloads.
 pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     let out: Vec<BenchWorkloadResult> = []
@@ -732,5 +849,9 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_gantt_cpm(24u64))
     out.push(bench_rich_text_doc(20u64))
     out.push(bench_chart_engine(40u64))
+    out.push(bench_kanban_wip_rebalance(24u64))
+    out.push(bench_calendar_collision_grid(32u64))
+    out.push(bench_i18n_cldr_plural(48u64))
+    out.push(bench_url_router_nav(48u64))
     out
 }

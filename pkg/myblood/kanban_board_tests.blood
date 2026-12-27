@@ -1,0 +1,72 @@
+namespace myblood
+
+test "KanbanBoard enforces WIP limits and reorders cards cleanly" {
+    let b = KanbanBoard.new()
+    let todo = b.add_column("Todo", 0u64, false)
+    let wip = b.add_column("In Progress", 2u64, false)
+    let done = b.add_column("Done", 0u64, true)
+
+    let c1 = match b.add_card(todo, "Design layout engine", "Ada", .High, 5u32, ["core", "layout"]) {
+        .Some(id) => id
+        .None => 0u64
+    }
+    let c2 = match b.add_card(todo, "Add Kanban WIP", "Lin", .Urgent, 3u32, ["widgets"]) {
+        .Some(id) => id
+        .None => 0u64
+    }
+    let c3 = match b.add_card(todo, "Write docs", "Ada", .Low, 2u32, ["docs"]) {
+        .Some(id) => id
+        .None => 0u64
+    }
+    assert c1 > 0u64 && c2 > 0u64 && c3 > 0u64
+
+    assert b.move_card(c1, wip, 0u64, true) == .Moved
+    assert b.move_card(c2, wip, 0u64, true) == .Moved
+    // WIP limit is 2 -> moving 3rd card with enforce_wip=true fails.
+    assert b.move_card(c3, wip, 1u64, true) == .WipLimitExceeded
+
+    let wip_cards = b.cards_in_column(wip)
+    assert wip_cards.len() == 2u64
+    assert wip_cards[0].id == c2
+    assert wip_cards[1].id == c1
+
+    // Reorder inside same column succeeds even at WIP limit.
+    assert b.move_card(c1, wip, 0u64, true) == .Moved
+    let reordered = b.cards_in_column(wip)
+    assert reordered[0].id == c1
+    assert reordered[1].id == c2
+
+    // Move c1 to Done and verify completion ratio (5 / 10 = 0.5).
+    assert b.move_card(c1, done, 0u64, true) == .Moved
+    let ratio = b.completion_ratio()
+    assert ratio > 0.49 && ratio < 0.51
+}
+
+test "KanbanBoard filters cards, detects bottlenecks, and exports Markdown" {
+    let b = KanbanBoard.new()
+    let c_dev = b.add_column("Dev", 1u64, false)
+    let c_done = b.add_column("Done", 0u64, true)
+
+    let id1 = match b.add_card(c_dev, "GPU shader cache", "Nora", .Urgent, 8u32, ["gpu", "perf"]) {
+        .Some(id) => id
+        .None => 0u64
+    }
+    let id2 = match b.add_card(c_dev, "Mobile gesture polish", "Nora", .Medium, 3u32, ["mobile"]) {
+        .Some(id) => id
+        .None => 0u64
+    }
+    let _ = b.add_card(c_done, "WCAG palette generator", "Eren", .High, 5u32, ["design"])
+    assert b.set_blocked(id1, true)
+    assert id2 > 0u64
+
+    let bottlenecks = b.bottleneck_columns()
+    assert bottlenecks.len() == 1u64
+    assert bottlenecks[0] == c_dev
+
+    let filtered = b.filter_cards("gpu", "nora", .Some(.High), true)
+    assert filtered.len() == 1u64
+    assert filtered[0].id == id1
+
+    let md = b.to_markdown()
+    assert md.len() > 60u64
+}

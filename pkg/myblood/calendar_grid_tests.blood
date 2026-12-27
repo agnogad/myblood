@@ -1,0 +1,59 @@
+namespace myblood
+
+test "CalendarGrid packs overlapping events into side-by-side collision columns" {
+    let g = CalendarGrid.new(8i32, 18i32)
+    // Three overlapping events in one cluster (9:00-11:00, 9:30-10:30, 10:00-11:30).
+    let e1 = g.add_event("Architecture", 1i32, 540i32, 660i32, "#C8102E", .Once)
+    let e2 = g.add_event("Design Sync", 1i32, 570i32, 630i32, "#2563EB", .Once)
+    let e3 = g.add_event("Mobile QA", 1i32, 600i32, 690i32, "#16A34A", .Once)
+    // Separate afternoon cluster (14:00-15:00) should span full width.
+    let e4 = g.add_event("Demo", 1i32, 840i32, 900i32, "#9333EA", .Once)
+
+    let placed = g.layout_day(1i32, 0.0, 300.0, 60.0)
+    assert placed.len() == 4u64
+    // Cluster 1 has 3 simultaneous overlaps at 10:00 -> 3 columns of 100px width.
+    assert placed[0].event_id == e1
+    assert placed[0].col_count == 3u64
+    assert placed[0].width > 99.0 && placed[0].width < 101.0
+    assert placed[1].event_id == e2
+    assert placed[2].event_id == e3
+    // Afternoon event gets 1 full column of 300px width.
+    assert placed[3].event_id == e4
+    assert placed[3].col_count == 1u64
+    assert placed[3].width > 299.0 && placed[3].width < 301.0
+
+    // Hit-test inside e4 (14:00 -> y = 6*60 = 360px, height = 60px).
+    if hit_test_calendar(placed, 150.0, 380.0) is .Some(hit_id) {
+        assert hit_id == e4
+    } else {
+        assert false
+    }
+}
+
+test "CalendarGrid expands recurrences, moves events, and finds free slots" {
+    let g = CalendarGrid.new(9i32, 17i32)
+    let standup = g.add_event("Standup", 0i32, 540i32, 570i32, "#0EA5E9", .Daily(5u32))
+    let retro = g.add_event("Retro", 0i32, 900i32, 960i32, "#F59E0B", .Weekly(3u32))
+    let review = g.add_event("PR Review", 2i32, 660i32, 720i32, "#EC4899", .Once)
+
+    // Day 0 has Standup + Retro; Day 2 has Standup + PR Review; Day 7 has Retro only.
+    assert g.expand_day(0i32).len() == 2u64
+    assert g.expand_day(2i32).len() == 2u64
+    assert g.expand_day(7i32).len() == 1u64
+    assert g.expand_day(7i32)[0].id == retro
+
+    // Free slots on day 2 (9:00-17:00) with Standup (9:00-9:30) and PR Review (11:00-12:00):
+    // 9:30-11:00 (90m) and 12:00-17:00 (300m).
+    let slots = g.find_free_slots(2i32, 60i32)
+    assert slots.len() == 2u64
+    assert slots[0].start_min == 570i32 && slots[0].end_min == 660i32
+    assert slots[1].start_min == 720i32 && slots[1].end_min == 1020i32
+
+    assert g.move_event(review, 3i32, 600i32)
+    assert g.resize_event(standup, 585i32)
+    let week = g.layout_week(0i32, 5i32, 0.0, 200.0, 60.0)
+    assert week.len() == 7u64
+
+    // Pixel-to-minute snapping (15-min grid): 90px at 60px/hr = 90min past 9:00 (540) = 630.
+    assert calendar_pixel_to_minute(540i32, 60.0, 88.0, 15i32) == 630i32
+}

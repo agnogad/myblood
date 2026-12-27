@@ -1,0 +1,82 @@
+namespace myblood
+
+test "UrlRouter ranks static > param > wildcard routes and extracts query + fragment" {
+    let r = UrlRouter.new()
+    r.add_route("home", "/", "Workspace", false)
+    r.add_route("user_new", "/users/new", "Create User", false)
+    r.add_route("user_detail", "/users/:id", "User Profile", false)
+    r.add_route("user_files", "/users/:id/files/*path", "File Browser", true)
+
+    // Static "/users/new" must win over "/users/:id".
+    if r.resolve("/users/new") is .Some(m) {
+        assert m.name == "user_new"
+    } else {
+        assert false
+    }
+
+    // Wildcard + params + query + fragment.
+    if r.resolve("/users/42/files/src/ui/button.blood?tab=diff&line=12#L12") is .Some(m) {
+        assert m.name == "user_files"
+        if route_param_get(m.params, "id") is .Some(id) { assert id == "42" } else { assert false }
+        if route_param_get(m.params, "path") is .Some(p) {
+            assert p == "src/ui/button.blood"
+        } else {
+            assert false
+        }
+        if route_param_get(m.query, "tab") is .Some(t) { assert t == "diff" } else { assert false }
+        assert m.fragment == "L12"
+    } else {
+        assert false
+    }
+
+    let rebuilt = build_url(
+        "/search",
+        [RouteParam { key: "q", value: "blood" }, RouteParam { key: "page", value: "2" }],
+        "top",
+    )
+    assert rebuilt == "/search?q=blood&page=2#top"
+}
+
+test "UrlRouter manages history stack, auth guards, and hierarchical breadcrumbs" {
+    let r = UrlRouter.new()
+    r.add_route("home", "/", "Home", false)
+    r.add_route("login", "/login", "Sign In", false)
+    r.add_route("projects", "/projects", "Projects", false)
+    r.add_route("project_detail", "/projects/:slug", "Project", true)
+    r.set_auth_guard(false, "/login")
+
+    assert r.navigate("/") is .Navigated(_)
+    assert r.navigate("/projects") is .Navigated(_)
+    // Guard blocks unauthenticated access and redirects.
+    if r.navigate("/projects/myblood") is .Redirected(redir) {
+        assert redir == "/login?next=/projects/myblood"
+    } else {
+        assert false
+    }
+
+    // Authenticate and navigate again.
+    r.set_auth_guard(true, "/login")
+    assert r.navigate("/projects/myblood") is .Navigated(_)
+    assert r.can_go_back()
+    assert !r.can_go_forward()
+
+    if r.go_back() is .Some(prev) {
+        assert prev.name == "login"
+    } else {
+        assert false
+    }
+    assert r.can_go_forward()
+
+    if r.go_forward() is .Some(next) {
+        assert next.name == "project_detail"
+    } else {
+        assert false
+    }
+
+    // Breadcrumbs for /projects/myblood -> Home > Projects > Project
+    let crumbs = r.breadcrumbs("/projects/myblood")
+    assert crumbs.len() == 3u64
+    assert crumbs[0].label == "Home"
+    assert crumbs[1].label == "Projects"
+    assert crumbs[2].label == "Project"
+}

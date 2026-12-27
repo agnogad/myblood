@@ -1,0 +1,55 @@
+namespace myblood
+
+test "I18nCatalog handles fallback chains, interpolation, and RTL detection" {
+    assert locale_direction("ar-SA") == .Rtl
+    assert locale_direction("he") == .Rtl
+    assert locale_direction("tr-TR") == .Ltr
+    assert locale_direction("en-US") == .Ltr
+
+    let chain = locale_fallback_chain("tr_TR", "en-US")
+    assert chain.len() == 4u64
+    assert chain[0] == "tr-tr"
+    assert chain[1] == "tr"
+    assert chain[2] == "en-us"
+    assert chain[3] == "en"
+
+    let cat = I18nCatalog.new("tr-TR", "en")
+    cat.add_message("en", "greeting", "Hello, {user}! Literal {{brace}}.")
+    cat.add_message("en", "fallback_only", "Engine v{ver}")
+    cat.add_message("tr", "greeting", "Merhaba, {user}!")
+
+    assert cat.t("greeting", [I18nParam { key: "user", value: "Agno" }]) == "Merhaba, Agno!"
+    assert cat.t("fallback_only", [I18nParam { key: "ver", value: "2.4" }]) == "Engine v2.4"
+    assert cat.t("missing.key", []) == "missing.key"
+
+    cat.set_locale("en")
+    assert cat.t("greeting", [I18nParam { key: "user", value: "Agno" }]) == "Hello, Agno! Literal {brace}."
+
+    let cov = cat.coverage_ratio("tr")
+    assert cov > 0.49 && cov < 0.51
+}
+
+test "CLDR plural rules and locale currency formatting work across languages" {
+    assert select_plural_category("en", 1i64) == .One
+    assert select_plural_category("en", 0i64) == .Other
+    assert select_plural_category("fr", 0i64) == .One
+    assert select_plural_category("ru", 1i64) == .One
+    assert select_plural_category("ru", 3i64) == .Few
+    assert select_plural_category("ru", 12i64) == .Many
+    assert select_plural_category("ru", 21i64) == .One
+    assert select_plural_category("ar", 0i64) == .Zero
+    assert select_plural_category("ar", 2i64) == .Two
+    assert select_plural_category("ar", 5i64) == .Few
+    assert select_plural_category("ar", 15i64) == .Many
+    assert select_plural_category("ja", 1i64) == .Other
+
+    let cat = I18nCatalog.new("en", "en")
+    cat.add_plural("en", "tasks", .One, "{count} task left in {board}")
+    cat.add_plural("en", "tasks", .Other, "{count} tasks left in {board}")
+    assert cat.t_plural("tasks", 1i64, [I18nParam { key: "board", value: "Sprint" }]) == "1 task left in Sprint"
+    assert cat.t_plural("tasks", 4i64, [I18nParam { key: "board", value: "Sprint" }]) == "4 tasks left in Sprint"
+
+    assert format_currency("en-US", 12345.5, "USD") == "$12,345.50"
+    assert format_currency("tr-TR", 12345.5, "TRY") == "12.345,50 ₺"
+    assert format_currency("fr-FR", 999.05, "EUR") == "999,05 €"
+}

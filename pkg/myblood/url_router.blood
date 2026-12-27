@@ -1,0 +1,382 @@
+namespace myblood
+
+/// A key-value parameter extracted from a route path or query string.
+pub struct RouteParam {
+    pub key: str
+    pub value: str
+}
+
+/// Declarative route definition supporting static segments, `:param`, and `*wildcard`.
+pub struct RouteDef {
+    pub name: str
+    pub pattern: str
+    pub title: str
+    pub requires_auth: bool
+}
+
+/// Resolved route match with path parameters, query parameters, and hash fragment.
+pub struct RouteMatch {
+    pub name: str
+    pub pattern: str
+    pub title: str
+    pub path: str
+    pub params: Vec<RouteParam>
+    pub query: Vec<RouteParam>
+    pub fragment: str
+}
+
+/// Navigation breadcrumb item derived from a URL hierarchy.
+pub struct RouteBreadcrumb {
+    pub label: str
+    pub path: str
+}
+
+/// Result of a navigation attempt through the router and its auth guard.
+pub enum NavResult {
+    Navigated(RouteMatch)
+    Redirected(str)
+    NotFound(str)
+}
+
+/// Zero-dependency client-side router & deep-link history stack with specificity-ranked
+/// pattern matching, query serialization, auth guards, and breadcrumb synthesis.
+pub struct UrlRouter {
+    pub routes: Vec<RouteDef>
+    pub history: Vec<str>
+    pub cursor: u64
+    pub auth_redirect: str
+    pub is_authenticated: bool
+}
+
+priv fn rtr_slice_str(bytes: Vec<u8>, start: u64, end: u64) -> str {
+    let out: Vec<u8> = []
+    let i = start
+    while i < end && i < bytes.len() {
+        out.push(bytes[i])
+        i += 1u64
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn rtr_split_segments(path: str) -> Vec<str> {
+    let bytes = std.bytes.of_str(path)
+    let segs: Vec<str> = []
+    let start = 0u64
+    let i = 0u64
+    while i <= bytes.len() {
+        if i == bytes.len() || bytes[i] == 47u8 {
+            if i > start {
+                segs.push(rtr_slice_str(bytes, start, i))
+            }
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    segs
+}
+
+priv struct RtrUrlParts {
+    path: str
+    query: str
+    fragment: str
+}
+
+priv fn rtr_split_url(url: str) -> RtrUrlParts {
+    let bytes = std.bytes.of_str(url)
+    let n = bytes.len()
+    let q_pos = n
+    let h_pos = n
+    let i = 0u64
+    while i < n {
+        if bytes[i] == 35u8 && h_pos == n {
+            h_pos = i
+        } else if bytes[i] == 63u8 && q_pos == n && h_pos == n {
+            q_pos = i
+        }
+        i += 1u64
+    }
+    let path_end = if q_pos < h_pos { q_pos } else { h_pos }
+    let path_raw = rtr_slice_str(bytes, 0u64, path_end)
+    let path = if path_raw.len() == 0u64 { "/" } else { path_raw }
+    let query = if q_pos < h_pos { rtr_slice_str(bytes, q_pos + 1u64, h_pos) } else { "" }
+    let fragment = if h_pos < n { rtr_slice_str(bytes, h_pos + 1u64, n) } else { "" }
+    RtrUrlParts { path, query, fragment }
+}
+
+/// Parse a `k=v&k2=v2` query string into `RouteParam` pairs.
+pub fn parse_query_string(raw: str) -> Vec<RouteParam> {
+    let bytes = std.bytes.of_str(raw)
+    let out: Vec<RouteParam> = []
+    let start = 0u64
+    let i = 0u64
+    while i <= bytes.len() {
+        if i == bytes.len() || bytes[i] == 38u8 {
+            if i > start {
+                let eq = i
+                let j = start
+                while j < i {
+                    if bytes[j] == 61u8 { eq = j; break }
+                    j += 1u64
+                }
+                let key = rtr_slice_str(bytes, start, eq)
+                let val = if eq < i { rtr_slice_str(bytes, eq + 1u64, i) } else { "" }
+                if key.len() > 0u64 {
+                    out.push(RouteParam { key, value: val })
+                }
+            }
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    out
+}
+
+/// Build a canonical URL from `path`, `query` parameters, and optional `fragment`.
+pub fn build_url(path: str, query: Vec<RouteParam>, fragment: str) -> str {
+    let out = if path.len() == 0u64 { "/" } else { path.clone() }
+    if query.len() > 0u64 {
+        let q = ""
+        let i = 0u64
+        while i < query.len() {
+            let p = query[i].clone()
+            let sep = if i == 0u64 { "?" } else { "&" }
+            q = "${q}${sep}${p.key}=${p.value}"
+            i += 1u64
+        }
+        out = "${out}${q}"
+    }
+    if fragment.len() > 0u64 {
+        out = "${out}#${fragment}"
+    }
+    out
+}
+
+/// Look up a parameter value by key.
+pub fn route_param_get(params: Vec<RouteParam>, key: str) -> Option<str> {
+    for p in params {
+        if p.key == key { return .Some(p.value.clone()) }
+    }
+    .None
+}
+
+priv struct RtrMatchAttempt {
+    matched: bool
+    score: u64
+    params: Vec<RouteParam>
+}
+
+priv fn rtr_match_pattern(pattern: str, path: str) -> RtrMatchAttempt {
+    let pat_segs = rtr_split_segments(pattern)
+    let path_segs = rtr_split_segments(path)
+    let params: Vec<RouteParam> = []
+    let score = 0u64
+
+    let i = 0u64
+    while i < pat_segs.len() {
+        let ps = pat_segs[i].clone()
+        let pb = std.bytes.of_str(ps)
+        if pb.len() > 0u64 && pb[0] == 42u8 {
+            let key = if pb.len() > 1u64 { rtr_slice_str(pb, 1u64, pb.len()) } else { "splat" }
+            let rest = ""
+            let k = i
+            while k < path_segs.len() {
+                if k > i { rest = "${rest}/" }
+                rest = "${rest}${path_segs[k]}"
+                k += 1u64
+            }
+            params.push(RouteParam { key, value: rest })
+            score += 1u64
+            return RtrMatchAttempt { matched: true, score, params }
+        }
+        if i >= path_segs.len() {
+            return RtrMatchAttempt { matched: false, score: 0u64, params: [] }
+        }
+        let actual = path_segs[i].clone()
+        if pb.len() > 0u64 && pb[0] == 58u8 {
+            let key = rtr_slice_str(pb, 1u64, pb.len())
+            params.push(RouteParam { key, value: actual })
+            score += 10u64
+        } else if ps == actual {
+            score += 100u64
+        } else {
+            return RtrMatchAttempt { matched: false, score: 0u64, params: [] }
+        }
+        i += 1u64
+    }
+
+    if path_segs.len() != pat_segs.len() {
+        return RtrMatchAttempt { matched: false, score: 0u64, params: [] }
+    }
+    RtrMatchAttempt { matched: true, score: score + 1u64, params }
+}
+
+priv fn rtr_route_requires_auth(r: UrlRouter, name: str) -> bool {
+    for rd in r.routes {
+        if rd.name == name { return rd.requires_auth }
+    }
+    false
+}
+
+priv fn rtr_push_history(mut r: UrlRouter, url: str) {
+    if r.history.len() == 0u64 {
+        r.history.push(url.clone())
+        r.cursor = 0u64
+        return
+    }
+    let kept: Vec<str> = []
+    let i = 0u64
+    while i <= r.cursor && i < r.history.len() {
+        kept.push(r.history[i].clone())
+        i += 1u64
+    }
+    kept.push(url.clone())
+    r.history = kept
+    r.cursor = r.history.len() - 1u64
+}
+
+/// Create an empty router with no history.
+pub fn UrlRouter.new() -> UrlRouter {
+    UrlRouter {
+        routes: []
+        history: []
+        cursor: 0u64
+        auth_redirect: "/login"
+        is_authenticated: false
+    }
+}
+
+/// Register a route pattern (e.g. `"/users/:id/files/*path"`).
+pub fn UrlRouter.add_route(mut r: UrlRouter, name: str, pattern: str, title: str, requires_auth: bool) {
+    r.routes.push(RouteDef {
+        name: name.clone()
+        pattern: pattern.clone()
+        title: title.clone()
+        requires_auth
+    })
+}
+
+/// Configure authentication guard state and fallback redirect path.
+pub fn UrlRouter.set_auth_guard(mut r: UrlRouter, authenticated: bool, redirect_path: str) {
+    r.is_authenticated = authenticated
+    if redirect_path.len() > 0u64 {
+        r.auth_redirect = redirect_path.clone()
+    }
+}
+
+/// Resolve a URL to the highest-specificity matching route (static > `:param` > `*wildcard`).
+pub fn UrlRouter.resolve(r: UrlRouter, url: str) -> Option<RouteMatch> {
+    let parts = rtr_split_url(url)
+    let query = parse_query_string(parts.query)
+    let best_score = 0u64
+    let best: Option<RouteMatch> = .None
+    for rd in r.routes {
+        let attempt = rtr_match_pattern(rd.pattern, parts.path)
+        if attempt.matched && attempt.score > best_score {
+            best_score = attempt.score
+            best = .Some(RouteMatch {
+                name: rd.name.clone()
+                pattern: rd.pattern.clone()
+                title: rd.title.clone()
+                path: parts.path.clone()
+                params: attempt.params
+                query: query.clone()
+                fragment: parts.fragment.clone()
+            })
+        }
+    }
+    best
+}
+
+/// Navigate to `url`, applying auth guard checks and pushing onto the history stack.
+pub fn UrlRouter.navigate(mut r: UrlRouter, url: str) -> NavResult {
+    match r.resolve(url) {
+        .None => .NotFound(url.clone())
+        .Some(m) => {
+            if rtr_route_requires_auth(r, m.name) && !r.is_authenticated {
+                let redir = "${r.auth_redirect}?next=${m.path}"
+                rtr_push_history(mut r, redir)
+                return .Redirected(redir)
+            }
+            rtr_push_history(mut r, url)
+            .Navigated(m)
+        }
+    }
+}
+
+/// Replace the current history entry without advancing stack length.
+pub fn UrlRouter.replace(mut r: UrlRouter, url: str) -> NavResult {
+    match r.resolve(url) {
+        .None => .NotFound(url.clone())
+        .Some(m) => {
+            if rtr_route_requires_auth(r, m.name) && !r.is_authenticated {
+                let redir = "${r.auth_redirect}?next=${m.path}"
+                if r.history.len() == 0u64 {
+                    r.history.push(redir.clone())
+                    r.cursor = 0u64
+                } else {
+                    r.history[r.cursor] = redir.clone()
+                }
+                return .Redirected(redir)
+            }
+            if r.history.len() == 0u64 {
+                r.history.push(url.clone())
+                r.cursor = 0u64
+            } else {
+                r.history[r.cursor] = url.clone()
+            }
+            .Navigated(m)
+        }
+    }
+}
+
+pub fn UrlRouter.can_go_back(r: UrlRouter) -> bool {
+    r.history.len() > 0u64 && r.cursor > 0u64
+}
+
+pub fn UrlRouter.can_go_forward(r: UrlRouter) -> bool {
+    r.history.len() > 0u64 && r.cursor + 1u64 < r.history.len()
+}
+
+pub fn UrlRouter.go_back(mut r: UrlRouter) -> Option<RouteMatch> {
+    if !r.can_go_back() { return .None }
+    r.cursor -= 1u64
+    r.resolve(r.history[r.cursor].clone())
+}
+
+pub fn UrlRouter.go_forward(mut r: UrlRouter) -> Option<RouteMatch> {
+    if !r.can_go_forward() { return .None }
+    r.cursor += 1u64
+    r.resolve(r.history[r.cursor].clone())
+}
+
+pub fn UrlRouter.current_url(r: UrlRouter) -> str {
+    if r.history.len() == 0u64 { return "/" }
+    r.history[r.cursor].clone()
+}
+
+pub fn UrlRouter.current_match(r: UrlRouter) -> Option<RouteMatch> {
+    if r.history.len() == 0u64 { return .None }
+    r.resolve(r.history[r.cursor].clone())
+}
+
+/// Generate hierarchical breadcrumbs from root `/` down to `url`.
+pub fn UrlRouter.breadcrumbs(r: UrlRouter, url: str) -> Vec<RouteBreadcrumb> {
+    let parts = rtr_split_url(url)
+    let segs = rtr_split_segments(parts.path)
+    let out: Vec<RouteBreadcrumb> = []
+    let root_label = match r.resolve("/") {
+        .Some(m) => m.title
+        .None => "Home"
+    }
+    out.push(RouteBreadcrumb { label: root_label, path: "/" })
+    let acc = ""
+    for seg in segs {
+        acc = "${acc}/${seg}"
+        let label = match r.resolve(acc.clone()) {
+            .Some(m) => m.title
+            .None => seg.clone()
+        }
+        out.push(RouteBreadcrumb { label, path: acc.clone() })
+    }
+    out
+}

@@ -2726,4 +2726,176 @@
       if (tipEl) tipEl.textContent = `Frame t${best.i} · FPS: ${best.fps} Hz · DrawCalls: ${best.draws}`;
     });
   }
+
+  /* ==========================================================================
+     B.10 — INTERACTIVE VECTOR CANVAS, SMART SNAP GUIDES & LIVE SVG EXPORT
+     ========================================================================== */
+  const vcSvgEl = $('#vc-svg');
+  if (vcSvgEl) {
+    const initialShapes = () => ([
+      { id: 1, kind: 'rect', name: 'Hero Card', x: 24, y: 36, w: 112, h: 64, fill: '#C8102E', rx: 10 },
+      { id: 2, kind: 'ellipse', name: 'Pulse Orb', x: 174, y: 42, w: 68, h: 68, fill: '#2563EB', rx: 0 },
+      { id: 3, kind: 'rect', name: 'Action Pill', x: 274, y: 52, w: 106, h: 40, fill: '#16A34A', rx: 20 },
+      { id: 4, kind: 'rect', name: 'Footer Bar', x: 64, y: 132, w: 280, h: 36, fill: '#9333EA', rx: 8 },
+    ]);
+    let vcShapes = initialShapes();
+    let vcNextId = 5;
+    let vcSelected = new Set([1]);
+    let vcGuides = [];
+    let vcDrag = null;
+
+    const vcCountEl = $('#vc-count');
+    const vcSelEl = $('#vc-sel');
+    const vcGuidesEl = $('#vc-guides');
+    const vcOutEl = $('#vc-svg-out');
+    const vcSnipEl = $('#snip-vc');
+
+    const computeGuides = (activeId) => {
+      const a = vcShapes.find((s) => s.id === activeId);
+      if (!a) return [];
+      const guides = [];
+      const tol = 5;
+      const aXs = [a.x, a.x + a.w / 2, a.x + a.w];
+      const aYs = [a.y, a.y + a.h / 2, a.y + a.h];
+      vcShapes.forEach((b) => {
+        if (b.id === activeId) return;
+        const bXs = [b.x, b.x + b.w / 2, b.x + b.w];
+        const bYs = [b.y, b.y + b.h / 2, b.y + b.h];
+        bXs.forEach((bx) => {
+          if (aXs.some((ax) => Math.abs(ax - bx) <= tol)) guides.push({ axis: 'x', pos: bx });
+        });
+        bYs.forEach((by) => {
+          if (aYs.some((ay) => Math.abs(ay - by) <= tol)) guides.push({ axis: 'y', pos: by });
+        });
+      });
+      return guides.slice(0, 6);
+    };
+
+    const buildExportSvg = () => {
+      const body = vcShapes.map((s) => {
+        if (s.kind === 'ellipse') {
+          const cx = (s.x + s.w / 2).toFixed(1);
+          const cy = (s.y + s.h / 2).toFixed(1);
+          return `  <ellipse cx="${cx}" cy="${cy}" rx="${(s.w / 2).toFixed(1)}" ry="${(s.h / 2).toFixed(1)}" fill="${s.fill}" />`;
+        }
+        return `  <rect x="${s.x.toFixed(1)}" y="${s.y.toFixed(1)}" width="${s.w.toFixed(1)}" height="${s.h.toFixed(1)}" rx="${s.rx}" fill="${s.fill}" />`;
+      }).join('\n');
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 200">\n${body}\n</svg>`;
+    };
+
+    const renderVectorCanvas = () => {
+      const gridLines = [];
+      for (let gx = 40; gx < 420; gx += 40) gridLines.push(`<line x1="${gx}" y1="0" x2="${gx}" y2="200" stroke="currentColor" opacity="0.06" />`);
+      for (let gy = 40; gy < 200; gy += 40) gridLines.push(`<line x1="0" y1="${gy}" x2="420" y2="${gy}" stroke="currentColor" opacity="0.06" />`);
+
+      const shapesSvg = vcShapes.map((s) => {
+        const isSel = vcSelected.has(s.id);
+        const stroke = isSel ? ' stroke="#FFFFFF" stroke-width="2" stroke-dasharray="4 2"' : '';
+        const el = s.kind === 'ellipse'
+          ? `<ellipse class="at-vc-shape" data-vid="${s.id}" cx="${(s.x + s.w / 2).toFixed(1)}" cy="${(s.y + s.h / 2).toFixed(1)}" rx="${(s.w / 2).toFixed(1)}" ry="${(s.h / 2).toFixed(1)}" fill="${s.fill}" opacity="0.88"${stroke} />`
+          : `<rect class="at-vc-shape" data-vid="${s.id}" x="${s.x.toFixed(1)}" y="${s.y.toFixed(1)}" width="${s.w.toFixed(1)}" height="${s.h.toFixed(1)}" rx="${s.rx}" fill="${s.fill}" opacity="0.88"${stroke} />`;
+        const lbl = `<text x="${(s.x + s.w / 2).toFixed(1)}" y="${(s.y + s.h / 2 + 3.5).toFixed(1)}" text-anchor="middle" font-size="9.5" font-family="var(--mono)" fill="#FFFFFF" pointer-events="none">${s.name}</text>`;
+        return `${el}${lbl}`;
+      }).join('');
+
+      const guidesSvg = vcGuides.map((g) => g.axis === 'x'
+        ? `<line x1="${g.pos.toFixed(1)}" y1="0" x2="${g.pos.toFixed(1)}" y2="200" stroke="#FF3B52" stroke-width="1.2" stroke-dasharray="3 3" pointer-events="none" />`
+        : `<line x1="0" y1="${g.pos.toFixed(1)}" x2="420" y2="${g.pos.toFixed(1)}" stroke="#FF3B52" stroke-width="1.2" stroke-dasharray="3 3" pointer-events="none" />`
+      ).join('');
+
+      vcSvgEl.innerHTML = `${gridLines.join('')}${shapesSvg}${guidesSvg}`;
+      const selNames = vcShapes.filter((s) => vcSelected.has(s.id)).map((s) => s.name);
+      if (vcCountEl) vcCountEl.textContent = String(vcShapes.length);
+      if (vcSelEl) vcSelEl.textContent = selNames.length ? selNames.join(', ') : 'None';
+      if (vcGuidesEl) vcGuidesEl.textContent = String(vcGuides.length);
+      const markup = buildExportSvg();
+      if (vcOutEl) vcOutEl.textContent = markup;
+      if (vcSnipEl) vcSnipEl.textContent = `let guides = vc.compute_snap_guides(${vcSelected.values().next().value || 1}u64, 5.0) // ${vcGuides.length} active\nlet svg = vc.export_svg() // ${vcShapes.length} shapes · ${markup.length} bytes`;
+    };
+
+    const svgPoint = (ev) => {
+      const rect = vcSvgEl.getBoundingClientRect();
+      return {
+        x: ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 420,
+        y: ((ev.clientY - rect.top) / Math.max(1, rect.height)) * 200,
+      };
+    };
+
+    vcSvgEl.addEventListener('pointerdown', (ev) => {
+      const target = ev.target.closest('[data-vid]');
+      if (!target) { vcSelected.clear(); vcGuides = []; renderVectorCanvas(); return; }
+      const id = Number(target.dataset.vid);
+      if (ev.shiftKey) {
+        if (vcSelected.has(id)) vcSelected.delete(id);
+        else vcSelected.add(id);
+      } else if (!vcSelected.has(id)) {
+        vcSelected = new Set([id]);
+      }
+      const pt = svgPoint(ev);
+      const sh = vcShapes.find((s) => s.id === id);
+      if (sh) {
+        vcDrag = { id, ox: pt.x - sh.x, oy: pt.y - sh.y };
+        vcSvgEl.setPointerCapture?.(ev.pointerId);
+      }
+      vcGuides = computeGuides(id);
+      renderVectorCanvas();
+    });
+
+    vcSvgEl.addEventListener('pointermove', (ev) => {
+      if (!vcDrag) return;
+      const sh = vcShapes.find((s) => s.id === vcDrag.id);
+      if (!sh) return;
+      const pt = svgPoint(ev);
+      let nx = Math.max(4, Math.min(416 - sh.w, Math.round((pt.x - vcDrag.ox) / 2) * 2));
+      let ny = Math.max(4, Math.min(196 - sh.h, Math.round((pt.y - vcDrag.oy) / 2) * 2));
+      sh.x = nx;
+      sh.y = ny;
+      vcGuides = computeGuides(sh.id);
+      renderVectorCanvas();
+    });
+
+    const stopDrag = () => { vcDrag = null; vcGuides = []; renderVectorCanvas(); };
+    vcSvgEl.addEventListener('pointerup', stopDrag);
+    vcSvgEl.addEventListener('pointercancel', stopDrag);
+
+    $('#vc-add-rect')?.addEventListener('click', () => {
+      const id = vcNextId++;
+      vcShapes.push({ id, kind: 'rect', name: `Rect ${id}`, x: 24 + (id * 22) % 240, y: 20 + (id * 18) % 110, w: 84, h: 42, fill: '#EA580C', rx: 8 });
+      vcSelected = new Set([id]);
+      renderVectorCanvas();
+    });
+    $('#vc-add-ell')?.addEventListener('click', () => {
+      const id = vcNextId++;
+      vcShapes.push({ id, kind: 'ellipse', name: `Orb ${id}`, x: 40 + (id * 28) % 260, y: 24 + (id * 16) % 100, w: 54, h: 54, fill: '#0891B2', rx: 0 });
+      vcSelected = new Set([id]);
+      renderVectorCanvas();
+    });
+    $('#vc-align-y')?.addEventListener('click', () => {
+      const targets = vcSelected.size > 1 ? vcShapes.filter((s) => vcSelected.has(s.id)) : vcShapes;
+      if (!targets.length) return;
+      const midY = targets.reduce((acc, s) => acc + s.y + s.h / 2, 0) / targets.length;
+      targets.forEach((s) => { s.y = Math.max(4, Math.min(196 - s.h, midY - s.h / 2)); });
+      renderVectorCanvas();
+    });
+    $('#vc-dist-x')?.addEventListener('click', () => {
+      const targets = (vcSelected.size > 2 ? vcShapes.filter((s) => vcSelected.has(s.id)) : vcShapes.slice()).sort((a, b) => a.x - b.x);
+      if (targets.length < 3) return;
+      const left = targets[0].x;
+      const right = targets[targets.length - 1].x + targets[targets.length - 1].w;
+      const totalW = targets.reduce((acc, s) => acc + s.w, 0);
+      const gap = (right - left - totalW) / (targets.length - 1);
+      let cur = left;
+      targets.forEach((s) => { s.x = Math.max(4, Math.min(416 - s.w, cur)); cur += s.w + gap; });
+      renderVectorCanvas();
+    });
+    $('#vc-reset')?.addEventListener('click', () => {
+      vcShapes = initialShapes();
+      vcNextId = 5;
+      vcSelected = new Set([1]);
+      vcGuides = [];
+      renderVectorCanvas();
+    });
+
+    renderVectorCanvas();
+  }
 })();

@@ -1,0 +1,113 @@
+namespace demo_pro_suite
+
+/// Zero-C native Pro Workspace Studio CLI showcase combining MyBlood's
+/// UrlRouter, I18nCatalog, KanbanBoard, CalendarGrid, GanttScheduler,
+/// ChartEngine, and RichTextDoc engines in a single self-verifying pipeline.
+pub fn main() -> u8 {
+    // 1. UrlRouter + Auth Guard + Breadcrumbs
+    let router = myblood.UrlRouter.new()
+    router.add_route("home", "/", "Studio", false)
+    router.add_route("login", "/login", "Sign In", false)
+    router.add_route("workspace", "/workspaces/:org", "Workspace", true)
+    router.add_route("sprint", "/workspaces/:org/sprints/:id", "Sprint Board", true)
+    router.set_auth_guard(false, "/login")
+
+    let guarded = router.navigate("/workspaces/myblood/sprints/w11?view=kanban")
+    let guard_ok = guarded is .Redirected(_)
+    let guard_str = match guarded {
+        .Redirected(to) => "redirected -> ${to}"
+        .Navigated(m) => "navigated -> ${m.name}"
+        .NotFound(u) => "404 -> ${u}"
+    }
+    router.set_auth_guard(true, "/login")
+    let nav = router.navigate("/workspaces/myblood/sprints/w11?view=kanban#board")
+    let nav_ok = nav is .Navigated(_)
+    let crumbs = router.breadcrumbs("/workspaces/myblood/sprints/w11")
+
+    // 2. I18nCatalog + CLDR Plurals + Locale Currency
+    let i18n = myblood.I18nCatalog.new("tr-TR", "en")
+    i18n.add_message("en", "banner", "Release {ver} budget: {budget}")
+    i18n.add_message("tr", "banner", "Surum {ver} butcesi: {budget}")
+    i18n.add_plural("tr", "open_cards", .One, "{count} acik gorev")
+    i18n.add_plural("tr", "open_cards", .Other, "{count} acik gorev")
+    let budget_tr = myblood.format_currency("tr-TR", 48500.75, "TRY")
+    let headline = i18n.t("banner", [
+        myblood.I18nParam { key: "ver", value: "v2.4" },
+        myblood.I18nParam { key: "budget", value: budget_tr },
+    ])
+    let plural_tr = i18n.t_plural("open_cards", 3i64, [])
+
+    // 3. KanbanBoard with WIP enforcement & Bottlenecks
+    let board = myblood.KanbanBoard.new()
+    let c_todo = board.add_column("Backlog", 0u64, false)
+    let c_wip = board.add_column("In Progress", 2u64, false)
+    let c_done = board.add_column("Shipped", 0u64, true)
+    let k1 = match board.add_card(c_todo, "Calendar collision packer", "Ada", .Urgent, 5u32, ["calendar"]) {
+        .Some(id) => id
+        .None => 0u64
+    }
+    let k2 = match board.add_card(c_todo, "CLDR i18n plural engine", "Eren", .High, 3u32, ["i18n"]) {
+        .Some(id) => id
+        .None => 0u64
+    }
+    let k3 = match board.add_card(c_todo, "Client deep-link router", "Lin", .High, 5u32, ["router"]) {
+        .Some(id) => id
+        .None => 0u64
+    }
+    let _ = board.move_card(k1, c_done, 0u64, true)
+    let _ = board.move_card(k2, c_wip, 0u64, true)
+    let _ = board.move_card(k3, c_wip, 1u64, true)
+    let pct = (board.completion_ratio() * 100.0).to_i32()
+
+    // 4. CalendarGrid with Collision Layout & Free Slots
+    let cal = myblood.CalendarGrid.new(9i32, 18i32)
+    let _ = cal.add_event("Standup", 0i32, 540i32, 570i32, "#0EA5E9", .Daily(5u32))
+    let _ = cal.add_event("Architecture Review", 1i32, 600i32, 690i32, "#C8102E", .Once)
+    let _ = cal.add_event("Design Critique", 1i32, 630i32, 720i32, "#2563EB", .Once)
+    let placed = cal.layout_day(1i32, 0.0, 320.0, 60.0)
+    let free = cal.find_free_slots(1i32, 60i32)
+
+    // 5. Critical Path Gantt + ChartEngine Telemetry
+    let gs = myblood.GanttScheduler.new()
+    let g1 = gs.add_task("Core Engines", "Team", 0.0, 4.0, false)
+    let g2 = gs.add_task("Mobile Sync", "Team", 0.0, 3.0, false)
+    let g3 = gs.add_task("Atlas B.10", "Team", 0.0, 2.0, false)
+    let _ = gs.add_dependency(g1, g2)
+    let _ = gs.add_dependency(g1, g3)
+    let sched = gs.compute_schedule()
+    let ce = myblood.ChartEngine.new()
+    let _ = ce.add_series("FPS", .Line, "#C8102E", [
+        myblood.ChartDatum { x: 0.0, y: 118.0, label: "w9" },
+        myblood.ChartDatum { x: 1.0, y: 120.0, label: "w10" },
+        myblood.ChartDatum { x: 2.0, y: 120.0, label: "w11" },
+    ])
+    let lay = ce.compute_layout(640.0, 240.0, 40.0, 12.0, 12.0, 24.0)
+
+    // 6. RichTextDoc Executive Report Export
+    let doc = myblood.RichTextDoc.new()
+    let _ = doc.append_block(.Heading(1u8), "MyBlood Wave 11 Executive Summary")
+    let b_body = doc.append_block(.Paragraph, "Zero-dependency Kanban, Calendar, i18n, and Router engines verified natively.")
+    let _ = doc.toggle_mark(b_body, 0u64, 15u64, .Bold)
+    let md = doc.to_markdown()
+    let html = doc.to_html()
+
+    let out = "MyBlood Pro Suite — Zero-C Native Project & Scheduling Pipeline (v${myblood.VERSION})\n"
+    out.push("=========================================================================\n")
+    out.push("[1/6 Router] unauth=${guard_str} | active=${router.current_url()} | crumbs=${crumbs.len()}\n")
+    out.push("[2/6 I18n]   locale=${i18n.active_locale} | ${headline} | ${plural_tr}\n")
+    out.push("[3/6 Kanban] cols=${board.columns.len()} | cards=${board.cards.len()} | completion=${pct}%\n")
+    out.push("[4/6 Cal]    day1_events=${placed.len()} | overlap_cols=${placed[1].col_count} | free_slots=${free.len()}\n")
+    out.push("[5/6 Gantt]  total_days=${sched.total_days} | critical=${sched.critical_ids.len()} | chart_svg=${lay.series[0].svg_path.len()}B\n")
+    out.push("[6/6 Report] blocks=${doc.block_count()} | words=${doc.word_count()} | md=${md.len()}B | html=${html.len()}B\n")
+
+    provide { std.sys.Host } {
+        try {
+            std.sys.Stdio.write_out(out)?
+        } catch {
+            std.sys.IoError { .. } => ()
+        }
+    }
+
+    let ok = guard_ok && nav_ok && placed.len() == 3u64 && placed[1].col_count == 2u64 && !sched.has_cycle && md.len() > 40u64
+    if ok { 0u8 } else { 1u8 }
+}

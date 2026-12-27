@@ -109,9 +109,9 @@
           </div>
         </div>
         <dl class="at-stats" aria-label="Atlas totals">
-          <div><dt><span data-api-count="modules">116</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
-          <div><dt><span data-api-count="publicFunctions">1629</span></dt><dd>Public functions<br />documented live</dd></div>
-          <div><dt><span data-api-count="tests">403</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
+          <div><dt><span data-api-count="modules">120</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
+          <div><dt><span data-api-count="publicFunctions">1688</span></dt><dd>Public functions<br />documented live</dd></div>
+          <div><dt><span data-api-count="tests">411</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
           <div><dt>5<i>×</i>2</dt><dd>Design systems<br />and polarities</dd></div>
         </dl>
       </div>
@@ -1168,6 +1168,45 @@ let lay = ce.compute_layout(640.0, 320.0, 48.0, 16.0, 16.0, 32.0)</code></pre>
             </div>
           </article>
 
+          <!-- B.10 Interactive Vector Canvas, Smart Snap Guides & Live SVG Export -->
+          <article class="at-bench at-bench--wide ds-scope ds-stage" id="bench-vector" data-ds="material3" data-mode="dark">
+            <span class="at-stage-tag" data-stage-tag>Material 3 · Dark</span>
+            <header class="at-bench-head">
+              <div>
+                <span class="at-bench-k">B.10 · VectorCanvas · Snap Guides &amp; Live SVG</span>
+                <h3>Drag shapes, snap edges, export clean SVG</h3>
+                <p>Live mirror of <code>vector_canvas.blood</code>: drag nodes on the stage to trigger magnetic edge/center alignment guides, multi-select with Shift+click, run <code>align_selected</code> / <code>distribute_selected</code>, and inspect live <code>export_svg</code> output.</p>
+              </div>
+              <div class="at-vc-tools">
+                <button type="button" class="btn-ds btn-ghost at-sm" id="vc-add-rect">+ Rect</button>
+                <button type="button" class="btn-ds btn-ghost at-sm" id="vc-add-ell">+ Ellipse</button>
+                <button type="button" class="btn-ds btn-ghost at-sm" id="vc-align-y">Align Center Y</button>
+                <button type="button" class="btn-ds btn-ghost at-sm" id="vc-dist-x">Distribute X</button>
+                <button type="button" class="btn-ds btn-primary at-sm" id="vc-reset">Reset</button>
+              </div>
+            </header>
+            <div class="at-vc-grid">
+              <div class="at-vc-stage-wrap">
+                <span class="at-ide-label">Interactive Vector Stage (drag shape · Shift+click multi-select)</span>
+                <svg class="at-vc-svg" id="vc-svg" viewBox="0 0 420 200" role="img" aria-label="Interactive VectorCanvas with smart snap guides"></svg>
+                <dl class="at-readout">
+                  <div><dt>Shapes</dt><dd id="vc-count">4</dd></div>
+                  <div><dt>Selected</dt><dd id="vc-sel">Hero Card</dd></div>
+                  <div><dt>Active Guides</dt><dd id="vc-guides">0</dd></div>
+                </dl>
+              </div>
+              <div class="at-vc-out">
+                <span class="at-ide-label">Live <code>VectorCanvas.export_svg()</code> Output</span>
+                <pre class="at-vc-svgcode"><code id="vc-svg-out"></code></pre>
+              </div>
+            </div>
+            <div class="at-code-wrap">
+              <pre class="at-code"><code id="snip-vc">let guides = vc.compute_snap_guides(sel_id, 4.0)
+let svg = vc.export_svg() // 4 shapes · live vector markup</code></pre>
+              <button type="button" class="at-copy" data-copy-target="snip-vc" aria-label="Copy VectorCanvas snippet"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+            </div>
+          </article>
+
         </div>
       </div>
     </section>
@@ -1382,7 +1421,7 @@ let lay = ce.compute_layout(640.0, 320.0, 48.0, 16.0, 16.0, 32.0)</code></pre>
         <div class="foot-brand">
           <a class="brand" href="../" aria-label="MyBlood — back to manifesto"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
-          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 116 modules · 403 tests</span>
+          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 120 modules · 411 tests</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div><span class="micro">Atlas</span><a href="#gallery">Gallery</a><a href="#workbenches">Workbenches</a><a href="#matrix">Skin matrix</a><a href="#a11y">Accessibility</a><a href="#api">API index</a></div>

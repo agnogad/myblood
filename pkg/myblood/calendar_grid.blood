@@ -1,0 +1,341 @@
+namespace myblood
+
+/// Recurrence specification for a calendar event.
+pub enum RecurrenceRule {
+    Once
+    Daily(u32)
+    Weekly(u32)
+}
+
+/// An event placed on a discrete day index with minute-of-day start/end offsets.
+pub struct CalendarEvent {
+    pub id: u64
+    pub title: str
+    pub day_index: i32
+    pub start_min: i32
+    pub end_min: i32
+    pub color: str
+    pub recurrence: RecurrenceRule
+}
+
+/// A laid-out calendar event block with Google Calendar-style collision columns
+/// and viewport pixel coordinates.
+pub struct CalendarPlacedEvent {
+    pub event_id: u64
+    pub title: str
+    pub day_index: i32
+    pub start_min: i32
+    pub end_min: i32
+    pub col_index: u64
+    pub col_count: u64
+    pub x: f32
+    pub y: f32
+    pub width: f32
+    pub height: f32
+    pub color: str
+}
+
+/// A contiguous free time window within a day.
+pub struct CalendarTimeSlot {
+    pub day_index: i32
+    pub start_min: i32
+    pub end_min: i32
+}
+
+/// Zero-dependency interactive calendar & resource time-grid layout engine.
+/// Computes recurrence expansion, connected overlap clusters, greedy side-by-side
+/// column packing, free-slot discovery, and hit-testing.
+pub struct CalendarGrid {
+    pub events: Vec<CalendarEvent>
+    priv next_id: u64
+    pub day_start_min: i32
+    pub day_end_min: i32
+}
+
+priv fn cg_clamp_min(v: i32, lo: i32, hi: i32) -> i32 {
+    if v < lo { lo } else if v > hi { hi } else { v }
+}
+
+priv fn cg_sort_events(events: Vec<CalendarEvent>) -> Vec<CalendarEvent> {
+    let out = events.clone()
+    let n = out.len()
+    let i = 1u64
+    while i < n {
+        let cur = out[i].clone()
+        let cur_dur = cur.end_min - cur.start_min
+        let j = i
+        while j > 0u64 {
+            let prev = out[j - 1u64].clone()
+            let prev_dur = prev.end_min - prev.start_min
+            let swap = prev.start_min > cur.start_min
+                || (prev.start_min == cur.start_min && prev_dur < cur_dur)
+            if !swap { break }
+            out[j] = prev
+            j -= 1u64
+        }
+        out[j] = cur
+        i += 1u64
+    }
+    out
+}
+
+/// Convert a vertical pixel offset inside a day column into a snapped minute-of-day.
+pub fn calendar_pixel_to_minute(
+    day_start_min: i32,
+    hour_height: f32,
+    py: f32,
+    snap_min: i32,
+) -> i32 {
+    if hour_height <= 0.0 { return day_start_min }
+    let raw_offset = (py / hour_height) * 60.0
+    let mins = day_start_min + raw_offset.to_i32()
+    if snap_min <= 1i32 { return mins }
+    let rem = mins % snap_min
+    if rem * 2i32 >= snap_min {
+        mins + (snap_min - rem)
+    } else {
+        mins - rem
+    }
+}
+
+/// Hit-test laid-out calendar event rectangles at viewport point `(px, py)`.
+pub fn hit_test_calendar(placed: Vec<CalendarPlacedEvent>, px: f32, py: f32) -> Option<u64> {
+    let i = placed.len()
+    while i > 0u64 {
+        i -= 1u64
+        let ev = placed[i].clone()
+        if px >= ev.x && px <= ev.x + ev.width && py >= ev.y && py <= ev.y + ev.height {
+            return .Some(ev.event_id)
+        }
+    }
+    .None
+}
+
+/// Create a calendar time-grid spanning `[day_start_hour, day_end_hour]`.
+pub fn CalendarGrid.new(day_start_hour: i32, day_end_hour: i32) -> CalendarGrid {
+    let s = cg_clamp_min(day_start_hour, 0i32, 23i32) * 60i32
+    let e_raw = cg_clamp_min(day_end_hour, 1i32, 24i32) * 60i32
+    let e = if e_raw <= s { s + 60i32 } else { e_raw }
+    CalendarGrid {
+        events: []
+        next_id: 1u64
+        day_start_min: s
+        day_end_min: e
+    }
+}
+
+/// Add an event (optionally recurring daily or weekly).
+pub fn CalendarGrid.add_event(
+    mut g: CalendarGrid,
+    title: str,
+    day_index: i32,
+    start_min: i32,
+    end_min: i32,
+    color: str,
+    recurrence: RecurrenceRule,
+) -> u64 {
+    let id = g.next_id
+    g.next_id += 1u64
+    let s = cg_clamp_min(start_min, 0i32, 1435i32)
+    let e = if end_min <= s { s + 15i32 } else { cg_clamp_min(end_min, s + 5i32, 1440i32) }
+    g.events.push(CalendarEvent {
+        id
+        title: title.clone()
+        day_index
+        start_min: s
+        end_min: e
+        color: color.clone()
+        recurrence: recurrence.clone()
+    })
+    id
+}
+
+/// Move an event to a new day and start minute, preserving duration.
+pub fn CalendarGrid.move_event(
+    mut g: CalendarGrid,
+    event_id: u64,
+    new_day: i32,
+    new_start_min: i32,
+) -> bool {
+    let i = 0u64
+    while i < g.events.len() {
+        if g.events[i].id == event_id {
+            let dur = g.events[i].end_min - g.events[i].start_min
+            let s = cg_clamp_min(new_start_min, 0i32, 1435i32)
+            let e = cg_clamp_min(s + dur, s + 5i32, 1440i32)
+            g.events[i].day_index = new_day
+            g.events[i].start_min = s
+            g.events[i].end_min = e
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Resize an event's end time (clamped to minimum 5 minutes).
+pub fn CalendarGrid.resize_event(mut g: CalendarGrid, event_id: u64, new_end_min: i32) -> bool {
+    let i = 0u64
+    while i < g.events.len() {
+        if g.events[i].id == event_id {
+            let s = g.events[i].start_min
+            g.events[i].end_min = cg_clamp_min(new_end_min, s + 5i32, 1440i32)
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Expand all single and recurring occurrences that fall on `day_index`, sorted chronologically.
+pub fn CalendarGrid.expand_day(g: CalendarGrid, day_index: i32) -> Vec<CalendarEvent> {
+    let list: Vec<CalendarEvent> = []
+    for ev in g.events {
+        let matches = match ev.recurrence {
+            .Once => ev.day_index == day_index
+            .Daily(count) => {
+                let delta = day_index - ev.day_index
+                delta >= 0i32 && delta < count.to_i32()
+            }
+            .Weekly(count) => {
+                let delta = day_index - ev.day_index
+                delta >= 0i32 && (delta % 7i32) == 0i32 && (delta / 7i32) < count.to_i32()
+            }
+        }
+        if matches {
+            list.push(CalendarEvent {
+                id: ev.id
+                title: ev.title.clone()
+                day_index
+                start_min: ev.start_min
+                end_min: ev.end_min
+                color: ev.color.clone()
+                recurrence: ev.recurrence.clone()
+            })
+        }
+    }
+    cg_sort_events(list)
+}
+
+/// Compute collision-free side-by-side column rectangles for all events on `day_index`.
+pub fn CalendarGrid.layout_day(
+    g: CalendarGrid,
+    day_index: i32,
+    origin_x: f32,
+    width: f32,
+    hour_height: f32,
+) -> Vec<CalendarPlacedEvent> {
+    let day_events = g.expand_day(day_index)
+    let n = day_events.len()
+    if n == 0u64 || width <= 0.0 || hour_height <= 0.0 { return [] }
+
+    let out: Vec<CalendarPlacedEvent> = []
+    let cluster_start = 0u64
+    while cluster_start < n {
+        let cluster_end = cluster_start + 1u64
+        let max_end = day_events[cluster_start].end_min
+        while cluster_end < n && day_events[cluster_end].start_min < max_end {
+            if day_events[cluster_end].end_min > max_end {
+                max_end = day_events[cluster_end].end_min
+            }
+            cluster_end += 1u64
+        }
+
+        let col_ends: Vec<i32> = []
+        let assigned_cols: Vec<u64> = []
+        let idx = cluster_start
+        while idx < cluster_end {
+            let ev = day_events[idx].clone()
+            let placed_col = col_ends.len()
+            let c = 0u64
+            while c < col_ends.len() {
+                if col_ends[c] <= ev.start_min {
+                    placed_col = c
+                    break
+                }
+                c += 1u64
+            }
+            if placed_col == col_ends.len() {
+                col_ends.push(ev.end_min)
+            } else {
+                col_ends[placed_col] = ev.end_min
+            }
+            assigned_cols.push(placed_col)
+            idx += 1u64
+        }
+
+        let total_cols = col_ends.len()
+        let col_w = width / total_cols.to_f32()
+        let k = 0u64
+        while cluster_start + k < cluster_end {
+            let ev = day_events[cluster_start + k].clone()
+            let col_idx = assigned_cols[k]
+            let y0 = ((ev.start_min - g.day_start_min).to_f32() / 60.0) * hour_height
+            let y1 = ((ev.end_min - g.day_start_min).to_f32() / 60.0) * hour_height
+            let h = if y1 - y0 < 12.0 { 12.0 } else { y1 - y0 }
+            out.push(CalendarPlacedEvent {
+                event_id: ev.id
+                title: ev.title.clone()
+                day_index
+                start_min: ev.start_min
+                end_min: ev.end_min
+                col_index: col_idx
+                col_count: total_cols
+                x: origin_x + col_idx.to_f32() * col_w
+                y: y0
+                width: col_w
+                height: h
+                color: ev.color.clone()
+            })
+            k += 1u64
+        }
+
+        cluster_start = cluster_end
+    }
+    out
+}
+
+/// Layout a multi-day range `[week_start_day .. week_start_day + num_days)`.
+pub fn CalendarGrid.layout_week(
+    g: CalendarGrid,
+    week_start_day: i32,
+    num_days: i32,
+    origin_x: f32,
+    day_width: f32,
+    hour_height: f32,
+) -> Vec<CalendarPlacedEvent> {
+    let all: Vec<CalendarPlacedEvent> = []
+    let d = 0i32
+    while d < num_days {
+        let day_x = origin_x + d.to_f32() * day_width
+        let items = g.layout_day(week_start_day + d, day_x, day_width, hour_height)
+        for item in items {
+            all.push(item.clone())
+        }
+        d += 1i32
+    }
+    all
+}
+
+/// Discover all unscheduled gaps of at least `min_duration_min` within `[day_start_min, day_end_min]`.
+pub fn CalendarGrid.find_free_slots(
+    g: CalendarGrid,
+    day_index: i32,
+    min_duration_min: i32,
+) -> Vec<CalendarTimeSlot> {
+    let events = g.expand_day(day_index)
+    let slots: Vec<CalendarTimeSlot> = []
+    let cursor = g.day_start_min
+    for ev in events {
+        let s = cg_clamp_min(ev.start_min, g.day_start_min, g.day_end_min)
+        let e = cg_clamp_min(ev.end_min, g.day_start_min, g.day_end_min)
+        if s > cursor && (s - cursor) >= min_duration_min {
+            slots.push(CalendarTimeSlot { day_index, start_min: cursor, end_min: s })
+        }
+        if e > cursor { cursor = e }
+    }
+    if g.day_end_min > cursor && (g.day_end_min - cursor) >= min_duration_min {
+        slots.push(CalendarTimeSlot { day_index, start_min: cursor, end_min: g.day_end_min })
+    }
+    slots
+}

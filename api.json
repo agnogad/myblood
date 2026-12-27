@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 116,
-    "sourceFiles": 173,
-    "testFiles": 57,
-    "publicFunctions": 1629,
-    "structs": 281,
-    "enums": 87,
+    "modules": 120,
+    "sourceFiles": 181,
+    "testFiles": 61,
+    "publicFunctions": 1688,
+    "structs": 297,
+    "enums": 93,
     "constants": 11,
-    "tests": 403
+    "tests": 411
   },
   "featured": [
     "date",
@@ -842,6 +842,87 @@
         }
       ],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "calendar_grid",
+      "path": "pkg/myblood/calendar_grid.blood",
+      "functions": [
+        {
+          "name": "calendar_pixel_to_minute",
+          "signature": "pub fn calendar_pixel_to_minute( day_start_min: i32, hour_height: f32, py: f32, snap_min: i32, ) -> i32",
+          "line": 83
+        },
+        {
+          "name": "hit_test_calendar",
+          "signature": "pub fn hit_test_calendar(placed: Vec<CalendarPlacedEvent>, px: f32, py: f32) -> Option<u64>",
+          "line": 102
+        },
+        {
+          "name": "CalendarGrid.new",
+          "signature": "pub fn CalendarGrid.new(day_start_hour: i32, day_end_hour: i32) -> CalendarGrid",
+          "line": 115
+        },
+        {
+          "name": "CalendarGrid.add_event",
+          "signature": "pub fn CalendarGrid.add_event( mut g: CalendarGrid, title: str, day_index: i32, start_min: i32, end_min: i32, color: str, recurrence: RecurrenceRule, ) -> u64",
+          "line": 128
+        },
+        {
+          "name": "CalendarGrid.move_event",
+          "signature": "pub fn CalendarGrid.move_event( mut g: CalendarGrid, event_id: u64, new_day: i32, new_start_min: i32, ) -> bool",
+          "line": 154
+        },
+        {
+          "name": "CalendarGrid.resize_event",
+          "signature": "pub fn CalendarGrid.resize_event(mut g: CalendarGrid, event_id: u64, new_end_min: i32) -> bool",
+          "line": 177
+        },
+        {
+          "name": "CalendarGrid.expand_day",
+          "signature": "pub fn CalendarGrid.expand_day(g: CalendarGrid, day_index: i32) -> Vec<CalendarEvent>",
+          "line": 191
+        },
+        {
+          "name": "CalendarGrid.layout_day",
+          "signature": "pub fn CalendarGrid.layout_day( g: CalendarGrid, day_index: i32, origin_x: f32, width: f32, hour_height: f32, ) -> Vec<CalendarPlacedEvent>",
+          "line": 221
+        },
+        {
+          "name": "CalendarGrid.layout_week",
+          "signature": "pub fn CalendarGrid.layout_week( g: CalendarGrid, week_start_day: i32, num_days: i32, origin_x: f32, day_width: f32, hour_height: f32, ) -> Vec<CalendarPlacedEvent>",
+          "line": 299
+        },
+        {
+          "name": "CalendarGrid.find_free_slots",
+          "signature": "pub fn CalendarGrid.find_free_slots( g: CalendarGrid, day_index: i32, min_duration_min: i32, ) -> Vec<CalendarTimeSlot>",
+          "line": 321
+        }
+      ],
+      "structs": [
+        {
+          "name": "CalendarEvent",
+          "line": 11
+        },
+        {
+          "name": "CalendarPlacedEvent",
+          "line": 23
+        },
+        {
+          "name": "CalendarTimeSlot",
+          "line": 39
+        },
+        {
+          "name": "CalendarGrid",
+          "line": 48
+        }
+      ],
+      "enums": [
+        {
+          "name": "RecurrenceRule",
+          "line": 4
+        }
+      ],
       "constants": []
     },
     {
@@ -5224,6 +5305,107 @@
       "constants": []
     },
     {
+      "name": "i18n_engine",
+      "path": "pkg/myblood/i18n_engine.blood",
+      "functions": [
+        {
+          "name": "locale_direction",
+          "signature": "pub fn locale_direction(locale: str) -> TextDirection",
+          "line": 68
+        },
+        {
+          "name": "locale_fallback_chain",
+          "signature": "pub fn locale_fallback_chain(locale: str, fallback: str) -> Vec<str>",
+          "line": 81
+        },
+        {
+          "name": "select_plural_category",
+          "signature": "pub fn select_plural_category(locale: str, n: i64) -> PluralCategory",
+          "line": 107
+        },
+        {
+          "name": "interpolate_template",
+          "signature": "pub fn interpolate_template(template: str, params: Vec<I18nParam>) -> str",
+          "line": 137
+        },
+        {
+          "name": "format_grouped_number",
+          "signature": "pub fn format_grouped_number( value: f64, decimals: u32, thousands_sep: str, decimal_sep: str, ) -> str",
+          "line": 193
+        },
+        {
+          "name": "format_currency",
+          "signature": "pub fn format_currency(locale: str, amount: f64, currency_code: str) -> str",
+          "line": 237
+        },
+        {
+          "name": "I18nCatalog.new",
+          "signature": "pub fn I18nCatalog.new(active_locale: str, fallback_locale: str) -> I18nCatalog",
+          "line": 282
+        },
+        {
+          "name": "I18nCatalog.set_locale",
+          "signature": "pub fn I18nCatalog.set_locale(mut cat: I18nCatalog, locale: str)",
+          "line": 291
+        },
+        {
+          "name": "I18nCatalog.direction",
+          "signature": "pub fn I18nCatalog.direction(cat: I18nCatalog) -> TextDirection",
+          "line": 296
+        },
+        {
+          "name": "I18nCatalog.add_message",
+          "signature": "pub fn I18nCatalog.add_message(mut cat: I18nCatalog, locale: str, key: str, template: str)",
+          "line": 301
+        },
+        {
+          "name": "I18nCatalog.add_plural",
+          "signature": "pub fn I18nCatalog.add_plural( mut cat: I18nCatalog, locale: str, key: str, pcat: PluralCategory, template: str, )",
+          "line": 306
+        },
+        {
+          "name": "I18nCatalog.t",
+          "signature": "pub fn I18nCatalog.t(cat: I18nCatalog, key: str, params: Vec<I18nParam>) -> str",
+          "line": 334
+        },
+        {
+          "name": "I18nCatalog.t_plural",
+          "signature": "pub fn I18nCatalog.t_plural( cat: I18nCatalog, key: str, count: i64, params: Vec<I18nParam>, ) -> str",
+          "line": 342
+        },
+        {
+          "name": "I18nCatalog.coverage_ratio",
+          "signature": "pub fn I18nCatalog.coverage_ratio(cat: I18nCatalog, target_locale: str) -> f32",
+          "line": 365
+        }
+      ],
+      "structs": [
+        {
+          "name": "I18nParam",
+          "line": 22
+        },
+        {
+          "name": "I18nEntry",
+          "line": 28
+        },
+        {
+          "name": "I18nCatalog",
+          "line": 37
+        }
+      ],
+      "enums": [
+        {
+          "name": "TextDirection",
+          "line": 5
+        },
+        {
+          "name": "PluralCategory",
+          "line": 12
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "ide_workbench",
       "path": "pkg/myblood/ide_workbench.blood",
       "functions": [
@@ -5565,6 +5747,116 @@
         {
           "name": "TaskStatus",
           "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "kanban_board",
+      "path": "pkg/myblood/kanban_board.blood",
+      "functions": [
+        {
+          "name": "kanban_priority_rank",
+          "signature": "pub fn kanban_priority_rank(p: KanbanPriority) -> u8",
+          "line": 61
+        },
+        {
+          "name": "kanban_priority_label",
+          "signature": "pub fn kanban_priority_label(p: KanbanPriority) -> str",
+          "line": 70
+        },
+        {
+          "name": "KanbanBoard.new",
+          "signature": "pub fn KanbanBoard.new() -> KanbanBoard",
+          "line": 120
+        },
+        {
+          "name": "KanbanBoard.add_column",
+          "signature": "pub fn KanbanBoard.add_column(mut b: KanbanBoard, title: str, wip_limit: u64, is_done: bool) -> u64",
+          "line": 130
+        },
+        {
+          "name": "KanbanBoard.has_column",
+          "signature": "pub fn KanbanBoard.has_column(b: KanbanBoard, column_id: u64) -> bool",
+          "line": 138
+        },
+        {
+          "name": "KanbanBoard.column_card_count",
+          "signature": "pub fn KanbanBoard.column_card_count(b: KanbanBoard, column_id: u64) -> u64",
+          "line": 146
+        },
+        {
+          "name": "KanbanBoard.add_card",
+          "signature": "pub fn KanbanBoard.add_card( mut b: KanbanBoard, column_id: u64, title: str, assignee: str, priority: KanbanPriority, points: u32, tags: Vec<str>, ) -> Option<u64>",
+          "line": 155
+        },
+        {
+          "name": "KanbanBoard.set_blocked",
+          "signature": "pub fn KanbanBoard.set_blocked(mut b: KanbanBoard, card_id: u64, blocked: bool) -> bool",
+          "line": 185
+        },
+        {
+          "name": "KanbanBoard.cards_in_column",
+          "signature": "pub fn KanbanBoard.cards_in_column(b: KanbanBoard, column_id: u64) -> Vec<KanbanCard>",
+          "line": 198
+        },
+        {
+          "name": "KanbanBoard.move_card",
+          "signature": "pub fn KanbanBoard.move_card( mut b: KanbanBoard, card_id: u64, target_col_id: u64, target_index: u64, enforce_wip: bool, ) -> KanbanMoveStatus",
+          "line": 211
+        },
+        {
+          "name": "KanbanBoard.filter_cards",
+          "signature": "pub fn KanbanBoard.filter_cards( b: KanbanBoard, query: str, assignee: str, min_priority: Option<KanbanPriority>, only_blocked: bool, ) -> Vec<KanbanCard>",
+          "line": 307
+        },
+        {
+          "name": "KanbanBoard.column_metrics",
+          "signature": "pub fn KanbanBoard.column_metrics(b: KanbanBoard) -> Vec<KanbanColumnMetrics>",
+          "line": 343
+        },
+        {
+          "name": "KanbanBoard.bottleneck_columns",
+          "signature": "pub fn KanbanBoard.bottleneck_columns(b: KanbanBoard) -> Vec<u64>",
+          "line": 371
+        },
+        {
+          "name": "KanbanBoard.completion_ratio",
+          "signature": "pub fn KanbanBoard.completion_ratio(b: KanbanBoard) -> f32",
+          "line": 383
+        },
+        {
+          "name": "KanbanBoard.to_markdown",
+          "signature": "pub fn KanbanBoard.to_markdown(b: KanbanBoard) -> str",
+          "line": 400
+        }
+      ],
+      "structs": [
+        {
+          "name": "KanbanCard",
+          "line": 21
+        },
+        {
+          "name": "KanbanColumn",
+          "line": 34
+        },
+        {
+          "name": "KanbanColumnMetrics",
+          "line": 42
+        },
+        {
+          "name": "KanbanBoard",
+          "line": 54
+        }
+      ],
+      "enums": [
+        {
+          "name": "KanbanPriority",
+          "line": 5
+        },
+        {
+          "name": "KanbanMoveStatus",
+          "line": 14
         }
       ],
       "constants": []
@@ -7189,9 +7481,29 @@
           "line": 677
         },
         {
+          "name": "bench_kanban_wip_rebalance",
+          "signature": "pub fn bench_kanban_wip_rebalance(cards: u64) -> BenchWorkloadResult",
+          "line": 704
+        },
+        {
+          "name": "bench_calendar_collision_grid",
+          "signature": "pub fn bench_calendar_collision_grid(events: u64) -> BenchWorkloadResult",
+          "line": 742
+        },
+        {
+          "name": "bench_i18n_cldr_plural",
+          "signature": "pub fn bench_i18n_cldr_plural(iterations: u64) -> BenchWorkloadResult",
+          "line": 765
+        },
+        {
+          "name": "bench_url_router_nav",
+          "signature": "pub fn bench_url_router_nav(lookups: u64) -> BenchWorkloadResult",
+          "line": 789
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 704
+          "line": 821
         }
       ],
       "structs": [
@@ -10035,6 +10347,121 @@
       "constants": []
     },
     {
+      "name": "url_router",
+      "path": "pkg/myblood/url_router.blood",
+      "functions": [
+        {
+          "name": "parse_query_string",
+          "signature": "pub fn parse_query_string(raw: str) -> Vec<RouteParam>",
+          "line": 107
+        },
+        {
+          "name": "build_url",
+          "signature": "pub fn build_url(path: str, query: Vec<RouteParam>, fragment: str) -> str",
+          "line": 135
+        },
+        {
+          "name": "route_param_get",
+          "signature": "pub fn route_param_get(params: Vec<RouteParam>, key: str) -> Option<str>",
+          "line": 155
+        },
+        {
+          "name": "UrlRouter.new",
+          "signature": "pub fn UrlRouter.new() -> UrlRouter",
+          "line": 238
+        },
+        {
+          "name": "UrlRouter.add_route",
+          "signature": "pub fn UrlRouter.add_route(mut r: UrlRouter, name: str, pattern: str, title: str, requires_auth: bool)",
+          "line": 249
+        },
+        {
+          "name": "UrlRouter.set_auth_guard",
+          "signature": "pub fn UrlRouter.set_auth_guard(mut r: UrlRouter, authenticated: bool, redirect_path: str)",
+          "line": 259
+        },
+        {
+          "name": "UrlRouter.resolve",
+          "signature": "pub fn UrlRouter.resolve(r: UrlRouter, url: str) -> Option<RouteMatch>",
+          "line": 267
+        },
+        {
+          "name": "UrlRouter.navigate",
+          "signature": "pub fn UrlRouter.navigate(mut r: UrlRouter, url: str) -> NavResult",
+          "line": 291
+        },
+        {
+          "name": "UrlRouter.replace",
+          "signature": "pub fn UrlRouter.replace(mut r: UrlRouter, url: str) -> NavResult",
+          "line": 307
+        },
+        {
+          "name": "UrlRouter.can_go_back",
+          "signature": "pub fn UrlRouter.can_go_back(r: UrlRouter) -> bool",
+          "line": 332
+        },
+        {
+          "name": "UrlRouter.can_go_forward",
+          "signature": "pub fn UrlRouter.can_go_forward(r: UrlRouter) -> bool",
+          "line": 336
+        },
+        {
+          "name": "UrlRouter.go_back",
+          "signature": "pub fn UrlRouter.go_back(mut r: UrlRouter) -> Option<RouteMatch>",
+          "line": 340
+        },
+        {
+          "name": "UrlRouter.go_forward",
+          "signature": "pub fn UrlRouter.go_forward(mut r: UrlRouter) -> Option<RouteMatch>",
+          "line": 346
+        },
+        {
+          "name": "UrlRouter.current_url",
+          "signature": "pub fn UrlRouter.current_url(r: UrlRouter) -> str",
+          "line": 352
+        },
+        {
+          "name": "UrlRouter.current_match",
+          "signature": "pub fn UrlRouter.current_match(r: UrlRouter) -> Option<RouteMatch>",
+          "line": 357
+        },
+        {
+          "name": "UrlRouter.breadcrumbs",
+          "signature": "pub fn UrlRouter.breadcrumbs(r: UrlRouter, url: str) -> Vec<RouteBreadcrumb>",
+          "line": 363
+        }
+      ],
+      "structs": [
+        {
+          "name": "RouteParam",
+          "line": 4
+        },
+        {
+          "name": "RouteDef",
+          "line": 10
+        },
+        {
+          "name": "RouteMatch",
+          "line": 18
+        },
+        {
+          "name": "RouteBreadcrumb",
+          "line": 29
+        },
+        {
+          "name": "UrlRouter",
+          "line": 43
+        }
+      ],
+      "enums": [
+        {
+          "name": "NavResult",
+          "line": 35
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "vector_canvas",
       "path": "pkg/myblood/vector_canvas.blood",
       "functions": [
@@ -10867,6 +11294,7 @@
     "app_utils_tests.blood": 15,
     "audio_timeline_tests.blood": 2,
     "bench_harness_tests.blood": 2,
+    "calendar_grid_tests.blood": 2,
     "canvas_graph_tests.blood": 2,
     "chart_engine_tests.blood": 2,
     "chat_stream_tests.blood": 1,
@@ -10888,8 +11316,10 @@
     "geometry_tests.blood": 4,
     "gesture_tests.blood": 1,
     "hit_tree_tests.blood": 2,
+    "i18n_engine_tests.blood": 2,
     "ide_workbench_tests.blood": 1,
     "inspector_tests.blood": 1,
+    "kanban_board_tests.blood": 2,
     "layout_engine_tests.blood": 11,
     "markdown_tests.blood": 2,
     "myblood_tests.blood": 33,
@@ -10916,6 +11346,7 @@
     "text_editor_tests.blood": 5,
     "text_system_tests.blood": 8,
     "timeline_tests.blood": 2,
+    "url_router_tests.blood": 2,
     "vector_canvas_tests.blood": 2,
     "virtual_masonry_tests.blood": 1,
     "webview_tests.blood": 20,
