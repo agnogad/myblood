@@ -1,0 +1,409 @@
+namespace myblood
+
+/// Inline rich-text span produced by MyBlood's Markdown parser.
+pub enum MdInline {
+    Text(str)
+    Bold(str)
+    Italic(str)
+    Code(str)
+    Strike(str)
+    Link { label: str, url: str }
+}
+
+/// Block-level Markdown element ready for desktop `ds_*` or mobile `myblood.mobile` rendering.
+pub enum MdBlock {
+    Heading { level: u8, spans: Vec<MdInline> }
+    Paragraph(Vec<MdInline>)
+    CodeFence { lang: str, syntax: SyntaxLang, code: str }
+    BulletItem { depth: u8, checked: Option<bool>, spans: Vec<MdInline> }
+    Quote(Vec<MdInline>)
+    TableRow { cells: Vec<str>, is_header: bool }
+    ThematicBreak
+}
+
+/// Extracted Table of Contents heading with URL-safe slug anchor.
+pub struct MdTocEntry {
+    pub level: u8
+    pub title: str
+    pub slug: str
+}
+
+/// Map a Markdown fenced-code language tag to `SyntaxLang`.
+pub fn syntax_lang_from_fence(lang: str) -> SyntaxLang {
+    let low = ascii_lower(trim_ascii(lang))
+    if low == "blood" || low == "bloodlang" {
+        .Blood
+    } else if low == "rust" || low == "rs" {
+        .Rust
+    } else if low == "ts" || low == "typescript" || low == "js" || low == "javascript" {
+        .TypeScript
+    } else if low == "json" || low == "jsonc" {
+        .Json
+    } else {
+        .Plain
+    }
+}
+
+priv fn md_slice(raw: Vec<u8>, start: u64, end: u64) -> str {
+    let lo = if start > raw.len() { raw.len() } else { start }
+    let hi = if end > raw.len() { raw.len() } else if end < lo { lo } else { end }
+    let out: Vec<u8> = Vec.with_capacity(hi - lo)
+    for i in lo..hi { out.push(raw[i]) }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn md_find_byte(raw: Vec<u8>, from: u64, target: u8) -> Option<u64> {
+    for i in from..raw.len() {
+        if raw[i] == target { return .Some(i) }
+    }
+    .None
+}
+
+priv fn md_find_pair(raw: Vec<u8>, from: u64, b0: u8, b1: u8) -> Option<u64> {
+    if raw.len() < 2u64 || from + 1u64 >= raw.len() { return .None }
+    for i in from..(raw.len() - 1u64) {
+        if raw[i] == b0 && raw[i + 1u64] == b1 { return .Some(i) }
+    }
+    .None
+}
+
+/// Parse inline Markdown formatting (`**bold**`, `*italic*`, `` `code` ``, `~~strike~~`, `[label](url)`).
+pub fn parse_md_inlines(text: str) -> Vec<MdInline> {
+    let raw = std.bytes.of_str(text)
+    let n = raw.len()
+    let out: Vec<MdInline> = []
+    let plain_start: u64 = 0u64
+    let i: u64 = 0u64
+
+    while i < n {
+        let b = raw[i]
+
+        // Inline code: `...`
+        if b == 96u8 {
+            if md_find_byte(raw, i + 1u64, 96u8) is .Some(end) && end > i + 1u64 {
+                if i > plain_start { out.push(.Text(md_slice(raw, plain_start, i))) }
+                out.push(.Code(md_slice(raw, i + 1u64, end)))
+                i = end + 1u64
+                plain_start = i
+                continue
+            }
+        }
+
+        // Bold: **...**
+        if b == 42u8 && i + 1u64 < n && raw[i + 1u64] == 42u8 {
+            if md_find_pair(raw, i + 2u64, 42u8, 42u8) is .Some(end) && end > i + 2u64 {
+                if i > plain_start { out.push(.Text(md_slice(raw, plain_start, i))) }
+                out.push(.Bold(md_slice(raw, i + 2u64, end)))
+                i = end + 2u64
+                plain_start = i
+                continue
+            }
+        }
+
+        // Strikethrough: ~~...~~
+        if b == 126u8 && i + 1u64 < n && raw[i + 1u64] == 126u8 {
+            if md_find_pair(raw, i + 2u64, 126u8, 126u8) is .Some(end) && end > i + 2u64 {
+                if i > plain_start { out.push(.Text(md_slice(raw, plain_start, i))) }
+                out.push(.Strike(md_slice(raw, i + 2u64, end)))
+                i = end + 2u64
+                plain_start = i
+                continue
+            }
+        }
+
+        // Italic: *...*
+        if b == 42u8 {
+            if md_find_byte(raw, i + 1u64, 42u8) is .Some(end) && end > i + 1u64 {
+                if i > plain_start { out.push(.Text(md_slice(raw, plain_start, i))) }
+                out.push(.Italic(md_slice(raw, i + 1u64, end)))
+                i = end + 1u64
+                plain_start = i
+                continue
+            }
+        }
+
+        // Link: [label](url)
+        if b == 91u8 {
+            if md_find_byte(raw, i + 1u64, 93u8) is .Some(rb) && rb + 1u64 < n && raw[rb + 1u64] == 40u8 {
+                if md_find_byte(raw, rb + 2u64, 41u8) is .Some(rp) {
+                    if i > plain_start { out.push(.Text(md_slice(raw, plain_start, i))) }
+                    out.push(.Link {
+                        label: md_slice(raw, i + 1u64, rb)
+                        url: md_slice(raw, rb + 2u64, rp)
+                    })
+                    i = rp + 1u64
+                    plain_start = i
+                    continue
+                }
+            }
+        }
+
+        i += 1u64
+    }
+
+    if n > plain_start {
+        out.push(.Text(md_slice(raw, plain_start, n)))
+    }
+    out
+}
+
+/// Flatten inline spans to plain text (strips formatting markers and URLs).
+pub fn md_inlines_plain(spans: Vec<MdInline>) -> str {
+    let out = ""
+    for sp in spans {
+        match sp {
+            .Text(t) => out.push(t)
+            .Bold(t) => out.push(t)
+            .Italic(t) => out.push(t)
+            .Code(t) => out.push(t)
+            .Strike(t) => out.push(t)
+            .Link { label, .. } => out.push(label)
+        }
+    }
+    out
+}
+
+/// Convert heading text into a lowercase hyphenated URL slug.
+pub fn md_slugify(title: str) -> str {
+    let raw = std.bytes.of_str(title)
+    let out: Vec<u8> = Vec.with_capacity(raw.len())
+    let prev_dash = true
+    for i in 0..raw.len() {
+        let b = raw[i]
+        if b >= 65u8 && b <= 90u8 {
+            out.push(b + 32u8)
+            prev_dash = false
+        } else if (b >= 97u8 && b <= 122u8) || (b >= 48u8 && b <= 57u8) {
+            out.push(b)
+            prev_dash = false
+        } else if !prev_dash {
+            out.push(45u8)
+            prev_dash = true
+        }
+    }
+    while out.len() > 0u64 && out[out.len() - 1u64] == 45u8 {
+        try { let _ = out.remove(out.len() - 1u64)? } catch { std.NotFound { .. } => break }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn md_is_thematic_break(trimmed: str) -> bool {
+    let raw = std.bytes.of_str(trimmed)
+    if raw.len() < 3u64 { return false }
+    let ch = raw[0]
+    if ch != 45u8 && ch != 42u8 && ch != 95u8 { return false }
+    let count: u64 = 0u64
+    for i in 0..raw.len() {
+        if raw[i] == ch {
+            count += 1u64
+        } else if raw[i] != 32u8 {
+            return false
+        }
+    }
+    count >= 3u64
+}
+
+priv fn md_is_table_sep(trimmed: str) -> bool {
+    let raw = std.bytes.of_str(trimmed)
+    if raw.len() < 3u64 || raw[0] != 124u8 { return false }
+    let dashes: u64 = 0u64
+    for i in 0..raw.len() {
+        let b = raw[i]
+        if b == 45u8 {
+            dashes += 1u64
+        } else if b != 124u8 && b != 58u8 && b != 32u8 {
+            return false
+        }
+    }
+    dashes >= 3u64
+}
+
+priv fn md_split_table_cells(trimmed: str) -> Vec<str> {
+    let raw = std.bytes.of_str(trimmed)
+    let start: u64 = if raw.len() > 0u64 && raw[0] == 124u8 { 1u64 } else { 0u64 }
+    let end: u64 = if raw.len() > start && raw[raw.len() - 1u64] == 124u8 { raw.len() - 1u64 } else { raw.len() }
+    let cells: Vec<str> = []
+    let cell_start = start
+    for i in start..end {
+        if raw[i] == 124u8 {
+            cells.push(trim_ascii(md_slice(raw, cell_start, i)))
+            cell_start = i + 1u64
+        }
+    }
+    if cell_start <= end {
+        cells.push(trim_ascii(md_slice(raw, cell_start, end)))
+    }
+    cells
+}
+
+/// Parse a Markdown document into structured `MdBlock` elements (headings, paragraphs,
+/// fenced code blocks with `SyntaxLang`, task/bullet lists, blockquotes, tables, rules).
+pub fn parse_markdown(text: str) -> Vec<MdBlock> {
+    let lines: Vec<str> = []
+    for part in text.split("\n") { lines.push(part.clone()) }
+
+    let blocks: Vec<MdBlock> = []
+    let in_fence = false
+    let fence_lang = ""
+    let fence_buf = ""
+    let para_buf = ""
+    let idx: u64 = 0u64
+
+    while idx < lines.len() {
+        let line = lines[idx]
+        let trimmed = trim_ascii(line)
+
+        if in_fence {
+            if trimmed.starts_with("```") {
+                blocks.push(.CodeFence {
+                    lang: fence_lang.clone()
+                    syntax: syntax_lang_from_fence(fence_lang)
+                    code: fence_buf.clone()
+                })
+                in_fence = false
+                fence_lang = ""
+                fence_buf = ""
+            } else {
+                if fence_buf.len() > 0u64 { fence_buf.push("\n") }
+                fence_buf.push(line)
+            }
+            idx += 1u64
+            continue
+        }
+
+        if trimmed.starts_with("```") {
+            if para_buf.len() > 0u64 {
+                blocks.push(.Paragraph(parse_md_inlines(para_buf)))
+                para_buf = ""
+            }
+            let raw_t = std.bytes.of_str(trimmed)
+            fence_lang = trim_ascii(md_slice(raw_t, 3u64, raw_t.len()))
+            fence_buf = ""
+            in_fence = true
+            idx += 1u64
+            continue
+        }
+
+        if trimmed.len() == 0u64 {
+            if para_buf.len() > 0u64 {
+                blocks.push(.Paragraph(parse_md_inlines(para_buf)))
+                para_buf = ""
+            }
+            idx += 1u64
+            continue
+        }
+
+        if md_is_thematic_break(trimmed) {
+            if para_buf.len() > 0u64 {
+                blocks.push(.Paragraph(parse_md_inlines(para_buf)))
+                para_buf = ""
+            }
+            blocks.push(.ThematicBreak)
+            idx += 1u64
+            continue
+        }
+
+        // Heading: # ... ######
+        let raw_t = std.bytes.of_str(trimmed)
+        if raw_t[0] == 35u8 {
+            let lvl: u64 = 0u64
+            while lvl < raw_t.len() && lvl < 6u64 && raw_t[lvl] == 35u8 { lvl += 1u64 }
+            if lvl < raw_t.len() && raw_t[lvl] == 32u8 {
+                if para_buf.len() > 0u64 {
+                    blocks.push(.Paragraph(parse_md_inlines(para_buf)))
+                    para_buf = ""
+                }
+                let content = trim_ascii(md_slice(raw_t, lvl + 1u64, raw_t.len()))
+                blocks.push(.Heading { level: lvl.to_u8(), spans: parse_md_inlines(content) })
+                idx += 1u64
+                continue
+            }
+        }
+
+        // Blockquote: > ...
+        if raw_t[0] == 62u8 {
+            if para_buf.len() > 0u64 {
+                blocks.push(.Paragraph(parse_md_inlines(para_buf)))
+                para_buf = ""
+            }
+            let start: u64 = if raw_t.len() > 1u64 && raw_t[1] == 32u8 { 2u64 } else { 1u64 }
+            blocks.push(.Quote(parse_md_inlines(md_slice(raw_t, start, raw_t.len()))))
+            idx += 1u64
+            continue
+        }
+
+        // Bullet / task list: - / * / +
+        let raw_line = std.bytes.of_str(line)
+        let indent: u64 = 0u64
+        while indent < raw_line.len() && raw_line[indent] == 32u8 { indent += 1u64 }
+        if indent + 1u64 < raw_line.len() &&
+            (raw_line[indent] == 45u8 || raw_line[indent] == 42u8 || raw_line[indent] == 43u8) &&
+            raw_line[indent + 1u64] == 32u8 {
+            if para_buf.len() > 0u64 {
+                blocks.push(.Paragraph(parse_md_inlines(para_buf)))
+                para_buf = ""
+            }
+            let rest = trim_ascii(md_slice(raw_line, indent + 2u64, raw_line.len()))
+            let checked: Option<bool> = .None
+            let item_text = rest.clone()
+            if rest.starts_with("[x] ") || rest.starts_with("[X] ") {
+                checked = .Some(true)
+                let rr = std.bytes.of_str(rest)
+                item_text = md_slice(rr, 4u64, rr.len())
+            } else if rest.starts_with("[ ] ") {
+                checked = .Some(false)
+                let rr = std.bytes.of_str(rest)
+                item_text = md_slice(rr, 4u64, rr.len())
+            }
+            let depth = (indent / 2u64).to_u8()
+            blocks.push(.BulletItem { depth, checked, spans: parse_md_inlines(item_text) })
+            idx += 1u64
+            continue
+        }
+
+        // Pipe table row: | a | b |
+        if raw_t[0] == 124u8 {
+            if para_buf.len() > 0u64 {
+                blocks.push(.Paragraph(parse_md_inlines(para_buf)))
+                para_buf = ""
+            }
+            if md_is_table_sep(trimmed) {
+                idx += 1u64
+                continue
+            }
+            let is_header = idx + 1u64 < lines.len() && md_is_table_sep(trim_ascii(lines[idx + 1u64]))
+            blocks.push(.TableRow { cells: md_split_table_cells(trimmed), is_header })
+            idx += 1u64
+            continue
+        }
+
+        // Plain paragraph continuation
+        if para_buf.len() > 0u64 { para_buf.push(" ") }
+        para_buf.push(trimmed)
+        idx += 1u64
+    }
+
+    if in_fence {
+        blocks.push(.CodeFence {
+            lang: fence_lang.clone()
+            syntax: syntax_lang_from_fence(fence_lang)
+            code: fence_buf.clone()
+        })
+    } else if para_buf.len() > 0u64 {
+        blocks.push(.Paragraph(parse_md_inlines(para_buf)))
+    }
+    blocks
+}
+
+/// Extract Table of Contents entries with URL-safe slugs from parsed Markdown blocks.
+pub fn md_extract_toc(blocks: Vec<MdBlock>) -> Vec<MdTocEntry> {
+    let toc: Vec<MdTocEntry> = []
+    for b in blocks {
+        if b is .Heading { level, spans } {
+            let title = md_inlines_plain(spans)
+            let slug = md_slugify(title)
+            toc.push(MdTocEntry { level, title, slug })
+        }
+    }
+    toc
+}

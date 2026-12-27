@@ -1,0 +1,279 @@
+namespace myblood
+
+/// Infinite 2D canvas camera supporting world/screen transforms, cursor-anchored zoom,
+/// pan, and fit-to-bounds framing.
+@derive(Copy)
+pub struct CanvasCamera {
+    pub offset_x: f32 = 0.0
+    pub offset_y: f32 = 0.0
+    pub zoom: f32 = 1.0
+    pub min_zoom: f32 = 0.1
+    pub max_zoom: f32 = 8.0
+}
+
+pub fn CanvasCamera.new() -> CanvasCamera { CanvasCamera {} }
+
+pub fn CanvasCamera.world_to_screen(cam: CanvasCamera, wx: f32, wy: f32) -> Point<f32> {
+    Point { x: wx * cam.zoom + cam.offset_x, y: wy * cam.zoom + cam.offset_y }
+}
+
+pub fn CanvasCamera.screen_to_world(cam: CanvasCamera, sx: f32, sy: f32) -> Point<f32> {
+    let z = if cam.zoom <= 0.001 { 0.001 } else { cam.zoom }
+    Point { x: (sx - cam.offset_x) / z, y: (sy - cam.offset_y) / z }
+}
+
+pub fn CanvasCamera.pan(mut cam: CanvasCamera, dx: f32, dy: f32) {
+    cam.offset_x += dx
+    cam.offset_y += dy
+}
+
+/// Zoom by `factor` while keeping the world point under `(sx, sy)` visually anchored.
+pub fn CanvasCamera.zoom_at(mut cam: CanvasCamera, sx: f32, sy: f32, factor: f32) {
+    if factor <= 0.0 { return }
+    let before = cam.screen_to_world(sx, sy)
+    let next_z = clamp_f32(cam.zoom * factor, cam.min_zoom, cam.max_zoom)
+    cam.zoom = next_z
+    cam.offset_x = sx - before.x * next_z
+    cam.offset_y = sy - before.y * next_z
+}
+
+/// Frame a world-space bounding box cleanly inside a viewport with `padding` pixels.
+pub fn CanvasCamera.fit_bounds(mut cam: CanvasCamera, world: Bounds<Pixels>, viewport: Size<Pixels>, padding: f32) {
+    let pad = if padding < 0.0 { 0.0 } else { padding }
+    let avail_w = viewport.width.value - pad * 2.0
+    let avail_h = viewport.height.value - pad * 2.0
+    let w = world.size().width.value
+    let h = world.size().height.value
+    if avail_w <= 1.0 || avail_h <= 1.0 || w <= 0.0 || h <= 0.0 { return }
+    let zx = avail_w / w
+    let zy = avail_h / h
+    let z = clamp_f32(if zx < zy { zx } else { zy }, cam.min_zoom, cam.max_zoom)
+    let org = world.origin()
+    let cx = org.x.value + w * 0.5
+    let cy = org.y.value + h * 0.5
+    cam.zoom = z
+    cam.offset_x = viewport.width.value * 0.5 - cx * z
+    cam.offset_y = viewport.height.value * 0.5 - cy * z
+}
+
+/// Stable node identifier inside a `GraphCanvasState`.
+@derive(Copy, Eq, Hash)
+pub struct GraphNodeId { pub value: u64 }
+
+/// Draggable visual node with world bounds and typed input/output port counts.
+pub struct GraphNode {
+    pub id: GraphNodeId
+    pub title: str
+    pub x: f32
+    pub y: f32
+    pub width: f32 = 180.0
+    pub height: f32 = 96.0
+    pub inputs: u64 = 1u64
+    pub outputs: u64 = 1u64
+    pub selected: bool = false
+}
+
+pub fn GraphNode.bounds(node: GraphNode) -> Bounds<Pixels> {
+    Bounds.new(point(px(node.x), px(node.y)), size(px(node.width), px(node.height)))
+}
+
+/// Directed wire connecting `(from_node, from_port)` to `(to_node, to_port)`.
+@derive(Copy, Eq)
+pub struct GraphEdge {
+    pub from_node: GraphNodeId
+    pub from_port: u64
+    pub to_node: GraphNodeId
+    pub to_port: u64
+}
+
+/// Cubic Bézier wire sample in world coordinates for rendering smooth node-graph links.
+pub fn eval_cubic_bezier(p0: Point<f32>, p1: Point<f32>, p2: Point<f32>, p3: Point<f32>, t: f32) -> Point<f32> {
+    let u = clamp_f32(t, 0.0, 1.0)
+    let inv = 1.0 - u
+    let b0 = inv * inv * inv
+    let b1 = 3.0 * inv * inv * u
+    let b2 = 3.0 * inv * u * u
+    let b3 = u * u * u
+    Point {
+        x: b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x
+        y: b0 * p0.y + b1 * p1.y + b2 * p2.y + b3 * p3.y
+    }
+}
+
+/// Infinite canvas & directed node-graph editor state (Figma / ComfyUI / Blender style)
+/// with snap-to-grid, marquee selection, group dragging, cycle rejection, and viewport culling.
+pub struct GraphCanvasState {
+    pub camera: CanvasCamera = CanvasCamera {}
+    pub grid_size: f32 = 16.0
+    pub snap_to_grid: bool = false
+    priv nodes: Vec<GraphNode> = []
+    priv edges: Vec<GraphEdge> = []
+    priv next_id: u64 = 1u64
+}
+
+pub fn GraphCanvasState.new() -> GraphCanvasState { GraphCanvasState {} }
+pub fn GraphCanvasState.node_count(g: GraphCanvasState) -> u64 { g.nodes.len() }
+pub fn GraphCanvasState.edge_count(g: GraphCanvasState) -> u64 { g.edges.len() }
+
+priv fn GraphCanvasState.find_node_idx(g: GraphCanvasState, id: GraphNodeId) -> Option<u64> {
+    for i in 0..g.nodes.len() {
+        if g.nodes[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+priv fn snap_coord(v: f32, grid: f32, enabled: bool) -> f32 {
+    if !enabled || grid <= 0.0 { return v }
+    (v / grid + 0.5).floor() * grid
+}
+
+pub fn GraphCanvasState.add_node(
+    mut g: GraphCanvasState,
+    title: str,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    inputs: u64,
+    outputs: u64,
+) -> GraphNodeId {
+    let id = GraphNodeId { value: g.next_id }
+    g.next_id += 1u64
+    let sx = snap_coord(x, g.grid_size, g.snap_to_grid)
+    let sy = snap_coord(y, g.grid_size, g.snap_to_grid)
+    g.nodes.push(GraphNode {
+        id
+        title: title.clone()
+        x: sx
+        y: sy
+        width: if width < 40.0 { 40.0 } else { width }
+        height: if height < 32.0 { 32.0 } else { height }
+        inputs
+        outputs
+        selected: false
+    })
+    id
+}
+
+pub fn GraphCanvasState.node_pos(g: GraphCanvasState, id: GraphNodeId) -> Option<Point<f32>> {
+    let .Some(idx) = g.find_node_idx(id) else { return .None }
+    .Some(Point { x: g.nodes[idx].x, y: g.nodes[idx].y })
+}
+
+pub fn GraphCanvasState.selected_count(g: GraphCanvasState) -> u64 {
+    let count: u64 = 0u64
+    for n in g.nodes {
+        if n.selected { count += 1u64 }
+    }
+    count
+}
+
+pub fn GraphCanvasState.clear_selection(mut g: GraphCanvasState) {
+    for i in 0..g.nodes.len() { g.nodes[i].selected = false }
+}
+
+pub fn GraphCanvasState.select_node(mut g: GraphCanvasState, id: GraphNodeId, additive: bool) -> bool {
+    let .Some(idx) = g.find_node_idx(id) else { return false }
+    if !additive { g.clear_selection() }
+    g.nodes[idx].selected = true
+    true
+}
+
+/// Marquee-select all nodes intersecting world rectangle `world_rect`.
+pub fn GraphCanvasState.select_in_rect(mut g: GraphCanvasState, world_rect: Bounds<Pixels>, additive: bool) -> u64 {
+    if !additive { g.clear_selection() }
+    let count: u64 = 0u64
+    for i in 0..g.nodes.len() {
+        if g.nodes[i].bounds().intersects(world_rect) {
+            g.nodes[i].selected = true
+            count += 1u64
+        }
+    }
+    count
+}
+
+/// Move every selected node by `(dx, dy)` in world coordinates (honoring `snap_to_grid`).
+pub fn GraphCanvasState.drag_selected(mut g: GraphCanvasState, dx: f32, dy: f32) {
+    for i in 0..g.nodes.len() {
+        if g.nodes[i].selected {
+            g.nodes[i].x = snap_coord(g.nodes[i].x + dx, g.grid_size, g.snap_to_grid)
+            g.nodes[i].y = snap_coord(g.nodes[i].y + dy, g.grid_size, g.snap_to_grid)
+        }
+    }
+}
+
+priv fn GraphCanvasState.edge_reaches(g: GraphCanvasState, from: GraphNodeId, target: GraphNodeId) -> bool {
+    let visited: Vec<GraphNodeId> = []
+    let stack: Vec<GraphNodeId> = []
+    stack.push(from)
+    while stack.len() > 0u64 {
+        let last = stack.len() - 1u64
+        let cur = stack[last]
+        try { let _ = stack.remove(last)? } catch { std.NotFound { .. } => break }
+        if cur == target { return true }
+        let seen = false
+        for v in visited { if v == cur { seen = true; break } }
+        if seen { continue }
+        visited.push(cur)
+        for e in g.edges {
+            if e.from_node == cur { stack.push(e.to_node) }
+        }
+    }
+    false
+}
+
+/// Connect output port to input port; rejects invalid ports, duplicates, self-loops, and cycles.
+pub fn GraphCanvasState.connect(
+    mut g: GraphCanvasState,
+    from_node: GraphNodeId,
+    from_port: u64,
+    to_node: GraphNodeId,
+    to_port: u64,
+) -> bool {
+    if from_node == to_node { return false }
+    let .Some(fi) = g.find_node_idx(from_node) else { return false }
+    let .Some(ti) = g.find_node_idx(to_node) else { return false }
+    if from_port >= g.nodes[fi].outputs || to_port >= g.nodes[ti].inputs { return false }
+    let edge = GraphEdge { from_node, from_port, to_node, to_port }
+    for e in g.edges {
+        if e == edge { return true }
+    }
+    if g.edge_reaches(to_node, from_node) { return false }
+    g.edges.push(edge)
+    true
+}
+
+/// Compute world-space coordinates for an output or input port anchor.
+pub fn GraphCanvasState.port_position(g: GraphCanvasState, id: GraphNodeId, port: u64, is_output: bool) -> Option<Point<f32>> {
+    let .Some(idx) = g.find_node_idx(id) else { return .None }
+    let node = g.nodes[idx]
+    let total = if is_output { node.outputs } else { node.inputs }
+    if port >= total { return .None }
+    let x = if is_output { node.x + node.width } else { node.x }
+    let step = node.height / (total + 1u64).to_f32()
+    let y = node.y + step * (port + 1u64).to_f32()
+    .Some(Point { x, y })
+}
+
+/// Sample a smooth horizontal-tangent cubic Bézier point at `t` in `[0, 1]` along `edge`.
+pub fn GraphCanvasState.sample_edge(g: GraphCanvasState, edge: GraphEdge, t: f32) -> Option<Point<f32>> {
+    let .Some(p0) = g.port_position(edge.from_node, edge.from_port, true) else { return .None }
+    let .Some(p3) = g.port_position(edge.to_node, edge.to_port, false) else { return .None }
+    let span = (p3.x - p0.x).abs() * 0.5
+    let bend = if span < 40.0 { 40.0 } else { span }
+    let p1 = Point { x: p0.x + bend, y: p0.y }
+    let p2 = Point { x: p3.x - bend, y: p3.y }
+    .Some(eval_cubic_bezier(p0, p1, p2, p3, t))
+}
+
+/// Return IDs of all nodes intersecting the camera's visible screen viewport.
+pub fn GraphCanvasState.visible_nodes(g: GraphCanvasState, viewport: Size<Pixels>) -> Vec<GraphNodeId> {
+    let tl = g.camera.screen_to_world(0.0, 0.0)
+    let br = g.camera.screen_to_world(viewport.width.value, viewport.height.value)
+    let vis = Bounds.new(point(px(tl.x), px(tl.y)), size(px(br.x - tl.x), px(br.y - tl.y)))
+    let out: Vec<GraphNodeId> = []
+    for n in g.nodes {
+        if n.bounds().intersects(vis) { out.push(n.id) }
+    }
+    out
+}

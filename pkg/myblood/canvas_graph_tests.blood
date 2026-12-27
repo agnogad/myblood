@@ -1,0 +1,51 @@
+namespace myblood
+
+test "CanvasCamera preserves cursor anchor during zoom and fits world bounds" {
+    let cam = CanvasCamera.new()
+    cam.pan(100.0, 50.0)
+    let before = cam.screen_to_world(320.0, 240.0)
+    cam.zoom_at(320.0, 240.0, 2.0)
+    let after = cam.screen_to_world(320.0, 240.0)
+    assert (before.x - after.x).abs() < 0.01
+    assert (before.y - after.y).abs() < 0.01
+    assert cam.zoom == 2.0
+
+    let world = Bounds.new(point(px(0.0), px(0.0)), size(px(400.0), px(200.0)))
+    cam.fit_bounds(world, size(px(840.0), px(440.0)), 20.0)
+    assert (cam.zoom - 2.0).abs() < 0.01
+    let center = cam.world_to_screen(200.0, 100.0)
+    assert (center.x - 420.0).abs() < 0.5
+    assert (center.y - 220.0).abs() < 0.5
+}
+
+test "GraphCanvasState handles grid snap, marquee select, group drag, DAG wires, Bezier, and culling" {
+    let g = GraphCanvasState.new()
+    g.snap_to_grid = true
+    g.grid_size = 16.0
+
+    let a = g.add_node("Shader", 10.0, 10.0, 160.0, 80.0, 1u64, 2u64)
+    let b = g.add_node("Blend", 300.0, 60.0, 160.0, 80.0, 2u64, 1u64)
+    let far = g.add_node("Offscreen", 2000.0, 2000.0, 160.0, 80.0, 1u64, 1u64)
+
+    let .Some(pa) = g.node_pos(a) else { assert false; return }
+    assert pa.x == 16.0 && pa.y == 16.0
+
+    assert g.connect(a, 0u64, b, 0u64)
+    assert !g.connect(b, 0u64, a, 0u64)
+    assert !g.connect(a, 5u64, b, 0u64)
+    assert g.edge_count() == 1u64
+
+    let edge = GraphEdge { from_node: a, from_port: 0u64, to_node: b, to_port: 0u64 }
+    let .Some(mid) = g.sample_edge(edge, 0.5) else { assert false; return }
+    assert mid.x > 176.0 && mid.x < 304.0
+
+    let picked = g.select_in_rect(Bounds.new(point(px(0.0), px(0.0)), size(px(500.0), px(300.0))), false)
+    assert picked == 2u64 && g.selected_count() == 2u64
+    g.drag_selected(32.0, 16.0)
+    let .Some(pa2) = g.node_pos(a) else { assert false; return }
+    assert pa2.x == 48.0 && pa2.y == 32.0
+
+    let vis = g.visible_nodes(size(px(800.0), px(600.0)))
+    assert vis.len() == 2u64
+    assert vis[0] != far && vis[1] != far
+}

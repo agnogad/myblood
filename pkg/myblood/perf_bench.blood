@@ -167,6 +167,50 @@ pub fn bench_signal_graph_cascade(width: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark Markdown document parsing and TOC extraction across repeated sections.
+pub fn bench_markdown_parse(sections: u64) -> BenchWorkloadResult {
+    let n = if sections < 4u64 { 4u64 } else { sections }
+    let doc = ""
+    for i in 0..n {
+        doc.push("## Section $i\n\nParagraph with **bold** `code` and [link](https://myblood.dev/$i).\n\n```blood\npub fn f_$i(x: u64) -> u64 { x + $i }\n```\n\n- [x] Verified $i\n\n")
+    }
+    let blocks = parse_markdown(doc)
+    let toc = md_extract_toc(blocks)
+    BenchWorkloadResult {
+        name: "markdown_parse_toc"
+        items: n
+        ops: blocks.len()
+        checksum: blocks.len() * 19u64 + toc.len() * 7u64
+        passed: toc.len() == n && blocks.len() >= n * 4u64
+    }
+}
+
+/// Benchmark infinite canvas node-graph DAG wiring, Bézier sampling, and viewport culling.
+pub fn bench_graph_canvas_cull(nodes: u64) -> BenchWorkloadResult {
+    let n = if nodes < 16u64 { 16u64 } else { nodes }
+    let g = GraphCanvasState.new()
+    let prev: Option<GraphNodeId> = .None
+    let links: u64 = 0u64
+    for i in 0..n {
+        let col = (i % 16u64).to_f32()
+        let row = (i / 16u64).to_f32()
+        let id = g.add_node("N$i", col * 220.0, row * 140.0, 180.0, 90.0, 1u64, 1u64)
+        if prev is .Some(p) {
+            if g.connect(p, 0u64, id, 0u64) { links += 1u64 }
+        }
+        prev = .Some(id)
+    }
+    g.camera.zoom_at(640.0, 360.0, 0.75)
+    let vis = g.visible_nodes(size(px(1280.0), px(720.0)))
+    BenchWorkloadResult {
+        name: "graph_canvas_cull"
+        items: n
+        ops: links + vis.len()
+        checksum: vis.len() * 23u64 + links
+        passed: links == n - 1u64 && vis.len() > 0u64 && vis.len() <= n
+    }
+}
+
 /// Execute all built-in MyBlood self-verifying performance workloads.
 pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     let out: Vec<BenchWorkloadResult> = []
@@ -176,5 +220,7 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_spring_split_120hz(120u64))
     out.push(bench_text_editor_burst(24u64))
     out.push(bench_signal_graph_cascade(32u64))
+    out.push(bench_markdown_parse(16u64))
+    out.push(bench_graph_canvas_cull(128u64))
     out
 }

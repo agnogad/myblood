@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-88 modules · 1260 public functions · 355 tests.
+92 modules · 1313 public functions · 362 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -126,6 +126,31 @@ Structs: `RpcMethod`, `RpcRequest`, `RpcResponse`, `RpcEvent`, `Bridge`
 - `pub fn draw_ds_ripple( mut c: ui.canvas.Ctx, cx: f32, cy: f32, max_radius: f32, progress: f32, dt: myblood.DesignTokens, )`
 - `pub fn draw_ds_spinner( mut c: ui.canvas.Ctx, size: f32, t_sec: f32, dt: myblood.DesignTokens, )`
 - `pub fn draw_ds_radar_pulse( mut c: ui.canvas.Ctx, size: f32, t_sec: f32, dt: myblood.DesignTokens, )`
+
+### `pkg/myblood/canvas_graph.blood` (22 functions)
+Structs: `CanvasCamera`, `GraphNodeId`, `GraphNode`, `GraphEdge`, `GraphCanvasState`
+- `pub fn CanvasCamera.new() -> CanvasCamera`
+- `pub fn CanvasCamera.world_to_screen(cam: CanvasCamera, wx: f32, wy: f32) -> Point<f32>`
+- `pub fn CanvasCamera.screen_to_world(cam: CanvasCamera, sx: f32, sy: f32) -> Point<f32>`
+- `pub fn CanvasCamera.pan(mut cam: CanvasCamera, dx: f32, dy: f32)`
+- `pub fn CanvasCamera.zoom_at(mut cam: CanvasCamera, sx: f32, sy: f32, factor: f32)`
+- `pub fn CanvasCamera.fit_bounds(mut cam: CanvasCamera, world: Bounds<Pixels>, viewport: Size<Pixels>, padding: f32)`
+- `pub fn GraphNode.bounds(node: GraphNode) -> Bounds<Pixels>`
+- `pub fn eval_cubic_bezier(p0: Point<f32>, p1: Point<f32>, p2: Point<f32>, p3: Point<f32>, t: f32) -> Point<f32>`
+- `pub fn GraphCanvasState.new() -> GraphCanvasState`
+- `pub fn GraphCanvasState.node_count(g: GraphCanvasState) -> u64`
+- `pub fn GraphCanvasState.edge_count(g: GraphCanvasState) -> u64`
+- `pub fn GraphCanvasState.add_node( mut g: GraphCanvasState, title: str, x: f32, y: f32, width: f32, height: f32, inputs: u64, outputs: u64, ) -> GraphNodeId`
+- `pub fn GraphCanvasState.node_pos(g: GraphCanvasState, id: GraphNodeId) -> Option<Point<f32>>`
+- `pub fn GraphCanvasState.selected_count(g: GraphCanvasState) -> u64`
+- `pub fn GraphCanvasState.clear_selection(mut g: GraphCanvasState)`
+- `pub fn GraphCanvasState.select_node(mut g: GraphCanvasState, id: GraphNodeId, additive: bool) -> bool`
+- `pub fn GraphCanvasState.select_in_rect(mut g: GraphCanvasState, world_rect: Bounds<Pixels>, additive: bool) -> u64`
+- `pub fn GraphCanvasState.drag_selected(mut g: GraphCanvasState, dx: f32, dy: f32)`
+- `pub fn GraphCanvasState.connect( mut g: GraphCanvasState, from_node: GraphNodeId, from_port: u64, to_node: GraphNodeId, to_port: u64, ) -> bool`
+- `pub fn GraphCanvasState.port_position(g: GraphCanvasState, id: GraphNodeId, port: u64, is_output: bool) -> Option<Point<f32>>`
+- `pub fn GraphCanvasState.sample_edge(g: GraphCanvasState, edge: GraphEdge, t: f32) -> Option<Point<f32>>`
+- `pub fn GraphCanvasState.visible_nodes(g: GraphCanvasState, viewport: Size<Pixels>) -> Vec<GraphNodeId>`
 
 ### `pkg/myblood/canvas_icons.blood` (13 functions)
 - `pub fn draw_icon_play(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color)`
@@ -683,7 +708,7 @@ Structs: `Roving`, `Debouncer`, `ZoomPanState`, `TreeState`
 - `pub fn TreeState.close_all(mut ts: myblood.TreeState)`
 - `pub fn TreeState.toggle(mut ts: myblood.TreeState, id: str)`
 
-### `pkg/myblood/hit_test.blood` (25 functions)
+### `pkg/myblood/hit_tree.blood` (25 functions)
 Structs: `HitNode`, `HitTree`, `ViewCacheEntry`, `ViewCache`
 Enums: `HitBehavior`, `CacheDecision`
 - `pub fn HitTree.new() -> HitTree`
@@ -918,6 +943,16 @@ Structs: `AppManifest`, `ManifestCheck`
 - `pub fn encode_manifest(m: myblood.AppManifest) -> str`
 - `pub fn decode_manifest(raw: str) -> myblood.AppManifest fails`
 
+### `pkg/myblood/markdown.blood` (6 functions)
+Structs: `MdTocEntry`
+Enums: `MdInline`, `MdBlock`
+- `pub fn syntax_lang_from_fence(lang: str) -> SyntaxLang`
+- `pub fn parse_md_inlines(text: str) -> Vec<MdInline>`
+- `pub fn md_inlines_plain(spans: Vec<MdInline>) -> str`
+- `pub fn md_slugify(title: str) -> str`
+- `pub fn parse_markdown(text: str) -> Vec<MdBlock>`
+- `pub fn md_extract_toc(blocks: Vec<MdBlock>) -> Vec<MdTocEntry>`
+
 ### `pkg/myblood/metrics.blood` (16 functions)
 Structs: `SeriesBuffer`
 - `pub fn SeriesBuffer.new(max_len: u64) -> myblood.SeriesBuffer`
@@ -1006,7 +1041,7 @@ Enums: `OsMenuItem`, `ImeError`, `A11yRole`
 
 ### `pkg/myblood/package.blood` (0 functions)
 
-### `pkg/myblood/perf_bench.blood` (7 functions)
+### `pkg/myblood/perf_bench.blood` (9 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1014,6 +1049,8 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_spring_split_120hz(frames: u64) -> BenchWorkloadResult`
 - `pub fn bench_text_editor_burst(edits: u64) -> BenchWorkloadResult`
 - `pub fn bench_signal_graph_cascade(width: u64) -> BenchWorkloadResult`
+- `pub fn bench_markdown_parse(sections: u64) -> BenchWorkloadResult`
+- `pub fn bench_graph_canvas_cull(nodes: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -1142,6 +1179,28 @@ Enums: `PrimitiveBatch`
 - `pub fn Scene.insert_text_run(mut scene: Scene, move primitive: TextRun)`
 - `pub fn Scene.finish(scene: Scene) -> Vec<PrimitiveBatch>`
 
+### `pkg/myblood/scheduler.blood` (18 functions)
+Structs: `DebounceState`, `ThrottleState`, `QueryEntry`, `QueryCache`
+Enums: `QueryStatus`
+- `pub fn DebounceState.new(delay_ms: u64) -> DebounceState`
+- `pub fn DebounceState.is_pending(d: DebounceState) -> bool`
+- `pub fn DebounceState.fire_count(d: DebounceState) -> u64`
+- `pub fn DebounceState.trigger(mut d: DebounceState, now_ms: u64)`
+- `pub fn DebounceState.cancel(mut d: DebounceState)`
+- `pub fn DebounceState.poll(mut d: DebounceState, now_ms: u64) -> bool`
+- `pub fn ThrottleState.new(interval_ms: u64) -> ThrottleState`
+- `pub fn ThrottleState.allow_count(t: ThrottleState) -> u64`
+- `pub fn ThrottleState.try_run(mut t: ThrottleState, now_ms: u64) -> bool`
+- `pub fn QueryCache.new(default_ttl_ms: u64) -> QueryCache`
+- `pub fn QueryCache.len(q: QueryCache) -> u64`
+- `pub fn QueryCache.start_fetch(mut q: QueryCache, key: str) -> u64`
+- `pub fn QueryCache.resolve(mut q: QueryCache, key: str, generation: u64, payload: str, now_ms: u64) -> bool`
+- `pub fn QueryCache.reject(mut q: QueryCache, key: str, generation: u64, message: str) -> bool`
+- `pub fn QueryCache.status(q: QueryCache, key: str) -> QueryStatus`
+- `pub fn QueryCache.data(q: QueryCache, key: str) -> Option<str>`
+- `pub fn QueryCache.is_stale(q: QueryCache, key: str, now_ms: u64) -> bool`
+- `pub fn QueryCache.invalidate_prefix(mut q: QueryCache, prefix: str) -> u64`
+
 ### `pkg/myblood/scroll.blood` (27 functions)
 Structs: `ScrollHandle`, `VisibleRange`, `UniformList`, `ListState`
 - `pub fn ScrollHandle.new(viewport: Bounds<Pixels>, content_size: Size<Pixels>) -> ScrollHandle`
@@ -1186,6 +1245,14 @@ Structs: `SelectionSet`
 - `pub fn SelectionSet.toggle_all<T: std.Eq + std.Clone>(mut sel: myblood.SelectionSet<T>, items: Vec<T>) -> bool`
 - `pub fn SelectionSet.clear<T>(mut sel: myblood.SelectionSet<T>)`
 - `pub fn SelectionSet.snapshot<T: std.Clone>(sel: myblood.SelectionSet<T>) -> Vec<T>`
+
+### `pkg/myblood/session.blood` (5 functions)
+Structs: `WorkspaceSession`
+- `pub fn WorkspaceSession.default_session() -> WorkspaceSession`
+- `pub fn WorkspaceSession.sanitized(s: WorkspaceSession) -> WorkspaceSession`
+- `pub fn WorkspaceSession.to_tokens(s: WorkspaceSession) -> DesignTokens`
+- `pub fn WorkspaceSession.to_json(s: WorkspaceSession) -> str`
+- `pub fn WorkspaceSession.from_json(raw: str) -> WorkspaceSession`
 
 ### `pkg/myblood/shared_string.blood` (9 functions)
 Structs: `SharedString`

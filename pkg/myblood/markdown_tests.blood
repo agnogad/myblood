@@ -1,0 +1,39 @@
+namespace myblood
+
+test "parse_md_inlines parses bold, italic, code, strike, and links cleanly" {
+    let spans = parse_md_inlines("Hello **Blood**, *fast* `ui` ~~old~~ [Docs](https://myblood.dev)!")
+    assert spans.len() == 11u64
+    assert md_inlines_plain(spans) == "Hello Blood, fast ui old Docs!"
+}
+
+test "parse_markdown parses headings, TOC, code fences, task lists, quotes, tables, and breaks" {
+    let md = "# MyBlood Engine\n\nIntro **bold** line.\n\n## Code Example\n```blood\npub fn hi() -> u64 { 42 }\n```\n\n- [x] Done task\n  - [ ] Nested todo\n> Arterial speed\n\n| Name | Status |\n|---|---|\n| DockTree | Ready |\n\n---"
+    let blocks = parse_markdown(md)
+    assert blocks.len() == 10u64
+
+    let toc = md_extract_toc(blocks)
+    assert toc.len() == 2u64
+    assert toc[0].level == 1u8 && toc[0].title == "MyBlood Engine" && toc[0].slug == "myblood-engine"
+    assert toc[1].level == 2u8 && toc[1].slug == "code-example"
+
+    let saw_blood_fence = false
+    let saw_checked = false
+    let saw_header_row = false
+    let saw_break = false
+    for b in blocks {
+        match b {
+            .CodeFence { syntax, code, .. } => {
+                if syntax == .Blood && code.contains("pub fn hi") { saw_blood_fence = true }
+            }
+            .BulletItem { checked, .. } => {
+                if checked == .Some(true) { saw_checked = true }
+            }
+            .TableRow { cells, is_header } => {
+                if is_header && cells.len() == 2u64 && cells[0] == "Name" { saw_header_row = true }
+            }
+            .ThematicBreak => { saw_break = true }
+            _ => {}
+        }
+    }
+    assert saw_blood_fence && saw_checked && saw_header_row && saw_break
+}

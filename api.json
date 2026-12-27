@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 88,
-    "sourceFiles": 117,
-    "testFiles": 29,
-    "publicFunctions": 1260,
-    "structs": 182,
-    "enums": 60,
+    "modules": 92,
+    "sourceFiles": 125,
+    "testFiles": 33,
+    "publicFunctions": 1313,
+    "structs": 193,
+    "enums": 63,
     "constants": 11,
-    "tests": 355
+    "tests": 362
   },
   "featured": [
     "date",
@@ -675,6 +675,146 @@
         }
       ],
       "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "canvas_graph",
+      "path": "pkg/myblood/canvas_graph.blood",
+      "functions": [
+        {
+          "name": "CanvasCamera.new",
+          "signature": "pub fn CanvasCamera.new() -> CanvasCamera",
+          "line": 14
+        },
+        {
+          "name": "CanvasCamera.world_to_screen",
+          "signature": "pub fn CanvasCamera.world_to_screen(cam: CanvasCamera, wx: f32, wy: f32) -> Point<f32>",
+          "line": 16
+        },
+        {
+          "name": "CanvasCamera.screen_to_world",
+          "signature": "pub fn CanvasCamera.screen_to_world(cam: CanvasCamera, sx: f32, sy: f32) -> Point<f32>",
+          "line": 20
+        },
+        {
+          "name": "CanvasCamera.pan",
+          "signature": "pub fn CanvasCamera.pan(mut cam: CanvasCamera, dx: f32, dy: f32)",
+          "line": 25
+        },
+        {
+          "name": "CanvasCamera.zoom_at",
+          "signature": "pub fn CanvasCamera.zoom_at(mut cam: CanvasCamera, sx: f32, sy: f32, factor: f32)",
+          "line": 31
+        },
+        {
+          "name": "CanvasCamera.fit_bounds",
+          "signature": "pub fn CanvasCamera.fit_bounds(mut cam: CanvasCamera, world: Bounds<Pixels>, viewport: Size<Pixels>, padding: f32)",
+          "line": 41
+        },
+        {
+          "name": "GraphNode.bounds",
+          "signature": "pub fn GraphNode.bounds(node: GraphNode) -> Bounds<Pixels>",
+          "line": 76
+        },
+        {
+          "name": "eval_cubic_bezier",
+          "signature": "pub fn eval_cubic_bezier(p0: Point<f32>, p1: Point<f32>, p2: Point<f32>, p3: Point<f32>, t: f32) -> Point<f32>",
+          "line": 90
+        },
+        {
+          "name": "GraphCanvasState.new",
+          "signature": "pub fn GraphCanvasState.new() -> GraphCanvasState",
+          "line": 114
+        },
+        {
+          "name": "GraphCanvasState.node_count",
+          "signature": "pub fn GraphCanvasState.node_count(g: GraphCanvasState) -> u64",
+          "line": 115
+        },
+        {
+          "name": "GraphCanvasState.edge_count",
+          "signature": "pub fn GraphCanvasState.edge_count(g: GraphCanvasState) -> u64",
+          "line": 116
+        },
+        {
+          "name": "GraphCanvasState.add_node",
+          "signature": "pub fn GraphCanvasState.add_node( mut g: GraphCanvasState, title: str, x: f32, y: f32, width: f32, height: f32, inputs: u64, outputs: u64, ) -> GraphNodeId",
+          "line": 130
+        },
+        {
+          "name": "GraphCanvasState.node_pos",
+          "signature": "pub fn GraphCanvasState.node_pos(g: GraphCanvasState, id: GraphNodeId) -> Option<Point<f32>>",
+          "line": 158
+        },
+        {
+          "name": "GraphCanvasState.selected_count",
+          "signature": "pub fn GraphCanvasState.selected_count(g: GraphCanvasState) -> u64",
+          "line": 163
+        },
+        {
+          "name": "GraphCanvasState.clear_selection",
+          "signature": "pub fn GraphCanvasState.clear_selection(mut g: GraphCanvasState)",
+          "line": 171
+        },
+        {
+          "name": "GraphCanvasState.select_node",
+          "signature": "pub fn GraphCanvasState.select_node(mut g: GraphCanvasState, id: GraphNodeId, additive: bool) -> bool",
+          "line": 175
+        },
+        {
+          "name": "GraphCanvasState.select_in_rect",
+          "signature": "pub fn GraphCanvasState.select_in_rect(mut g: GraphCanvasState, world_rect: Bounds<Pixels>, additive: bool) -> u64",
+          "line": 183
+        },
+        {
+          "name": "GraphCanvasState.drag_selected",
+          "signature": "pub fn GraphCanvasState.drag_selected(mut g: GraphCanvasState, dx: f32, dy: f32)",
+          "line": 196
+        },
+        {
+          "name": "GraphCanvasState.connect",
+          "signature": "pub fn GraphCanvasState.connect( mut g: GraphCanvasState, from_node: GraphNodeId, from_port: u64, to_node: GraphNodeId, to_port: u64, ) -> bool",
+          "line": 226
+        },
+        {
+          "name": "GraphCanvasState.port_position",
+          "signature": "pub fn GraphCanvasState.port_position(g: GraphCanvasState, id: GraphNodeId, port: u64, is_output: bool) -> Option<Point<f32>>",
+          "line": 247
+        },
+        {
+          "name": "GraphCanvasState.sample_edge",
+          "signature": "pub fn GraphCanvasState.sample_edge(g: GraphCanvasState, edge: GraphEdge, t: f32) -> Option<Point<f32>>",
+          "line": 259
+        },
+        {
+          "name": "GraphCanvasState.visible_nodes",
+          "signature": "pub fn GraphCanvasState.visible_nodes(g: GraphCanvasState, viewport: Size<Pixels>) -> Vec<GraphNodeId>",
+          "line": 270
+        }
+      ],
+      "structs": [
+        {
+          "name": "CanvasCamera",
+          "line": 6
+        },
+        {
+          "name": "GraphNodeId",
+          "line": 61
+        },
+        {
+          "name": "GraphNode",
+          "line": 64
+        },
+        {
+          "name": "GraphEdge",
+          "line": 82
+        },
+        {
+          "name": "GraphCanvasState",
+          "line": 105
+        }
+      ],
       "enums": [],
       "constants": []
     },
@@ -3627,8 +3767,8 @@
       "constants": []
     },
     {
-      "name": "hit_test",
-      "path": "pkg/myblood/hit_test.blood",
+      "name": "hit_tree",
+      "path": "pkg/myblood/hit_tree.blood",
       "functions": [
         {
           "name": "HitTree.new",
@@ -4948,6 +5088,59 @@
       "constants": []
     },
     {
+      "name": "markdown",
+      "path": "pkg/myblood/markdown.blood",
+      "functions": [
+        {
+          "name": "syntax_lang_from_fence",
+          "signature": "pub fn syntax_lang_from_fence(lang: str) -> SyntaxLang",
+          "line": 32
+        },
+        {
+          "name": "parse_md_inlines",
+          "signature": "pub fn parse_md_inlines(text: str) -> Vec<MdInline>",
+          "line": 71
+        },
+        {
+          "name": "md_inlines_plain",
+          "signature": "pub fn md_inlines_plain(spans: Vec<MdInline>) -> str",
+          "line": 151
+        },
+        {
+          "name": "md_slugify",
+          "signature": "pub fn md_slugify(title: str) -> str",
+          "line": 167
+        },
+        {
+          "name": "parse_markdown",
+          "signature": "pub fn parse_markdown(text: str) -> Vec<MdBlock>",
+          "line": 241
+        },
+        {
+          "name": "md_extract_toc",
+          "signature": "pub fn md_extract_toc(blocks: Vec<MdBlock>) -> Vec<MdTocEntry>",
+          "line": 399
+        }
+      ],
+      "structs": [
+        {
+          "name": "MdTocEntry",
+          "line": 25
+        }
+      ],
+      "enums": [
+        {
+          "name": "MdInline",
+          "line": 4
+        },
+        {
+          "name": "MdBlock",
+          "line": 14
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "metrics",
       "path": "pkg/myblood/metrics.blood",
       "functions": [
@@ -5460,9 +5653,19 @@
           "line": 148
         },
         {
+          "name": "bench_markdown_parse",
+          "signature": "pub fn bench_markdown_parse(sections: u64) -> BenchWorkloadResult",
+          "line": 171
+        },
+        {
+          "name": "bench_graph_canvas_cull",
+          "signature": "pub fn bench_graph_canvas_cull(nodes: u64) -> BenchWorkloadResult",
+          "line": 189
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 171
+          "line": 215
         }
       ],
       "structs": [
@@ -6162,6 +6365,127 @@
       "constants": []
     },
     {
+      "name": "scheduler",
+      "path": "pkg/myblood/scheduler.blood",
+      "functions": [
+        {
+          "name": "DebounceState.new",
+          "signature": "pub fn DebounceState.new(delay_ms: u64) -> DebounceState",
+          "line": 12
+        },
+        {
+          "name": "DebounceState.is_pending",
+          "signature": "pub fn DebounceState.is_pending(d: DebounceState) -> bool",
+          "line": 16
+        },
+        {
+          "name": "DebounceState.fire_count",
+          "signature": "pub fn DebounceState.fire_count(d: DebounceState) -> u64",
+          "line": 17
+        },
+        {
+          "name": "DebounceState.trigger",
+          "signature": "pub fn DebounceState.trigger(mut d: DebounceState, now_ms: u64)",
+          "line": 20
+        },
+        {
+          "name": "DebounceState.cancel",
+          "signature": "pub fn DebounceState.cancel(mut d: DebounceState)",
+          "line": 25
+        },
+        {
+          "name": "DebounceState.poll",
+          "signature": "pub fn DebounceState.poll(mut d: DebounceState, now_ms: u64) -> bool",
+          "line": 30
+        },
+        {
+          "name": "ThrottleState.new",
+          "signature": "pub fn ThrottleState.new(interval_ms: u64) -> ThrottleState",
+          "line": 46
+        },
+        {
+          "name": "ThrottleState.allow_count",
+          "signature": "pub fn ThrottleState.allow_count(t: ThrottleState) -> u64",
+          "line": 50
+        },
+        {
+          "name": "ThrottleState.try_run",
+          "signature": "pub fn ThrottleState.try_run(mut t: ThrottleState, now_ms: u64) -> bool",
+          "line": 53
+        },
+        {
+          "name": "QueryCache.new",
+          "signature": "pub fn QueryCache.new(default_ttl_ms: u64) -> QueryCache",
+          "line": 92
+        },
+        {
+          "name": "QueryCache.len",
+          "signature": "pub fn QueryCache.len(q: QueryCache) -> u64",
+          "line": 96
+        },
+        {
+          "name": "QueryCache.start_fetch",
+          "signature": "pub fn QueryCache.start_fetch(mut q: QueryCache, key: str) -> u64",
+          "line": 107
+        },
+        {
+          "name": "QueryCache.resolve",
+          "signature": "pub fn QueryCache.resolve(mut q: QueryCache, key: str, generation: u64, payload: str, now_ms: u64) -> bool",
+          "line": 125
+        },
+        {
+          "name": "QueryCache.reject",
+          "signature": "pub fn QueryCache.reject(mut q: QueryCache, key: str, generation: u64, message: str) -> bool",
+          "line": 136
+        },
+        {
+          "name": "QueryCache.status",
+          "signature": "pub fn QueryCache.status(q: QueryCache, key: str) -> QueryStatus",
+          "line": 144
+        },
+        {
+          "name": "QueryCache.data",
+          "signature": "pub fn QueryCache.data(q: QueryCache, key: str) -> Option<str>",
+          "line": 149
+        },
+        {
+          "name": "QueryCache.is_stale",
+          "signature": "pub fn QueryCache.is_stale(q: QueryCache, key: str, now_ms: u64) -> bool",
+          "line": 156
+        },
+        {
+          "name": "QueryCache.invalidate_prefix",
+          "signature": "pub fn QueryCache.invalidate_prefix(mut q: QueryCache, prefix: str) -> u64",
+          "line": 163
+        }
+      ],
+      "structs": [
+        {
+          "name": "DebounceState",
+          "line": 5
+        },
+        {
+          "name": "ThrottleState",
+          "line": 39
+        },
+        {
+          "name": "QueryEntry",
+          "line": 74
+        },
+        {
+          "name": "QueryCache",
+          "line": 87
+        }
+      ],
+      "enums": [
+        {
+          "name": "QueryStatus",
+          "line": 65
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "scroll",
       "path": "pkg/myblood/scroll.blood",
       "functions": [
@@ -6391,6 +6715,45 @@
         {
           "name": "SelectionSet",
           "line": 4
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "session",
+      "path": "pkg/myblood/session.blood",
+      "functions": [
+        {
+          "name": "WorkspaceSession.default_session",
+          "signature": "pub fn WorkspaceSession.default_session() -> WorkspaceSession",
+          "line": 19
+        },
+        {
+          "name": "WorkspaceSession.sanitized",
+          "signature": "pub fn WorkspaceSession.sanitized(s: WorkspaceSession) -> WorkspaceSession",
+          "line": 24
+        },
+        {
+          "name": "WorkspaceSession.to_tokens",
+          "signature": "pub fn WorkspaceSession.to_tokens(s: WorkspaceSession) -> DesignTokens",
+          "line": 73
+        },
+        {
+          "name": "WorkspaceSession.to_json",
+          "signature": "pub fn WorkspaceSession.to_json(s: WorkspaceSession) -> str",
+          "line": 79
+        },
+        {
+          "name": "WorkspaceSession.from_json",
+          "signature": "pub fn WorkspaceSession.from_json(raw: str) -> WorkspaceSession",
+          "line": 84
+        }
+      ],
+      "structs": [
+        {
+          "name": "WorkspaceSession",
+          "line": 6
         }
       ],
       "enums": [],
@@ -8219,6 +8582,7 @@
   "testsByFile": {
     "app_utils_tests.blood": 15,
     "bench_harness_tests.blood": 2,
+    "canvas_graph_tests.blood": 2,
     "color_picker_tests.blood": 6,
     "color_tests.blood": 4,
     "data_grid_tests.blood": 2,
@@ -8228,8 +8592,9 @@
     "extra_tests.blood": 49,
     "focus_keymap_tests.blood": 3,
     "geometry_tests.blood": 4,
-    "hit_test_tests.blood": 2,
+    "hit_tree_tests.blood": 2,
     "layout_engine_tests.blood": 11,
+    "markdown_tests.blood": 2,
     "myblood_tests.blood": 33,
     "number_field_tests.blood": 3,
     "os_integration_tests.blood": 4,
@@ -8237,7 +8602,9 @@
     "picker_tests.blood": 5,
     "reactive_tests.blood": 2,
     "scene_tests.blood": 2,
+    "scheduler_tests.blood": 2,
     "scroll_tests.blood": 4,
+    "session_tests.blood": 1,
     "split_pane_tests.blood": 2,
     "studio_tests.blood": 45,
     "syntax_tests.blood": 3,

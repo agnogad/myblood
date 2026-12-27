@@ -1,0 +1,173 @@
+namespace myblood
+
+/// Deterministic virtual-clock debouncer for search bars, auto-save, and live resize.
+@derive(Copy)
+pub struct DebounceState {
+    pub delay_ms: u64
+    priv armed: bool = false
+    priv due_at_ms: u64 = 0u64
+    priv fires: u64 = 0u64
+}
+
+pub fn DebounceState.new(delay_ms: u64) -> DebounceState {
+    DebounceState { delay_ms }
+}
+
+pub fn DebounceState.is_pending(d: DebounceState) -> bool { d.armed }
+pub fn DebounceState.fire_count(d: DebounceState) -> u64 { d.fires }
+
+/// Arm or reset the debounce timer to fire at `now_ms + delay_ms`.
+pub fn DebounceState.trigger(mut d: DebounceState, now_ms: u64) {
+    d.armed = true
+    d.due_at_ms = now_ms + d.delay_ms
+}
+
+pub fn DebounceState.cancel(mut d: DebounceState) {
+    d.armed = false
+}
+
+/// Poll at `now_ms`; returns `true` once when the debounced deadline elapses.
+pub fn DebounceState.poll(mut d: DebounceState, now_ms: u64) -> bool {
+    if !d.armed || now_ms < d.due_at_ms { return false }
+    d.armed = false
+    d.fires += 1u64
+    true
+}
+
+/// Deterministic virtual-clock throttle limiting action rate to at most once per `interval_ms`.
+@derive(Copy)
+pub struct ThrottleState {
+    pub interval_ms: u64
+    priv has_run: bool = false
+    priv last_run_ms: u64 = 0u64
+    priv allowed: u64 = 0u64
+}
+
+pub fn ThrottleState.new(interval_ms: u64) -> ThrottleState {
+    ThrottleState { interval_ms }
+}
+
+pub fn ThrottleState.allow_count(t: ThrottleState) -> u64 { t.allowed }
+
+/// Attempt to run at `now_ms`; returns `true` if allowed by the throttle window.
+pub fn ThrottleState.try_run(mut t: ThrottleState, now_ms: u64) -> bool {
+    if t.has_run && now_ms < t.last_run_ms + t.interval_ms {
+        return false
+    }
+    t.has_run = true
+    t.last_run_ms = now_ms
+    t.allowed += 1u64
+    true
+}
+
+/// Lifecycle status of a cached async resource inside `QueryCache`.
+@derive(Copy, Eq, Show)
+pub enum QueryStatus {
+    Idle
+    Loading
+    Ready
+    Refreshing
+    Error
+}
+
+/// Snapshot of a keyed entry inside `QueryCache`.
+pub struct QueryEntry {
+    pub key: str
+    pub status: QueryStatus = .Idle
+    pub data: str = ""
+    pub error: str = ""
+    pub generation: u64 = 0u64
+    pub updated_at_ms: u64 = 0u64
+    pub ttl_ms: u64 = 30_000u64
+}
+
+/// Stale-while-revalidate keyed query cache with monotonic request tokens
+/// (drops stale out-of-order async replies automatically), TTL freshness,
+/// and prefix invalidation.
+pub struct QueryCache {
+    pub default_ttl_ms: u64 = 30_000u64
+    priv entries: Vec<QueryEntry> = []
+}
+
+pub fn QueryCache.new(default_ttl_ms: u64) -> QueryCache {
+    QueryCache { default_ttl_ms }
+}
+
+pub fn QueryCache.len(q: QueryCache) -> u64 { q.entries.len() }
+
+priv fn QueryCache.find_idx(q: QueryCache, key: str) -> Option<u64> {
+    for i in 0..q.entries.len() {
+        if q.entries[i].key == key { return .Some(i) }
+    }
+    .None
+}
+
+/// Begin a fetch for `key` and return a monotonic request generation token.
+/// Existing ready data stays visible in `.Refreshing` status (stale-while-revalidate).
+pub fn QueryCache.start_fetch(mut q: QueryCache, key: str) -> u64 {
+    if q.find_idx(key) is .Some(idx) {
+        q.entries[idx].generation += 1u64
+        q.entries[idx].status = if q.entries[idx].data.len() > 0u64 { .Refreshing } else { .Loading }
+        q.entries[idx].error = ""
+        return q.entries[idx].generation
+    }
+    q.entries.push(QueryEntry {
+        key: key.clone()
+        status: .Loading
+        generation: 1u64
+        ttl_ms: q.default_ttl_ms
+    })
+    1u64
+}
+
+/// Resolve an in-flight fetch only if `generation` matches the latest request for `key`.
+/// Returns `false` and ignores stale out-of-order responses.
+pub fn QueryCache.resolve(mut q: QueryCache, key: str, generation: u64, payload: str, now_ms: u64) -> bool {
+    let .Some(idx) = q.find_idx(key) else { return false }
+    if q.entries[idx].generation != generation { return false }
+    q.entries[idx].status = .Ready
+    q.entries[idx].data = payload.clone()
+    q.entries[idx].error = ""
+    q.entries[idx].updated_at_ms = now_ms
+    true
+}
+
+/// Fail an in-flight fetch only if `generation` matches the latest request for `key`.
+pub fn QueryCache.reject(mut q: QueryCache, key: str, generation: u64, message: str) -> bool {
+    let .Some(idx) = q.find_idx(key) else { return false }
+    if q.entries[idx].generation != generation { return false }
+    q.entries[idx].status = .Error
+    q.entries[idx].error = message.clone()
+    true
+}
+
+pub fn QueryCache.status(q: QueryCache, key: str) -> QueryStatus {
+    let .Some(idx) = q.find_idx(key) else { return .Idle }
+    q.entries[idx].status
+}
+
+pub fn QueryCache.data(q: QueryCache, key: str) -> Option<str> {
+    let .Some(idx) = q.find_idx(key) else { return .None }
+    if q.entries[idx].data.len() == 0u64 && q.entries[idx].status != .Ready { return .None }
+    .Some(q.entries[idx].data.clone())
+}
+
+/// Return `true` when `key` is missing, not ready, or older than its TTL at `now_ms`.
+pub fn QueryCache.is_stale(q: QueryCache, key: str, now_ms: u64) -> bool {
+    let .Some(idx) = q.find_idx(key) else { return true }
+    if q.entries[idx].status != .Ready { return true }
+    now_ms >= q.entries[idx].updated_at_ms + q.entries[idx].ttl_ms
+}
+
+/// Invalidate all entries whose key starts with `prefix` (forces fresh fetch on next read).
+pub fn QueryCache.invalidate_prefix(mut q: QueryCache, prefix: str) -> u64 {
+    let count: u64 = 0u64
+    for i in 0..q.entries.len() {
+        if q.entries[i].key.starts_with(prefix) {
+            q.entries[i].updated_at_ms = 0u64
+            q.entries[i].ttl_ms = 0u64
+            count += 1u64
+        }
+    }
+    count
+}

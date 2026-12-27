@@ -1,0 +1,87 @@
+namespace myblood
+
+/// Serializable IDE/Studio workspace snapshot covering design system, window bounds,
+/// sidebar split ratio, open tabs, active tab, and recent files.
+@derive(Eq, std.Json)
+pub struct WorkspaceSession {
+    pub schema_version: u32 = 1u32
+    pub style_id: str = "material3"
+    pub dark: bool = true
+    pub window_w: f32 = 1280.0
+    pub window_h: f32 = 800.0
+    pub sidebar_ratio: f32 = 0.24
+    pub sidebar_collapsed: bool = false
+    pub open_tabs: Vec<str> = []
+    pub active_tab: str = ""
+    pub recent_files: Vec<str> = []
+}
+
+pub fn WorkspaceSession.default_session() -> WorkspaceSession {
+    WorkspaceSession {}
+}
+
+/// Sanitize and clamp untrusted or hand-edited session fields so startup never breaks.
+pub fn WorkspaceSession.sanitized(s: WorkspaceSession) -> WorkspaceSession {
+    let ds = DesignStyle.from_id(s.style_id)
+    let w = clamp_f32(s.window_w, 320.0, 7680.0)
+    let h = clamp_f32(s.window_h, 240.0, 4320.0)
+    let ratio = clamp_f32(s.sidebar_ratio, 0.1, 0.6)
+
+    // Deduplicate open_tabs and cap at 64.
+    let tabs: Vec<str> = []
+    for t in s.open_tabs {
+        if tabs.len() >= 64u64 { break }
+        if t.len() == 0u64 { continue }
+        let seen = false
+        for prev in tabs { if prev == t { seen = true; break } }
+        if !seen { tabs.push(t.clone()) }
+    }
+
+    let active = ""
+    for t in tabs {
+        if t == s.active_tab { active = t.clone(); break }
+    }
+    if active.len() == 0u64 && tabs.len() > 0u64 {
+        active = tabs[0].clone()
+    }
+
+    // Deduplicate recent_files and cap at 32.
+    let recent: Vec<str> = []
+    for r in s.recent_files {
+        if recent.len() >= 32u64 { break }
+        if r.len() == 0u64 { continue }
+        let seen = false
+        for prev in recent { if prev == r { seen = true; break } }
+        if !seen { recent.push(r.clone()) }
+    }
+
+    WorkspaceSession {
+        schema_version: 1u32
+        style_id: ds.to_id()
+        dark: s.dark
+        window_w: w
+        window_h: h
+        sidebar_ratio: ratio
+        sidebar_collapsed: s.sidebar_collapsed
+        open_tabs: tabs
+        active_tab: active
+        recent_files: recent
+    }
+}
+
+/// Resolve `DesignTokens` directly from the persisted session's design style and polarity.
+pub fn WorkspaceSession.to_tokens(s: WorkspaceSession) -> DesignTokens {
+    let ds = DesignStyle.from_id(s.style_id)
+    DesignTokens.for_style_mode(ds, s.dark)
+}
+
+/// Encode a sanitized workspace session to JSON.
+pub fn WorkspaceSession.to_json(s: WorkspaceSession) -> str {
+    std.json.encode(s.sanitized())
+}
+
+/// Decode a workspace session from JSON, falling back cleanly to defaults on malformed input.
+pub fn WorkspaceSession.from_json(raw: str) -> WorkspaceSession {
+    let parsed = std.json.decode<WorkspaceSession>(raw) catch { _ => return WorkspaceSession.default_session() }
+    parsed.sanitized()
+}

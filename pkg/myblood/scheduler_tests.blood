@@ -1,0 +1,46 @@
+namespace myblood
+
+test "DebounceState and ThrottleState enforce deterministic virtual-clock timing" {
+    let deb = DebounceState.new(250u64)
+    deb.trigger(100u64)
+    assert deb.is_pending()
+    assert !deb.poll(300u64)
+    // Retrigger resets deadline to 200 + 250 = 450.
+    deb.trigger(200u64)
+    assert !deb.poll(400u64)
+    assert deb.poll(450u64)
+    assert !deb.poll(500u64)
+    assert deb.fire_count() == 1u64
+
+    let thr = ThrottleState.new(100u64)
+    assert thr.try_run(0u64)
+    assert !thr.try_run(50u64)
+    assert !thr.try_run(99u64)
+    assert thr.try_run(100u64)
+    assert thr.allow_count() == 2u64
+}
+
+test "QueryCache drops stale out-of-order responses, preserves SWR data, and checks TTL" {
+    let qc = QueryCache.new(1_000u64)
+    let g1 = qc.start_fetch("search:bl")
+    let g2 = qc.start_fetch("search:bl")
+    assert g2 == g1 + 1u64
+
+    // Out-of-order reply from g1 is dropped automatically.
+    assert !qc.resolve("search:bl", g1, "stale", 100u64)
+    assert qc.status("search:bl") == .Loading
+
+    assert qc.resolve("search:bl", g2, "fresh", 150u64)
+    assert qc.status("search:bl") == .Ready
+    assert qc.data("search:bl") == .Some("fresh")
+    assert !qc.is_stale("search:bl", 500u64)
+    assert qc.is_stale("search:bl", 1_200u64)
+
+    // Refetch enters Refreshing while keeping previous data readable (stale-while-revalidate).
+    let g3 = qc.start_fetch("search:bl")
+    assert qc.status("search:bl") == .Refreshing
+    assert qc.data("search:bl") == .Some("fresh")
+    assert qc.resolve("search:bl", g3, "v2", 1_300u64)
+    assert qc.invalidate_prefix("search:") == 1u64
+    assert qc.is_stale("search:bl", 1_301u64)
+}

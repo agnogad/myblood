@@ -1,0 +1,31 @@
+namespace myblood
+
+test "WorkspaceSession round-trips JSON and clamps/deduplicates untrusted inputs" {
+    let s = WorkspaceSession {
+        style_id: "  LIQUID_GLASS "
+        dark: true
+        window_w: 99999.0
+        window_h: 50.0
+        sidebar_ratio: 0.95
+        sidebar_collapsed: true
+        open_tabs: ["main.blood", "main.blood", "", "dock.blood"]
+        active_tab: "missing.blood"
+        recent_files: ["a.blood", "a.blood", "b.blood"]
+    }
+
+    let json = s.to_json()
+    let restored = WorkspaceSession.from_json(json)
+    assert restored.style_id == "glass"
+    assert restored.window_w == 7680.0
+    assert restored.window_h == 240.0
+    assert restored.sidebar_ratio == 0.6
+    assert restored.sidebar_collapsed
+    assert restored.open_tabs.len() == 2u64
+    assert restored.active_tab == "main.blood"
+    assert restored.recent_files.len() == 2u64
+    assert restored.to_tokens().style == .Glass
+
+    let fallback = WorkspaceSession.from_json("{not valid json")
+    assert fallback.style_id == "material3"
+    assert fallback.window_w == 1280.0
+}

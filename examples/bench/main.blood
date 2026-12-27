@@ -1,0 +1,24 @@
+namespace demo_bench
+
+pub fn main() -> u8 {
+    let results = myblood.run_all_perf_workloads()
+    let all_ok = true
+    let report = "MyBlood Engine Benchmark Suite (v${myblood.VERSION})\n"
+    report.push("================================================================\n")
+    for r in results {
+        let status = if r.passed { "PASS" } else { "FAIL" }
+        if !r.passed { all_ok = false }
+        report.push("[$status] ${r.name} | items=${r.items} | ops=${r.ops} | checksum=${r.checksum}\n")
+    }
+    report.push("================================================================\n")
+    report.push("Total workloads: ${results.len()}\n")
+
+    provide { std.sys.Host } {
+        try {
+            std.sys.Stdio.write_out(report)?
+        } catch {
+            std.sys.IoError { .. } => ()
+        }
+    }
+    if all_ok { 0u8 } else { 1u8 }
+}
