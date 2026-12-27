@@ -1,0 +1,46 @@
+namespace myblood
+
+test "A11yNavTree supports 2D spatial directional focus navigation" {
+    let nav = A11yNavTree.new()
+    let b00 = nav.add_node(.Button, "Card 0,0", Bounds.new(point(px(0.0), px(0.0)), size(px(100.0), px(40.0))), 0, .None)
+    let b10 = nav.add_node(.Button, "Card 1,0", Bounds.new(point(px(140.0), px(0.0)), size(px(100.0), px(40.0))), 0, .None)
+    let b01 = nav.add_node(.Button, "Card 0,1", Bounds.new(point(px(0.0), px(80.0)), size(px(100.0), px(40.0))), 0, .None)
+    let b11 = nav.add_node(.Button, "Card 1,1", Bounds.new(point(px(140.0), px(80.0)), size(px(100.0), px(40.0))), 0, .None)
+
+    assert nav.focus(b00)
+    assert nav.move_direction(.Right) == .Some(b10)
+    assert nav.move_direction(.Down) == .Some(b11)
+    assert nav.move_direction(.Left) == .Some(b01)
+    assert nav.move_direction(.Up) == .Some(b00)
+}
+
+test "A11yNavTree enforces modal focus traps, live announcements, and WCAG audits" {
+    let nav = A11yNavTree.new()
+    let main_btn = nav.add_node(.Button, "Open Modal", Bounds.new(point(px(10.0), px(10.0)), size(px(120.0), px(36.0))), 0, .None)
+    let bad_btn = nav.add_node(.Button, "   ", Bounds.new(point(px(10.0), px(60.0)), size(px(0.0), px(36.0))), 0, .None)
+    nav.set_contrast(bad_btn, 2.8)
+    assert nav.focus(main_btn)
+
+    let trap = nav.push_trap()
+    let cancel = nav.add_node(.Button, "Cancel", Bounds.new(point(px(100.0), px(200.0)), size(px(90.0), px(36.0))), 0, .Some(trap))
+    let confirm = nav.add_node(.Button, "Confirm", Bounds.new(point(px(210.0), px(200.0)), size(px(90.0), px(36.0))), 0, .Some(trap))
+    assert !nav.focus(main_btn)
+    assert nav.focus_next() == .Some(cancel)
+    assert nav.focus_next() == .Some(confirm)
+    assert nav.focus_next() == .Some(cancel)
+    assert nav.focus_prev() == .Some(confirm)
+
+    assert nav.pop_trap()
+    assert nav.focused() == .Some(main_btn)
+
+    nav.announce(.Polite, "Saved draft")
+    nav.announce(.Assertive, "Validation failed")
+    nav.announce(.Off, "Ignored")
+    let msgs = nav.drain_announcements()
+    assert msgs.len() == 2u64
+    assert msgs[0].politeness == .Assertive && msgs[0].message == "Validation failed"
+    assert msgs[1].politeness == .Polite && msgs[1].message == "Saved draft"
+
+    let issues = nav.audit()
+    assert issues.len() == 3u64
+}

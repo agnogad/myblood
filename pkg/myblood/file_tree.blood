@@ -1,0 +1,478 @@
+namespace myblood
+
+/// Kind of entry in a virtualized project explorer tree.
+@derive(Copy, Eq)
+pub enum FileKind {
+    Dir
+    File
+}
+
+/// Git working-tree status badge attached to a file or directory.
+@derive(Copy, Eq)
+pub enum GitFileStatus {
+    Clean
+    Modified
+    Added
+    Untracked
+    Conflict
+    Ignored
+}
+
+/// Stable arena identifier for a `FileTreeNode`.
+@derive(Copy, Eq, Hash)
+pub struct FileNodeId {
+    pub value: u64
+}
+
+/// Single node stored inside `FileTreeState`.
+pub struct FileTreeNode {
+    pub id: FileNodeId
+    pub parent: Option<FileNodeId>
+    pub name: str
+    pub path: str
+    pub kind: FileKind
+    pub status: GitFileStatus
+    pub expanded: bool
+    pub children: Vec<FileNodeId>
+}
+
+/// Flattened visible row produced for O(visible) virtualized rendering.
+pub struct FlatTreeRow {
+    pub id: FileNodeId
+    pub depth: u64
+    pub name: str
+    pub path: str
+    pub kind: FileKind
+    pub status: GitFileStatus
+    pub expanded: bool
+    pub has_children: bool
+    pub selected: bool
+}
+
+/// Virtualized viewport slice of the flattened file tree.
+pub struct FileTreeWindow {
+    pub total_rows: u64
+    pub start_row: u64
+    pub end_row: u64
+    pub rows: Vec<FlatTreeRow>
+}
+
+/// Fuzzy file-finder result with exact byte-offset match highlights.
+pub struct FileSearchHit {
+    pub id: FileNodeId
+    pub path: str
+    pub name: str
+    pub score: u64
+    pub match_indices: Vec<u64>
+}
+
+/// Virtualized IDE project explorer tree with git status propagation and fuzzy path finder.
+pub struct FileTreeState {
+    priv nodes: Vec<FileTreeNode>
+    priv roots: Vec<FileNodeId>
+    priv selected: Option<FileNodeId>
+    priv show_ignored: bool
+}
+
+priv fn ft_split_path(raw: str) -> Vec<str> {
+    let bytes = std.bytes.of_str(raw)
+    let out: Vec<str> = []
+    let start: u64 = 0u64
+    let i: u64 = 0u64
+    while i < bytes.len() {
+        let b = bytes[i]
+        if b == 47u8 || b == 92u8 {
+            if i > start {
+                let seg_bytes: Vec<u8> = []
+                for k in start..i { seg_bytes.push(bytes[k]) }
+                let seg = std.text.from_utf8_lossy(seg_bytes)
+                if seg != "" && seg != "." { out.push(seg) }
+            }
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    if start < bytes.len() {
+        let seg_bytes: Vec<u8> = []
+        for k in start..bytes.len() { seg_bytes.push(bytes[k]) }
+        let seg = std.text.from_utf8_lossy(seg_bytes)
+        if seg != "" && seg != "." { out.push(seg) }
+    }
+    out
+}
+
+priv fn ft_node_less(nodes: Vec<FileTreeNode>, a: FileNodeId, b: FileNodeId) -> bool {
+    let na = nodes[a.value]
+    let nb = nodes[b.value]
+    if na.kind != nb.kind {
+        return na.kind == .Dir
+    }
+    myblood.ascii_lower(na.name) < myblood.ascii_lower(nb.name)
+}
+
+priv fn ft_sort_ids(nodes: Vec<FileTreeNode>, mut ids: Vec<FileNodeId>) {
+    let n = ids.len()
+    let i: u64 = 1u64
+    while i < n {
+        let key = ids[i]
+        let j = i
+        while j > 0u64 && ft_node_less(nodes, key, ids[j - 1u64]) {
+            ids[j] = ids[j - 1u64]
+            j -= 1u64
+        }
+        ids[j] = key
+        i += 1u64
+    }
+}
+
+priv fn ft_fuzzy_indices(query: str, candidate: str) -> Vec<u64> {
+    let q_bytes = std.bytes.of_str(myblood.ascii_lower(query))
+    let c_bytes = std.bytes.of_str(myblood.ascii_lower(candidate))
+    let out: Vec<u64> = []
+    if q_bytes.len() == 0u64 { return out }
+    let qi: u64 = 0u64
+    for ci in 0..c_bytes.len() {
+        if qi >= q_bytes.len() { break }
+        if c_bytes[ci] == q_bytes[qi] {
+            out.push(ci)
+            qi += 1u64
+        }
+    }
+    if qi < q_bytes.len() { return [] }
+    out
+}
+
+pub fn FileTreeState.new() -> FileTreeState {
+    FileTreeState { nodes: [], roots: [], selected: .None, show_ignored: true }
+}
+
+pub fn FileTreeState.set_show_ignored(mut tree: FileTreeState, show: bool) {
+    tree.show_ignored = show
+}
+
+pub fn FileTreeState.node_count(tree: FileTreeState) -> u64 { tree.nodes.len() }
+pub fn FileTreeState.selected(tree: FileTreeState) -> Option<FileNodeId> { tree.selected }
+
+pub fn FileTreeState.select(mut tree: FileTreeState, id: FileNodeId) -> bool {
+    if id.value >= tree.nodes.len() { return false }
+    tree.selected = .Some(id)
+    true
+}
+
+pub fn FileTreeState.node(tree: FileTreeState, id: FileNodeId) -> Option<FileTreeNode> {
+    if id.value >= tree.nodes.len() { return .None }
+    let n = tree.nodes[id.value]
+    .Some(FileTreeNode {
+        id: n.id
+        parent: n.parent
+        name: n.name.clone()
+        path: n.path.clone()
+        kind: n.kind
+        status: n.status
+        expanded: n.expanded
+        children: n.children.clone()
+    })
+}
+
+priv fn ft_find_child(tree: FileTreeState, parent: Option<FileNodeId>, name: str) -> Option<FileNodeId> {
+    let list = if parent is .Some(pid) {
+        tree.nodes[pid.value].children
+    } else {
+        tree.roots
+    }
+    for cid in list {
+        if tree.nodes[cid.value].name == name { return .Some(cid) }
+    }
+    .None
+}
+
+priv fn ft_add_node(
+    mut tree: FileTreeState,
+    parent: Option<FileNodeId>,
+    name: str,
+    full_path: str,
+    kind: FileKind,
+    status: GitFileStatus,
+) -> FileNodeId {
+    let id = FileNodeId { value: tree.nodes.len() }
+    tree.nodes.push(FileTreeNode {
+        id
+        parent
+        name: name.clone()
+        path: full_path.clone()
+        kind
+        status
+        expanded: false
+        children: []
+    })
+    if parent is .Some(pid) {
+        let kids = tree.nodes[pid.value].children.clone()
+        kids.push(id)
+        ft_sort_ids(tree.nodes, mut kids)
+        tree.nodes[pid.value].children = kids
+    } else {
+        tree.roots.push(id)
+        ft_sort_ids(tree.nodes, mut tree.roots)
+    }
+    id
+}
+
+/// Insert a slash-separated path (creating intermediate directories automatically) and set its status.
+pub fn FileTreeState.insert_path(
+    mut tree: FileTreeState,
+    path: str,
+    kind: FileKind,
+    status: GitFileStatus,
+) -> Option<FileNodeId> {
+    let parts = ft_split_path(path)
+    if parts.len() == 0u64 { return .None }
+
+    let cur_parent: Option<FileNodeId> = .None
+    let acc = ""
+    let last_id = FileNodeId { value: 0u64 }
+
+    for i in 0..parts.len() {
+        let seg = parts[i]
+        if i > 0u64 { acc.push("/") }
+        acc.push(seg)
+        let is_last = i + 1u64 == parts.len()
+        let entry_kind: FileKind = if is_last { kind } else { .Dir }
+        let entry_status: GitFileStatus = if is_last { status } else { .Clean }
+
+        if ft_find_child(tree, cur_parent, seg) is .Some(existing) {
+            if is_last {
+                tree.nodes[existing.value].kind = entry_kind
+                tree.nodes[existing.value].status = entry_status
+            }
+            cur_parent = .Some(existing)
+            last_id = existing
+        } else {
+            let nid = ft_add_node(mut tree, cur_parent, seg, acc, entry_kind, entry_status)
+            cur_parent = .Some(nid)
+            last_id = nid
+        }
+    }
+    .Some(last_id)
+}
+
+/// Find a node by normalized slash-separated path.
+pub fn FileTreeState.find_path(tree: FileTreeState, path: str) -> Option<FileNodeId> {
+    let parts = ft_split_path(path)
+    if parts.len() == 0u64 { return .None }
+    let cur: Option<FileNodeId> = .None
+    for seg in parts {
+        if ft_find_child(tree, cur, seg) is .Some(next) {
+            cur = .Some(next)
+        } else {
+            return .None
+        }
+    }
+    cur
+}
+
+/// Toggle expansion of a directory node. Returns the new expanded state.
+pub fn FileTreeState.toggle_expand(mut tree: FileTreeState, id: FileNodeId) -> bool {
+    if id.value >= tree.nodes.len() { return false }
+    if tree.nodes[id.value].kind != .Dir { return false }
+    let next = !tree.nodes[id.value].expanded
+    tree.nodes[id.value].expanded = next
+    next
+}
+
+/// Expand or collapse every directory in the tree.
+pub fn FileTreeState.set_all_expanded(mut tree: FileTreeState, expanded: bool) {
+    for i in 0..tree.nodes.len() {
+        if tree.nodes[i].kind == .Dir {
+            tree.nodes[i].expanded = expanded
+        }
+    }
+}
+
+/// Reveal `path` by expanding all ancestor directories and selecting the target node.
+pub fn FileTreeState.reveal_path(mut tree: FileTreeState, path: str) -> Option<FileNodeId> {
+    let found = tree.find_path(path)
+    if found is .Some(target) {
+        let cur = tree.nodes[target.value].parent
+        while cur is .Some(pid) {
+            tree.nodes[pid.value].expanded = true
+            cur = tree.nodes[pid.value].parent
+        }
+        tree.selected = .Some(target)
+        return .Some(target)
+    }
+    .None
+}
+
+/// Return root-to-node path segments for a breadcrumb bar.
+pub fn FileTreeState.breadcrumbs(tree: FileTreeState, id: FileNodeId) -> Vec<str> {
+    if id.value >= tree.nodes.len() { return [] }
+    let rev: Vec<str> = []
+    let cur: Option<FileNodeId> = .Some(id)
+    while cur is .Some(nid) {
+        rev.push(tree.nodes[nid.value].name.clone())
+        cur = tree.nodes[nid.value].parent
+    }
+    let out: Vec<str> = []
+    let i = rev.len()
+    while i > 0u64 {
+        i -= 1u64
+        out.push(rev[i].clone())
+    }
+    out
+}
+
+/// Count non-clean, non-ignored files in the tree (useful for SCM badge counts).
+pub fn FileTreeState.dirty_count(tree: FileTreeState) -> u64 {
+    let count: u64 = 0u64
+    for n in tree.nodes {
+        if n.kind == .File && n.status != .Clean && n.status != .Ignored {
+            count += 1u64
+        }
+    }
+    count
+}
+
+priv fn ft_collect_rows(tree: FileTreeState, id: FileNodeId, depth: u64, mut out: Vec<FlatTreeRow>) {
+    let n = tree.nodes[id.value]
+    if !tree.show_ignored && n.status == .Ignored { return }
+    let sel = tree.selected == .Some(id)
+    out.push(FlatTreeRow {
+        id
+        depth
+        name: n.name.clone()
+        path: n.path.clone()
+        kind: n.kind
+        status: n.status
+        expanded: n.expanded
+        has_children: n.children.len() > 0u64
+        selected: sel
+    })
+    if n.kind == .Dir && n.expanded {
+        for cid in n.children {
+            ft_collect_rows(tree, cid, depth + 1u64, mut out)
+        }
+    }
+}
+
+/// Flatten all currently visible rows (respecting directory expansion and ignore filter).
+pub fn FileTreeState.flatten_visible(tree: FileTreeState) -> Vec<FlatTreeRow> {
+    let out: Vec<FlatTreeRow> = []
+    for rid in tree.roots {
+        ft_collect_rows(tree, rid, 0u64, mut out)
+    }
+    out
+}
+
+/// Compute the virtualized slice of visible rows intersecting `[scroll_y, scroll_y + viewport_h]`.
+pub fn FileTreeState.visible_window(
+    tree: FileTreeState,
+    scroll_y: f32,
+    viewport_h: f32,
+    row_height: f32,
+) -> FileTreeWindow {
+    let all = tree.flatten_visible()
+    let total = all.len()
+    if total == 0u64 {
+        return FileTreeWindow { total_rows: 0u64, start_row: 0u64, end_row: 0u64, rows: [] }
+    }
+    let rh = if row_height < 1.0 { 24.0 } else { row_height }
+    let sy = if scroll_y < 0.0 { 0.0 } else { scroll_y }
+    let vh = if viewport_h < 0.0 { 0.0 } else { viewport_h }
+
+    let raw_start = (sy / rh).floor().to_u64()
+    let start_row = if raw_start > 1u64 { raw_start - 1u64 } else { 0u64 }
+    let vis_count = ((vh / rh).ceil().to_u64()) + 3u64
+    let raw_end = start_row + vis_count
+    let end_row = if raw_end > total { total } else { raw_end }
+    let clamped_start = if start_row > end_row { end_row } else { start_row }
+
+    let rows: Vec<FlatTreeRow> = []
+    for i in clamped_start..end_row {
+        let r = all[i]
+        rows.push(FlatTreeRow {
+            id: r.id
+            depth: r.depth
+            name: r.name.clone()
+            path: r.path.clone()
+            kind: r.kind
+            status: r.status
+            expanded: r.expanded
+            has_children: r.has_children
+            selected: r.selected
+        })
+    }
+    FileTreeWindow { total_rows: total, start_row: clamped_start, end_row, rows }
+}
+
+/// Fuzzy-search all file paths, returning up to `limit` best hits with match byte indices.
+pub fn FileTreeState.fuzzy_search(tree: FileTreeState, query: str, limit: u64) -> Vec<FileSearchHit> {
+    let cap = if limit == 0u64 { 20u64 } else { limit }
+    let hits: Vec<FileSearchHit> = []
+    for n in tree.nodes {
+        if n.kind != .File { continue }
+        if !tree.show_ignored && n.status == .Ignored { continue }
+        let path_score = myblood.fuzzy_score(query, n.path)
+        let name_score = myblood.fuzzy_score(query, n.name)
+        let best = if name_score > 0u64 { path_score + name_score + 20u64 } else { path_score }
+        if best > 0u64 {
+            let indices = ft_fuzzy_indices(query, n.path)
+            hits.push(FileSearchHit {
+                id: n.id
+                path: n.path.clone()
+                name: n.name.clone()
+                score: best
+                match_indices: indices
+            })
+        }
+    }
+
+    // Insertion sort descending by score, tie-break shorter path then lexical path.
+    let i: u64 = 1u64
+    while i < hits.len() {
+        let key = hits[i]
+        let key_score = key.score
+        let key_len = key.path.len()
+        let key_path = key.path.clone()
+        let key_name = key.name.clone()
+        let key_id = key.id
+        let key_idx = key.match_indices.clone()
+        let j = i
+        while j > 0u64 {
+            let prev = hits[j - 1u64]
+            let better = key_score > prev.score
+                || (key_score == prev.score && key_len < prev.path.len())
+                || (key_score == prev.score && key_len == prev.path.len() && key_path < prev.path)
+            if !better { break }
+            hits[j] = FileSearchHit {
+                id: prev.id
+                path: prev.path.clone()
+                name: prev.name.clone()
+                score: prev.score
+                match_indices: prev.match_indices.clone()
+            }
+            j -= 1u64
+        }
+        hits[j] = FileSearchHit {
+            id: key_id
+            path: key_path
+            name: key_name
+            score: key_score
+            match_indices: key_idx
+        }
+        i += 1u64
+    }
+
+    if hits.len() <= cap { return hits }
+    let trimmed: Vec<FileSearchHit> = []
+    for k in 0..cap {
+        let h = hits[k]
+        trimmed.push(FileSearchHit {
+            id: h.id
+            path: h.path.clone()
+            name: h.name.clone()
+            score: h.score
+            match_indices: h.match_indices.clone()
+        })
+    }
+    trimmed
+}

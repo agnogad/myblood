@@ -1,0 +1,247 @@
+namespace myblood
+
+/// Interpolation curve applied between a keyframe and the following keyframe.
+@derive(Copy, Eq)
+pub enum TrackEasing {
+    Linear
+    EaseInOut
+    EaseOutCubic
+    EaseOutBack
+    Hold
+}
+
+/// Looping behavior when playback reaches the end of a timeline.
+@derive(Copy, Eq)
+pub enum LoopMode {
+    Once
+    Loop
+    PingPong
+}
+
+/// Playback status of a `TimelineState`.
+@derive(Copy, Eq)
+pub enum PlaybackState {
+    Playing
+    Paused
+    Finished
+}
+
+/// Single scalar keyframe on an animation track.
+@derive(Copy)
+pub struct Keyframe {
+    pub time_s: f32
+    pub value: f32
+    pub easing: TrackEasing
+}
+
+/// Named scalar animation track holding time-sorted keyframes.
+pub struct AnimationTrack {
+    pub name: str
+    pub keyframes: Vec<Keyframe>
+}
+
+/// Multi-track keyframe animation and stagger orchestrator with scrubbing & reduced-motion support.
+pub struct TimelineState {
+    priv tracks: Vec<AnimationTrack>
+    priv time_s: f32
+    priv duration_s: f32
+    priv speed: f32
+    priv loop_mode: LoopMode
+    priv state: PlaybackState
+    priv forward: bool
+    priv reduced_motion: bool
+}
+
+pub fn TimelineState.new(loop_mode: LoopMode) -> TimelineState {
+    TimelineState {
+        tracks: []
+        time_s: 0.0
+        duration_s: 0.0
+        speed: 1.0
+        loop_mode
+        state: .Playing
+        forward: true
+        reduced_motion: false
+    }
+}
+
+pub fn TimelineState.time_s(tl: TimelineState) -> f32 { tl.time_s }
+pub fn TimelineState.duration_s(tl: TimelineState) -> f32 { tl.duration_s }
+pub fn TimelineState.playback_state(tl: TimelineState) -> PlaybackState { tl.state }
+pub fn TimelineState.track_count(tl: TimelineState) -> u64 { tl.tracks.len() }
+
+pub fn TimelineState.play(mut tl: TimelineState) { tl.state = .Playing }
+pub fn TimelineState.pause(mut tl: TimelineState) { tl.state = .Paused }
+
+pub fn TimelineState.set_speed(mut tl: TimelineState, speed: f32) {
+    tl.speed = if speed < 0.05 { 0.05 } else { speed }
+}
+
+/// Enable or disable OS reduced-motion mode (snaps samples straight to final keyframe values).
+pub fn TimelineState.set_reduced_motion(mut tl: TimelineState, reduced: bool) {
+    tl.reduced_motion = reduced
+    if reduced {
+        tl.time_s = tl.duration_s
+        tl.state = .Finished
+    }
+}
+
+/// Scrub playback position directly to `time_s` (clamped to `[0, duration_s]`).
+pub fn TimelineState.seek(mut tl: TimelineState, time_s: f32) {
+    tl.time_s = myblood.clamp_f32(time_s, 0.0, tl.duration_s)
+    if tl.state == .Finished && tl.time_s < tl.duration_s {
+        tl.state = .Paused
+    }
+}
+
+/// Reset playback cursor to `0.0` and start playing forward.
+pub fn TimelineState.restart(mut tl: TimelineState) {
+    tl.time_s = 0.0
+    tl.forward = true
+    tl.state = if tl.reduced_motion { .Finished } else { .Playing }
+    if tl.reduced_motion { tl.time_s = tl.duration_s }
+}
+
+priv fn tl_find_track(tl: TimelineState, name: str) -> Option<u64> {
+    for i in 0..tl.tracks.len() {
+        if tl.tracks[i].name == name { return .Some(i) }
+    }
+    .None
+}
+
+/// Add a named track (no-op if it already exists) and return its index.
+pub fn TimelineState.add_track(mut tl: TimelineState, name: str) -> u64 {
+    if tl_find_track(tl, name) is .Some(idx) { return idx }
+    let idx = tl.tracks.len()
+    tl.tracks.push(AnimationTrack { name: name.clone(), keyframes: [] })
+    idx
+}
+
+/// Insert a keyframe into `track_name` (creating the track if needed), keeping keyframes sorted by time.
+pub fn TimelineState.add_keyframe(
+    mut tl: TimelineState,
+    track_name: str,
+    time_s: f32,
+    value: f32,
+    easing: TrackEasing,
+) {
+    let t = if time_s < 0.0 { 0.0 } else { time_s }
+    let idx = tl.add_track(track_name)
+    let kf = Keyframe { time_s: t, value, easing }
+    tl.tracks[idx].keyframes.push(kf)
+
+    // Keep keyframes sorted ascending by time_s.
+    let k = tl.tracks[idx].keyframes.len() - 1u64
+    while k > 0u64 && tl.tracks[idx].keyframes[k].time_s < tl.tracks[idx].keyframes[k - 1u64].time_s {
+        let tmp = tl.tracks[idx].keyframes[k - 1u64]
+        tl.tracks[idx].keyframes[k - 1u64] = tl.tracks[idx].keyframes[k]
+        tl.tracks[idx].keyframes[k] = tmp
+        k -= 1u64
+    }
+    if t > tl.duration_s { tl.duration_s = t }
+}
+
+/// Generate `count` staggered tracks named `"${prefix}_0"` .. `"${prefix}_${count-1}"`.
+pub fn TimelineState.add_stagger_tracks(
+    mut tl: TimelineState,
+    prefix: str,
+    count: u64,
+    stagger_s: f32,
+    item_duration_s: f32,
+    from: f32,
+    to: f32,
+    easing: TrackEasing,
+) {
+    let step = if stagger_s < 0.0 { 0.0 } else { stagger_s }
+    let dur = if item_duration_s < 0.01 { 0.01 } else { item_duration_s }
+    for i in 0..count {
+        let name = "${prefix}_${i}"
+        let t0 = i.to_f32() * step
+        tl.add_keyframe(name, t0, from, easing)
+        tl.add_keyframe(name, t0 + dur, to, .Hold)
+    }
+}
+
+/// Advance the timeline by `dt_s` seconds (respecting speed, loop mode, and reduced motion).
+pub fn TimelineState.step(mut tl: TimelineState, dt_s: f32) -> PlaybackState {
+    if tl.reduced_motion {
+        tl.time_s = tl.duration_s
+        tl.state = .Finished
+        return tl.state
+    }
+    if tl.state != .Playing || tl.duration_s <= 0.0 { return tl.state }
+    let delta = (if dt_s < 0.0 { 0.0 } else { dt_s }) * tl.speed
+
+    if tl.forward {
+        tl.time_s += delta
+        if tl.time_s >= tl.duration_s {
+            match tl.loop_mode {
+                .Once => {
+                    tl.time_s = tl.duration_s
+                    tl.state = .Finished
+                }
+                .Loop => {
+                    while tl.time_s >= tl.duration_s { tl.time_s -= tl.duration_s }
+                }
+                .PingPong => {
+                    let over = tl.time_s - tl.duration_s
+                    tl.time_s = myblood.clamp_f32(tl.duration_s - over, 0.0, tl.duration_s)
+                    tl.forward = false
+                }
+            }
+        }
+    } else {
+        tl.time_s -= delta
+        if tl.time_s <= 0.0 {
+            match tl.loop_mode {
+                .Once => {
+                    tl.time_s = 0.0
+                    tl.state = .Finished
+                }
+                .Loop => {
+                    tl.time_s = tl.duration_s
+                }
+                .PingPong => {
+                    let over = -tl.time_s
+                    tl.time_s = myblood.clamp_f32(over, 0.0, tl.duration_s)
+                    tl.forward = true
+                }
+            }
+        }
+    }
+    tl.state
+}
+
+priv fn tl_eval_easing(easing: TrackEasing, u: f32) -> f32 {
+    match easing {
+        .Linear => myblood.clamp_f32(u, 0.0, 1.0)
+        .EaseInOut => myblood.ease_in_out_cubic(u)
+        .EaseOutCubic => myblood.ease_out_cubic(u)
+        .EaseOutBack => myblood.ease_out_back(u)
+        .Hold => 0.0
+    }
+}
+
+/// Evaluate `track_name` at the current timeline position (returns `0.0` if missing/empty).
+pub fn TimelineState.sample(tl: TimelineState, track_name: str) -> f32 {
+    let idx = if tl_find_track(tl, track_name) is .Some(i) { i } else { return 0.0 }
+    let kfs = tl.tracks[idx].keyframes
+    let n = kfs.len()
+    if n == 0u64 { return 0.0 }
+    if tl.reduced_motion { return kfs[n - 1u64].value }
+    if n == 1u64 || tl.time_s <= kfs[0].time_s { return kfs[0].value }
+    if tl.time_s >= kfs[n - 1u64].time_s { return kfs[n - 1u64].value }
+
+    for i in 0..(n - 1u64) {
+        let a = kfs[i]
+        let b = kfs[i + 1u64]
+        if tl.time_s >= a.time_s && tl.time_s <= b.time_s {
+            let span = b.time_s - a.time_s
+            if span <= 0.00001 { return b.value }
+            let u = (tl.time_s - a.time_s) / span
+            let eased = tl_eval_easing(a.easing, u)
+            return myblood.lerp_f32(a.value, b.value, eased)
+        }
+    }
+    kfs[n - 1u64].value
+}

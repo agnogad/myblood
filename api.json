@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 92,
-    "sourceFiles": 125,
-    "testFiles": 33,
-    "publicFunctions": 1313,
-    "structs": 193,
-    "enums": 63,
+    "modules": 96,
+    "sourceFiles": 133,
+    "testFiles": 37,
+    "publicFunctions": 1387,
+    "structs": 211,
+    "enums": 71,
     "constants": 11,
-    "tests": 362
+    "tests": 370
   },
   "featured": [
     "date",
@@ -64,6 +64,139 @@
       ],
       "structs": [],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "a11y_nav",
+      "path": "pkg/myblood/a11y_nav.blood",
+      "functions": [
+        {
+          "name": "A11yNavTree.new",
+          "signature": "pub fn A11yNavTree.new() -> A11yNavTree",
+          "line": 74
+        },
+        {
+          "name": "A11yNavTree.node_count",
+          "signature": "pub fn A11yNavTree.node_count(tree: A11yNavTree) -> u64",
+          "line": 84
+        },
+        {
+          "name": "A11yNavTree.focused",
+          "signature": "pub fn A11yNavTree.focused(tree: A11yNavTree) -> Option<A11yNodeId>",
+          "line": 85
+        },
+        {
+          "name": "A11yNavTree.active_trap",
+          "signature": "pub fn A11yNavTree.active_trap(tree: A11yNavTree) -> Option<FocusTrapId>",
+          "line": 87
+        },
+        {
+          "name": "A11yNavTree.add_node",
+          "signature": "pub fn A11yNavTree.add_node( mut tree: A11yNavTree, role: A11yRole, label: str, bounds: Bounds<Pixels>, tab_index: i32, trap_scope: Option<FocusTrapId>, ) -> A11yNodeId",
+          "line": 93
+        },
+        {
+          "name": "A11yNavTree.set_disabled",
+          "signature": "pub fn A11yNavTree.set_disabled(mut tree: A11yNavTree, id: A11yNodeId, disabled: bool)",
+          "line": 119
+        },
+        {
+          "name": "A11yNavTree.set_hidden",
+          "signature": "pub fn A11yNavTree.set_hidden(mut tree: A11yNavTree, id: A11yNodeId, hidden: bool)",
+          "line": 123
+        },
+        {
+          "name": "A11yNavTree.set_contrast",
+          "signature": "pub fn A11yNavTree.set_contrast(mut tree: A11yNavTree, id: A11yNodeId, ratio: f32)",
+          "line": 127
+        },
+        {
+          "name": "A11yNavTree.set_checked",
+          "signature": "pub fn A11yNavTree.set_checked(mut tree: A11yNavTree, id: A11yNodeId, checked: Option<bool>)",
+          "line": 131
+        },
+        {
+          "name": "A11yNavTree.focus",
+          "signature": "pub fn A11yNavTree.focus(mut tree: A11yNavTree, id: A11yNodeId) -> bool",
+          "line": 146
+        },
+        {
+          "name": "A11yNavTree.push_trap",
+          "signature": "pub fn A11yNavTree.push_trap(mut tree: A11yNavTree) -> FocusTrapId",
+          "line": 153
+        },
+        {
+          "name": "A11yNavTree.pop_trap",
+          "signature": "pub fn A11yNavTree.pop_trap(mut tree: A11yNavTree) -> bool",
+          "line": 162
+        },
+        {
+          "name": "A11yNavTree.focus_next",
+          "signature": "pub fn A11yNavTree.focus_next(mut tree: A11yNavTree) -> Option<A11yNodeId>",
+          "line": 211
+        },
+        {
+          "name": "A11yNavTree.focus_prev",
+          "signature": "pub fn A11yNavTree.focus_prev(mut tree: A11yNavTree) -> Option<A11yNodeId>",
+          "line": 231
+        },
+        {
+          "name": "A11yNavTree.move_direction",
+          "signature": "pub fn A11yNavTree.move_direction(mut tree: A11yNavTree, dir: NavDirection) -> Option<A11yNodeId>",
+          "line": 255
+        },
+        {
+          "name": "A11yNavTree.announce",
+          "signature": "pub fn A11yNavTree.announce(mut tree: A11yNavTree, politeness: LivePoliteness, message: str)",
+          "line": 309
+        },
+        {
+          "name": "A11yNavTree.drain_announcements",
+          "signature": "pub fn A11yNavTree.drain_announcements(mut tree: A11yNavTree) -> Vec<LiveAnnouncement>",
+          "line": 315
+        },
+        {
+          "name": "A11yNavTree.audit",
+          "signature": "pub fn A11yNavTree.audit(tree: A11yNavTree) -> Vec<A11yIssue>",
+          "line": 332
+        }
+      ],
+      "structs": [
+        {
+          "name": "A11yNodeId",
+          "line": 22
+        },
+        {
+          "name": "FocusTrapId",
+          "line": 28
+        },
+        {
+          "name": "LiveAnnouncement",
+          "line": 33
+        },
+        {
+          "name": "A11yIssue",
+          "line": 39
+        },
+        {
+          "name": "NavNode",
+          "line": 46
+        },
+        {
+          "name": "A11yNavTree",
+          "line": 66
+        }
+      ],
+      "enums": [
+        {
+          "name": "LivePoliteness",
+          "line": 5
+        },
+        {
+          "name": "NavDirection",
+          "line": 13
+        }
+      ],
       "constants": []
     },
     {
@@ -3005,6 +3138,129 @@
       "constants": []
     },
     {
+      "name": "file_tree",
+      "path": "pkg/myblood/file_tree.blood",
+      "functions": [
+        {
+          "name": "FileTreeState.new",
+          "signature": "pub fn FileTreeState.new() -> FileTreeState",
+          "line": 145
+        },
+        {
+          "name": "FileTreeState.set_show_ignored",
+          "signature": "pub fn FileTreeState.set_show_ignored(mut tree: FileTreeState, show: bool)",
+          "line": 149
+        },
+        {
+          "name": "FileTreeState.node_count",
+          "signature": "pub fn FileTreeState.node_count(tree: FileTreeState) -> u64",
+          "line": 153
+        },
+        {
+          "name": "FileTreeState.selected",
+          "signature": "pub fn FileTreeState.selected(tree: FileTreeState) -> Option<FileNodeId>",
+          "line": 154
+        },
+        {
+          "name": "FileTreeState.select",
+          "signature": "pub fn FileTreeState.select(mut tree: FileTreeState, id: FileNodeId) -> bool",
+          "line": 156
+        },
+        {
+          "name": "FileTreeState.node",
+          "signature": "pub fn FileTreeState.node(tree: FileTreeState, id: FileNodeId) -> Option<FileTreeNode>",
+          "line": 162
+        },
+        {
+          "name": "FileTreeState.insert_path",
+          "signature": "pub fn FileTreeState.insert_path( mut tree: FileTreeState, path: str, kind: FileKind, status: GitFileStatus, ) -> Option<FileNodeId>",
+          "line": 221
+        },
+        {
+          "name": "FileTreeState.find_path",
+          "signature": "pub fn FileTreeState.find_path(tree: FileTreeState, path: str) -> Option<FileNodeId>",
+          "line": 259
+        },
+        {
+          "name": "FileTreeState.toggle_expand",
+          "signature": "pub fn FileTreeState.toggle_expand(mut tree: FileTreeState, id: FileNodeId) -> bool",
+          "line": 274
+        },
+        {
+          "name": "FileTreeState.set_all_expanded",
+          "signature": "pub fn FileTreeState.set_all_expanded(mut tree: FileTreeState, expanded: bool)",
+          "line": 283
+        },
+        {
+          "name": "FileTreeState.reveal_path",
+          "signature": "pub fn FileTreeState.reveal_path(mut tree: FileTreeState, path: str) -> Option<FileNodeId>",
+          "line": 292
+        },
+        {
+          "name": "FileTreeState.breadcrumbs",
+          "signature": "pub fn FileTreeState.breadcrumbs(tree: FileTreeState, id: FileNodeId) -> Vec<str>",
+          "line": 307
+        },
+        {
+          "name": "FileTreeState.dirty_count",
+          "signature": "pub fn FileTreeState.dirty_count(tree: FileTreeState) -> u64",
+          "line": 325
+        },
+        {
+          "name": "FileTreeState.flatten_visible",
+          "signature": "pub fn FileTreeState.flatten_visible(tree: FileTreeState) -> Vec<FlatTreeRow>",
+          "line": 358
+        },
+        {
+          "name": "FileTreeState.visible_window",
+          "signature": "pub fn FileTreeState.visible_window( tree: FileTreeState, scroll_y: f32, viewport_h: f32, row_height: f32, ) -> FileTreeWindow",
+          "line": 367
+        },
+        {
+          "name": "FileTreeState.fuzzy_search",
+          "signature": "pub fn FileTreeState.fuzzy_search(tree: FileTreeState, query: str, limit: u64) -> Vec<FileSearchHit>",
+          "line": 408
+        }
+      ],
+      "structs": [
+        {
+          "name": "FileNodeId",
+          "line": 23
+        },
+        {
+          "name": "FileTreeNode",
+          "line": 28
+        },
+        {
+          "name": "FlatTreeRow",
+          "line": 40
+        },
+        {
+          "name": "FileTreeWindow",
+          "line": 53
+        },
+        {
+          "name": "FileSearchHit",
+          "line": 61
+        },
+        {
+          "name": "FileTreeState",
+          "line": 70
+        }
+      ],
+      "enums": [
+        {
+          "name": "FileKind",
+          "line": 5
+        },
+        {
+          "name": "GitFileStatus",
+          "line": 12
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "focus",
       "path": "pkg/myblood/focus.blood",
       "functions": [
@@ -3188,6 +3444,138 @@
       "enums": [
         {
           "name": "FontError",
+          "line": 4
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "form_schema",
+      "path": "pkg/myblood/form_schema.blood",
+      "functions": [
+        {
+          "name": "FormSchemaState.new",
+          "signature": "pub fn FormSchemaState.new() -> FormSchemaState",
+          "line": 42
+        },
+        {
+          "name": "FormSchemaState.field_count",
+          "signature": "pub fn FormSchemaState.field_count(form: FormSchemaState) -> u64",
+          "line": 46
+        },
+        {
+          "name": "FormSchemaState.submit_count",
+          "signature": "pub fn FormSchemaState.submit_count(form: FormSchemaState) -> u64",
+          "line": 47
+        },
+        {
+          "name": "FormSchemaState.is_submitting",
+          "signature": "pub fn FormSchemaState.is_submitting(form: FormSchemaState) -> bool",
+          "line": 48
+        },
+        {
+          "name": "FormSchemaState.set_submitting",
+          "signature": "pub fn FormSchemaState.set_submitting(mut form: FormSchemaState, s: bool)",
+          "line": 49
+        },
+        {
+          "name": "FormSchemaState.add_field",
+          "signature": "pub fn FormSchemaState.add_field( mut form: FormSchemaState, name: str, label: str, initial: str, ) -> u64",
+          "line": 59
+        },
+        {
+          "name": "FormSchemaState.add_rule",
+          "signature": "pub fn FormSchemaState.add_rule(mut form: FormSchemaState, field_name: str, move rule: FieldRule) -> bool",
+          "line": 83
+        },
+        {
+          "name": "FormSchemaState.value",
+          "signature": "pub fn FormSchemaState.value(form: FormSchemaState, field_name: str) -> str",
+          "line": 92
+        },
+        {
+          "name": "FormSchemaState.error",
+          "signature": "pub fn FormSchemaState.error(form: FormSchemaState, field_name: str) -> Option<str>",
+          "line": 100
+        },
+        {
+          "name": "FormSchemaState.is_touched",
+          "signature": "pub fn FormSchemaState.is_touched(form: FormSchemaState, field_name: str) -> bool",
+          "line": 107
+        },
+        {
+          "name": "FormSchemaState.is_validating",
+          "signature": "pub fn FormSchemaState.is_validating(form: FormSchemaState, field_name: str) -> bool",
+          "line": 114
+        },
+        {
+          "name": "FormSchemaState.set_value",
+          "signature": "pub fn FormSchemaState.set_value(mut form: FormSchemaState, field_name: str, value: str) -> bool",
+          "line": 122
+        },
+        {
+          "name": "FormSchemaState.blur",
+          "signature": "pub fn FormSchemaState.blur(mut form: FormSchemaState, field_name: str) -> bool",
+          "line": 143
+        },
+        {
+          "name": "FormSchemaState.validate_field",
+          "signature": "pub fn FormSchemaState.validate_field(mut form: FormSchemaState, field_name: str) -> bool",
+          "line": 168
+        },
+        {
+          "name": "FormSchemaState.validate_all",
+          "signature": "pub fn FormSchemaState.validate_all(mut form: FormSchemaState) -> bool",
+          "line": 214
+        },
+        {
+          "name": "FormSchemaState.begin_async_check",
+          "signature": "pub fn FormSchemaState.begin_async_check( mut form: FormSchemaState, field_name: str, ) -> Option<AsyncValidationToken>",
+          "line": 226
+        },
+        {
+          "name": "FormSchemaState.resolve_async_check",
+          "signature": "pub fn FormSchemaState.resolve_async_check( mut form: FormSchemaState, token: AsyncValidationToken, error: Option<str>, ) -> bool",
+          "line": 237
+        },
+        {
+          "name": "FormSchemaState.is_dirty",
+          "signature": "pub fn FormSchemaState.is_dirty(form: FormSchemaState) -> bool",
+          "line": 250
+        },
+        {
+          "name": "FormSchemaState.dirty_fields",
+          "signature": "pub fn FormSchemaState.dirty_fields(form: FormSchemaState) -> Vec<str>",
+          "line": 258
+        },
+        {
+          "name": "FormSchemaState.is_valid",
+          "signature": "pub fn FormSchemaState.is_valid(form: FormSchemaState) -> bool",
+          "line": 267
+        },
+        {
+          "name": "FormSchemaState.reset",
+          "signature": "pub fn FormSchemaState.reset(mut form: FormSchemaState)",
+          "line": 275
+        }
+      ],
+      "structs": [
+        {
+          "name": "FormFieldState",
+          "line": 15
+        },
+        {
+          "name": "AsyncValidationToken",
+          "line": 30
+        },
+        {
+          "name": "FormSchemaState",
+          "line": 36
+        }
+      ],
+      "enums": [
+        {
+          "name": "FieldRule",
           "line": 4
         }
       ],
@@ -5663,9 +6051,24 @@
           "line": 189
         },
         {
+          "name": "bench_file_tree_fuzzy",
+          "signature": "pub fn bench_file_tree_fuzzy(files: u64) -> BenchWorkloadResult",
+          "line": 215
+        },
+        {
+          "name": "bench_timeline_stagger",
+          "signature": "pub fn bench_timeline_stagger(tracks: u64, frames: u64) -> BenchWorkloadResult",
+          "line": 236
+        },
+        {
+          "name": "bench_a11y_spatial_nav",
+          "signature": "pub fn bench_a11y_spatial_nav(nodes: u64) -> BenchWorkloadResult",
+          "line": 260
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 215
+          "line": 291
         }
       ],
       "structs": [
@@ -7959,6 +8362,121 @@
       "constants": []
     },
     {
+      "name": "timeline",
+      "path": "pkg/myblood/timeline.blood",
+      "functions": [
+        {
+          "name": "TimelineState.new",
+          "signature": "pub fn TimelineState.new(loop_mode: LoopMode) -> TimelineState",
+          "line": 55
+        },
+        {
+          "name": "TimelineState.time_s",
+          "signature": "pub fn TimelineState.time_s(tl: TimelineState) -> f32",
+          "line": 68
+        },
+        {
+          "name": "TimelineState.duration_s",
+          "signature": "pub fn TimelineState.duration_s(tl: TimelineState) -> f32",
+          "line": 69
+        },
+        {
+          "name": "TimelineState.playback_state",
+          "signature": "pub fn TimelineState.playback_state(tl: TimelineState) -> PlaybackState",
+          "line": 70
+        },
+        {
+          "name": "TimelineState.track_count",
+          "signature": "pub fn TimelineState.track_count(tl: TimelineState) -> u64",
+          "line": 71
+        },
+        {
+          "name": "TimelineState.play",
+          "signature": "pub fn TimelineState.play(mut tl: TimelineState)",
+          "line": 73
+        },
+        {
+          "name": "TimelineState.pause",
+          "signature": "pub fn TimelineState.pause(mut tl: TimelineState)",
+          "line": 74
+        },
+        {
+          "name": "TimelineState.set_speed",
+          "signature": "pub fn TimelineState.set_speed(mut tl: TimelineState, speed: f32)",
+          "line": 76
+        },
+        {
+          "name": "TimelineState.set_reduced_motion",
+          "signature": "pub fn TimelineState.set_reduced_motion(mut tl: TimelineState, reduced: bool)",
+          "line": 81
+        },
+        {
+          "name": "TimelineState.seek",
+          "signature": "pub fn TimelineState.seek(mut tl: TimelineState, time_s: f32)",
+          "line": 90
+        },
+        {
+          "name": "TimelineState.restart",
+          "signature": "pub fn TimelineState.restart(mut tl: TimelineState)",
+          "line": 98
+        },
+        {
+          "name": "TimelineState.add_track",
+          "signature": "pub fn TimelineState.add_track(mut tl: TimelineState, name: str) -> u64",
+          "line": 113
+        },
+        {
+          "name": "TimelineState.add_keyframe",
+          "signature": "pub fn TimelineState.add_keyframe( mut tl: TimelineState, track_name: str, time_s: f32, value: f32, easing: TrackEasing, )",
+          "line": 121
+        },
+        {
+          "name": "TimelineState.add_stagger_tracks",
+          "signature": "pub fn TimelineState.add_stagger_tracks( mut tl: TimelineState, prefix: str, count: u64, stagger_s: f32, item_duration_s: f32, from: f32, to: f32, easing: TrackEasing, )",
+          "line": 145
+        },
+        {
+          "name": "TimelineState.step",
+          "signature": "pub fn TimelineState.step(mut tl: TimelineState, dt_s: f32) -> PlaybackState",
+          "line": 166
+        },
+        {
+          "name": "TimelineState.sample",
+          "signature": "pub fn TimelineState.sample(tl: TimelineState, track_name: str) -> f32",
+          "line": 226
+        }
+      ],
+      "structs": [
+        {
+          "name": "Keyframe",
+          "line": 31
+        },
+        {
+          "name": "AnimationTrack",
+          "line": 38
+        },
+        {
+          "name": "TimelineState",
+          "line": 44
+        }
+      ],
+      "enums": [
+        {
+          "name": "TrackEasing",
+          "line": 5
+        },
+        {
+          "name": "LoopMode",
+          "line": 15
+        },
+        {
+          "name": "PlaybackState",
+          "line": 23
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "web",
       "path": "pkg/myblood/web.blood",
       "functions": [
@@ -8580,6 +9098,7 @@
     }
   ],
   "testsByFile": {
+    "a11y_nav_tests.blood": 2,
     "app_utils_tests.blood": 15,
     "bench_harness_tests.blood": 2,
     "canvas_graph_tests.blood": 2,
@@ -8590,7 +9109,9 @@
     "dock_tests.blood": 2,
     "ds_tests.blood": 43,
     "extra_tests.blood": 49,
+    "file_tree_tests.blood": 2,
     "focus_keymap_tests.blood": 3,
+    "form_schema_tests.blood": 2,
     "geometry_tests.blood": 4,
     "hit_tree_tests.blood": 2,
     "layout_engine_tests.blood": 11,
@@ -8611,6 +9132,7 @@
     "taffy_conformance_tests.blood": 9,
     "text_editor_tests.blood": 5,
     "text_system_tests.blood": 8,
+    "timeline_tests.blood": 2,
     "webview_tests.blood": 20,
     "workspace_tests.blood": 55
   }

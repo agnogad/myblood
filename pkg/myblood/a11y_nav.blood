@@ -1,0 +1,359 @@
+namespace myblood
+
+/// Politeness level for screen-reader live-region announcements.
+@derive(Copy, Eq)
+pub enum LivePoliteness {
+    Off
+    Polite
+    Assertive
+}
+
+/// 2D directional focus navigation input (keyboard arrows / D-pad / TV remote).
+@derive(Copy, Eq)
+pub enum NavDirection {
+    Up
+    Down
+    Left
+    Right
+}
+
+/// Identifier of an accessibility node inside `A11yNavTree`.
+@derive(Copy, Eq, Hash)
+pub struct A11yNodeId {
+    pub value: u64
+}
+
+/// Identifier of a modal/drawer focus-trap scope.
+@derive(Copy, Eq, Hash)
+pub struct FocusTrapId {
+    pub value: u64
+}
+
+/// Pending screen-reader announcement.
+pub struct LiveAnnouncement {
+    pub politeness: LivePoliteness
+    pub message: str
+}
+
+/// Issue flagged by `A11yNavTree.audit()`.
+pub struct A11yIssue {
+    pub node: A11yNodeId
+    pub code: str
+    pub message: str
+}
+
+/// Spatial accessibility node with geometry, tab order, trap scope, and contrast metadata.
+pub struct NavNode {
+    pub id: A11yNodeId
+    pub role: A11yRole
+    pub label: str
+    pub bounds: Bounds<Pixels>
+    pub tab_index: i32
+    pub focusable: bool
+    pub disabled: bool
+    pub hidden: bool
+    pub trap_scope: Option<FocusTrapId>
+    pub checked: Option<bool>
+    pub contrast_ratio: f32
+}
+
+priv struct TrapFrame {
+    priv id: FocusTrapId
+    priv restore_focus: Option<A11yNodeId>
+}
+
+/// Spatial keyboard/D-pad focus router, modal focus-trap stack, live-region queue, and a11y auditor.
+pub struct A11yNavTree {
+    priv nodes: Vec<NavNode>
+    priv focused: Option<A11yNodeId>
+    priv traps: Vec<TrapFrame>
+    priv next_trap: u64
+    priv announcements: Vec<LiveAnnouncement>
+}
+
+pub fn A11yNavTree.new() -> A11yNavTree {
+    A11yNavTree {
+        nodes: []
+        focused: .None
+        traps: []
+        next_trap: 1u64
+        announcements: []
+    }
+}
+
+pub fn A11yNavTree.node_count(tree: A11yNavTree) -> u64 { tree.nodes.len() }
+pub fn A11yNavTree.focused(tree: A11yNavTree) -> Option<A11yNodeId> { tree.focused }
+
+pub fn A11yNavTree.active_trap(tree: A11yNavTree) -> Option<FocusTrapId> {
+    if tree.traps.len() == 0u64 { return .None }
+    .Some(tree.traps[tree.traps.len() - 1u64].id)
+}
+
+/// Register an accessibility node with bounds, tab order, and optional focus-trap ownership.
+pub fn A11yNavTree.add_node(
+    mut tree: A11yNavTree,
+    role: A11yRole,
+    label: str,
+    bounds: Bounds<Pixels>,
+    tab_index: i32,
+    trap_scope: Option<FocusTrapId>,
+) -> A11yNodeId {
+    let id = A11yNodeId { value: tree.nodes.len() }
+    let focusable = role != .Group && role != .Window && role != .Label && role != .Image
+    tree.nodes.push(NavNode {
+        id
+        role
+        label: label.clone()
+        bounds
+        tab_index
+        focusable
+        disabled: false
+        hidden: false
+        trap_scope
+        checked: .None
+        contrast_ratio: 7.0
+    })
+    id
+}
+
+pub fn A11yNavTree.set_disabled(mut tree: A11yNavTree, id: A11yNodeId, disabled: bool) {
+    if id.value < tree.nodes.len() { tree.nodes[id.value].disabled = disabled }
+}
+
+pub fn A11yNavTree.set_hidden(mut tree: A11yNavTree, id: A11yNodeId, hidden: bool) {
+    if id.value < tree.nodes.len() { tree.nodes[id.value].hidden = hidden }
+}
+
+pub fn A11yNavTree.set_contrast(mut tree: A11yNavTree, id: A11yNodeId, ratio: f32) {
+    if id.value < tree.nodes.len() { tree.nodes[id.value].contrast_ratio = ratio }
+}
+
+pub fn A11yNavTree.set_checked(mut tree: A11yNavTree, id: A11yNodeId, checked: Option<bool>) {
+    if id.value < tree.nodes.len() { tree.nodes[id.value].checked = checked }
+}
+
+priv fn a11y_is_eligible(tree: A11yNavTree, id: A11yNodeId) -> bool {
+    if id.value >= tree.nodes.len() { return false }
+    let n = tree.nodes[id.value]
+    if !n.focusable || n.disabled || n.hidden || n.tab_index < 0 { return false }
+    if tree.active_trap() is .Some(trap) {
+        return n.trap_scope == .Some(trap)
+    }
+    n.trap_scope == .None
+}
+
+/// Focus a specific node when eligible inside the active trap scope.
+pub fn A11yNavTree.focus(mut tree: A11yNavTree, id: A11yNodeId) -> bool {
+    if !a11y_is_eligible(tree, id) { return false }
+    tree.focused = .Some(id)
+    true
+}
+
+/// Push a new modal/drawer focus-trap scope (saving the current focus for restoration).
+pub fn A11yNavTree.push_trap(mut tree: A11yNavTree) -> FocusTrapId {
+    let tid = FocusTrapId { value: tree.next_trap }
+    tree.next_trap += 1u64
+    tree.traps.push(TrapFrame { id: tid, restore_focus: tree.focused })
+    tree.focused = .None
+    tid
+}
+
+/// Pop the top focus-trap scope and restore the previously focused node if still eligible.
+pub fn A11yNavTree.pop_trap(mut tree: A11yNavTree) -> bool {
+    if tree.traps.len() == 0u64 { return false }
+    let last = tree.traps[tree.traps.len() - 1u64]
+    try { let _ = tree.traps.pop()? } catch { std.NotFound { .. } => () }
+    if last.restore_focus is .Some(prev) && a11y_is_eligible(tree, prev) {
+        tree.focused = .Some(prev)
+    } else {
+        tree.focused = .None
+    }
+    true
+}
+
+priv fn a11y_tab_order(tree: A11yNavTree) -> Vec<A11yNodeId> {
+    let ids: Vec<A11yNodeId> = []
+    for i in 0..tree.nodes.len() {
+        let id = A11yNodeId { value: i }
+        if a11y_is_eligible(tree, id) {
+            ids.push(id)
+        }
+    }
+    // Positive tab_index (>0) first in ascending order, then tab_index == 0 in DOM order.
+    let i: u64 = 1u64
+    while i < ids.len() {
+        let key = ids[i]
+        let kt = tree.nodes[key.value].tab_index
+        let j = i
+        while j > 0u64 {
+            let prev = ids[j - 1u64]
+            let pt = tree.nodes[prev.value].tab_index
+            let key_before = if kt > 0 && pt == 0 {
+                true
+            } else if kt == 0 && pt > 0 {
+                false
+            } else if kt != pt {
+                kt < pt
+            } else {
+                key.value < prev.value
+            }
+            if !key_before { break }
+            ids[j] = prev
+            j -= 1u64
+        }
+        ids[j] = key
+        i += 1u64
+    }
+    ids
+}
+
+/// Advance focus in Tab order (wrapping within the active scope/trap).
+pub fn A11yNavTree.focus_next(mut tree: A11yNavTree) -> Option<A11yNodeId> {
+    let order = a11y_tab_order(tree)
+    if order.len() == 0u64 {
+        tree.focused = .None
+        return .None
+    }
+    if tree.focused is .Some(cur) {
+        for i in 0..order.len() {
+            if order[i] == cur {
+                let next = order[(i + 1u64) % order.len()]
+                tree.focused = .Some(next)
+                return .Some(next)
+            }
+        }
+    }
+    tree.focused = .Some(order[0])
+    .Some(order[0])
+}
+
+/// Move focus backward in Shift+Tab order (wrapping within the active scope/trap).
+pub fn A11yNavTree.focus_prev(mut tree: A11yNavTree) -> Option<A11yNodeId> {
+    let order = a11y_tab_order(tree)
+    if order.len() == 0u64 {
+        tree.focused = .None
+        return .None
+    }
+    if tree.focused is .Some(cur) {
+        for i in 0..order.len() {
+            if order[i] == cur {
+                let prev_idx = if i == 0u64 { order.len() - 1u64 } else { i - 1u64 }
+                let prev = order[prev_idx]
+                tree.focused = .Some(prev)
+                return .Some(prev)
+            }
+        }
+    }
+    let last = order[order.len() - 1u64]
+    tree.focused = .Some(last)
+    .Some(last)
+}
+
+priv fn a11y_abs_f32(v: f32) -> f32 { if v < 0.0 { -v } else { v } }
+
+/// Move focus geometrically in `dir` using directional cone scoring (primary + 2.5× orthogonal distance).
+pub fn A11yNavTree.move_direction(mut tree: A11yNavTree, dir: NavDirection) -> Option<A11yNodeId> {
+    let order = a11y_tab_order(tree)
+    if order.len() == 0u64 { return .None }
+    let cur_id = if tree.focused is .Some(c) && a11y_is_eligible(tree, c) {
+        c
+    } else {
+        tree.focused = .Some(order[0])
+        return .Some(order[0])
+    }
+
+    let cur_b = tree.nodes[cur_id.value].bounds
+    let cx = cur_b.origin().x.value + cur_b.size().width.value * 0.5
+    let cy = cur_b.origin().y.value + cur_b.size().height.value * 0.5
+
+    let best: Option<A11yNodeId> = .None
+    let best_score: f32 = 1_000_000_000.0
+
+    for cid in order {
+        if cid == cur_id { continue }
+        let b = tree.nodes[cid.value].bounds
+        let tx = b.origin().x.value + b.size().width.value * 0.5
+        let ty = b.origin().y.value + b.size().height.value * 0.5
+        let dx = tx - cx
+        let dy = ty - cy
+
+        let primary: f32 = match dir {
+            .Right => dx
+            .Left => -dx
+            .Down => dy
+            .Up => -dy
+        }
+        if primary <= 1.0 { continue }
+
+        let ortho: f32 = match dir {
+            .Right => a11y_abs_f32(dy)
+            .Left => a11y_abs_f32(dy)
+            .Down => a11y_abs_f32(dx)
+            .Up => a11y_abs_f32(dx)
+        }
+        let score = primary + ortho * 2.5
+        if score < best_score {
+            best_score = score
+            best = .Some(cid)
+        }
+    }
+
+    if best is .Some(next) {
+        tree.focused = .Some(next)
+        return .Some(next)
+    }
+    .Some(cur_id)
+}
+
+/// Queue a live-region screen-reader announcement (`Off` is ignored).
+pub fn A11yNavTree.announce(mut tree: A11yNavTree, politeness: LivePoliteness, message: str) {
+    if politeness == .Off || myblood.is_blank(message) { return }
+    tree.announcements.push(LiveAnnouncement { politeness, message: message.clone() })
+}
+
+/// Drain pending live announcements with `Assertive` entries prioritized ahead of `Polite`.
+pub fn A11yNavTree.drain_announcements(mut tree: A11yNavTree) -> Vec<LiveAnnouncement> {
+    let out: Vec<LiveAnnouncement> = []
+    for a in tree.announcements {
+        if a.politeness == .Assertive {
+            out.push(LiveAnnouncement { politeness: a.politeness, message: a.message.clone() })
+        }
+    }
+    for a in tree.announcements {
+        if a.politeness == .Polite {
+            out.push(LiveAnnouncement { politeness: a.politeness, message: a.message.clone() })
+        }
+    }
+    tree.announcements = []
+    out
+}
+
+/// Audit all visible nodes for missing accessible names, degenerate bounds, and WCAG AA contrast failures.
+pub fn A11yNavTree.audit(tree: A11yNavTree) -> Vec<A11yIssue> {
+    let issues: Vec<A11yIssue> = []
+    for n in tree.nodes {
+        if n.hidden { continue }
+        if n.focusable && myblood.is_blank(n.label) {
+            issues.push(A11yIssue {
+                node: n.id
+                code: "missing-label"
+                message: "Focusable element has an empty accessible label"
+            })
+        }
+        if n.focusable && (n.bounds.size().width.value <= 0.0 || n.bounds.size().height.value <= 0.0) {
+            issues.push(A11yIssue {
+                node: n.id
+                code: "zero-bounds"
+                message: "Focusable element has zero width or height"
+            })
+        }
+        if !n.disabled && n.contrast_ratio < 4.5 {
+            issues.push(A11yIssue {
+                node: n.id
+                code: "low-contrast"
+                message: "Element contrast ratio is below WCAG AA (4.5:1)"
+            })
+        }
+    }
+    issues
+}

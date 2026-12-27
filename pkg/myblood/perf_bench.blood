@@ -211,6 +211,82 @@ pub fn bench_graph_canvas_cull(nodes: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark virtualized project file-tree construction, viewport slicing, and fuzzy path search.
+pub fn bench_file_tree_fuzzy(files: u64) -> BenchWorkloadResult {
+    let n = if files < 24u64 { 24u64 } else { files }
+    let t = FileTreeState.new()
+    for i in 0..n {
+        let dir = i % 12u64
+        let status: GitFileStatus = if i % 7u64 == 0u64 { .Modified } else { .Clean }
+        let _ = t.insert_path("pkg/mod_${dir}/component_${i}.blood", .File, status)
+    }
+    t.set_all_expanded(true)
+    let win = t.visible_window(240.0, 480.0, 24.0)
+    let hits = t.fuzzy_search("cmp1.b", 10u64)
+    BenchWorkloadResult {
+        name: "file_tree_fuzzy"
+        items: n
+        ops: win.rows.len() + hits.len()
+        checksum: win.total_rows * 11u64 + hits.len() * 29u64 + t.dirty_count()
+        passed: win.total_rows > n && win.rows.len() <= 26u64 && hits.len() > 0u64
+    }
+}
+
+/// Benchmark multi-track staggered keyframe timeline across `tracks` × `frames`.
+pub fn bench_timeline_stagger(tracks: u64, frames: u64) -> BenchWorkloadResult {
+    let tc = if tracks < 8u64 { 8u64 } else { tracks }
+    let fc = if frames < 16u64 { 16u64 } else { frames }
+    let tl = TimelineState.new(.Once)
+    tl.add_stagger_tracks("card", tc, 0.015, 0.25, 0.0, 1.0, .EaseOutCubic)
+    let ops: u64 = 0u64
+    let checksum: u64 = 0u64
+    for f in 0..fc {
+        let _ = tl.step(1.0 / 60.0)
+        let first = tl.sample("card_0")
+        let last = tl.sample("card_${tc - 1u64}")
+        checksum = checksum ^ ((first * 1000.0).to_u64() + (last * 1000.0).to_u64() + f)
+        ops += 2u64
+    }
+    BenchWorkloadResult {
+        name: "timeline_stagger"
+        items: tc
+        ops
+        checksum
+        passed: tl.sample("card_0") > 0.99
+    }
+}
+
+/// Benchmark 2D spatial focus navigation, modal trap restoration, and WCAG audit across `nodes`.
+pub fn bench_a11y_spatial_nav(nodes: u64) -> BenchWorkloadResult {
+    let n = if nodes < 16u64 { 16u64 } else { nodes }
+    let nav = A11yNavTree.new()
+    let first = A11yNodeId { value: 0u64 }
+    for i in 0..n {
+        let col = (i % 10u64).to_f32()
+        let row = (i / 10u64).to_f32()
+        let id = nav.add_node(
+            .Button,
+            "Action $i",
+            Bounds.new(point(px(col * 120.0), px(row * 52.0)), size(px(108.0), px(40.0))),
+            0,
+            .None,
+        )
+        if i == 0u64 { first = id }
+    }
+    let _ = nav.focus(first)
+    let moves: u64 = 0u64
+    for _ in 0..6u64 { let _ = nav.move_direction(.Right); moves += 1u64 }
+    for _ in 0..4u64 { let _ = nav.move_direction(.Down); moves += 1u64 }
+    let issues = nav.audit()
+    BenchWorkloadResult {
+        name: "a11y_spatial_nav"
+        items: n
+        ops: moves + n
+        checksum: nav.node_count() * 13u64 + moves * 5u64
+        passed: issues.len() == 0u64 && nav.focused() is .Some(_)
+    }
+}
+
 /// Execute all built-in MyBlood self-verifying performance workloads.
 pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     let out: Vec<BenchWorkloadResult> = []
@@ -222,5 +298,8 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_signal_graph_cascade(32u64))
     out.push(bench_markdown_parse(16u64))
     out.push(bench_graph_canvas_cull(128u64))
+    out.push(bench_file_tree_fuzzy(180u64))
+    out.push(bench_timeline_stagger(48u64, 60u64))
+    out.push(bench_a11y_spatial_nav(100u64))
     out
 }

@@ -269,3 +269,88 @@ pub fn stat_value_style(dt: MobileTokens) -> native.Style {
         color: dt.accent
     }
 }
+
+/// Segmented tab bar outer container style.
+pub fn tab_bar_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        dir: .Row
+        background: dt.surface_elevated
+        border_color: dt.border
+        border_width: dt.border_w
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_md }
+        padding: 4.0
+        gap: 4.0
+    }
+}
+
+/// Individual tab button style inside `ds_tabs`.
+pub fn tab_item_style(dt: MobileTokens, active: bool) -> native.Style {
+    native.Style {
+        flex: 1.0
+        padding_x: 10.0
+        padding_y: 8.0
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        background: if active { dt.accent } else { native.CLEAR }
+        press_background: if active { dt.accent.fade(0.85) } else { dt.surface }
+        color: if active { dt.on_accent } else { dt.text_muted }
+        border_color: if active && dt.style == .Brutalist { dt.border } else { native.CLEAR }
+        border_width: if active && dt.style == .Brutalist { 2.0 } else { 0.0 }
+        font_size: 13.0
+        weight: if active { .Bold } else { .Medium }
+        press_scale: 0.97
+    }
+}
+
+/// Floating toast notification container style (`tone`: `"info"`, `"success"`, `"warn"`, `"error"`).
+pub fn toast_style(dt: MobileTokens, tone: str) -> native.Style {
+    let accent = if tone == "success" {
+        if dt.is_dark { native.rgb(0x4ADE80u32) } else { native.rgb(0x15803Du32) }
+    } else if tone == "warn" {
+        if dt.is_dark { native.rgb(0xFBBF24u32) } else { native.rgb(0xB45309u32) }
+    } else if tone == "error" {
+        if dt.is_dark { native.rgb(0xF87171u32) } else { native.rgb(0xB91C1Cu32) }
+    } else {
+        dt.accent
+    }
+    native.Style {
+        dir: .Row
+        align: .Center
+        gap: 10.0
+        background: dt.surface_elevated
+        border_color: if dt.style == .Brutalist { dt.border } else { accent.fade(0.55) }
+        border_width: if dt.style == .Brutalist { dt.border_w } else { 1.5 }
+        radius: dt.radius_md
+        padding_x: 14.0
+        padding_y: 11.0
+        shadow_color: if dt.style == .Brutalist { native.CLEAR } else { native.rgb(0x000000u32).fade(0.28) }
+        shadow_y: if dt.style == .Brutalist { 0.0 } else { 6.0 }
+        shadow_blur: if dt.style == .Brutalist { 0.0 } else { 16.0 }
+    }
+}
+
+/// Loading skeleton shimmer block style.
+pub fn skeleton_style(dt: MobileTokens, width_pct: f32, height: f32) -> native.Style {
+    let w = if width_pct < 5.0 { 5.0 } else if width_pct > 100.0 { 100.0 } else { width_pct }
+    let h = if height < 8.0 { 8.0 } else { height }
+    native.Style {
+        width_pct: w
+        height: h
+        background: dt.surface_elevated
+        border_color: if dt.style == .Brutalist { dt.border } else { native.CLEAR }
+        border_width: if dt.style == .Brutalist { 1.5 } else { 0.0 }
+        radius: dt.radius_sm
+    }
+}
+
+/// Centered empty-state container style.
+pub fn empty_state_style(dt: MobileTokens) -> native.Style {
+    let s = card_style(dt)
+    native.Style {
+        align: .Center
+        justify: .Center
+        padding_x: 20.0
+        padding_y: 26.0
+        gap: 10.0
+        ..s
+    }
+}

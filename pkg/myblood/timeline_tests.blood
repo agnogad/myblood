@@ -1,0 +1,40 @@
+namespace myblood
+
+test "TimelineState interpolates keyframes, ping-pong loops, scrubs, and honors reduced motion" {
+    let tl = TimelineState.new(.PingPong)
+    tl.add_keyframe("opacity", 0.0, 0.0, .Linear)
+    tl.add_keyframe("opacity", 1.0, 1.0, .Hold)
+    tl.add_keyframe("scale", 0.0, 0.8, .EaseOutCubic)
+    tl.add_keyframe("scale", 0.5, 1.0, .Hold)
+
+    assert tl.duration_s() == 1.0
+    assert tl.sample("opacity") == 0.0
+
+    let _ = tl.step(0.5)
+    assert tl.sample("opacity") > 0.49 && tl.sample("opacity") < 0.51
+    assert tl.sample("scale") > 0.99
+
+    let _ = tl.step(0.8)
+    assert tl.time_s() > 0.69 && tl.time_s() < 0.71
+
+    tl.seek(0.25)
+    assert tl.sample("opacity") > 0.24 && tl.sample("opacity") < 0.26
+    tl.set_reduced_motion(true)
+    assert tl.playback_state() == .Finished
+    assert tl.sample("opacity") == 1.0
+}
+
+test "TimelineState builds staggered entrance tracks" {
+    let tl = TimelineState.new(.Once)
+    tl.add_stagger_tracks("card", 5u64, 0.05, 0.20, 0.0, 1.0, .EaseOutCubic)
+    assert tl.track_count() == 5u64
+    assert tl.duration_s() > 0.39 && tl.duration_s() < 0.41
+
+    tl.seek(0.10)
+    assert tl.sample("card_0") > 0.5
+    assert tl.sample("card_4") == 0.0
+
+    let state = tl.step(0.50)
+    assert state == .Finished
+    assert tl.sample("card_4") == 1.0
+}

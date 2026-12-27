@@ -140,3 +140,29 @@ test "Mobile extended kit styles clamp progress, chips, alerts, and avatars" {
     assert avatar_style(brutal, 40.0).radius == 0.0
     assert stat_value_style(m3).tabular
 }
+
+test "Mobile tabs, toast, skeleton, and empty state styles adapt per design system" {
+    let m3 = MobileTokens.for_style(.Material3)
+    let brutal = MobileTokens.for_style_mode(.Brutalist, false)
+
+    assert tab_bar_style(m3).radius == 999.0
+    assert tab_bar_style(brutal).radius == 0.0 && tab_bar_style(brutal).border_width == 2.5
+    let tab_on = tab_item_style(m3, true)
+    let tab_off = tab_item_style(m3, false)
+    assert tab_on.background == m3.accent && tab_on.color == m3.on_accent
+    assert tab_off.background == native.CLEAR && tab_off.color == m3.text_muted
+    assert tab_item_style(brutal, true).border_width == 2.0
+
+    let toast_ok = toast_style(m3, "success")
+    let toast_err = toast_style(m3, "error")
+    assert toast_ok.border_color != toast_err.border_color
+    assert toast_style(brutal, "warn").shadow_blur == 0.0
+
+    assert skeleton_style(m3, 2.0, 4.0).width_pct == 5.0
+    assert skeleton_style(m3, 2.0, 4.0).height == 8.0
+    assert skeleton_style(m3, 140.0, 20.0).width_pct == 100.0
+    assert skeleton_style(brutal, 60.0, 16.0).border_width == 1.5
+
+    let empty = empty_state_style(m3)
+    assert empty.radius == 16.0 && empty.padding_y == 26.0
+}

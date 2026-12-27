@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-92 modules · 1313 public functions · 362 tests.
+96 modules · 1387 public functions · 370 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -12,6 +12,28 @@ See llms.txt for quick start, design-system guidance and agent rules.
 - `pub fn wcag_grade(fg: ui.Color, bg: ui.Color) -> str`
 - `pub fn alpha_composite(fg: ui.Color, bg: ui.Color) -> ui.Color`
 - `pub fn pick_accessible_fg(bg: ui.Color, light: ui.Color, dark: ui.Color) -> ui.Color`
+
+### `pkg/myblood/a11y_nav.blood` (18 functions)
+Structs: `A11yNodeId`, `FocusTrapId`, `LiveAnnouncement`, `A11yIssue`, `NavNode`, `A11yNavTree`
+Enums: `LivePoliteness`, `NavDirection`
+- `pub fn A11yNavTree.new() -> A11yNavTree`
+- `pub fn A11yNavTree.node_count(tree: A11yNavTree) -> u64`
+- `pub fn A11yNavTree.focused(tree: A11yNavTree) -> Option<A11yNodeId>`
+- `pub fn A11yNavTree.active_trap(tree: A11yNavTree) -> Option<FocusTrapId>`
+- `pub fn A11yNavTree.add_node( mut tree: A11yNavTree, role: A11yRole, label: str, bounds: Bounds<Pixels>, tab_index: i32, trap_scope: Option<FocusTrapId>, ) -> A11yNodeId`
+- `pub fn A11yNavTree.set_disabled(mut tree: A11yNavTree, id: A11yNodeId, disabled: bool)`
+- `pub fn A11yNavTree.set_hidden(mut tree: A11yNavTree, id: A11yNodeId, hidden: bool)`
+- `pub fn A11yNavTree.set_contrast(mut tree: A11yNavTree, id: A11yNodeId, ratio: f32)`
+- `pub fn A11yNavTree.set_checked(mut tree: A11yNavTree, id: A11yNodeId, checked: Option<bool>)`
+- `pub fn A11yNavTree.focus(mut tree: A11yNavTree, id: A11yNodeId) -> bool`
+- `pub fn A11yNavTree.push_trap(mut tree: A11yNavTree) -> FocusTrapId`
+- `pub fn A11yNavTree.pop_trap(mut tree: A11yNavTree) -> bool`
+- `pub fn A11yNavTree.focus_next(mut tree: A11yNavTree) -> Option<A11yNodeId>`
+- `pub fn A11yNavTree.focus_prev(mut tree: A11yNavTree) -> Option<A11yNodeId>`
+- `pub fn A11yNavTree.move_direction(mut tree: A11yNavTree, dir: NavDirection) -> Option<A11yNodeId>`
+- `pub fn A11yNavTree.announce(mut tree: A11yNavTree, politeness: LivePoliteness, message: str)`
+- `pub fn A11yNavTree.drain_announcements(mut tree: A11yNavTree) -> Vec<LiveAnnouncement>`
+- `pub fn A11yNavTree.audit(tree: A11yNavTree) -> Vec<A11yIssue>`
 
 ### `pkg/myblood/animate.blood` (23 functions)
 Structs: `Tween`, `SmoothValue`
@@ -570,6 +592,26 @@ Structs: `RecentFiles`
 - `pub fn RecentFiles.snapshot(rf: myblood.RecentFiles) -> Vec<str>`
 - `pub fn RecentFiles.latest(rf: myblood.RecentFiles) -> Option<str>`
 
+### `pkg/myblood/file_tree.blood` (16 functions)
+Structs: `FileNodeId`, `FileTreeNode`, `FlatTreeRow`, `FileTreeWindow`, `FileSearchHit`, `FileTreeState`
+Enums: `FileKind`, `GitFileStatus`
+- `pub fn FileTreeState.new() -> FileTreeState`
+- `pub fn FileTreeState.set_show_ignored(mut tree: FileTreeState, show: bool)`
+- `pub fn FileTreeState.node_count(tree: FileTreeState) -> u64`
+- `pub fn FileTreeState.selected(tree: FileTreeState) -> Option<FileNodeId>`
+- `pub fn FileTreeState.select(mut tree: FileTreeState, id: FileNodeId) -> bool`
+- `pub fn FileTreeState.node(tree: FileTreeState, id: FileNodeId) -> Option<FileTreeNode>`
+- `pub fn FileTreeState.insert_path( mut tree: FileTreeState, path: str, kind: FileKind, status: GitFileStatus, ) -> Option<FileNodeId>`
+- `pub fn FileTreeState.find_path(tree: FileTreeState, path: str) -> Option<FileNodeId>`
+- `pub fn FileTreeState.toggle_expand(mut tree: FileTreeState, id: FileNodeId) -> bool`
+- `pub fn FileTreeState.set_all_expanded(mut tree: FileTreeState, expanded: bool)`
+- `pub fn FileTreeState.reveal_path(mut tree: FileTreeState, path: str) -> Option<FileNodeId>`
+- `pub fn FileTreeState.breadcrumbs(tree: FileTreeState, id: FileNodeId) -> Vec<str>`
+- `pub fn FileTreeState.dirty_count(tree: FileTreeState) -> u64`
+- `pub fn FileTreeState.flatten_visible(tree: FileTreeState) -> Vec<FlatTreeRow>`
+- `pub fn FileTreeState.visible_window( tree: FileTreeState, scroll_y: f32, viewport_h: f32, row_height: f32, ) -> FileTreeWindow`
+- `pub fn FileTreeState.fuzzy_search(tree: FileTreeState, query: str, limit: u64) -> Vec<FileSearchHit>`
+
 ### `pkg/myblood/focus.blood` (19 functions)
 Structs: `FocusId`, `FocusHandle`, `ActionDispatch`, `FocusMap`
 Enums: `FocusError`
@@ -604,6 +646,31 @@ Enums: `FontError`
 - `pub fn FontFace.left_side_bearing(face: FontFace, glyph: GlyphId) -> i32`
 - `pub fn FontFace.kerning(face: FontFace, left: GlyphId, right: GlyphId) -> i32`
 - `pub fn FontFace.rasterize_glyph(face: FontFace, glyph: GlyphId, font_size: f32) -> RasterizedGlyph`
+
+### `pkg/myblood/form_schema.blood` (21 functions)
+Structs: `FormFieldState`, `AsyncValidationToken`, `FormSchemaState`
+Enums: `FieldRule`
+- `pub fn FormSchemaState.new() -> FormSchemaState`
+- `pub fn FormSchemaState.field_count(form: FormSchemaState) -> u64`
+- `pub fn FormSchemaState.submit_count(form: FormSchemaState) -> u64`
+- `pub fn FormSchemaState.is_submitting(form: FormSchemaState) -> bool`
+- `pub fn FormSchemaState.set_submitting(mut form: FormSchemaState, s: bool)`
+- `pub fn FormSchemaState.add_field( mut form: FormSchemaState, name: str, label: str, initial: str, ) -> u64`
+- `pub fn FormSchemaState.add_rule(mut form: FormSchemaState, field_name: str, move rule: FieldRule) -> bool`
+- `pub fn FormSchemaState.value(form: FormSchemaState, field_name: str) -> str`
+- `pub fn FormSchemaState.error(form: FormSchemaState, field_name: str) -> Option<str>`
+- `pub fn FormSchemaState.is_touched(form: FormSchemaState, field_name: str) -> bool`
+- `pub fn FormSchemaState.is_validating(form: FormSchemaState, field_name: str) -> bool`
+- `pub fn FormSchemaState.set_value(mut form: FormSchemaState, field_name: str, value: str) -> bool`
+- `pub fn FormSchemaState.blur(mut form: FormSchemaState, field_name: str) -> bool`
+- `pub fn FormSchemaState.validate_field(mut form: FormSchemaState, field_name: str) -> bool`
+- `pub fn FormSchemaState.validate_all(mut form: FormSchemaState) -> bool`
+- `pub fn FormSchemaState.begin_async_check( mut form: FormSchemaState, field_name: str, ) -> Option<AsyncValidationToken>`
+- `pub fn FormSchemaState.resolve_async_check( mut form: FormSchemaState, token: AsyncValidationToken, error: Option<str>, ) -> bool`
+- `pub fn FormSchemaState.is_dirty(form: FormSchemaState) -> bool`
+- `pub fn FormSchemaState.dirty_fields(form: FormSchemaState) -> Vec<str>`
+- `pub fn FormSchemaState.is_valid(form: FormSchemaState) -> bool`
+- `pub fn FormSchemaState.reset(mut form: FormSchemaState)`
 
 ### `pkg/myblood/format.blood` (7 functions)
 - `pub fn format_bytes(bytes: u64) -> str`
@@ -1041,7 +1108,7 @@ Enums: `OsMenuItem`, `ImeError`, `A11yRole`
 
 ### `pkg/myblood/package.blood` (0 functions)
 
-### `pkg/myblood/perf_bench.blood` (9 functions)
+### `pkg/myblood/perf_bench.blood` (12 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1051,6 +1118,9 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_signal_graph_cascade(width: u64) -> BenchWorkloadResult`
 - `pub fn bench_markdown_parse(sections: u64) -> BenchWorkloadResult`
 - `pub fn bench_graph_canvas_cull(nodes: u64) -> BenchWorkloadResult`
+- `pub fn bench_file_tree_fuzzy(files: u64) -> BenchWorkloadResult`
+- `pub fn bench_timeline_stagger(tracks: u64, frames: u64) -> BenchWorkloadResult`
+- `pub fn bench_a11y_spatial_nav(nodes: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -1476,6 +1546,26 @@ Structs: `ThemePresetJson`
 - `pub fn decode_theme_json(raw: str) -> myblood.ThemePresetJson fails`
 - `pub fn decode_theme_json_or_default(raw: str) -> myblood.ThemePresetJson`
 - `pub fn ThemePresetJson.to_tokens(tp: myblood.ThemePresetJson) -> myblood.DesignTokens`
+
+### `pkg/myblood/timeline.blood` (16 functions)
+Structs: `Keyframe`, `AnimationTrack`, `TimelineState`
+Enums: `TrackEasing`, `LoopMode`, `PlaybackState`
+- `pub fn TimelineState.new(loop_mode: LoopMode) -> TimelineState`
+- `pub fn TimelineState.time_s(tl: TimelineState) -> f32`
+- `pub fn TimelineState.duration_s(tl: TimelineState) -> f32`
+- `pub fn TimelineState.playback_state(tl: TimelineState) -> PlaybackState`
+- `pub fn TimelineState.track_count(tl: TimelineState) -> u64`
+- `pub fn TimelineState.play(mut tl: TimelineState)`
+- `pub fn TimelineState.pause(mut tl: TimelineState)`
+- `pub fn TimelineState.set_speed(mut tl: TimelineState, speed: f32)`
+- `pub fn TimelineState.set_reduced_motion(mut tl: TimelineState, reduced: bool)`
+- `pub fn TimelineState.seek(mut tl: TimelineState, time_s: f32)`
+- `pub fn TimelineState.restart(mut tl: TimelineState)`
+- `pub fn TimelineState.add_track(mut tl: TimelineState, name: str) -> u64`
+- `pub fn TimelineState.add_keyframe( mut tl: TimelineState, track_name: str, time_s: f32, value: f32, easing: TrackEasing, )`
+- `pub fn TimelineState.add_stagger_tracks( mut tl: TimelineState, prefix: str, count: u64, stagger_s: f32, item_duration_s: f32, from: f32, to: f32, easing: TrackEasing, )`
+- `pub fn TimelineState.step(mut tl: TimelineState, dt_s: f32) -> PlaybackState`
+- `pub fn TimelineState.sample(tl: TimelineState, track_name: str) -> f32`
 
 ### `pkg/myblood/web.blood` (3 functions)
 - `pub fn generate_wgsl_aurora_shader() -> str`

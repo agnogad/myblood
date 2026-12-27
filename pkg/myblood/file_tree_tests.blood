@@ -1,0 +1,52 @@
+namespace myblood
+
+test "FileTreeState inserts sorted directories, reveals paths, and hides ignored entries" {
+    let t = FileTreeState.new()
+    let _ = t.insert_path("README.md", .File, .Clean)
+    let _ = t.insert_path("pkg/myblood/dock.blood", .File, .Modified)
+    let _ = t.insert_path("pkg/myblood/a11y.blood", .File, .Clean)
+    let _ = t.insert_path("pkg/myblood-mobile/tokens.blood", .File, .Added)
+    let _ = t.insert_path("target/cache.bin", .File, .Ignored)
+
+    let collapsed = t.flatten_visible()
+    assert collapsed.len() == 3u64
+    assert collapsed[0].name == "pkg" && collapsed[0].kind == .Dir
+    assert collapsed[2].name == "README.md"
+    assert t.dirty_count() == 2u64
+
+    let revealed = t.reveal_path("pkg/myblood/dock.blood")
+    assert revealed is .Some(_)
+    if revealed is .Some(id) {
+        let crumbs = t.breadcrumbs(id)
+        assert crumbs.len() == 3u64
+        assert crumbs[0] == "pkg" && crumbs[1] == "myblood" && crumbs[2] == "dock.blood"
+        assert t.selected() == .Some(id)
+    }
+
+    t.set_show_ignored(false)
+    t.set_all_expanded(true)
+    let vis = t.flatten_visible()
+    for row in vis {
+        assert row.status != .Ignored
+    }
+}
+
+test "FileTreeState virtualizes visible window and fuzzy-searches paths with match indices" {
+    let t = FileTreeState.new()
+    for i in 0..80u64 {
+        let _ = t.insert_path("src/mod_${i}/handler.blood", .File, .Clean)
+    }
+    let _ = t.insert_path("pkg/myblood/data_grid.blood", .File, .Modified)
+    let _ = t.insert_path("pkg/myblood/dock.blood", .File, .Clean)
+    t.set_all_expanded(true)
+
+    let win = t.visible_window(600.0, 240.0, 24.0)
+    assert win.total_rows > 160u64
+    assert win.rows.len() <= 16u64 && win.rows.len() >= 10u64
+    assert win.start_row >= 20u64
+
+    let hits = t.fuzzy_search("dg.b", 5u64)
+    assert hits.len() >= 1u64
+    assert hits[0].path == "pkg/myblood/data_grid.blood"
+    assert hits[0].match_indices.len() == 4u64
+}

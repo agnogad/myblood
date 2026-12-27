@@ -220,3 +220,68 @@ pub fn ds_avatar<Msg>(mut v: native.View<Msg>, key: str, initials: str, size: f3
         v.text("initials", initials, native.Style { font_size: 14.0, weight: .Bold, color: dt.on_accent })
     }
 }
+
+/// Render a segmented tab bar that invokes `on_select(index)` when a tab is tapped.
+pub fn ds_tabs<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    labels: Vec<str>,
+    active_index: u64,
+    dt: MobileTokens,
+    on_select: |u64| -> Msg,
+) {
+    let _ = v.begin(key, native.V_VIEW, tab_bar_style(dt))
+    defer v.close()
+    if !v.skips() {
+        for i in 0..labels.len() {
+            let active = i == active_index
+            let msg = on_select(i)
+            v.button("tab_${i}", labels[i], move msg, tab_item_style(dt, active))
+        }
+    }
+}
+
+/// Render a floating toast banner with semantic tone (`"info"`, `"success"`, `"warn"`, `"error"`).
+pub fn ds_toast<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    tone: str,
+    message: str,
+    dt: MobileTokens,
+) {
+    let _ = v.begin(key, native.V_VIEW, toast_style(dt, tone))
+    defer v.close()
+    if !v.skips() {
+        v.text("msg", message, native.Style { flex: 1.0, font_size: 14.0, weight: .Medium, color: dt.text })
+    }
+}
+
+/// Render a loading skeleton placeholder block.
+pub fn ds_skeleton<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    width_pct: f32,
+    height: f32,
+    dt: MobileTokens,
+) {
+    v.space(key, skeleton_style(dt, width_pct, height))
+}
+
+/// Render a centered empty-state card with title, body, and primary action button.
+pub fn ds_empty_state<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    title: str,
+    body: str,
+    action_label: str,
+    dt: MobileTokens,
+    move on_action: Msg,
+) {
+    let _ = v.begin(key, native.V_VIEW, empty_state_style(dt))
+    defer v.close()
+    if !v.skips() {
+        v.text("title", title, heading_style(dt))
+        v.text("body", body, muted_style(dt))
+        v.button("action", action_label, move on_action, button_style(dt, true))
+    }
+}

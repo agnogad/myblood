@@ -1,0 +1,285 @@
+namespace myblood
+
+/// Declarative validation rule attached to a form field.
+pub enum FieldRule {
+    Required
+    MinLen(u64)
+    MaxLen(u64)
+    Email
+    Numeric
+    MatchesField(str)
+    StartsWith(str)
+}
+
+/// Snapshot of a single reactive form field.
+pub struct FormFieldState {
+    pub name: str
+    pub label: str
+    pub value: str
+    pub initial: str
+    pub touched: bool
+    pub dirty: bool
+    pub error: Option<str>
+    pub validating: bool
+    pub rules: Vec<FieldRule>
+    priv async_gen: u64
+}
+
+/// Monotonic generation token guarding async field validation against out-of-order responses.
+@derive(Copy, Eq)
+pub struct AsyncValidationToken {
+    pub field_idx: u64
+    pub gen: u64
+}
+
+/// Reactive multi-field form engine with cross-field rules, dirty tracking, and async check tokens.
+pub struct FormSchemaState {
+    priv fields: Vec<FormFieldState>
+    priv submit_count: u64
+    priv submitting: bool
+}
+
+pub fn FormSchemaState.new() -> FormSchemaState {
+    FormSchemaState { fields: [], submit_count: 0u64, submitting: false }
+}
+
+pub fn FormSchemaState.field_count(form: FormSchemaState) -> u64 { form.fields.len() }
+pub fn FormSchemaState.submit_count(form: FormSchemaState) -> u64 { form.submit_count }
+pub fn FormSchemaState.is_submitting(form: FormSchemaState) -> bool { form.submitting }
+pub fn FormSchemaState.set_submitting(mut form: FormSchemaState, s: bool) { form.submitting = s }
+
+priv fn fs_find_field(form: FormSchemaState, name: str) -> Option<u64> {
+    for i in 0..form.fields.len() {
+        if form.fields[i].name == name { return .Some(i) }
+    }
+    .None
+}
+
+/// Register a field with display label and initial value.
+pub fn FormSchemaState.add_field(
+    mut form: FormSchemaState,
+    name: str,
+    label: str,
+    initial: str,
+) -> u64 {
+    if fs_find_field(form, name) is .Some(idx) { return idx }
+    let idx = form.fields.len()
+    form.fields.push(FormFieldState {
+        name: name.clone()
+        label: label.clone()
+        value: initial.clone()
+        initial: initial.clone()
+        touched: false
+        dirty: false
+        error: .None
+        validating: false
+        rules: []
+        async_gen: 0u64
+    })
+    idx
+}
+
+/// Attach a declarative validation rule to `field_name`.
+pub fn FormSchemaState.add_rule(mut form: FormSchemaState, field_name: str, move rule: FieldRule) -> bool {
+    if fs_find_field(form, field_name) is .Some(idx) {
+        form.fields[idx].rules.push(move rule)
+        return true
+    }
+    false
+}
+
+/// Read the current value of `field_name` (empty string when unknown).
+pub fn FormSchemaState.value(form: FormSchemaState, field_name: str) -> str {
+    if fs_find_field(form, field_name) is .Some(idx) {
+        return form.fields[idx].value.clone()
+    }
+    ""
+}
+
+/// Read the current validation error of `field_name`, if any.
+pub fn FormSchemaState.error(form: FormSchemaState, field_name: str) -> Option<str> {
+    if fs_find_field(form, field_name) is .Some(idx) {
+        if form.fields[idx].error is .Some(msg) { return .Some(msg.clone()) }
+    }
+    .None
+}
+
+pub fn FormSchemaState.is_touched(form: FormSchemaState, field_name: str) -> bool {
+    if fs_find_field(form, field_name) is .Some(idx) {
+        return form.fields[idx].touched
+    }
+    false
+}
+
+pub fn FormSchemaState.is_validating(form: FormSchemaState, field_name: str) -> bool {
+    if fs_find_field(form, field_name) is .Some(idx) {
+        return form.fields[idx].validating
+    }
+    false
+}
+
+/// Update `field_name`'s value, mark dirty/invalidated async checks, and re-validate if already touched.
+pub fn FormSchemaState.set_value(mut form: FormSchemaState, field_name: str, value: str) -> bool {
+    let idx = if fs_find_field(form, field_name) is .Some(i) { i } else { return false }
+    form.fields[idx].value = value.clone()
+    form.fields[idx].dirty = form.fields[idx].value != form.fields[idx].initial
+    // Bump async generation so in-flight async checks for the old value are ignored.
+    form.fields[idx].async_gen += 1u64
+    form.fields[idx].validating = false
+    if form.fields[idx].touched {
+        let _ = form.validate_field(field_name)
+    }
+    // Re-validate any touched sibling fields referencing this field via MatchesField.
+    for j in 0..form.fields.len() {
+        if j != idx && form.fields[j].touched {
+            let sibling_name = form.fields[j].name.clone()
+            let _ = form.validate_field(sibling_name)
+        }
+    }
+    true
+}
+
+/// Mark `field_name` as blurred/touched and run its synchronous validation rules.
+pub fn FormSchemaState.blur(mut form: FormSchemaState, field_name: str) -> bool {
+    let idx = if fs_find_field(form, field_name) is .Some(i) { i } else { return false }
+    form.fields[idx].touched = true
+    form.validate_field(field_name)
+}
+
+priv fn fs_is_numeric(v: str) -> bool {
+    let raw = std.bytes.of_str(v)
+    if raw.len() == 0u64 { return false }
+    let start: u64 = if raw[0] == 45u8 { 1u64 } else { 0u64 }
+    if start >= raw.len() { return false }
+    let dots: u64 = 0u64
+    for i in start..raw.len() {
+        let b = raw[i]
+        if b == 46u8 {
+            dots += 1u64
+            if dots > 1u64 { return false }
+        } else if b < 48u8 || b > 57u8 {
+            return false
+        }
+    }
+    true
+}
+
+/// Validate a single field synchronously, updating its `error` slot. Returns `true` when valid.
+pub fn FormSchemaState.validate_field(mut form: FormSchemaState, field_name: str) -> bool {
+    let idx = if fs_find_field(form, field_name) is .Some(i) { i } else { return false }
+    let val = form.fields[idx].value.clone()
+    let lbl = form.fields[idx].label.clone()
+    let n_rules = form.fields[idx].rules.len()
+
+    for r_i in 0..n_rules {
+        let err: Option<str> = match form.fields[idx].rules[r_i] {
+            .Required => {
+                let res = myblood.validate_required(lbl, val)
+                if res.ok { .None } else { .Some(res.error.clone()) }
+            }
+            .MinLen(n) => {
+                let res = myblood.validate_min_len(lbl, val, n)
+                if res.ok { .None } else { .Some(res.error.clone()) }
+            }
+            .MaxLen(n) => {
+                let res = myblood.validate_max_len(lbl, val, n)
+                if res.ok { .None } else { .Some(res.error.clone()) }
+            }
+            .Email => {
+                let res = myblood.validate_email(val)
+                if res.ok { .None } else { .Some(res.error.clone()) }
+            }
+            .Numeric => {
+                if fs_is_numeric(val) { .None } else { .Some("${lbl} must be numeric") }
+            }
+            .MatchesField(other_name) => {
+                let other_val = form.value(other_name)
+                let res = myblood.validate_matches(lbl, val, other_val)
+                if res.ok { .None } else { .Some(res.error.clone()) }
+            }
+            .StartsWith(prefix) => {
+                if val.starts_with(prefix) { .None } else { .Some("${lbl} must start with ${prefix}") }
+            }
+        }
+        if err is .Some(msg) {
+            form.fields[idx].error = .Some(msg)
+            return false
+        }
+    }
+    form.fields[idx].error = .None
+    true
+}
+
+/// Mark every field touched, increment `submit_count`, and validate the entire form.
+pub fn FormSchemaState.validate_all(mut form: FormSchemaState) -> bool {
+    form.submit_count += 1u64
+    let all_ok = true
+    for i in 0..form.fields.len() {
+        form.fields[i].touched = true
+        let name = form.fields[i].name.clone()
+        if !form.validate_field(name) { all_ok = false }
+    }
+    all_ok
+}
+
+/// Begin an asynchronous validation check (e.g., username availability) and return its race-proof token.
+pub fn FormSchemaState.begin_async_check(
+    mut form: FormSchemaState,
+    field_name: str,
+) -> Option<AsyncValidationToken> {
+    let idx = if fs_find_field(form, field_name) is .Some(i) { i } else { return .None }
+    form.fields[idx].async_gen += 1u64
+    form.fields[idx].validating = true
+    .Some(AsyncValidationToken { field_idx: idx, gen: form.fields[idx].async_gen })
+}
+
+/// Apply the result of an async validation check; returns `false` and ignores stale tokens.
+pub fn FormSchemaState.resolve_async_check(
+    mut form: FormSchemaState,
+    token: AsyncValidationToken,
+    error: Option<str>,
+) -> bool {
+    if token.field_idx >= form.fields.len() { return false }
+    if form.fields[token.field_idx].async_gen != token.gen { return false }
+    form.fields[token.field_idx].validating = false
+    form.fields[token.field_idx].error = if error is .Some(msg) { .Some(msg.clone()) } else { .None }
+    true
+}
+
+/// Return `true` when any field differs from its initial value.
+pub fn FormSchemaState.is_dirty(form: FormSchemaState) -> bool {
+    for f in form.fields {
+        if f.dirty { return true }
+    }
+    false
+}
+
+/// Return the names of all modified fields.
+pub fn FormSchemaState.dirty_fields(form: FormSchemaState) -> Vec<str> {
+    let out: Vec<str> = []
+    for f in form.fields {
+        if f.dirty { out.push(f.name.clone()) }
+    }
+    out
+}
+
+/// Return `true` when no field currently holds an error or pending async validation.
+pub fn FormSchemaState.is_valid(form: FormSchemaState) -> bool {
+    for f in form.fields {
+        if f.error is .Some(_) || f.validating { return false }
+    }
+    true
+}
+
+/// Reset all fields back to their initial values and clear touched/dirty/error state.
+pub fn FormSchemaState.reset(mut form: FormSchemaState) {
+    for i in 0..form.fields.len() {
+        form.fields[i].value = form.fields[i].initial.clone()
+        form.fields[i].touched = false
+        form.fields[i].dirty = false
+        form.fields[i].error = .None
+        form.fields[i].validating = false
+        form.fields[i].async_gen += 1u64
+    }
+    form.submitting = false
+}

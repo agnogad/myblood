@@ -1,0 +1,55 @@
+namespace myblood
+
+test "FormSchemaState validates cross-field rules and tracks dirty state" {
+    let f = FormSchemaState.new()
+    let _ = f.add_field("email", "Email", "")
+    let _ = f.add_field("password", "Password", "")
+    let _ = f.add_field("confirm", "Confirm", "")
+    let _ = f.add_field("port", "Port", "8080")
+
+    let _ = f.add_rule("email", .Required)
+    let _ = f.add_rule("email", .Email)
+    let _ = f.add_rule("password", .MinLen(8u64))
+    let _ = f.add_rule("confirm", .MatchesField("password"))
+    let _ = f.add_rule("port", .Numeric)
+
+    assert !f.is_dirty()
+    assert !f.validate_all()
+    assert f.submit_count() == 1u64
+    assert f.error("email") is .Some(_)
+
+    let _ = f.set_value("email", "dev@myblood.dev")
+    let _ = f.set_value("password", "bloodlang99")
+    let _ = f.set_value("confirm", "mismatch")
+    assert f.error("confirm") is .Some(_)
+
+    let _ = f.set_value("confirm", "bloodlang99")
+    assert f.error("confirm") == .None
+    assert f.is_valid()
+    assert f.dirty_fields().len() == 3u64
+
+    f.reset()
+    assert !f.is_dirty() && f.value("port") == "8080"
+}
+
+test "FormSchemaState drops stale out-of-order async validation tokens" {
+    let f = FormSchemaState.new()
+    let _ = f.add_field("handle", "Handle", "")
+    let _ = f.set_value("handle", "alice")
+    let tok1 = f.begin_async_check("handle")
+    assert f.is_validating("handle")
+
+    let _ = f.set_value("handle", "alice_dev")
+    let tok2 = f.begin_async_check("handle")
+
+    if tok1 is .Some(t1) {
+        let applied = f.resolve_async_check(t1, .Some("Taken"))
+        assert !applied
+        assert f.error("handle") == .None
+    }
+    if tok2 is .Some(t2) {
+        let applied = f.resolve_async_check(t2, .None)
+        assert applied
+        assert !f.is_validating("handle") && f.is_valid()
+    }
+}
