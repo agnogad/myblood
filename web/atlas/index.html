@@ -109,9 +109,9 @@
           </div>
         </div>
         <dl class="at-stats" aria-label="Atlas totals">
-          <div><dt><span data-api-count="modules">107</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
-          <div><dt><span data-api-count="publicFunctions">1511</span></dt><dd>Public functions<br />documented live</dd></div>
-          <div><dt><span data-api-count="tests">385</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
+          <div><dt><span data-api-count="modules">110</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
+          <div><dt><span data-api-count="publicFunctions">1544</span></dt><dd>Public functions<br />documented live</dd></div>
+          <div><dt><span data-api-count="tests">391</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
           <div><dt>5<i>×</i>2</dt><dd>Design systems<br />and polarities</dd></div>
         </dl>
       </div>
@@ -1030,6 +1030,64 @@ let unified = wb.active_unified_diff(2u64)</code></pre>
             </div>
           </article>
 
+          <!-- B.07 Seed-to-WCAG Token Generator -->
+          <article class="at-bench ds-scope ds-stage is-wide" data-ds="material3" data-mode="dark" id="bench-palette" aria-labelledby="pg-heading">
+            <span class="at-stage-tag" data-stage-tag>Material 3 · Dark</span>
+            <header class="at-bench-head">
+              <div>
+                <span class="at-kicker">B.07 · palette_gen.blood + a11y.blood</span>
+                <h3 id="pg-heading">Seed-to-WCAG Token Generator</h3>
+              </div>
+              <div class="at-pg-seeds" id="pg-presets" role="group" aria-label="Seed color presets">
+                <button type="button" class="at-btn" data-pg-seed="#c8102e">Crimson</button>
+                <button type="button" class="at-btn" data-pg-seed="#2563eb">Cobalt</button>
+                <button type="button" class="at-btn" data-pg-seed="#059669">Emerald</button>
+                <button type="button" class="at-btn" data-pg-seed="#d97706">Amber</button>
+                <button type="button" class="at-btn" data-pg-seed="#7c3aed">Violet</button>
+              </div>
+            </header>
+            <div class="at-pg-grid">
+              <div class="at-pg-controls">
+                <label class="at-ide-label" for="pg-color">Brand Seed Color</label>
+                <div class="at-pg-pickrow">
+                  <input id="pg-color" type="color" value="#2563eb" aria-label="Pick brand seed color" />
+                  <input class="at-input" id="pg-hex" type="text" value="#2563EB" maxlength="7" aria-label="Brand seed hex" />
+                  <div class="at-seg" role="group" aria-label="Polarity" id="pg-polarity">
+                    <button type="button" data-pg-dark="true" aria-pressed="true">Dark</button>
+                    <button type="button" data-pg-dark="false" aria-pressed="false">Light</button>
+                  </div>
+                </div>
+                <span class="at-ide-label">11-Stop Tonal Ramp (<code>t50</code> – <code>t950</code>)</span>
+                <div class="at-pg-ramp" id="pg-ramp" aria-label="Generated tonal ramp"></div>
+                <dl class="at-readout">
+                  <div><dt>Text on BG</dt><dd id="pg-r-bg">—</dd></div>
+                  <div><dt>Text on Surface</dt><dd id="pg-r-surf">—</dd></div>
+                  <div><dt>Accent on Surface</dt><dd id="pg-r-acc">—</dd></div>
+                  <div><dt>OnAccent on Accent</dt><dd id="pg-r-onacc">—</dd></div>
+                </dl>
+              </div>
+              <div class="at-pg-preview" id="pg-preview">
+                <div class="at-pg-card" id="pg-card">
+                  <div class="at-pg-top">
+                    <span class="at-pg-pill" id="pg-pill">WCAG AA · Auto-Verified</span>
+                    <span class="at-pg-muted" id="pg-meta">Seed #2563EB · Dark</span>
+                  </div>
+                  <h4 id="pg-card-title">Algorithmic DesignTokens</h4>
+                  <p id="pg-card-copy">Synthesized from a single brand color with iterative contrast clamping across surface, accent, and muted text roles.</p>
+                  <div class="at-pg-btns">
+                    <span class="at-pg-cta" id="pg-cta">Primary Action</span>
+                    <span class="at-pg-ghost" id="pg-ghost">Secondary</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="at-code-wrap">
+              <pre class="at-code"><code id="snip-pg">let seed = myblood.color_from_hex("#2563EB")
+let dt = myblood.generate_tokens_from_seed(.Material3, seed, true)</code></pre>
+              <button type="button" class="at-copy" data-copy-target="snip-pg" aria-label="Copy palette generator snippet"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+            </div>
+          </article>
+
         </div>
       </div>
     </section>
@@ -1244,7 +1302,7 @@ let unified = wb.active_unified_diff(2u64)</code></pre>
         <div class="foot-brand">
           <a class="brand" href="../" aria-label="MyBlood — back to manifesto"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
-          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 107 modules · 385 tests</span>
+          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 110 modules · 391 tests</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div><span class="micro">Atlas</span><a href="#gallery">Gallery</a><a href="#workbenches">Workbenches</a><a href="#matrix">Skin matrix</a><a href="#a11y">Accessibility</a><a href="#api">API index</a></div>

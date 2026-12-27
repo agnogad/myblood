@@ -2,7 +2,7 @@
 
 > MyBlood is a multi-design-system desktop & WebGPU UI framework written in pure Blood (0.0.20). Write a view once, then switch the whole app live across Material 3, Liquid Glass, Fluent, Monochrome and Brutalist in dark and light mode — with headless state machines, canvas charts, typed IPC bridges and a browser showcase.
 
-Version 2.3.0 · 107 modules · 1511 public functions · 385 tests · 242 structs · 79 enums
+Version 2.3.0 · 110 modules · 1544 public functions · 391 tests · 253 structs · 80 enums
 
 ## Links
 
@@ -254,6 +254,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `animate` — 23 fns, 2 structs — `pkg/myblood/animate.blood`
 - `app` — 24 fns, 5 structs — `pkg/myblood/app.blood`
 - `app_shell` — 8 fns — `pkg/myblood/app_shell.blood`
+- `audio_timeline` — 15 fns, 3 structs — `pkg/myblood/audio_timeline.blood`
 - `bench_harness` — 11 fns, 4 structs — `pkg/myblood/bench_harness.blood`
 - `bridge` — 19 fns, 5 structs — `pkg/myblood/bridge.blood`
 - `canvas_fx` — 12 fns — `pkg/myblood/canvas_fx.blood`
@@ -325,9 +326,10 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `overlay_layout` — 8 fns, 2 structs — `pkg/myblood/overlay_layout.blood`
 - `package` — 0 fns — `pkg/myblood/package.blood`
 - `palette_gen` — 3 fns, 1 struct — `pkg/myblood/palette_gen.blood`
-- `perf_bench` — 21 fns, 1 struct — `pkg/myblood/perf_bench.blood`
+- `perf_bench` — 24 fns, 1 struct — `pkg/myblood/perf_bench.blood`
 - `picker` — 37 fns, 2 structs — `pkg/myblood/picker.blood`
 - `presets` — 5 fns — `pkg/myblood/presets.blood`
+- `query_filter` — 3 fns, 3 structs — `pkg/myblood/query_filter.blood`
 - `reactive` — 21 fns, 5 structs — `pkg/myblood/reactive.blood`
 - `render_target` — 11 fns, 1 struct — `pkg/myblood/render_target.blood`
 - `router` — 11 fns, 1 struct — `pkg/myblood/router.blood`
@@ -339,6 +341,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `session` — 5 fns, 1 struct — `pkg/myblood/session.blood`
 - `shared_string` — 9 fns, 1 struct — `pkg/myblood/shared_string.blood`
 - `split_pane` — 24 fns, 4 structs — `pkg/myblood/split_pane.blood`
+- `state_machine` — 12 fns, 5 structs — `pkg/myblood/state_machine.blood`
 - `storage` — 8 fns — `pkg/myblood/storage.blood`
 - `store` — 27 fns, 3 structs — `pkg/myblood/store.blood`
 - `style` — 1 fn, 2 structs — `pkg/myblood/style.blood`

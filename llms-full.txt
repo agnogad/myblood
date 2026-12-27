@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-107 modules · 1511 public functions · 385 tests.
+110 modules · 1544 public functions · 391 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -97,6 +97,25 @@ Structs: `WindowConfig`, `TrayConfig`, `MenuItem`, `Shortcut`, `AppBuilder`
 - `pub fn ds_avatar<Msg>(mut v: ui.View<Msg>, key: str, initials: str, size_pt: f32, dt: myblood.DesignTokens)`
 - `pub fn ds_table_header<Msg>( mut v: ui.View<Msg>, key: str, a: str, b: str, c: str, dt: myblood.DesignTokens, )`
 - `pub fn ds_table_row<Msg>( mut v: ui.View<Msg>, key: str, a: str, b: str, c: str, selected: bool, dt: myblood.DesignTokens, )`
+
+### `pkg/myblood/audio_timeline.blood` (15 functions)
+Structs: `TimelineClip`, `NleTrack`, `NleSequencer`
+Enums: `MediaTrackKind`
+- `pub fn NleSequencer.new(grid_step_s: f32) -> NleSequencer`
+- `pub fn NleSequencer.track_count(seq: NleSequencer) -> u64`
+- `pub fn NleSequencer.clip_count(seq: NleSequencer) -> u64`
+- `pub fn NleSequencer.playhead_s(seq: NleSequencer) -> f32`
+- `pub fn NleSequencer.set_playhead(mut seq: NleSequencer, time_s: f32)`
+- `pub fn NleSequencer.snap(seq: NleSequencer, time_s: f32) -> f32`
+- `pub fn NleSequencer.add_track(mut seq: NleSequencer, name: str, kind: MediaTrackKind) -> u64`
+- `pub fn NleSequencer.add_clip( mut seq: NleSequencer, track_id: u64, label: str, start_s: f32, duration_s: f32, ) -> u64`
+- `pub fn NleSequencer.move_clip(mut seq: NleSequencer, clip_id: u64, new_start_s: f32, snap: bool) -> bool`
+- `pub fn NleSequencer.split_clip(mut seq: NleSequencer, clip_id: u64, at_s: f32) -> Option<u64>`
+- `pub fn NleSequencer.ripple_delete(mut seq: NleSequencer, clip_id: u64) -> bool`
+- `pub fn NleSequencer.toggle_track_mute(mut seq: NleSequencer, track_id: u64) -> bool`
+- `pub fn NleSequencer.toggle_track_solo(mut seq: NleSequencer, track_id: u64) -> bool`
+- `pub fn NleSequencer.active_clips_at(seq: NleSequencer, time_s: f32) -> Vec<TimelineClip>`
+- `pub fn NleSequencer.total_duration_s(seq: NleSequencer) -> f32`
 
 ### `pkg/myblood/bench_harness.blood` (11 functions)
 Structs: `FrameBudget`, `FrameSample`, `FramePercentiles`, `FrameStats`
@@ -1233,7 +1252,7 @@ Structs: `TonalRamp`
 - `pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color`
 - `pub fn generate_tokens_from_seed( style: DesignStyle, seed: ui.Color, is_dark: bool, ) -> DesignTokens`
 
-### `pkg/myblood/perf_bench.blood` (21 functions)
+### `pkg/myblood/perf_bench.blood` (24 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1255,6 +1274,9 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_floating_popover(anchors: u64) -> BenchWorkloadResult`
 - `pub fn bench_virtual_masonry(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_palette_wcag(seeds: u64) -> BenchWorkloadResult`
+- `pub fn bench_statechart_flow(cycles: u64) -> BenchWorkloadResult`
+- `pub fn bench_nle_sequencer(clips: u64) -> BenchWorkloadResult`
+- `pub fn bench_query_filter_dsl(count: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -1304,6 +1326,12 @@ Enums: `PickerMode`, `PickerEvent`
 - `pub fn M3Scheme.paper_light() -> myblood.M3Scheme`
 - `pub fn scheme_from_id(id: str) -> myblood.M3Scheme`
 - `pub fn scheme_id_list() -> Vec<str>`
+
+### `pkg/myblood/query_filter.blood` (3 functions)
+Structs: `QueryTerm`, `QueryField`, `QueryRecord`
+- `pub fn parse_search_query(raw_query: str) -> Vec<QueryTerm>`
+- `pub fn matches_search_query(terms: Vec<QueryTerm>, record: QueryRecord) -> bool`
+- `pub fn filter_record_ids(raw_query: str, records: Vec<QueryRecord>) -> Vec<u64>`
 
 ### `pkg/myblood/reactive.blood` (21 functions)
 Structs: `EntityHandle`, `EntityNotification`, `EntityPool`, `SignalId`, `SignalGraph`
@@ -1497,6 +1525,21 @@ Enums: `SpringPreset`, `SplitAxis`
 - `pub fn SplitPaneState.drag_divider(mut sp: SplitPaneState, divider_idx: u64, delta_px: f32, total_px: f32) -> bool`
 - `pub fn SplitPaneState.compute_rects(sp: SplitPaneState, bounds: Bounds<Pixels>) -> Vec<Bounds<Pixels>>`
 - `pub fn SplitPaneState.divider_rects(sp: SplitPaneState, bounds: Bounds<Pixels>) -> Vec<Bounds<Pixels>>`
+
+### `pkg/myblood/state_machine.blood` (12 functions)
+Structs: `TransitionRule`, `StateHook`, `GuardFlag`, `TransitionOutcome`, `StateMachine`
+- `pub fn StateMachine.new(initial_state: str, max_history: u64) -> StateMachine`
+- `pub fn StateMachine.current(sm: StateMachine) -> str`
+- `pub fn StateMachine.history(sm: StateMachine) -> Vec<str>`
+- `pub fn StateMachine.add_transition( mut sm: StateMachine, from_state: str, event: str, to_state: str, guard_tag: str, action_tag: str, )`
+- `pub fn StateMachine.on_enter(mut sm: StateMachine, state: str, action: str)`
+- `pub fn StateMachine.on_exit(mut sm: StateMachine, state: str, action: str)`
+- `pub fn StateMachine.set_guard(mut sm: StateMachine, tag: str, allowed: bool)`
+- `pub fn StateMachine.can_send(sm: StateMachine, event: str) -> bool`
+- `pub fn StateMachine.available_events(sm: StateMachine) -> Vec<str>`
+- `pub fn StateMachine.send(mut sm: StateMachine, event: str) -> TransitionOutcome`
+- `pub fn StateMachine.reset(mut sm: StateMachine)`
+- `pub fn StateMachine.to_mermaid(sm: StateMachine) -> str`
 
 ### `pkg/myblood/storage.blood` (8 functions)
 - `pub fn load_prefs_file(path: str) -> myblood.AppPrefs needs`

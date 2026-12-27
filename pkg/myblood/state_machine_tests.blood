@@ -1,0 +1,55 @@
+namespace myblood
+
+test "StateMachine enforces guards, fires exit/transition/enter actions, and exports Mermaid" {
+    let sm = StateMachine.new("idle", 16u64)
+    sm.add_transition("idle", "SUBMIT", "submitting", "form_valid", "dispatch_request")
+    sm.add_transition("submitting", "RESOLVE", "success", "", "toast_ok")
+    sm.add_transition("submitting", "REJECT", "error", "", "toast_err")
+    sm.add_transition("error", "RETRY", "submitting", "", "dispatch_retry")
+    sm.on_exit("idle", "lock_inputs")
+    sm.on_enter("submitting", "show_spinner")
+    sm.on_exit("submitting", "hide_spinner")
+
+    // Guard blocks SUBMIT until form_valid is true.
+    assert !sm.can_send("SUBMIT")
+    let blocked = sm.send("SUBMIT")
+    assert !blocked.transitioned && sm.current() == "idle"
+
+    sm.set_guard("form_valid", true)
+    assert sm.can_send("SUBMIT")
+    let res = sm.send("SUBMIT")
+    assert res.transitioned && res.to_state == "submitting"
+    assert res.actions.len() == 3u64
+    assert res.actions[0] == "lock_inputs"
+    assert res.actions[1] == "dispatch_request"
+    assert res.actions[2] == "show_spinner"
+
+    let avail = sm.available_events()
+    assert avail.len() == 2u64
+
+    let ok = sm.send("RESOLVE")
+    assert ok.transitioned && sm.current() == "success"
+    assert ok.actions[0] == "hide_spinner" && ok.actions[1] == "toast_ok"
+    assert sm.history().len() == 3u64
+
+    let diagram = sm.to_mermaid()
+    assert diagram.starts_with("stateDiagram-v2\n    [*] --> idle\n")
+    assert diagram.contains("idle --> submitting: SUBMIT [form_valid]")
+}
+
+test "StateMachine wildcard transitions, bounded history, and reset" {
+    let sm = StateMachine.new("step1", 3u64)
+    sm.add_transition("step1", "NEXT", "step2", "", "")
+    sm.add_transition("step2", "NEXT", "step3", "", "")
+    sm.add_transition("*", "ABORT", "cancelled", "", "cleanup")
+
+    let _ = sm.send("NEXT")
+    let _ = sm.send("NEXT")
+    let abort = sm.send("ABORT")
+    assert abort.transitioned && sm.current() == "cancelled"
+    assert abort.actions.len() == 1u64 && abort.actions[0] == "cleanup"
+    assert sm.history().len() == 3u64
+
+    sm.reset()
+    assert sm.current() == "step1" && sm.history().len() == 1u64
+}

@@ -2408,4 +2408,110 @@
     });
     renderIde();
   }
+
+  /* ==========================================================================
+     B.07 — SEED-TO-WCAG TOKEN GENERATOR (palette_gen.blood)
+     ========================================================================== */
+  const pgColorEl = $('#pg-color');
+  const pgHexEl = $('#pg-hex');
+  const pgRampEl = $('#pg-ramp');
+  const pgPreviewEl = $('#pg-preview');
+  const pgCardEl = $('#pg-card');
+  const pgPresetsEl = $('#pg-presets');
+  const pgPolarityEl = $('#pg-polarity');
+  if (pgColorEl && pgRampEl && pgPreviewEl && pgCardEl) {
+    let pgDark = true;
+    const pgStops = [
+      ['50', 0.65, 0.96], ['100', 0.72, 0.91], ['200', 0.80, 0.82],
+      ['300', 0.88, 0.71], ['400', 0.95, 0.59], ['500', 1.00, 0.48],
+      ['600', 0.96, 0.39], ['700', 0.90, 0.30], ['800', 0.82, 0.21],
+      ['900', 0.74, 0.13], ['950', 0.65, 0.07],
+    ];
+    const pgHslToRgb = (h, s, l) => {
+      const st = stateFromHsl(h, s, l, 1);
+      return colorStateToRgb(st);
+    };
+    const pgRgbHex = (c) => '#' + [c.r, c.g, c.b].map((x) => Math.round(clampUnit(x) * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+    const pgLum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    const pgRatio = (a, b) => {
+      const l1 = pgLum(a), l2 = pgLum(b);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+    const pgEnsureContrast = (fg, bg, minR) => {
+      if (pgRatio(fg, bg) >= minR) return fg;
+      const bgDark = pgLum(bg) < 0.4;
+      const hsl = rgbToHslColor(fg);
+      for (let step = 1; step < 20; step++) {
+        const nextL = bgDark ? clampUnit(hsl.l + step * 0.045) : clampUnit(hsl.l - step * 0.045);
+        const cand = pgHslToRgb(hsl.h, hsl.s, nextL);
+        if (pgRatio(cand, bg) >= minR) return cand;
+      }
+      const w = { r: 0.98, g: 0.98, b: 0.98, a: 1 }, k = { r: 0.04, g: 0.04, b: 0.04, a: 1 };
+      return pgRatio(w, bg) >= pgRatio(k, bg) ? w : k;
+    };
+
+    const renderPaletteGen = (hexStr) => {
+      const parsed = parseHexColor(hexStr);
+      if (!parsed) return;
+      const cleanHex = pgRgbHex(parsed);
+      pgColorEl.value = cleanHex.toLowerCase();
+      if (pgHexEl && document.activeElement !== pgHexEl) pgHexEl.value = cleanHex;
+
+      const hsl = rgbToHslColor(parsed);
+      const baseS = clamp(hsl.s, 0.08, 0.92);
+      const ramp = pgStops.map(([label, sf, l]) => ({ label, color: pgHslToRgb(hsl.h, baseS * sf, l) }));
+
+      pgRampEl.innerHTML = ramp.map((stop) => {
+        const hex = pgRgbHex(stop.color);
+        const fg = pgLum(stop.color) < 0.45 ? '#f8f8f8' : '#111111';
+        return `<div class="at-pg-stop" style="background:${hex};color:${fg}" title="t${stop.label} ${hex}">${stop.label}</div>`;
+      }).join('');
+
+      const ns = clamp(hsl.s * 0.16, 0.02, 0.14);
+      const bg = pgHslToRgb(hsl.h, ns, pgDark ? 0.07 : 0.97);
+      const surface = pgHslToRgb(hsl.h, ns, pgDark ? 0.12 : 0.93);
+      const border = pgHslToRgb(hsl.h, ns * 1.4, pgDark ? 0.28 : 0.76);
+      const accent = pgEnsureContrast(pgDark ? ramp[3].color : ramp[6].color, surface, 4.5);
+      const w = { r: 0.98, g: 0.98, b: 0.98, a: 1 }, k = { r: 0.05, g: 0.05, b: 0.05, a: 1 };
+      const onAccent = pgRatio(w, accent) >= pgRatio(k, accent) ? w : k;
+      const text = pgEnsureContrast(pgHslToRgb(hsl.h, ns * 0.5, pgDark ? 0.94 : 0.10), surface, 7.0);
+      const muted = pgEnsureContrast(pgHslToRgb(hsl.h, ns * 0.6, pgDark ? 0.68 : 0.38), surface, 4.5);
+
+      pgPreviewEl.style.background = pgRgbHex(bg);
+      pgCardEl.style.background = pgRgbHex(surface);
+      pgCardEl.style.borderColor = pgRgbHex(border);
+      pgCardEl.style.color = pgRgbHex(text);
+      const pill = $('#pg-pill'), meta = $('#pg-meta'), copy = $('#pg-card-copy'), cta = $('#pg-cta'), ghost = $('#pg-ghost');
+      if (pill) { pill.style.background = pgRgbHex(accent); pill.style.color = pgRgbHex(onAccent); }
+      if (meta) { meta.style.color = pgRgbHex(muted); meta.textContent = `Seed ${cleanHex} · ${pgDark ? 'Dark' : 'Light'}`; }
+      if (copy) copy.style.color = pgRgbHex(muted);
+      if (cta) { cta.style.background = pgRgbHex(accent); cta.style.color = pgRgbHex(onAccent); }
+      if (ghost) { ghost.style.borderColor = pgRgbHex(border); ghost.style.color = pgRgbHex(text); }
+
+      const fmt = (r) => `${r.toFixed(1)}:1 · ${r >= 7 ? 'AAA' : r >= 4.5 ? 'AA' : 'Fail'}`;
+      const rBg = $('#pg-r-bg'), rSurf = $('#pg-r-surf'), rAcc = $('#pg-r-acc'), rOn = $('#pg-r-onacc'), snip = $('#snip-pg');
+      if (rBg) rBg.textContent = fmt(pgRatio(text, bg));
+      if (rSurf) rSurf.textContent = fmt(pgRatio(text, surface));
+      if (rAcc) rAcc.textContent = fmt(pgRatio(accent, surface));
+      if (rOn) rOn.textContent = fmt(pgRatio(onAccent, accent));
+      if (snip) snip.textContent = `let seed = myblood.color_from_hex("${cleanHex}")\nlet dt = myblood.generate_tokens_from_seed(.Material3, seed, ${pgDark})`;
+    };
+
+    pgColorEl.addEventListener('input', () => renderPaletteGen(pgColorEl.value));
+    if (pgHexEl) pgHexEl.addEventListener('input', () => {
+      if (parseHexColor(pgHexEl.value)) renderPaletteGen(pgHexEl.value);
+    });
+    if (pgPresetsEl) pgPresetsEl.addEventListener('click', (event) => {
+      const btn = event.target.closest('button[data-pg-seed]');
+      if (btn) renderPaletteGen(btn.dataset.pgSeed);
+    });
+    if (pgPolarityEl) pgPolarityEl.addEventListener('click', (event) => {
+      const btn = event.target.closest('button[data-pg-dark]');
+      if (!btn) return;
+      pgDark = btn.dataset.pgDark === 'true';
+      $$('button[data-pg-dark]', pgPolarityEl).forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      renderPaletteGen(pgColorEl.value);
+    });
+    renderPaletteGen('#2563EB');
+  }
 })();

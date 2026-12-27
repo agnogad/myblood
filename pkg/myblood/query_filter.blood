@@ -1,0 +1,154 @@
+namespace myblood
+
+/// Single parsed filter clause (e.g. `status:open`, `-tag:bot`, or `"memory leak"`).
+pub struct QueryTerm {
+    pub field: Option<str>
+    pub value: str
+    pub negated: bool
+    pub exact: bool
+}
+
+/// Key-value metadata attribute attached to a searchable `QueryRecord`.
+pub struct QueryField {
+    pub key: str
+    pub value: str
+}
+
+/// Searchable record evaluated against a parsed structured filter query.
+pub struct QueryRecord {
+    pub id: u64
+    pub body: str
+    pub fields: Vec<QueryField>
+}
+
+priv fn qf_slice(raw: Vec<u8>, start: u64, end: u64) -> str {
+    let lo = if start > raw.len() { raw.len() } else { start }
+    let hi = if end > raw.len() { raw.len() } else if end < lo { lo } else { end }
+    let buf: Vec<u8> = Vec.with_capacity(hi - lo)
+    for i in lo..hi { buf.push(raw[i]) }
+    std.text.from_utf8_lossy(buf)
+}
+
+/// Parse a GitHub/Linear-style structured query (`field:value`, `-negated`, `"quoted phrase"`).
+pub fn parse_search_query(raw_query: str) -> Vec<QueryTerm> {
+    let raw = std.bytes.of_str(raw_query)
+    let n = raw.len()
+    let out: Vec<QueryTerm> = []
+    let i: u64 = 0u64
+
+    while i < n {
+        while i < n && myblood.is_ascii_ws(raw[i]) { i += 1u64 }
+        if i >= n { break }
+
+        let negated = false
+        if raw[i] == 45u8 && i + 1u64 < n && !myblood.is_ascii_ws(raw[i + 1u64]) {
+            negated = true
+            i += 1u64
+        }
+
+        if raw[i] == 34u8 {
+            // Standalone quoted phrase
+            i += 1u64
+            let start = i
+            while i < n && raw[i] != 34u8 { i += 1u64 }
+            let val = qf_slice(raw, start, i)
+            if i < n && raw[i] == 34u8 { i += 1u64 }
+            if val.len() > 0u64 {
+                out.push(QueryTerm { field: .None, value: val, negated, exact: true })
+            }
+            continue
+        }
+
+        let token_start = i
+        let colon_pos: Option<u64> = .None
+        while i < n && !myblood.is_ascii_ws(raw[i]) {
+            if raw[i] == 58u8 && colon_pos is .None {
+                colon_pos = .Some(i)
+                if i + 1u64 < n && raw[i + 1u64] == 34u8 {
+                    i += 2u64
+                    while i < n && raw[i] != 34u8 { i += 1u64 }
+                    if i < n && raw[i] == 34u8 { i += 1u64 }
+                    break
+                }
+            }
+            i += 1u64
+        }
+
+        if colon_pos is .Some(cp) && cp > token_start && cp + 1u64 < i {
+            let field_name = myblood.ascii_lower(qf_slice(raw, token_start, cp))
+            let val_start = cp + 1u64
+            let val_end = i
+            let exact = false
+            if raw[val_start] == 34u8 {
+                val_start += 1u64
+                if val_end > val_start && raw[val_end - 1u64] == 34u8 { val_end -= 1u64 }
+                exact = true
+            }
+            let val = qf_slice(raw, val_start, val_end)
+            if val.len() > 0u64 {
+                out.push(QueryTerm { field: .Some(field_name), value: val, negated, exact })
+            }
+        } else {
+            let val = qf_slice(raw, token_start, i)
+            if val.len() > 0u64 {
+                out.push(QueryTerm { field: .None, value: val, negated, exact: false })
+            }
+        }
+    }
+    out
+}
+
+priv fn qf_contains_ci(haystack: str, needle: str) -> bool {
+    let h = myblood.ascii_lower(haystack)
+    let n = myblood.ascii_lower(needle)
+    h.contains(n)
+}
+
+/// Evaluate whether `record` satisfies every clause in `terms` (logical AND with negation).
+pub fn matches_search_query(terms: Vec<QueryTerm>, record: QueryRecord) -> bool {
+    for t in terms {
+        let matched = if t.field is .Some(fname) {
+            let found = false
+            for f in record.fields {
+                if myblood.ascii_lower(f.key) == fname {
+                    if t.exact {
+                        if myblood.ascii_lower(f.value) == myblood.ascii_lower(t.value) { found = true; break }
+                    } else if qf_contains_ci(f.value, t.value) {
+                        found = true
+                        break
+                    }
+                }
+            }
+            found
+        } else {
+            let in_body = qf_contains_ci(record.body, t.value)
+            if in_body {
+                true
+            } else {
+                let in_field = false
+                for f in record.fields {
+                    if qf_contains_ci(f.value, t.value) { in_field = true; break }
+                }
+                in_field
+            }
+        }
+        if t.negated {
+            if matched { return false }
+        } else {
+            if !matched { return false }
+        }
+    }
+    true
+}
+
+/// Filter `records` by raw query string, returning matching record IDs in input order.
+pub fn filter_record_ids(raw_query: str, records: Vec<QueryRecord>) -> Vec<u64> {
+    let terms = parse_search_query(raw_query)
+    let out: Vec<u64> = []
+    for r in records {
+        if matches_search_query(terms, r) {
+            out.push(r.id)
+        }
+    }
+    out
+}

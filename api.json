@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 107,
-    "sourceFiles": 155,
-    "testFiles": 48,
-    "publicFunctions": 1511,
-    "structs": 242,
-    "enums": 79,
+    "modules": 110,
+    "sourceFiles": 161,
+    "testFiles": 51,
+    "publicFunctions": 1544,
+    "structs": 253,
+    "enums": 80,
     "constants": 11,
-    "tests": 385
+    "tests": 391
   },
   "featured": [
     "date",
@@ -529,6 +529,108 @@
       ],
       "structs": [],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "audio_timeline",
+      "path": "pkg/myblood/audio_timeline.blood",
+      "functions": [
+        {
+          "name": "NleSequencer.new",
+          "signature": "pub fn NleSequencer.new(grid_step_s: f32) -> NleSequencer",
+          "line": 57
+        },
+        {
+          "name": "NleSequencer.track_count",
+          "signature": "pub fn NleSequencer.track_count(seq: NleSequencer) -> u64",
+          "line": 69
+        },
+        {
+          "name": "NleSequencer.clip_count",
+          "signature": "pub fn NleSequencer.clip_count(seq: NleSequencer) -> u64",
+          "line": 70
+        },
+        {
+          "name": "NleSequencer.playhead_s",
+          "signature": "pub fn NleSequencer.playhead_s(seq: NleSequencer) -> f32",
+          "line": 71
+        },
+        {
+          "name": "NleSequencer.set_playhead",
+          "signature": "pub fn NleSequencer.set_playhead(mut seq: NleSequencer, time_s: f32)",
+          "line": 73
+        },
+        {
+          "name": "NleSequencer.snap",
+          "signature": "pub fn NleSequencer.snap(seq: NleSequencer, time_s: f32) -> f32",
+          "line": 78
+        },
+        {
+          "name": "NleSequencer.add_track",
+          "signature": "pub fn NleSequencer.add_track(mut seq: NleSequencer, name: str, kind: MediaTrackKind) -> u64",
+          "line": 85
+        },
+        {
+          "name": "NleSequencer.add_clip",
+          "signature": "pub fn NleSequencer.add_clip( mut seq: NleSequencer, track_id: u64, label: str, start_s: f32, duration_s: f32, ) -> u64",
+          "line": 93
+        },
+        {
+          "name": "NleSequencer.move_clip",
+          "signature": "pub fn NleSequencer.move_clip(mut seq: NleSequencer, clip_id: u64, new_start_s: f32, snap: bool) -> bool",
+          "line": 125
+        },
+        {
+          "name": "NleSequencer.split_clip",
+          "signature": "pub fn NleSequencer.split_clip(mut seq: NleSequencer, clip_id: u64, at_s: f32) -> Option<u64>",
+          "line": 133
+        },
+        {
+          "name": "NleSequencer.ripple_delete",
+          "signature": "pub fn NleSequencer.ripple_delete(mut seq: NleSequencer, clip_id: u64) -> bool",
+          "line": 159
+        },
+        {
+          "name": "NleSequencer.toggle_track_mute",
+          "signature": "pub fn NleSequencer.toggle_track_mute(mut seq: NleSequencer, track_id: u64) -> bool",
+          "line": 172
+        },
+        {
+          "name": "NleSequencer.toggle_track_solo",
+          "signature": "pub fn NleSequencer.toggle_track_solo(mut seq: NleSequencer, track_id: u64) -> bool",
+          "line": 183
+        },
+        {
+          "name": "NleSequencer.active_clips_at",
+          "signature": "pub fn NleSequencer.active_clips_at(seq: NleSequencer, time_s: f32) -> Vec<TimelineClip>",
+          "line": 207
+        },
+        {
+          "name": "NleSequencer.total_duration_s",
+          "signature": "pub fn NleSequencer.total_duration_s(seq: NleSequencer) -> f32",
+          "line": 220
+        }
+      ],
+      "structs": [
+        {
+          "name": "TimelineClip",
+          "line": 13
+        },
+        {
+          "name": "NleTrack",
+          "line": 25
+        },
+        {
+          "name": "NleSequencer",
+          "line": 35
+        }
+      ],
+      "enums": [
+        {
+          "name": "MediaTrackKind",
+          "line": 5
+        }
+      ],
       "constants": []
     },
     {
@@ -6795,9 +6897,24 @@
           "line": 465
         },
         {
+          "name": "bench_statechart_flow",
+          "signature": "pub fn bench_statechart_flow(cycles: u64) -> BenchWorkloadResult",
+          "line": 489
+        },
+        {
+          "name": "bench_nle_sequencer",
+          "signature": "pub fn bench_nle_sequencer(clips: u64) -> BenchWorkloadResult",
+          "line": 514
+        },
+        {
+          "name": "bench_query_filter_dsl",
+          "signature": "pub fn bench_query_filter_dsl(count: u64) -> BenchWorkloadResult",
+          "line": 538
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 489
+          "line": 561
         }
       ],
       "structs": [
@@ -7052,6 +7169,43 @@
         }
       ],
       "structs": [],
+      "enums": [],
+      "constants": []
+    },
+    {
+      "name": "query_filter",
+      "path": "pkg/myblood/query_filter.blood",
+      "functions": [
+        {
+          "name": "parse_search_query",
+          "signature": "pub fn parse_search_query(raw_query: str) -> Vec<QueryTerm>",
+          "line": 33
+        },
+        {
+          "name": "matches_search_query",
+          "signature": "pub fn matches_search_query(terms: Vec<QueryTerm>, record: QueryRecord) -> bool",
+          "line": 108
+        },
+        {
+          "name": "filter_record_ids",
+          "signature": "pub fn filter_record_ids(raw_query: str, records: Vec<QueryRecord>) -> Vec<u64>",
+          "line": 145
+        }
+      ],
+      "structs": [
+        {
+          "name": "QueryTerm",
+          "line": 4
+        },
+        {
+          "name": "QueryField",
+          "line": 12
+        },
+        {
+          "name": "QueryRecord",
+          "line": 18
+        }
+      ],
       "enums": [],
       "constants": []
     },
@@ -8103,6 +8257,96 @@
           "line": 133
         }
       ],
+      "constants": []
+    },
+    {
+      "name": "state_machine",
+      "path": "pkg/myblood/state_machine.blood",
+      "functions": [
+        {
+          "name": "StateMachine.new",
+          "signature": "pub fn StateMachine.new(initial_state: str, max_history: u64) -> StateMachine",
+          "line": 46
+        },
+        {
+          "name": "StateMachine.current",
+          "signature": "pub fn StateMachine.current(sm: StateMachine) -> str",
+          "line": 60
+        },
+        {
+          "name": "StateMachine.history",
+          "signature": "pub fn StateMachine.history(sm: StateMachine) -> Vec<str>",
+          "line": 61
+        },
+        {
+          "name": "StateMachine.add_transition",
+          "signature": "pub fn StateMachine.add_transition( mut sm: StateMachine, from_state: str, event: str, to_state: str, guard_tag: str, action_tag: str, )",
+          "line": 64
+        },
+        {
+          "name": "StateMachine.on_enter",
+          "signature": "pub fn StateMachine.on_enter(mut sm: StateMachine, state: str, action: str)",
+          "line": 81
+        },
+        {
+          "name": "StateMachine.on_exit",
+          "signature": "pub fn StateMachine.on_exit(mut sm: StateMachine, state: str, action: str)",
+          "line": 85
+        },
+        {
+          "name": "StateMachine.set_guard",
+          "signature": "pub fn StateMachine.set_guard(mut sm: StateMachine, tag: str, allowed: bool)",
+          "line": 90
+        },
+        {
+          "name": "StateMachine.can_send",
+          "signature": "pub fn StateMachine.can_send(sm: StateMachine, event: str) -> bool",
+          "line": 109
+        },
+        {
+          "name": "StateMachine.available_events",
+          "signature": "pub fn StateMachine.available_events(sm: StateMachine) -> Vec<str>",
+          "line": 122
+        },
+        {
+          "name": "StateMachine.send",
+          "signature": "pub fn StateMachine.send(mut sm: StateMachine, event: str) -> TransitionOutcome",
+          "line": 135
+        },
+        {
+          "name": "StateMachine.reset",
+          "signature": "pub fn StateMachine.reset(mut sm: StateMachine)",
+          "line": 167
+        },
+        {
+          "name": "StateMachine.to_mermaid",
+          "signature": "pub fn StateMachine.to_mermaid(sm: StateMachine) -> str",
+          "line": 173
+        }
+      ],
+      "structs": [
+        {
+          "name": "TransitionRule",
+          "line": 4
+        },
+        {
+          "name": "StateHook",
+          "line": 13
+        },
+        {
+          "name": "GuardFlag",
+          "line": 19
+        },
+        {
+          "name": "TransitionOutcome",
+          "line": 25
+        },
+        {
+          "name": "StateMachine",
+          "line": 34
+        }
+      ],
+      "enums": [],
       "constants": []
     },
     {
@@ -9992,6 +10236,7 @@
   "testsByFile": {
     "a11y_nav_tests.blood": 2,
     "app_utils_tests.blood": 15,
+    "audio_timeline_tests.blood": 2,
     "bench_harness_tests.blood": 2,
     "canvas_graph_tests.blood": 2,
     "chat_stream_tests.blood": 1,
@@ -10022,12 +10267,14 @@
     "palette_gen_tests.blood": 1,
     "perf_bench_tests.blood": 1,
     "picker_tests.blood": 5,
+    "query_filter_tests.blood": 2,
     "reactive_tests.blood": 2,
     "scene_tests.blood": 2,
     "scheduler_tests.blood": 2,
     "scroll_tests.blood": 4,
     "session_tests.blood": 1,
     "split_pane_tests.blood": 2,
+    "state_machine_tests.blood": 2,
     "studio_tests.blood": 45,
     "syntax_tests.blood": 3,
     "taffy_conformance_tests.blood": 9,

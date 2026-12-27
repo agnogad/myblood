@@ -1,0 +1,227 @@
+namespace myblood
+
+/// Media track category inside an NLE / DAW multi-track sequencer.
+@derive(Copy, Eq)
+pub enum MediaTrackKind {
+    Audio
+    Video
+    Subtitle
+    Automation
+}
+
+/// Single media clip placed on a track in `NleSequencer`.
+pub struct TimelineClip {
+    pub id: u64
+    pub track_id: u64
+    pub label: str
+    pub start_s: f32
+    pub duration_s: f32
+    pub trim_in_s: f32
+    pub gain: f32
+    pub muted: bool
+}
+
+/// Named track holding mute/solo routing flags.
+pub struct NleTrack {
+    pub id: u64
+    pub name: str
+    pub kind: MediaTrackKind
+    pub muted: bool
+    pub solo: bool
+}
+
+/// Multi-track DAW / Video NLE clip sequencer with magnetic grid snapping, playhead split,
+/// ripple delete, and mute/solo routing.
+pub struct NleSequencer {
+    priv tracks: Vec<NleTrack>
+    priv clips: Vec<TimelineClip>
+    priv next_track: u64
+    priv next_clip: u64
+    priv playhead_s: f32
+    priv grid_step_s: f32
+}
+
+priv fn nle_clone_clip(c: TimelineClip) -> TimelineClip {
+    TimelineClip {
+        id: c.id
+        track_id: c.track_id
+        label: c.label.clone()
+        start_s: c.start_s
+        duration_s: c.duration_s
+        trim_in_s: c.trim_in_s
+        gain: c.gain
+        muted: c.muted
+    }
+}
+
+pub fn NleSequencer.new(grid_step_s: f32) -> NleSequencer {
+    let g = if grid_step_s < 0.01 { 0.25 } else { grid_step_s }
+    NleSequencer {
+        tracks: []
+        clips: []
+        next_track: 1u64
+        next_clip: 1u64
+        playhead_s: 0.0
+        grid_step_s: g
+    }
+}
+
+pub fn NleSequencer.track_count(seq: NleSequencer) -> u64 { seq.tracks.len() }
+pub fn NleSequencer.clip_count(seq: NleSequencer) -> u64 { seq.clips.len() }
+pub fn NleSequencer.playhead_s(seq: NleSequencer) -> f32 { seq.playhead_s }
+
+pub fn NleSequencer.set_playhead(mut seq: NleSequencer, time_s: f32) {
+    seq.playhead_s = if time_s < 0.0 { 0.0 } else { time_s }
+}
+
+/// Snap `time_s` to the nearest grid beat/frame boundary.
+pub fn NleSequencer.snap(seq: NleSequencer, time_s: f32) -> f32 {
+    let t = if time_s < 0.0 { 0.0 } else { time_s }
+    let steps = (t / seq.grid_step_s + 0.5).floor()
+    steps * seq.grid_step_s
+}
+
+/// Add a new media track and return its ID.
+pub fn NleSequencer.add_track(mut seq: NleSequencer, name: str, kind: MediaTrackKind) -> u64 {
+    let id = seq.next_track
+    seq.next_track += 1u64
+    seq.tracks.push(NleTrack { id, name: name.clone(), kind, muted: false, solo: false })
+    id
+}
+
+/// Add a clip on `track_id` (clamping start >= 0 and duration >= 0.05) and return its clip ID.
+pub fn NleSequencer.add_clip(
+    mut seq: NleSequencer,
+    track_id: u64,
+    label: str,
+    start_s: f32,
+    duration_s: f32,
+) -> u64 {
+    let id = seq.next_clip
+    seq.next_clip += 1u64
+    let st = if start_s < 0.0 { 0.0 } else { start_s }
+    let dur = if duration_s < 0.05 { 0.05 } else { duration_s }
+    seq.clips.push(TimelineClip {
+        id
+        track_id
+        label: label.clone()
+        start_s: st
+        duration_s: dur
+        trim_in_s: 0.0
+        gain: 1.0
+        muted: false
+    })
+    id
+}
+
+priv fn nle_find_clip(seq: NleSequencer, clip_id: u64) -> Option<u64> {
+    for i in 0..seq.clips.len() {
+        if seq.clips[i].id == clip_id { return .Some(i) }
+    }
+    .None
+}
+
+/// Move `clip_id` to `new_start_s` (optionally snapping to `grid_step_s`).
+pub fn NleSequencer.move_clip(mut seq: NleSequencer, clip_id: u64, new_start_s: f32, snap: bool) -> bool {
+    let idx = if nle_find_clip(seq, clip_id) is .Some(i) { i } else { return false }
+    let target = if snap { seq.snap(new_start_s) } else if new_start_s < 0.0 { 0.0 } else { new_start_s }
+    seq.clips[idx].start_s = target
+    true
+}
+
+/// Split `clip_id` at `at_s` into left and right clips, returning the new right clip ID.
+pub fn NleSequencer.split_clip(mut seq: NleSequencer, clip_id: u64, at_s: f32) -> Option<u64> {
+    let idx = if nle_find_clip(seq, clip_id) is .Some(i) { i } else { return .None }
+    let c = nle_clone_clip(seq.clips[idx])
+    let end_s = c.start_s + c.duration_s
+    if at_s <= c.start_s + 0.05 || at_s >= end_s - 0.05 { return .None }
+
+    let left_dur = at_s - c.start_s
+    let right_dur = end_s - at_s
+    seq.clips[idx].duration_s = left_dur
+
+    let right_id = seq.next_clip
+    seq.next_clip += 1u64
+    seq.clips.push(TimelineClip {
+        id: right_id
+        track_id: c.track_id
+        label: "${c.label} (R)"
+        start_s: at_s
+        duration_s: right_dur
+        trim_in_s: c.trim_in_s + left_dur
+        gain: c.gain
+        muted: c.muted
+    })
+    .Some(right_id)
+}
+
+/// Delete `clip_id` and ripple-shift all later clips on the same track left by its duration.
+pub fn NleSequencer.ripple_delete(mut seq: NleSequencer, clip_id: u64) -> bool {
+    let idx = if nle_find_clip(seq, clip_id) is .Some(i) { i } else { return false }
+    let removed = nle_clone_clip(seq.clips[idx])
+    try { let _ = seq.clips.remove(idx)? } catch { std.NotFound { .. } => () }
+    for i in 0..seq.clips.len() {
+        if seq.clips[i].track_id == removed.track_id && seq.clips[i].start_s > removed.start_s {
+            let shifted = seq.clips[i].start_s - removed.duration_s
+            seq.clips[i].start_s = if shifted < 0.0 { 0.0 } else { shifted }
+        }
+    }
+    true
+}
+
+pub fn NleSequencer.toggle_track_mute(mut seq: NleSequencer, track_id: u64) -> bool {
+    for i in 0..seq.tracks.len() {
+        if seq.tracks[i].id == track_id {
+            let next = !seq.tracks[i].muted
+            seq.tracks[i].muted = next
+            return next
+        }
+    }
+    false
+}
+
+pub fn NleSequencer.toggle_track_solo(mut seq: NleSequencer, track_id: u64) -> bool {
+    for i in 0..seq.tracks.len() {
+        if seq.tracks[i].id == track_id {
+            let next = !seq.tracks[i].solo
+            seq.tracks[i].solo = next
+            return next
+        }
+    }
+    false
+}
+
+priv fn nle_track_audible(seq: NleSequencer, track_id: u64) -> bool {
+    let any_solo = false
+    for t in seq.tracks { if t.solo { any_solo = true; break } }
+    for t in seq.tracks {
+        if t.id == track_id {
+            if any_solo { return t.solo && !t.muted }
+            return !t.muted
+        }
+    }
+    false
+}
+
+/// Return all audible clips active at timestamp `time_s` (respecting track mute/solo routing).
+pub fn NleSequencer.active_clips_at(seq: NleSequencer, time_s: f32) -> Vec<TimelineClip> {
+    let out: Vec<TimelineClip> = []
+    for c in seq.clips {
+        if !c.muted && time_s >= c.start_s && time_s < c.start_s + c.duration_s {
+            if nle_track_audible(seq, c.track_id) {
+                out.push(nle_clone_clip(c))
+            }
+        }
+    }
+    out
+}
+
+/// Return total timeline duration across all clips.
+pub fn NleSequencer.total_duration_s(seq: NleSequencer) -> f32 {
+    let max_end: f32 = 0.0
+    for c in seq.clips {
+        let e = c.start_s + c.duration_s
+        if e > max_end { max_end = e }
+    }
+    max_end
+}

@@ -1,0 +1,184 @@
+namespace myblood
+
+/// Declarative transition edge between two named UI workflow states.
+pub struct TransitionRule {
+    pub from_state: str
+    pub event: str
+    pub to_state: str
+    pub guard_tag: str
+    pub action_tag: str
+}
+
+/// Hook action executed when entering or exiting a named state.
+pub struct StateHook {
+    pub state: str
+    pub action: str
+}
+
+/// Guard flag controlling whether guarded transitions are permitted.
+pub struct GuardFlag {
+    pub tag: str
+    pub allowed: bool
+}
+
+/// Outcome returned by `StateMachine.send(event)`.
+pub struct TransitionOutcome {
+    pub transitioned: bool
+    pub from_state: str
+    pub to_state: str
+    pub actions: Vec<str>
+}
+
+/// Deterministic XState-style UI workflow statechart with guards, enter/exit hooks,
+/// bounded history, and Mermaid `stateDiagram-v2` export.
+pub struct StateMachine {
+    priv current: str
+    priv initial: str
+    priv rules: Vec<TransitionRule>
+    priv enter_hooks: Vec<StateHook>
+    priv exit_hooks: Vec<StateHook>
+    priv guards: Vec<GuardFlag>
+    priv history: Vec<str>
+    priv max_history: u64
+}
+
+/// Create a workflow statechart starting at `initial_state`.
+pub fn StateMachine.new(initial_state: str, max_history: u64) -> StateMachine {
+    let cap = if max_history < 2u64 { 2u64 } else { max_history }
+    StateMachine {
+        current: initial_state.clone()
+        initial: initial_state.clone()
+        rules: []
+        enter_hooks: []
+        exit_hooks: []
+        guards: []
+        history: [initial_state.clone()]
+        max_history: cap
+    }
+}
+
+pub fn StateMachine.current(sm: StateMachine) -> str { sm.current.clone() }
+pub fn StateMachine.history(sm: StateMachine) -> Vec<str> { sm.history.clone() }
+
+/// Register a transition rule (`guard_tag` and `action_tag` may be empty strings).
+pub fn StateMachine.add_transition(
+    mut sm: StateMachine,
+    from_state: str,
+    event: str,
+    to_state: str,
+    guard_tag: str,
+    action_tag: str,
+) {
+    sm.rules.push(TransitionRule {
+        from_state: from_state.clone()
+        event: event.clone()
+        to_state: to_state.clone()
+        guard_tag: guard_tag.clone()
+        action_tag: action_tag.clone()
+    })
+}
+
+pub fn StateMachine.on_enter(mut sm: StateMachine, state: str, action: str) {
+    sm.enter_hooks.push(StateHook { state: state.clone(), action: action.clone() })
+}
+
+pub fn StateMachine.on_exit(mut sm: StateMachine, state: str, action: str) {
+    sm.exit_hooks.push(StateHook { state: state.clone(), action: action.clone() })
+}
+
+/// Set a named guard predicate value (`true` permits guarded edges, `false` blocks them).
+pub fn StateMachine.set_guard(mut sm: StateMachine, tag: str, allowed: bool) {
+    for i in 0..sm.guards.len() {
+        if sm.guards[i].tag == tag {
+            sm.guards[i].allowed = allowed
+            return
+        }
+    }
+    sm.guards.push(GuardFlag { tag: tag.clone(), allowed })
+}
+
+priv fn sm_guard_allows(sm: StateMachine, tag: str) -> bool {
+    if tag.len() == 0u64 { return true }
+    for g in sm.guards {
+        if g.tag == tag { return g.allowed }
+    }
+    false
+}
+
+/// Return `true` when `event` can legally transition out of the current state right now.
+pub fn StateMachine.can_send(sm: StateMachine, event: str) -> bool {
+    for r in sm.rules {
+        if (r.from_state == sm.current || r.from_state == "*")
+            && r.event == event
+            && sm_guard_allows(sm, r.guard_tag)
+        {
+            return true
+        }
+    }
+    false
+}
+
+/// Return the list of events currently enabled from `sm.current()`.
+pub fn StateMachine.available_events(sm: StateMachine) -> Vec<str> {
+    let out: Vec<str> = []
+    for r in sm.rules {
+        if (r.from_state == sm.current || r.from_state == "*") && sm_guard_allows(sm, r.guard_tag) {
+            let seen = false
+            for prev in out { if prev == r.event { seen = true; break } }
+            if !seen { out.push(r.event.clone()) }
+        }
+    }
+    out
+}
+
+/// Dispatch `event`, executing exit hooks -> transition action -> enter hooks on match.
+pub fn StateMachine.send(mut sm: StateMachine, event: str) -> TransitionOutcome {
+    let prev = sm.current.clone()
+    for r in sm.rules {
+        if (r.from_state == prev || r.from_state == "*")
+            && r.event == event
+            && sm_guard_allows(sm, r.guard_tag)
+        {
+            let next = r.to_state.clone()
+            let actions: Vec<str> = []
+            if next != prev {
+                for h in sm.exit_hooks {
+                    if h.state == prev { actions.push(h.action.clone()) }
+                }
+            }
+            if r.action_tag.len() > 0u64 { actions.push(r.action_tag.clone()) }
+            if next != prev {
+                for h in sm.enter_hooks {
+                    if h.state == next { actions.push(h.action.clone()) }
+                }
+            }
+            sm.current = next.clone()
+            sm.history.push(next.clone())
+            while sm.history.len() > sm.max_history {
+                try { let _ = sm.history.remove(0u64)? } catch { std.NotFound { .. } => () }
+            }
+            return TransitionOutcome { transitioned: true, from_state: prev, to_state: next, actions }
+        }
+    }
+    TransitionOutcome { transitioned: false, from_state: prev.clone(), to_state: prev, actions: [] }
+}
+
+/// Reset the machine back to its initial state and clear transition history.
+pub fn StateMachine.reset(mut sm: StateMachine) {
+    sm.current = sm.initial.clone()
+    sm.history = [sm.initial.clone()]
+}
+
+/// Export all registered transitions as a Mermaid `stateDiagram-v2` definition.
+pub fn StateMachine.to_mermaid(sm: StateMachine) -> str {
+    let out = "stateDiagram-v2\n    [*] --> ${sm.initial}\n"
+    for r in sm.rules {
+        let label = if r.guard_tag.len() > 0u64 {
+            "${r.event} [${r.guard_tag}]"
+        } else {
+            r.event.clone()
+        }
+        out.push("    ${r.from_state} --> ${r.to_state}: ${label}\n")
+    }
+    out
+}

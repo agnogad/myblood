@@ -1,0 +1,45 @@
+namespace myblood
+
+test "NleSequencer splits clips, ripple-deletes, snaps to grid, and routes solo/mute" {
+    let seq = NleSequencer.new(0.5)
+    let v1 = seq.add_track("Video 1", .Video)
+    let a1 = seq.add_track("Audio 1", .Audio)
+
+    let c1 = seq.add_clip(v1, "Intro", 0.0, 4.0)
+    let c2 = seq.add_clip(v1, "Main", 4.0, 6.0)
+    let _ = seq.add_clip(a1, "BGM", 0.0, 10.0)
+
+    // Split Intro at 1.5s -> 2 clips on v1 (1.5s + 2.5s).
+    let right_opt = seq.split_clip(c1, 1.5)
+    assert right_opt is .Some(_)
+    assert seq.clip_count() == 4u64
+
+    // Ripple-delete right half (2.5s) -> Main shifts from 4.0s to 1.5s.
+    if right_opt is .Some(rid) {
+        assert seq.ripple_delete(rid)
+    }
+    assert seq.clip_count() == 3u64
+    let at_2 = seq.active_clips_at(2.0)
+    assert at_2.len() == 2u64
+
+    // Soloing Audio 1 silences Video 1 clips.
+    assert seq.toggle_track_solo(a1)
+    let solo_at_2 = seq.active_clips_at(2.0)
+    assert solo_at_2.len() == 1u64 && solo_at_2[0].label == "BGM"
+
+    // Snapping rounds 2.38s to 2.5s on a 0.5s grid.
+    assert seq.move_clip(c2, 2.38, true)
+    let snapped = seq.snap(2.38)
+    assert snapped > 2.49 && snapped < 2.51
+}
+
+test "NleSequencer rejects out-of-range splits and tracks total timeline duration" {
+    let seq = NleSequencer.new(0.25)
+    let t1 = seq.add_track("Subtitles", .Subtitle)
+    let c1 = seq.add_clip(t1, "Cap 1", 1.0, 2.0)
+    assert seq.split_clip(c1, 0.5) == .None
+    assert seq.split_clip(c1, 3.0) == .None
+    assert seq.total_duration_s() > 2.99 && seq.total_duration_s() < 3.01
+    assert seq.toggle_track_mute(t1)
+    assert seq.active_clips_at(1.5).len() == 0u64
+}
