@@ -1,16 +1,17 @@
 :root {
-  --win-left: #1d1b1c;
-  --win-right: rgba(24, 15, 19, 0.54);
-  --glass-bg: rgba(255, 255, 255, 0.068);
-  --glass-hover: rgba(255, 255, 255, 0.115);
-  --glass-border: rgba(255, 255, 255, 0.115);
-  --rule: rgba(255, 255, 255, 0.10);
-  --crimson: #e11d3f;
-  --crimson-hi: #ff3352;
-  --crimson-deep: #9f0b25;
-  --text: #f3eff0;
-  --text-soft: #d5ced0;
-  --muted: #8e8689;
+  --win-left: #171013;
+  --win-right: rgba(30, 7, 13, 0.56);
+  --glass-bg: rgba(54, 14, 24, 0.48);
+  --glass-hover: rgba(86, 18, 34, 0.62);
+  --glass-border: rgba(238, 72, 98, 0.20);
+  --rule: rgba(210, 38, 66, 0.20);
+  --crimson: #c8102e;
+  --crimson-hi: #f02849;
+  --crimson-deep: #6b0416;
+  --oxblood: #3d040e;
+  --text: #f5eff1;
+  --text-soft: #daccd0;
+  --muted: #988389;
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Instrument Sans', 'Segoe UI', sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
@@ -32,10 +33,10 @@ html, body {
   inset: 0;
   z-index: 0;
   background:
-    radial-gradient(88% 58% at 50% 106%, rgba(162, 48, 72, 0.62) 0%, rgba(108, 22, 42, 0.28) 42%, transparent 74%),
-    radial-gradient(54% 48% at 86% 26%, rgba(132, 16, 40, 0.34) 0%, transparent 72%),
-    radial-gradient(48% 42% at 14% 20%, rgba(92, 10, 28, 0.28) 0%, transparent 72%),
-    linear-gradient(180deg, #090307 0%, #14060c 36%, #2a0d17 68%, #5b2534 100%);
+    radial-gradient(86% 58% at 62% 102%, rgba(178, 18, 46, 0.68) 0%, rgba(102, 8, 26, 0.36) 44%, transparent 74%),
+    radial-gradient(56% 52% at 88% 24%, rgba(164, 12, 38, 0.48) 0%, transparent 70%),
+    radial-gradient(46% 42% at 14% 16%, rgba(112, 6, 26, 0.34) 0%, transparent 72%),
+    linear-gradient(180deg, #090205 0%, #16040a 36%, #310713 70%, #5c0c1f 100%);
   transition: filter 0.4s ease;
 }
 
@@ -56,9 +57,9 @@ body[data-blood="crimson"] .wallpaper {
   opacity: 0.45;
   transition: opacity 0.4s ease;
 }
-body[data-blood="arterial"] .bg-veins { opacity: 0.28; }
-body[data-blood="veins"] .bg-veins { opacity: 0.85; }
-body[data-blood="crimson"] .bg-veins { opacity: 0.62; }
+body[data-blood="arterial"] .bg-veins { opacity: 0.68; }
+body[data-blood="veins"] .bg-veins { opacity: 0.96; }
+body[data-blood="crimson"] .bg-veins { opacity: 0.84; }
 
 .stage {
   position: relative;
@@ -98,16 +99,29 @@ body[data-blood="crimson"] .bg-veins { opacity: 0.62; }
   z-index: 10;
 }
 
-/* LEFT MAIN PANE — clean obsidian graphite, matching the reference's crisp neutrality */
+/* LEFT MAIN PANE — dark oxblood obsidian with subtle backlit capillary sheen */
 .pane-left {
   position: relative;
   display: flex;
   flex-direction: column;
   padding: 15px 22px 16px;
   background:
-    radial-gradient(64% 34% at 88% 0%, rgba(225, 29, 63, 0.075), transparent 68%),
-    var(--win-left);
+    radial-gradient(66% 42% at 92% 0%, rgba(186, 16, 46, 0.16), transparent 68%),
+    radial-gradient(52% 48% at 6% 100%, rgba(124, 8, 28, 0.18), transparent 72%),
+    linear-gradient(180deg, #1a1014 0%, #140c0f 55%, #12090c 100%);
   min-width: 0;
+  contain: layout paint;
+}
+/* Razor-thin wet arterial light meniscus across top edge */
+.pane-left::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(190, 14, 44, 0.45) 22%, rgba(255, 72, 102, 0.65) 54%, rgba(165, 10, 36, 0.50) 84%, transparent 100%);
+  pointer-events: none;
 }
 
 /* TOP TOOLBAR */
@@ -141,19 +155,40 @@ body[data-blood="crimson"] .bg-veins { opacity: 0.62; }
 .tl-y { background: #febc2e; }
 .tl-g { background: #28c840; }
 
-/* macOS Liquid Glass Pill Controls */
+/* Smoked Venous-Glass Pill Controls */
 .glass-circle, .glass-pill, .glass-group {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.088) 0%, rgba(255, 255, 255, 0.048) 100%);
+  background: linear-gradient(180deg, rgba(64, 18, 29, 0.56) 0%, rgba(34, 9, 16, 0.64) 100%);
   border: 1px solid var(--glass-border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 2px 6px rgba(0, 0, 0, 0.26);
+    inset 0 1px 0 rgba(255, 195, 206, 0.16),
+    0 2px 8px rgba(0, 0, 0, 0.36);
   color: var(--text);
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.blood-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px 0 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(168, 12, 38, 0.34) 0%, rgba(84, 5, 18, 0.48) 100%);
+  border: 1px solid rgba(235, 52, 82, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 200, 210, 0.22), 0 2px 10px rgba(155, 10, 34, 0.28);
+  color: #ffd9e0;
+  font: 600 11.5px var(--mono);
+  letter-spacing: 0.02em;
+}
+.blood-badge svg {
+  width: 12px;
+  height: 12px;
+  color: #f4284a;
+  filter: drop-shadow(0 0 6px rgba(244, 40, 74, 0.65));
 }
 
 .glass-circle {
@@ -163,8 +198,8 @@ body[data-blood="crimson"] .bg-veins { opacity: 0.62; }
 }
 .glass-circle svg { width: 17px; height: 17px; opacity: 0.92; }
 .glass-circle:hover, .glass-pill:hover {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.075) 100%);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, rgba(108, 18, 38, 0.66) 0%, rgba(58, 10, 22, 0.72) 100%);
+  border-color: rgba(248, 72, 100, 0.42);
 }
 
 .glass-pill {
@@ -202,19 +237,19 @@ body[data-blood="crimson"] .bg-veins { opacity: 0.62; }
   width: 36px;
   height: 36px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 165, 180, 0.45);
-  background: linear-gradient(180deg, #ff3b58 0%, #d81434 100%);
-  color: #1c0408;
+  border: 1px solid rgba(255, 178, 192, 0.48);
+  background: linear-gradient(180deg, #ee2245 0%, #a50a24 68%, #6d0416 100%);
+  color: #fff3f5;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   box-shadow:
-    inset 0 1px 0 rgba(255, 210, 218, 0.5),
-    0 4px 14px rgba(225, 29, 63, 0.42);
+    inset 0 1px 0 rgba(255, 220, 226, 0.56),
+    0 4px 16px rgba(196, 14, 44, 0.54);
   transition: transform 0.14s ease, filter 0.14s ease;
 }
-.btn-add-blood svg { width: 19px; height: 19px; stroke: #220408; }
+.btn-add-blood svg { width: 19px; height: 19px; stroke: #fff4f6; }
 .btn-add-blood:hover { filter: brightness(1.08); transform: scale(1.04); }
 .btn-add-blood:active { transform: scale(0.95); }
 
@@ -283,7 +318,7 @@ body[data-blood="crimson"] .bg-veins { opacity: 0.62; }
   transition: transform 0.14s ease, background 0.14s ease;
 }
 .inst-card:hover {
-  background: rgba(255, 255, 255, 0.045);
+  background: rgba(188, 18, 48, 0.12);
   transform: translateY(-1px);
 }
 
@@ -322,12 +357,13 @@ body[data-blood="crimson"] .bg-veins { opacity: 0.62; }
   word-break: break-word;
 }
 .inst-card.is-selected .inst-name {
-  background: linear-gradient(180deg, #f42546 0%, #cf1130 100%);
-  color: #fff6f7;
+  background: linear-gradient(180deg, #dc1738 0%, #960820 100%);
+  color: #fff5f7;
   font-weight: 600;
+  border: 1px solid rgba(255, 175, 190, 0.28);
   box-shadow:
-    inset 0 1px 0 rgba(255, 210, 218, 0.38),
-    0 3px 12px rgba(225, 29, 63, 0.42);
+    inset 0 1px 0 rgba(255, 220, 226, 0.44),
+    0 4px 14px rgba(196, 14, 44, 0.52);
 }
 
 /* BOTTOM-LEFT 3D PROFILE DOCK */
@@ -390,7 +426,7 @@ body[data-blood="crimson"] .bg-veins { opacity: 0.62; }
 }
 .toast-bar.is-show { opacity: 1; transform: translateY(0); }
 
-/* RIGHT FROSTED LIQUID-GLASS INSPECTOR (exact macOS translucent vibrancy over crimson backdrop) */
+/* RIGHT FROSTED BLOOD-VIAL LIQUID-GLASS INSPECTOR */
 .pane-right {
   position: relative;
   display: flex;
@@ -399,12 +435,15 @@ body[data-blood="crimson"] .bg-veins { opacity: 0.62; }
   justify-content: space-between;
   padding: 58px 20px 20px;
   background:
-    radial-gradient(90% 42% at 50% 22%, rgba(225, 29, 63, 0.16) 0%, transparent 72%),
-    linear-gradient(180deg, rgba(20, 12, 16, 0.62) 0%, rgba(26, 13, 18, 0.54) 52%, rgba(36, 16, 23, 0.64) 100%);
-  backdrop-filter: blur(42px) saturate(155%);
-  -webkit-backdrop-filter: blur(42px) saturate(155%);
-  border-left: 1px solid rgba(255, 255, 255, 0.09);
+    radial-gradient(96% 44% at 50% 20%, rgba(210, 18, 48, 0.28) 0%, transparent 70%),
+    radial-gradient(88% 36% at 50% 96%, rgba(130, 8, 28, 0.28) 0%, transparent 72%),
+    linear-gradient(180deg, rgba(26, 6, 12, 0.66) 0%, rgba(40, 8, 17, 0.54) 50%, rgba(20, 4, 9, 0.74) 100%);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border-left: 1px solid rgba(236, 48, 78, 0.24);
+  box-shadow: inset 1px 0 0 rgba(255, 180, 194, 0.08);
   overflow: hidden;
+  contain: layout paint;
 }
 
 .insp-top {
@@ -504,7 +543,8 @@ body[data-blood="crimson"] .bg-veins { opacity: 0.62; }
   width: 28px;
   height: 28px;
   margin-left: 3px;
-  color: #190408;
+  color: #fff4f6;
+  filter: drop-shadow(0 2px 6px rgba(60, 2, 10, 0.65));
 }
 .btn-play-squircle.is-running .play-glyph {
   margin-left: 0;

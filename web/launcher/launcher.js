@@ -418,29 +418,71 @@
     bgCanvas.width = Math.round(window.innerWidth * dpr);
     bgCanvas.height = Math.round(window.innerHeight * dpr);
     if (bgCtx) bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawAmbientVeins(1.4);
   }
-  resizeBg();
   window.addEventListener('resize', resizeBg);
 
   function drawAmbientVeins(t) {
     if (!bgCtx || !bgCanvas) return;
     const w = window.innerWidth, h = window.innerHeight;
     bgCtx.clearRect(0, 0, w, h);
-    // Soft flowing organic crimson ribbons visible through the right frosted-glass inspector
-    for (let i = 0; i < 4; i++) {
-      bgCtx.beginPath();
-      const baseX = w * (0.62 + i * 0.11);
-      bgCtx.moveTo(baseX, -20);
-      for (let y = 0; y <= h + 40; y += 40) {
-        const x = baseX + Math.sin(y * 0.006 + t * (0.45 + i * 0.12) + i * 1.7) * (36 + i * 10);
-        bgCtx.lineTo(x, y);
+
+    // Realistic backlit branching arterial & capillary vessel network (drawn statically — 0% idle CPU/GPU)
+    function drawVessel(x0, y0, angle, len, width, depth) {
+      if (depth <= 0 || len < 14 || width < 0.7) return;
+      const steps = 6;
+      const pts = [[x0, y0]];
+      let cx = x0, cy = y0, ang = angle;
+      for (let s = 1; s <= steps; s++) {
+        ang += Math.sin(s * 1.15 + depth * 2.1 + t) * 0.16;
+        cx += Math.cos(ang) * (len / steps);
+        cy += Math.sin(ang) * (len / steps);
+        pts.push([cx, cy]);
       }
-      bgCtx.strokeStyle = i % 2 === 0 ? 'rgba(225, 29, 63, 0.22)' : 'rgba(130, 10, 34, 0.28)';
-      bgCtx.lineWidth = 28 + i * 16;
+
+      const trace = () => {
+        bgCtx.beginPath();
+        bgCtx.moveTo(pts[0][0], pts[0][1]);
+        for (let k = 1; k < pts.length; k++) bgCtx.lineTo(pts[k][0], pts[k][1]);
+      };
+
+      // Subsurface scatter maroon halo
       bgCtx.lineCap = 'round';
+      bgCtx.lineJoin = 'round';
+      trace();
+      bgCtx.strokeStyle = 'rgba(138, 8, 30, 0.24)';
+      bgCtx.lineWidth = width * 2.9;
       bgCtx.stroke();
+
+      // Deep coagulated arterial core
+      trace();
+      bgCtx.strokeStyle = depth >= 3 ? 'rgba(196, 16, 46, 0.44)' : 'rgba(162, 12, 36, 0.34)';
+      bgCtx.lineWidth = width;
+      bgCtx.stroke();
+
+      // Wet ruby inner highlight
+      if (width > 2.2) {
+        trace();
+        bgCtx.strokeStyle = 'rgba(255, 118, 138, 0.22)';
+        bgCtx.lineWidth = Math.max(0.8, width * 0.26);
+        bgCtx.stroke();
+      }
+
+      // Organic bifurcation into finer capillaries
+      const mid = pts[Math.floor(pts.length * 0.55)];
+      drawVessel(mid[0], mid[1], ang + 0.42, len * 0.68, width * 0.60, depth - 1);
+      drawVessel(cx, cy, ang - 0.28, len * 0.76, width * 0.66, depth - 1);
+      if (depth >= 3) {
+        drawVessel(cx, cy, ang + 0.34, len * 0.64, width * 0.54, depth - 1);
+      }
     }
+
+    // Major arterial trunks flowing cleanly behind the right frosted inspector
+    drawVessel(w * 0.94, -10, Math.PI * 0.58, h * 0.36, 9.5, 4);
+    drawVessel(w * 0.78, h + 12, -Math.PI * 0.44, h * 0.34, 8.2, 4);
+    drawVessel(w * 0.64, -12, Math.PI * 0.52, h * 0.28, 5.5, 3);
   }
+  resizeBg();
 
   /* ========================================================================
      INTERACTIVE MICRO-DROPLET BURST ENGINE (only triggers on actions — clean idle!)
@@ -461,47 +503,78 @@
   resizeFx();
   window.addEventListener('resize', resizeFx);
 
+  let rafId = 0;
+  let lastTs = 0;
+
   function emitCrimsonBurst(x, y, count) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const sp = 55 + Math.random() * 140;
+      const sp = 45 + Math.random() * 175;
+      const maxL = 0.65 + Math.random() * 0.75;
       particles.push({
         x, y,
         vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - 40,
-        r: 1.6 + Math.random() * 2.4,
-        life: 0.55 + Math.random() * 0.55,
-        maxLife: 1.1,
+        vy: Math.sin(a) * sp - 52,
+        r: 1.8 + Math.random() * 3.4,
+        life: maxL,
+        maxLife: maxL,
+        dark: Math.random() > 0.45,
       });
+    }
+    if (!rafId) {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(loop);
     }
   }
 
-  let lastTs = performance.now();
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
-    drawAmbientVeins(now / 1000);
 
     if (ctx && winEl) {
       const w = winEl.clientWidth, h = winEl.clientHeight;
       ctx.clearRect(0, 0, w, h);
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
-        p.vy += 380 * dt;
+        // Viscous blood gravity + slight air drag
+        p.vx *= (1 - 1.15 * dt);
+        p.vy += 460 * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.life -= dt;
-        if (p.life <= 0 || p.y > h + 20) { particles.splice(i, 1); continue; }
-        const a = Math.max(0, p.life / p.maxLife);
-        ctx.fillStyle = `rgba(244, 38, 72, ${(0.85 * a).toFixed(2)})`;
+        if (p.life <= 0 || p.y > h + 24) { particles.splice(i, 1); continue; }
+        const a = Math.max(0, Math.min(1, p.life / p.maxLife));
+        const speed = Math.hypot(p.vx, p.vy);
+        const angle = Math.atan2(p.vy, p.vx);
+        const stretch = Math.min(2.2, 1.0 + speed * 0.0045);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(angle);
+        ctx.scale(stretch, 1 / Math.sqrt(stretch));
+
+        // Realistic wet arterial/venous droplet with translucent ruby edge & specular glint
+        ctx.fillStyle = p.dark
+          ? `rgba(118, 6, 24, ${(0.92 * a).toFixed(2)})`
+          : `rgba(198, 16, 44, ${(0.88 * a).toFixed(2)})`;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.arc(0, 0, p.r, 0, Math.PI * 2);
         ctx.fill();
+
+        // Wet specular reflection highlight on each droplet
+        ctx.fillStyle = `rgba(255, 212, 220, ${(0.52 * a).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(-p.r * 0.28, -p.r * 0.28, Math.max(0.65, p.r * 0.30), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
     }
-    requestAnimationFrame(loop);
+    if (particles.length > 0) {
+      rafId = requestAnimationFrame(loop);
+    } else {
+      rafId = 0;
+    }
   }
-  requestAnimationFrame(loop);
 
   /* ========================================================================
      INTERACTIONS
@@ -518,6 +591,8 @@
     const card = ev.target.closest('[data-inst-id]');
     if (card) {
       selectedId = Number(card.dataset.instId);
+      const rect = winEl.getBoundingClientRect();
+      emitCrimsonBurst(ev.clientX - rect.left, ev.clientY - rect.top, 8);
       renderGroups();
       renderInspector();
     }

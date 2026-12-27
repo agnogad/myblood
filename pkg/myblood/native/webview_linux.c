@@ -71,6 +71,10 @@ int32_t myblood_webview_is_available(void) {
 
 int32_t myblood_webview_run(const myblood_webview_opts_t* opts) {
     if (!opts) return 2;
+    /* Work around WebKitGTK 2.42+ Wayland viewport overflow on tiling compositors (e.g. niri) when XWayland is available. */
+    if (!getenv("GDK_BACKEND") && getenv("WAYLAND_DISPLAY") && getenv("DISPLAY")) {
+        setenv("GDK_BACKEND", "x11", 0);
+    }
     if (!gtk_init_check(NULL, NULL)) {
         fprintf(stderr, "myblood: failed to initialize GTK display\n");
         return 1;
