@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 133,
-    "sourceFiles": 207,
-    "testFiles": 74,
-    "publicFunctions": 1805,
-    "structs": 345,
-    "enums": 109,
+    "modules": 136,
+    "sourceFiles": 213,
+    "testFiles": 77,
+    "publicFunctions": 1874,
+    "structs": 350,
+    "enums": 113,
     "constants": 11,
-    "tests": 424
+    "tests": 443
   },
   "featured": [
     "date",
@@ -3548,6 +3548,125 @@
       "constants": []
     },
     {
+      "name": "encoding",
+      "path": "pkg/myblood/encoding.blood",
+      "functions": [
+        {
+          "name": "encoding_error_message",
+          "signature": "pub fn encoding_error_message(err: EncodingError) -> str",
+          "line": 13
+        },
+        {
+          "name": "hex_encode",
+          "signature": "pub fn hex_encode(bytes: Vec<u8>) -> str",
+          "line": 27
+        },
+        {
+          "name": "hex_decode",
+          "signature": "pub fn hex_decode(text: str) -> Vec<u8> fails",
+          "line": 45
+        },
+        {
+          "name": "base64_encode",
+          "signature": "pub fn base64_encode(bytes: Vec<u8>) -> str",
+          "line": 65
+        },
+        {
+          "name": "base64_decode",
+          "signature": "pub fn base64_decode(text: str) -> Vec<u8> fails",
+          "line": 69
+        },
+        {
+          "name": "base64url_encode",
+          "signature": "pub fn base64url_encode(bytes: Vec<u8>) -> str",
+          "line": 74
+        },
+        {
+          "name": "base64url_decode",
+          "signature": "pub fn base64url_decode(text: str) -> Vec<u8> fails",
+          "line": 79
+        },
+        {
+          "name": "percent_encode",
+          "signature": "pub fn percent_encode(text: str) -> str",
+          "line": 183
+        },
+        {
+          "name": "form_urlencode",
+          "signature": "pub fn form_urlencode(text: str) -> str",
+          "line": 188
+        },
+        {
+          "name": "percent_decode",
+          "signature": "pub fn percent_decode(text: str) -> str fails",
+          "line": 209
+        },
+        {
+          "name": "form_urldecode",
+          "signature": "pub fn form_urldecode(text: str) -> str fails",
+          "line": 214
+        },
+        {
+          "name": "crc32",
+          "signature": "pub fn crc32(bytes: Vec<u8>) -> u32",
+          "line": 251
+        },
+        {
+          "name": "adler32",
+          "signature": "pub fn adler32(bytes: Vec<u8>) -> u32",
+          "line": 269
+        },
+        {
+          "name": "fnv1a_32",
+          "signature": "pub fn fnv1a_32(bytes: Vec<u8>) -> u32",
+          "line": 280
+        },
+        {
+          "name": "fnv1a_64",
+          "signature": "pub fn fnv1a_64(bytes: Vec<u8>) -> u64",
+          "line": 290
+        },
+        {
+          "name": "sha256_bytes",
+          "signature": "pub fn sha256_bytes(data: Vec<u8>) -> Vec<u8>",
+          "line": 323
+        },
+        {
+          "name": "sha256_hex",
+          "signature": "pub fn sha256_hex(data: Vec<u8>) -> str",
+          "line": 407
+        },
+        {
+          "name": "sha256_text_hex",
+          "signature": "pub fn sha256_text_hex(text: str) -> str",
+          "line": 412
+        },
+        {
+          "name": "hmac_sha256_bytes",
+          "signature": "pub fn hmac_sha256_bytes(key: Vec<u8>, message: Vec<u8>) -> Vec<u8>",
+          "line": 417
+        },
+        {
+          "name": "hmac_sha256_hex",
+          "signature": "pub fn hmac_sha256_hex(key: Vec<u8>, message: Vec<u8>) -> str",
+          "line": 439
+        },
+        {
+          "name": "hmac_sha256_text_hex",
+          "signature": "pub fn hmac_sha256_text_hex(key: str, message: str) -> str",
+          "line": 444
+        }
+      ],
+      "structs": [],
+      "enums": [
+        {
+          "name": "EncodingError",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "events",
       "path": "pkg/myblood/events.blood",
       "functions": [
@@ -5961,6 +6080,189 @@
       "constants": []
     },
     {
+      "name": "json_value",
+      "path": "pkg/myblood/json_value.blood",
+      "functions": [
+        {
+          "name": "json_error_message",
+          "signature": "pub fn json_error_message(err: JsonError) -> str",
+          "line": 38
+        },
+        {
+          "name": "JsonValue.null",
+          "signature": "pub fn JsonValue.null() -> JsonValue",
+          "line": 57
+        },
+        {
+          "name": "JsonValue.bool",
+          "signature": "pub fn JsonValue.bool(b: bool) -> JsonValue",
+          "line": 59
+        },
+        {
+          "name": "JsonValue.number",
+          "signature": "pub fn JsonValue.number(value: f64) -> JsonValue",
+          "line": 61
+        },
+        {
+          "name": "JsonValue.string",
+          "signature": "pub fn JsonValue.string(value: str) -> JsonValue",
+          "line": 63
+        },
+        {
+          "name": "JsonValue.array",
+          "signature": "pub fn JsonValue.array() -> JsonValue",
+          "line": 65
+        },
+        {
+          "name": "JsonValue.object",
+          "signature": "pub fn JsonValue.object() -> JsonValue",
+          "line": 67
+        },
+        {
+          "name": "JsonValue.kind",
+          "signature": "pub fn JsonValue.kind(v: JsonValue) -> str",
+          "line": 70
+        },
+        {
+          "name": "JsonValue.as_bool",
+          "signature": "pub fn JsonValue.as_bool(v: JsonValue) -> Option<bool>",
+          "line": 82
+        },
+        {
+          "name": "JsonValue.as_number",
+          "signature": "pub fn JsonValue.as_number(v: JsonValue) -> Option<f64>",
+          "line": 90
+        },
+        {
+          "name": "JsonValue.as_string",
+          "signature": "pub fn JsonValue.as_string(v: JsonValue) -> Option<str>",
+          "line": 98
+        },
+        {
+          "name": "JsonValue.is_null",
+          "signature": "pub fn JsonValue.is_null(v: JsonValue) -> bool",
+          "line": 106
+        },
+        {
+          "name": "JsonValue.array_len",
+          "signature": "pub fn JsonValue.array_len(v: JsonValue) -> u64",
+          "line": 114
+        },
+        {
+          "name": "JsonValue.object_len",
+          "signature": "pub fn JsonValue.object_len(v: JsonValue) -> u64",
+          "line": 122
+        },
+        {
+          "name": "JsonValue.object_get",
+          "signature": "pub fn JsonValue.object_get(v: JsonValue, key: str) -> Option<JsonValue>",
+          "line": 130
+        },
+        {
+          "name": "JsonValue.object_has",
+          "signature": "pub fn JsonValue.object_has(v: JsonValue, key: str) -> bool",
+          "line": 143
+        },
+        {
+          "name": "JsonValue.with_array_push",
+          "signature": "pub fn JsonValue.with_array_push(v: JsonValue, value: JsonValue) -> JsonValue",
+          "line": 156
+        },
+        {
+          "name": "JsonValue.array_get",
+          "signature": "pub fn JsonValue.array_get(v: JsonValue, index: u64) -> Option<JsonValue>",
+          "line": 169
+        },
+        {
+          "name": "JsonValue.with_object_entry",
+          "signature": "pub fn JsonValue.with_object_entry(v: JsonValue, key: str, value: JsonValue) -> JsonValue",
+          "line": 179
+        },
+        {
+          "name": "json_equal",
+          "signature": "pub fn json_equal(a: JsonValue, b: JsonValue) -> bool",
+          "line": 209
+        },
+        {
+          "name": "parse_json_value",
+          "signature": "pub fn parse_json_value(raw: str) -> JsonValue fails",
+          "line": 591
+        },
+        {
+          "name": "parse_json_value_or_null",
+          "signature": "pub fn parse_json_value_or_null(raw: str) -> JsonValue",
+          "line": 602
+        },
+        {
+          "name": "JsonValue.to_json",
+          "signature": "pub fn JsonValue.to_json(v: JsonValue) -> str",
+          "line": 734
+        },
+        {
+          "name": "JsonValue.to_json_pretty",
+          "signature": "pub fn JsonValue.to_json_pretty(v: JsonValue, indent: u64) -> str",
+          "line": 741
+        },
+        {
+          "name": "parse_json_pointer",
+          "signature": "pub fn parse_json_pointer(pointer: str) -> Vec<str> fails",
+          "line": 749
+        },
+        {
+          "name": "json_pointer_get",
+          "signature": "pub fn json_pointer_get(root: JsonValue, pointer: str) -> Option<JsonValue>",
+          "line": 827
+        },
+        {
+          "name": "json_pointer_add",
+          "signature": "pub fn json_pointer_add(root: JsonValue, pointer: str, value: JsonValue) -> JsonValue fails",
+          "line": 904
+        },
+        {
+          "name": "json_pointer_replace",
+          "signature": "pub fn json_pointer_replace(root: JsonValue, pointer: str, value: JsonValue) -> JsonValue fails",
+          "line": 961
+        },
+        {
+          "name": "json_pointer_remove",
+          "signature": "pub fn json_pointer_remove(root: JsonValue, pointer: str) -> JsonValue fails",
+          "line": 1014
+        },
+        {
+          "name": "apply_json_patch",
+          "signature": "pub fn apply_json_patch(doc: JsonValue, patch: JsonValue) -> JsonValue fails",
+          "line": 1021
+        },
+        {
+          "name": "json_diff_patch",
+          "signature": "pub fn json_diff_patch(from: JsonValue, to: JsonValue) -> JsonValue",
+          "line": 1184
+        },
+        {
+          "name": "merge_json_patch",
+          "signature": "pub fn merge_json_patch(target: JsonValue, patch: JsonValue) -> JsonValue",
+          "line": 1191
+        }
+      ],
+      "structs": [
+        {
+          "name": "JsonEntry",
+          "line": 4
+        }
+      ],
+      "enums": [
+        {
+          "name": "JsonValue",
+          "line": 10
+        },
+        {
+          "name": "JsonError",
+          "line": 21
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "kanban",
       "path": "pkg/myblood/kanban.blood",
       "functions": [
@@ -8010,9 +8312,24 @@
           "line": 1161
         },
         {
+          "name": "bench_json_data_interop",
+          "signature": "pub fn bench_json_data_interop(iterations: u64) -> BenchWorkloadResult",
+          "line": 1190
+        },
+        {
+          "name": "bench_encoding_crypto",
+          "signature": "pub fn bench_encoding_crypto(iterations: u64) -> BenchWorkloadResult",
+          "line": 1233
+        },
+        {
+          "name": "bench_regex_pike_vm",
+          "signature": "pub fn bench_regex_pike_vm(iterations: u64) -> BenchWorkloadResult",
+          "line": 1265
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 1189
+          "line": 1323
         }
       ],
       "structs": [
@@ -8658,6 +8975,102 @@
         }
       ],
       "enums": [],
+      "constants": []
+    },
+    {
+      "name": "regex_engine",
+      "path": "pkg/myblood/regex_engine.blood",
+      "functions": [
+        {
+          "name": "regex_error_message",
+          "signature": "pub fn regex_error_message(err: RegexError) -> str",
+          "line": 17
+        },
+        {
+          "name": "RegexMatch.group",
+          "signature": "pub fn RegexMatch.group(m: RegexMatch, index: u64) -> Option<RegexSpan>",
+          "line": 54
+        },
+        {
+          "name": "RegexMatch.group_text",
+          "signature": "pub fn RegexMatch.group_text(m: RegexMatch, text: str, index: u64) -> Option<str>",
+          "line": 60
+        },
+        {
+          "name": "RegexMatch.text",
+          "signature": "pub fn RegexMatch.text(m: RegexMatch, text: str) -> str",
+          "line": 73
+        },
+        {
+          "name": "Regex.compile",
+          "signature": "pub fn Regex.compile(pattern: str) -> Regex fails",
+          "line": 531
+        },
+        {
+          "name": "Regex.compile_options",
+          "signature": "pub fn Regex.compile_options(pattern: str, options: RegexOptions) -> Regex fails",
+          "line": 536
+        },
+        {
+          "name": "Regex.find_from",
+          "signature": "pub fn Regex.find_from(re: Regex, text: str, start: u64) -> Option<RegexMatch>",
+          "line": 764
+        },
+        {
+          "name": "Regex.find",
+          "signature": "pub fn Regex.find(re: Regex, text: str) -> Option<RegexMatch>",
+          "line": 769
+        },
+        {
+          "name": "Regex.is_match",
+          "signature": "pub fn Regex.is_match(re: Regex, text: str) -> bool",
+          "line": 774
+        },
+        {
+          "name": "Regex.find_all",
+          "signature": "pub fn Regex.find_all(re: Regex, text: str) -> Vec<RegexMatch>",
+          "line": 779
+        },
+        {
+          "name": "Regex.split",
+          "signature": "pub fn Regex.split(re: Regex, text: str) -> Vec<str>",
+          "line": 800
+        },
+        {
+          "name": "Regex.replace_first",
+          "signature": "pub fn Regex.replace_first(re: Regex, text: str, replacement: str) -> str",
+          "line": 836
+        },
+        {
+          "name": "Regex.replace_all",
+          "signature": "pub fn Regex.replace_all(re: Regex, text: str, replacement: str) -> str",
+          "line": 848
+        }
+      ],
+      "structs": [
+        {
+          "name": "RegexOptions",
+          "line": 32
+        },
+        {
+          "name": "RegexSpan",
+          "line": 41
+        },
+        {
+          "name": "RegexMatch",
+          "line": 47
+        },
+        {
+          "name": "Regex",
+          "line": 120
+        }
+      ],
+      "enums": [
+        {
+          "name": "RegexError",
+          "line": 5
+        }
+      ],
       "constants": []
     },
     {
@@ -12287,6 +12700,7 @@
     "diff_view_tests.blood": 2,
     "dock_tests.blood": 2,
     "ds_tests.blood": 43,
+    "encoding_tests.blood": 6,
     "extra_tests.blood": 49,
     "file_tree_tests.blood": 2,
     "flamegraph_tests.blood": 2,
@@ -12303,6 +12717,7 @@
     "i18n_engine_tests.blood": 2,
     "ide_workbench_tests.blood": 1,
     "inspector_tests.blood": 1,
+    "json_value_tests.blood": 7,
     "kanban_board_tests.blood": 2,
     "layout_engine_tests.blood": 11,
     "markdown_tests.blood": 2,
@@ -12320,6 +12735,7 @@
     "query_filter_tests.blood": 2,
     "rbac_policy_tests.blood": 1,
     "reactive_tests.blood": 2,
+    "regex_engine_tests.blood": 6,
     "rich_text_tests.blood": 1,
     "scene_tests.blood": 2,
     "scheduler_tests.blood": 2,

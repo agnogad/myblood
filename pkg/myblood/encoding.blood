@@ -1,0 +1,446 @@
+namespace myblood
+
+/// Failure returned when decoding malformed Base64/hex/percent-encoded input.
+@derive(Copy, Eq)
+pub enum EncodingError {
+    InvalidLength
+    InvalidCharacter
+    InvalidPadding
+    InvalidUtf8
+}
+
+/// Human-readable diagnostic for an `EncodingError`.
+pub fn encoding_error_message(err: EncodingError) -> str {
+    match err {
+        .InvalidLength => "invalid encoded length"
+        .InvalidCharacter => "invalid encoded character"
+        .InvalidPadding => "invalid padding or non-zero trailing bits"
+        .InvalidUtf8 => "decoded bytes are not valid UTF-8"
+    }
+}
+
+priv const B64_STD: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+priv const B64_URL: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+priv const HEX_LOWER: str = "0123456789abcdef"
+
+/// Encode raw bytes as lowercase hexadecimal text.
+pub fn hex_encode(bytes: Vec<u8>) -> str {
+    let out: Vec<u8> = Vec.with_capacity(bytes.len() * 2u64)
+    let digits = std.bytes.of_str(HEX_LOWER)
+    for b in bytes {
+        out.push(digits[(b >> 4u8).to_u64()])
+        out.push(digits[(b & 15u8).to_u64()])
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn enc_hex_nibble(b: u8) -> Option<u8> {
+    if b >= 48u8 && b <= 57u8 { .Some(b - 48u8) }
+    else if b >= 65u8 && b <= 70u8 { .Some(b - 55u8) }
+    else if b >= 97u8 && b <= 102u8 { .Some(b - 87u8) }
+    else { .None }
+}
+
+/// Decode hexadecimal text (case-insensitive) into raw bytes.
+pub fn hex_decode(text: str) -> Vec<u8> fails { EncodingError } {
+    let raw = std.bytes.of_str(text)
+    if raw.len() % 2u64 != 0u64 { fail .InvalidLength }
+    let out: Vec<u8> = Vec.with_capacity(raw.len() / 2u64)
+    let i = 0u64
+    while i < raw.len() {
+        let hi = match enc_hex_nibble(raw[i]) {
+            .Some(v) => v
+            .None => fail .InvalidCharacter
+        }
+        let lo = match enc_hex_nibble(raw[i + 1u64]) {
+            .Some(v) => v
+            .None => fail .InvalidCharacter
+        }
+        out.push((hi << 4u8) | lo)
+        i += 2u64
+    }
+    out
+}
+
+pub fn base64_encode(bytes: Vec<u8>) -> str {
+    myblood.b64_encode_with(bytes, false, true)
+}
+
+pub fn base64_decode(text: str) -> Vec<u8> fails { EncodingError } {
+    myblood.b64_decode_with(text, false)?
+}
+
+/// Encode bytes using RFC 4648 URL-safe Base64 without `=` padding.
+pub fn base64url_encode(bytes: Vec<u8>) -> str {
+    myblood.b64_encode_with(bytes, true, false)
+}
+
+/// Decode URL-safe Base64 (padding optional).
+pub fn base64url_decode(text: str) -> Vec<u8> fails { EncodingError } {
+    myblood.b64_decode_with(text, true)?
+}
+
+priv fn b64_encode_with(bytes: Vec<u8>, url: bool, pad: bool) -> str {
+    let alphabet = std.bytes.of_str(if url { B64_URL } else { B64_STD })
+    let out: Vec<u8> = Vec.with_capacity(((bytes.len() + 2u64) / 3u64) * 4u64)
+    let i = 0u64
+    while i < bytes.len() {
+        let b0 = bytes[i].to_u32()
+        let has1 = i + 1u64 < bytes.len()
+        let has2 = i + 2u64 < bytes.len()
+        let b1 = if has1 { bytes[i + 1u64].to_u32() } else { 0u32 }
+        let b2 = if has2 { bytes[i + 2u64].to_u32() } else { 0u32 }
+        let triple = (b0 << 16u32) | (b1 << 8u32) | b2
+        out.push(alphabet[((triple >> 18u32) & 63u32).to_u64()])
+        out.push(alphabet[((triple >> 12u32) & 63u32).to_u64()])
+        if has1 {
+            out.push(alphabet[((triple >> 6u32) & 63u32).to_u64()])
+        } else if pad {
+            out.push(61u8)
+        }
+        if has2 {
+            out.push(alphabet[(triple & 63u32).to_u64()])
+        } else if pad {
+            out.push(61u8)
+        }
+        i += 3u64
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn b64_value(b: u8, url: bool) -> Option<u32> {
+    if b >= 65u8 && b <= 90u8 { return .Some((b - 65u8).to_u32()) }
+    if b >= 97u8 && b <= 122u8 { return .Some((b - 97u8 + 26u8).to_u32()) }
+    if b >= 48u8 && b <= 57u8 { return .Some((b - 48u8 + 52u8).to_u32()) }
+    if !url {
+        if b == 43u8 { return .Some(62u32) }
+        if b == 47u8 { return .Some(63u32) }
+    } else {
+        if b == 45u8 { return .Some(62u32) }
+        if b == 95u8 { return .Some(63u32) }
+    }
+    .None
+}
+
+priv fn b64_decode_with(text: str, url: bool) -> Vec<u8> fails { EncodingError } {
+    let raw = std.bytes.of_str(text)
+    let out: Vec<u8> = []
+    let acc: u32 = 0u32
+    let bits: u32 = 0u32
+    let non_ws: u64 = 0u64
+    let pad_count: u64 = 0u64
+    let seen_pad = false
+    for b in raw {
+        if b == 32u8 || b == 10u8 || b == 13u8 || b == 9u8 { continue }
+        non_ws += 1u64
+        if b == 61u8 {
+            if url { fail .InvalidCharacter }
+            seen_pad = true
+            pad_count += 1u64
+            if pad_count > 2u64 { fail .InvalidPadding }
+            continue
+        }
+        if seen_pad { fail .InvalidCharacter }
+        let v = match myblood.b64_value(b, url) {
+            .Some(x) => x
+            .None => fail .InvalidCharacter
+        }
+        acc = (acc << 6u32) | v
+        bits += 6u32
+        if bits >= 8u32 {
+            bits -= 8u32
+            out.push(((acc >> bits) & 255u32).to_u8())
+            if bits > 0u32 {
+                acc = acc & ((1u32 << bits) - 1u32)
+            } else {
+                acc = 0u32
+            }
+        }
+    }
+    if non_ws % 4u64 == 1u64 { fail .InvalidLength }
+    let data_chars = non_ws - pad_count
+    if pad_count > 0u64 {
+        if non_ws % 4u64 != 0u64 { fail .InvalidPadding }
+        let expected_pad = if data_chars % 4u64 == 2u64 { 2u64 } else if data_chars % 4u64 == 3u64 { 1u64 } else { 0u64 }
+        if pad_count != expected_pad { fail .InvalidPadding }
+    }
+    if bits >= 6u32 { fail .InvalidLength }
+    if bits > 0u32 && acc != 0u32 { fail .InvalidPadding }
+    out
+}
+
+priv fn enc_is_unreserved(b: u8) -> bool {
+    (b >= 65u8 && b <= 90u8)
+        || (b >= 97u8 && b <= 122u8)
+        || (b >= 48u8 && b <= 57u8)
+        || b == 45u8
+        || b == 46u8
+        || b == 95u8
+        || b == 126u8
+}
+
+/// Percent-encode UTF-8 text per RFC 3986, leaving only unreserved characters.
+pub fn percent_encode(text: str) -> str {
+    myblood.enc_percent_encode(text, false)
+}
+
+/// Percent-encode text for `application/x-www-form-urlencoded` (space becomes `+`).
+pub fn form_urlencode(text: str) -> str {
+    myblood.enc_percent_encode(text, true)
+}
+
+priv fn enc_percent_encode(text: str, plus_space: bool) -> str {
+    let digits = std.bytes.of_str("0123456789ABCDEF")
+    let out: Vec<u8> = Vec.with_capacity(text.len() + 8u64)
+    for b in std.bytes.of_str(text) {
+        if enc_is_unreserved(b) {
+            out.push(b)
+        } else if plus_space && b == 32u8 {
+            out.push(43u8)
+        } else {
+            out.push(37u8)
+            out.push(digits[(b >> 4u8).to_u64()])
+            out.push(digits[(b & 15u8).to_u64()])
+        }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+pub fn percent_decode(text: str) -> str fails { EncodingError } {
+    myblood.enc_percent_decode(text, false)?
+}
+
+/// Decode `application/x-www-form-urlencoded` text (`+` becomes space).
+pub fn form_urldecode(text: str) -> str fails { EncodingError } {
+    myblood.enc_percent_decode(text, true)?
+}
+
+priv fn enc_percent_decode(text: str, plus_space: bool) -> str fails { EncodingError } {
+    let raw = std.bytes.of_str(text)
+    let out: Vec<u8> = Vec.with_capacity(raw.len())
+    let i = 0u64
+    while i < raw.len() {
+        if raw[i] == 37u8 {
+            if i + 2u64 >= raw.len() { fail .InvalidCharacter }
+            let hi = match enc_hex_nibble(raw[i + 1u64]) {
+                .Some(v) => v
+                .None => fail .InvalidCharacter
+            }
+            let lo = match enc_hex_nibble(raw[i + 2u64]) {
+                .Some(v) => v
+                .None => fail .InvalidCharacter
+            }
+            out.push((hi << 4u8) | lo)
+            i += 3u64
+        } else if plus_space && raw[i] == 43u8 {
+            out.push(32u8)
+            i += 1u64
+        } else {
+            out.push(raw[i])
+            i += 1u64
+        }
+    }
+    try {
+        std.text.from_utf8(out)?
+    } catch {
+        std.Malformed { .. } => fail .InvalidUtf8
+    }
+}
+
+/// Standard IEEE 802.3 CRC-32 checksum.
+pub fn crc32(bytes: Vec<u8>) -> u32 {
+    let crc: u32 = 0xFFFFFFFFu32
+    for b in bytes {
+        crc = crc ^ b.to_u32()
+        let j = 0u32
+        while j < 8u32 {
+            if (crc & 1u32) != 0u32 {
+                crc = (crc >> 1u32) ^ 0xEDB88320u32
+            } else {
+                crc = crc >> 1u32
+            }
+            j += 1u32
+        }
+    }
+    0xFFFFFFFFu32 ^ crc
+}
+
+/// Adler-32 checksum (RFC 1950).
+pub fn adler32(bytes: Vec<u8>) -> u32 {
+    let a: u32 = 1u32
+    let b: u32 = 0u32
+    for byte in bytes {
+        a = (a + byte.to_u32()) % 65521u32
+        b = (b + a) % 65521u32
+    }
+    (b << 16u32) | a
+}
+
+/// 32-bit FNV-1a non-cryptographic hash.
+pub fn fnv1a_32(bytes: Vec<u8>) -> u32 {
+    let hash: u32 = 2166136261u32
+    for b in bytes {
+        hash = hash ^ b.to_u32()
+        hash = hash.wrapping_mul(16777619u32)
+    }
+    hash
+}
+
+/// 64-bit FNV-1a non-cryptographic hash.
+pub fn fnv1a_64(bytes: Vec<u8>) -> u64 {
+    let hash: u64 = 14695981039346656037u64
+    for b in bytes {
+        hash = hash ^ b.to_u64()
+        hash = hash.wrapping_mul(1099511628211u64)
+    }
+    hash
+}
+
+priv const SHA256_K: [u32; 64] = [
+    0x428a2f98u32, 0x71374491u32, 0xb5c0fbcfu32, 0xe9b5dba5u32,
+    0x3956c25bu32, 0x59f111f1u32, 0x923f82a4u32, 0xab1c5ed5u32,
+    0xd807aa98u32, 0x12835b01u32, 0x243185beu32, 0x550c7dc3u32,
+    0x72be5d74u32, 0x80deb1feu32, 0x9bdc06a7u32, 0xc19bf174u32,
+    0xe49b69c1u32, 0xefbe4786u32, 0x0fc19dc6u32, 0x240ca1ccu32,
+    0x2de92c6fu32, 0x4a7484aau32, 0x5cb0a9dcu32, 0x76f988dau32,
+    0x983e5152u32, 0xa831c66du32, 0xb00327c8u32, 0xbf597fc7u32,
+    0xc6e00bf3u32, 0xd5a79147u32, 0x06ca6351u32, 0x14292967u32,
+    0x27b70a85u32, 0x2e1b2138u32, 0x4d2c6dfcu32, 0x53380d13u32,
+    0x650a7354u32, 0x766a0abbu32, 0x81c2c92eu32, 0x92722c85u32,
+    0xa2bfe8a1u32, 0xa81a664bu32, 0xc24b8b70u32, 0xc76c51a3u32,
+    0xd192e819u32, 0xd6990624u32, 0xf40e3585u32, 0x106aa070u32,
+    0x19a4c116u32, 0x1e376c08u32, 0x2748774cu32, 0x34b0bcb5u32,
+    0x391c0cb3u32, 0x4ed8aa4au32, 0x5b9cca4fu32, 0x682e6ff3u32,
+    0x748f82eeu32, 0x78a5636fu32, 0x84c87814u32, 0x8cc70208u32,
+    0x90befffau32, 0xa4506cebu32, 0xbef9a3f7u32, 0xc67178f2u32,
+]
+
+priv fn sha_rotr(x: u32, n: u32) -> u32 {
+    (x >> n) | (x << (32u32 - n))
+}
+
+/// Compute SHA-256 (FIPS 180-4) over raw bytes and return the 32-byte digest.
+pub fn sha256_bytes(data: Vec<u8>) -> Vec<u8> {
+    let msg: Vec<u8> = Vec.with_capacity(data.len() + 72u64)
+    for b in data { msg.push(b) }
+    let bit_len: u64 = msg.len() * 8u64
+    msg.push(128u8)
+    while msg.len() % 64u64 != 56u64 {
+        msg.push(0u8)
+    }
+    let s = 56u32
+    while true {
+        msg.push(((bit_len >> s) & 255u64).to_u8())
+        if s == 0u32 { break }
+        s -= 8u32
+    }
+
+    let h: Vec<u32> = [
+        0x6a09e667u32, 0xbb67ae85u32, 0x3c6ef372u32, 0xa54ff53au32,
+        0x510e527fu32, 0x9b05688cu32, 0x1f83d9abu32, 0x5be0cd19u32,
+    ]
+    let w: Vec<u32> = []
+    let i = 0u64
+    while i < 64u64 { w.push(0u32); i += 1u64 }
+
+    let off = 0u64
+    while off < msg.len() {
+        for t in 0..16u64 {
+            let p = off + t * 4u64
+            w[t] = (msg[p].to_u32() << 24u32)
+                | (msg[p + 1u64].to_u32() << 16u32)
+                | (msg[p + 2u64].to_u32() << 8u32)
+                | msg[p + 3u64].to_u32()
+        }
+        for t in 16..64u64 {
+            let s0 = sha_rotr(w[t - 15u64], 7u32) ^ sha_rotr(w[t - 15u64], 18u32) ^ (w[t - 15u64] >> 3u32)
+            let s1 = sha_rotr(w[t - 2u64], 17u32) ^ sha_rotr(w[t - 2u64], 19u32) ^ (w[t - 2u64] >> 10u32)
+            w[t] = w[t - 16u64].wrapping_add(s0).wrapping_add(w[t - 7u64]).wrapping_add(s1)
+        }
+        let a = h[0]
+        let b = h[1]
+        let c = h[2]
+        let d = h[3]
+        let e = h[4]
+        let f = h[5]
+        let g = h[6]
+        let hh = h[7]
+        for t in 0..64u64 {
+            let s1 = sha_rotr(e, 6u32) ^ sha_rotr(e, 11u32) ^ sha_rotr(e, 25u32)
+            let ch = (e & f) ^ ((e ^ 0xFFFFFFFFu32) & g)
+            let temp1 = hh.wrapping_add(s1).wrapping_add(ch).wrapping_add(SHA256_K[t]).wrapping_add(w[t])
+            let s0 = sha_rotr(a, 2u32) ^ sha_rotr(a, 13u32) ^ sha_rotr(a, 22u32)
+            let maj = (a & b) ^ (a & c) ^ (b & c)
+            let temp2 = s0.wrapping_add(maj)
+            hh = g
+            g = f
+            f = e
+            e = d.wrapping_add(temp1)
+            d = c
+            c = b
+            b = a
+            a = temp1.wrapping_add(temp2)
+        }
+        h[0] = h[0].wrapping_add(a)
+        h[1] = h[1].wrapping_add(b)
+        h[2] = h[2].wrapping_add(c)
+        h[3] = h[3].wrapping_add(d)
+        h[4] = h[4].wrapping_add(e)
+        h[5] = h[5].wrapping_add(f)
+        h[6] = h[6].wrapping_add(g)
+        h[7] = h[7].wrapping_add(hh)
+        off += 64u64
+    }
+
+    let out: Vec<u8> = Vec.with_capacity(32u64)
+    for i in 0..8u64 {
+        let word = h[i]
+        out.push(((word >> 24u32) & 255u32).to_u8())
+        out.push(((word >> 16u32) & 255u32).to_u8())
+        out.push(((word >> 8u32) & 255u32).to_u8())
+        out.push((word & 255u32).to_u8())
+    }
+    out
+}
+
+/// Compute SHA-256 over raw bytes and return lowercase hexadecimal text.
+pub fn sha256_hex(data: Vec<u8>) -> str {
+    myblood.hex_encode(myblood.sha256_bytes(data))
+}
+
+/// Compute SHA-256 over the UTF-8 bytes of `text` and return lowercase hexadecimal text.
+pub fn sha256_text_hex(text: str) -> str {
+    myblood.sha256_hex(std.bytes.of_str(text))
+}
+
+/// Compute HMAC-SHA256 (RFC 2104) over `message` with `key`, returning 32 bytes.
+pub fn hmac_sha256_bytes(key: Vec<u8>, message: Vec<u8>) -> Vec<u8> {
+    let k: Vec<u8> = []
+    if key.len() > 64u64 {
+        let digested = myblood.sha256_bytes(key)
+        for b in digested { k.push(b) }
+    } else {
+        for b in key { k.push(b) }
+    }
+    while k.len() < 64u64 { k.push(0u8) }
+    let ipad: Vec<u8> = []
+    let opad: Vec<u8> = []
+    for i in 0..64u64 {
+        ipad.push(k[i] ^ 54u8)
+        opad.push(k[i] ^ 92u8)
+    }
+    for b in message { ipad.push(b) }
+    let inner = myblood.sha256_bytes(ipad)
+    for b in inner { opad.push(b) }
+    myblood.sha256_bytes(opad)
+}
+
+/// Compute HMAC-SHA256 and return lowercase hexadecimal text.
+pub fn hmac_sha256_hex(key: Vec<u8>, message: Vec<u8>) -> str {
+    myblood.hex_encode(myblood.hmac_sha256_bytes(key, message))
+}
+
+/// Compute HMAC-SHA256 over UTF-8 key/message strings and return lowercase hex.
+pub fn hmac_sha256_text_hex(key: str, message: str) -> str {
+    myblood.hmac_sha256_hex(std.bytes.of_str(key), std.bytes.of_str(message))
+}

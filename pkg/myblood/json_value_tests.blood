@@ -1,0 +1,232 @@
+namespace myblood
+
+test "parse_json_value parses nested documents, escapes, surrogates and numbers" {
+    let doc = parse_json_value("""
+    {
+      "name": "MyBlood",
+      "version": 2.5,
+      "active": true,
+      "empty": null,
+      "tags": ["ui", "native", "json"],
+      "nested": {"count": -42, "exp": 1.5e2, "tiny": 1e-3},
+      "escaped": "line1\\nline2\\t\\"quoted\\" \\\\ \\/",
+      "emoji": "\\uD83E\\uDDF8",
+      "zero": 0,
+      "negzero": -0.0
+    }
+    """)?
+    assert doc.kind() == "object"
+    assert doc.object_len() == 10u64
+    if doc.object_get("name") is .Some(n) { assert n.as_string() == .Some("MyBlood") } else { assert false }
+    if doc.object_get("version") is .Some(v) {
+        if v.as_number() is .Some(n) { assert (n - 2.5).abs() < 0.0001 } else { assert false }
+    } else { assert false }
+    if doc.object_get("active") is .Some(v) { assert v.as_bool() == .Some(true) } else { assert false }
+    if doc.object_get("empty") is .Some(v) { assert v.is_null() } else { assert false }
+    if doc.object_get("tags") is .Some(v) { assert v.array_len() == 3u64 } else { assert false }
+    if doc.object_get("nested") is .Some(n) {
+        if n.object_get("count") is .Some(c) { assert c.as_number() == .Some(-42.0) } else { assert false }
+        if n.object_get("exp") is .Some(e) { assert e.as_number() == .Some(150.0) } else { assert false }
+        if n.object_get("tiny") is .Some(t) {
+            if t.as_number() is .Some(x) { assert (x - 0.001).abs() < 0.000001 } else { assert false }
+        } else { assert false }
+    } else { assert false }
+    if doc.object_get("escaped") is .Some(v) { assert v.as_string() == .Some("line1\nline2\t\"quoted\" \\ /") } else { assert false }
+    if doc.object_get("emoji") is .Some(v) { assert v.as_string() == .Some("🧸") } else { assert false }
+    if doc.object_get("zero") is .Some(v) { assert v.as_number() == .Some(0.0) } else { assert false }
+}
+
+test "parse_json_value rejects malformed RFC 8259 input" {
+    let bad_inputs = [
+        "",
+        "{",
+        "[1, 2",
+        "{\"a\":1,}",
+        "[1,]",
+        "{\"a\" 1}",
+        "{'a':1}",
+        "tru",
+        "nul",
+        "\"unterminated",
+        "\"bad \\x escape\"",
+        "\"bad \\u12\"",
+        "\"lone \\uD800 surrogate\"",
+        "\"wrong \\uD800\\u0041 pair\"",
+        "01",
+        "-01",
+        "1.",
+        ".5",
+        "1e",
+        "1e+",
+        "+1",
+        "\"raw\nnewline\"",
+        "{\"a\":1} trailing",
+        "NaN",
+        "Infinity",
+    ]
+    let rejected: u64 = 0u64
+    for raw in bad_inputs {
+        let failed = try {
+            let _ = parse_json_value(raw)?
+            false
+        } catch {
+            _ => true
+        }
+        if failed { rejected += 1u64 }
+    }
+    assert rejected == bad_inputs.len()
+    assert parse_json_value_or_null("{broken") is .Null
+    assert parse_json_value_or_null("[1,2,3]").array_len() == 3u64
+
+    // Depth limit guard.
+    let deep = "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"
+    let too_deep = try {
+        let _ = parse_json_value(deep)?
+        false
+    } catch {
+        _ => true
+    }
+    assert too_deep
+}
+
+test "JSON serialization round-trips and pretty prints deterministically" {
+    let value = parse_json_value("{\"b\":[1,2.5,true,false,null],\"a\":\"hi\\n\\\"there\\\"\",\"nested\":{\"k\":[]}}")?
+    let compact = value.to_json()
+    assert compact == "{\"b\":[1,2.5,true,false,null],\"a\":\"hi\\n\\\"there\\\"\",\"nested\":{\"k\":[]}}"
+    let reparsed = parse_json_value(compact)?
+    assert json_equal(value, reparsed)
+
+    let pretty = parse_json_value("{\"a\":[1,2],\"b\":{\"c\":true}}")?.to_json_pretty(2u64)
+    assert pretty == "{\n  \"a\": [\n    1,\n    2\n  ],\n  \"b\": {\n    \"c\": true\n  }\n}"
+
+    // Non-finite numbers cannot be represented in JSON and serialize as null.
+    assert JsonValue.number(0.0 / 0.0).to_json() == "null"
+    assert JsonValue.string("a\tb").to_json() == "\"a\\tb\""
+    assert JsonValue.number(-7.25).to_json() == "-7.25"
+    assert JsonValue.number(-0.0).to_json() == "0"
+}
+
+test "JSON object and array helpers preserve semantics" {
+    let obj = JsonValue.object()
+        .with_object_entry("x", JsonValue.number(1.0))
+        .with_object_entry("y", JsonValue.bool(true))
+        .with_object_entry("x", JsonValue.number(2.0))
+    assert obj.to_json() == "{\"x\":2,\"y\":true}"
+    assert obj.object_has("x")
+    assert !obj.object_has("z")
+
+    let arr = JsonValue.array()
+        .with_array_push(JsonValue.string("a"))
+        .with_array_push(JsonValue.string("b"))
+    assert arr.to_json() == "[\"a\",\"b\"]"
+    if arr.array_get(1u64) is .Some(v) { assert v.as_string() == .Some("b") } else { assert false }
+    assert arr.array_get(2u64) is .None
+
+    assert json_equal(parse_json_value("{\"a\":1,\"b\":[true]}")?, parse_json_value("{\"b\":[true],\"a\":1}")?)
+    assert !json_equal(parse_json_value("{\"a\":1}")?, parse_json_value("{\"a\":2}")?)
+    assert !json_equal(JsonValue.bool(true), JsonValue.number(1.0))
+}
+
+test "JSON Pointer resolves escaped tokens and array indices" {
+    let doc = parse_json_value("{\"a/b\":{\"m~n\":[10,20,{\"x\":\"yes\"}]},\"arr\":[1,2,3],\"\":0}")?
+    assert parse_json_pointer("")?.len() == 0u64
+    let escaped_bad = try { let _ = parse_json_pointer("no-slash")?; false } catch { _ => true }
+    assert escaped_bad
+    let tilde_bad = try { let _ = parse_json_pointer("/a~2b")?; false } catch { _ => true }
+    assert tilde_bad
+
+    if json_pointer_get(doc, "/a~1b/m~0n/2/x") is .Some(v) {
+        assert v.as_string() == .Some("yes")
+    } else { assert false }
+    if json_pointer_get(doc, "/a~1b/m~0n/0") is .Some(v) { assert v.as_number() == .Some(10.0) } else { assert false }
+    if json_pointer_get(doc, "/") is .Some(v) { assert v.as_number() == .Some(0.0) } else { assert false }
+    assert json_pointer_get(doc, "/missing").is_none()
+    assert json_pointer_get(doc, "/arr/3").is_none()
+    assert json_pointer_get(doc, "/arr/01").is_none()
+    assert json_pointer_get(doc, "/arr/-").is_none()
+    assert json_pointer_get(doc, "/arr/x").is_none()
+
+    let added_obj = json_pointer_add(doc.clone(), "/arr/-", JsonValue.number(4.0))?
+    if json_pointer_get(added_obj, "/arr/3") is .Some(v) { assert v.as_number() == .Some(4.0) } else { assert false }
+    let inserted = json_pointer_add(doc.clone(), "/arr/1", JsonValue.number(9.0))?
+    if json_pointer_get(inserted, "/arr/1") is .Some(v) { assert v.as_number() == .Some(9.0) } else { assert false }
+    if json_pointer_get(doc.clone(), "/arr/1") is .Some(v) { assert v.as_number() == .Some(2.0) } else { assert false }
+    let removed = json_pointer_remove(doc.clone(), "/arr/1")?
+    assert removed.to_json().contains("[\"arr\",\"a/b\"]") == false
+    if json_pointer_get(removed, "/arr/1") is .Some(v) { assert v.as_number() == .Some(3.0) } else { assert false }
+    let replaced = json_pointer_replace(doc.clone(), "/arr/0", JsonValue.number(7.0))?
+    if json_pointer_get(replaced, "/arr/0") is .Some(v) { assert v.as_number() == .Some(7.0) } else { assert false }
+    let new_key = json_pointer_add(doc.clone(), "/fresh", JsonValue.bool(false))?
+    if json_pointer_get(new_key, "/fresh") is .Some(v) { assert v.as_bool() == .Some(false) } else { assert false }
+
+    let missing_parent = try { let _ = json_pointer_add(doc.clone(), "/nope/child", JsonValue.number(1.0))?; false } catch { _ => true }
+    assert missing_parent
+    let bad_remove = try { let _ = json_pointer_remove(doc.clone(), "/arr/9")?; false } catch { _ => true }
+    assert bad_remove
+    let bad_replace = try { let _ = json_pointer_replace(doc.clone(), "/arr/9", JsonValue.number(1.0))?; false } catch { _ => true }
+    assert bad_replace
+}
+
+test "apply_json_patch supports all RFC 6902 operations" {
+    let doc = parse_json_value("{\"foo\":[\"bar\",\"baz\"],\"obj\":{\"a\":1,\"b\":2}}")?
+    let patch = parse_json_value("""
+    [
+      {"op":"test","path":"/obj/a","value":1},
+      {"op":"replace","path":"/obj/b","value":3},
+      {"op":"add","path":"/foo/1","value":"qux"},
+      {"op":"add","path":"/foo/-","value":"end"},
+      {"op":"remove","path":"/obj/a"},
+      {"op":"copy","from":"/foo/0","path":"/copied"},
+      {"op":"move","from":"/obj/b","path":"/moved"},
+      {"op":"add","path":"/new","value":{"deep":[true,null]}}
+    ]
+    """)?
+    let patched = apply_json_patch(doc, patch)?
+    assert patched.to_json() == "{\"foo\":[\"bar\",\"qux\",\"baz\",\"end\"],\"obj\":{},\"copied\":\"bar\",\"moved\":3,\"new\":{\"deep\":[true,null]}}"
+
+    let failing = parse_json_value("[{\"op\":\"test\",\"path\":\"/foo/0\",\"value\":\"nope\"}]")?
+    let test_failed = try {
+        let _ = apply_json_patch(patched.clone(), failing)?
+        false
+    } catch {
+        _ => true
+    }
+    assert test_failed
+
+    let bad_op = parse_json_value("[{\"op\":\"explode\",\"path\":\"/foo\"}]")?
+    let op_failed = try { let _ = apply_json_patch(patched.clone(), bad_op)?; false } catch { _ => true }
+    assert op_failed
+
+    let move_child = parse_json_value("[{\"op\":\"move\",\"from\":\"/new\",\"path\":\"/new/deep\"}]")?
+    let child_failed = try { let _ = apply_json_patch(patched.clone(), move_child)?; false } catch { _ => true }
+    assert child_failed
+
+    let non_array = JsonValue.object()
+    let shape_failed = try { let _ = apply_json_patch(patched, non_array)?; false } catch { _ => true }
+    assert shape_failed
+}
+
+test "json_diff_patch, apply_json_patch and merge_json_patch round-trip" {
+    let before = parse_json_value("{\"a\":1,\"b\":{\"x\":true,\"y\":[1,2]},\"c\":\"keep\"}")?
+    let after = parse_json_value("{\"a\":2,\"b\":{\"x\":false,\"z\":null},\"d\":[3,4]}")?
+    let patch = json_diff_patch(before.clone(), after.clone())
+    let patched = apply_json_patch(before.clone(), patch)?
+    assert json_equal(patched, after)
+
+    // Identical documents produce an empty patch.
+    assert json_diff_patch(before.clone(), before.clone()).to_json() == "[]"
+
+    // Array length changes fall back to replace; same-length element diffs stay surgical.
+    let a1 = parse_json_value("[1,2,3]")?
+    let a2 = parse_json_value("[1,9,3]")?
+    assert json_diff_patch(a1.clone(), a2.clone()).to_json() == "[{\"op\":\"replace\",\"path\":\"/1\",\"value\":9}]"
+    let a3 = parse_json_value("[1,2]")?
+    assert json_diff_patch(a1.clone(), a3.clone()).to_json() == "[{\"op\":\"replace\",\"path\":\"\",\"value\":[1,2]}]"
+
+    // RFC 7396 merge patch example.
+    let target = parse_json_value("{\"title\":\"Goodbye!\",\"author\":{\"givenName\":\"John\",\"familyName\":\"Doe\"},\"tags\":[\"example\",\"sample\"],\"content\":\"This will be unchanged\"}")?
+    let merge = parse_json_value("{\"title\":\"Hello!\",\"phoneNumber\":\"+01-123-456-7890\",\"author\":{\"familyName\":null},\"tags\":[\"example\"]}")?
+    let merged = merge_json_patch(target, merge)
+    assert merged.to_json() == "{\"title\":\"Hello!\",\"author\":{\"givenName\":\"John\"},\"tags\":[\"example\"],\"content\":\"This will be unchanged\",\"phoneNumber\":\"+01-123-456-7890\"}"
+    assert merge_json_patch(JsonValue.number(1.0), parse_json_value("{\"a\":null}")?).object_len() == 0u64
+}

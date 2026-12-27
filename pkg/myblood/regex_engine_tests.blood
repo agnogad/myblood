@@ -1,0 +1,184 @@
+namespace myblood
+
+priv fn must_find(re: Regex, text: str) -> RegexMatch {
+    match re.find(text) {
+        .Some(m) => m
+        .None => {
+            assert false
+            RegexMatch { start: 0u64, end: 0u64, groups: [] }
+        }
+    }
+}
+
+priv fn must_find_from(re: Regex, text: str, start: u64) -> RegexMatch {
+    match re.find_from(text, start) {
+        .Some(m) => m
+        .None => {
+            assert false
+            RegexMatch { start: 0u64, end: 0u64, groups: [] }
+        }
+    }
+}
+
+test "Regex handles literals, classes, shorthands and anchors" {
+    let digits = Regex.compile("[0-9]+")?
+    assert digits.is_match("order 42 ready")
+    assert !digits.is_match("no numbers")
+    let m = must_find(digits, "order 42 ready")
+    assert m.text("order 42 ready") == "42"
+    assert m.start == 6u64 && m.end == 8u64
+
+    let cls = Regex.compile("^[a-z_][a-z0-9_]*$")?
+    assert cls.is_match("valid_name_2")
+    assert !cls.is_match("2nope")
+    assert !cls.is_match("has space")
+
+    let negated = Regex.compile("[^abc]+")?
+    let x37 = must_find(negated, "abcXYZabc")
+    assert x37.text("abcXYZabc") == "XYZ"
+
+    assert Regex.compile("\\d\\D\\w\\W\\s\\S")?.is_match("1!a# x")
+    let x40 = must_find(Regex.compile("\\d+\\s+\\w+")?, "id: 12 \tabc")
+    assert x40.text("id: 12 \tabc") == "12 \tabc"
+    assert Regex.compile("a\\.b")?.is_match("a.b")
+    assert !Regex.compile("a\\.b")?.is_match("axb")
+    assert Regex.compile("\\bcat\\b")?.is_match("a cat sat")
+    assert !Regex.compile("\\bcat\\b")?.is_match("concatenate")
+}
+
+test "Regex supports alternation, grouping and capture extraction" {
+    let re = Regex.compile("(\\d{4})-(\\d{2})-(\\d{2})")?
+    let text = "date: 2026-12-27!"
+    let m = must_find(re, text)
+    assert m.text(text) == "2026-12-27"
+    assert m.group_text(text, 1u64) == .Some("2026")
+    assert m.group_text(text, 2u64) == .Some("12")
+    assert m.group_text(text, 3u64) == .Some("27")
+    assert m.group_text(text, 4u64).is_none()
+
+    let alt = Regex.compile("gr(a|e)y|silver")?
+    assert must_find(alt, "gray").text("gray") == "gray"
+    assert must_find(alt, "grey").text("grey") == "grey"
+    assert must_find(alt, "silver").text("silver") == "silver"
+    assert alt.find("gold").is_none()
+
+    let non_cap = Regex.compile("(?:ab)+(cd)")?
+    let nm = must_find(non_cap, "abababcd")
+    assert nm.text("abababcd") == "abababcd"
+    assert nm.group_text("abababcd", 1u64) == .Some("cd")
+    assert nm.group_text("abababcd", 2u64).is_none()
+}
+
+test "Regex quantifiers are greedy by default and lazy with ? suffix" {
+    let greedy = Regex.compile("<.*>")?
+    assert must_find(greedy, "<a><b>").text("<a><b>") == "<a><b>"
+    let lazy = Regex.compile("<.*?>")?
+    assert must_find(lazy, "<a><b>").text("<a><b>") == "<a>"
+
+    let bounded = Regex.compile("a{2,4}")?
+    assert must_find(bounded, "aaaaaa").text("aaaaaa") == "aaaa"
+    assert bounded.find("a").is_none()
+    let exact = Regex.compile("x{3}")?
+    assert exact.is_match("axxxb")
+    assert !exact.find("axxb").is_some()
+    let lazy_range = Regex.compile("a{1,3}?")?
+    assert must_find(lazy_range, "aaaa").text("aaaa") == "a"
+    let open = Regex.compile("b{2,}")?
+    assert must_find(open, "abbbbb").text("abbbbb") == "bbbbb"
+    let optional = Regex.compile("colou?r")?
+    assert optional.is_match("color") && optional.is_match("colour")
+    let star = Regex.compile("ba*")?
+    assert must_find(star, "b").text("b") == "b"
+    assert must_find(star, "baaa").text("baaa") == "baaa"
+    let plus = Regex.compile("ab+c")?
+    assert must_find(plus, "xxabc").text("xxabc") == "abc"
+    assert !plus.is_match("ac")
+    // A brace that is not a valid quantifier is a literal.
+    let literal = Regex.compile("a{foo}")?
+    assert must_find(literal, "a{foo}").text("a{foo}") == "a{foo}"
+}
+
+test "Regex flags control case folding, multi-line anchors and dot-all" {
+    let ci = Regex.compile_options("hello", RegexOptions { case_insensitive: true })?
+    assert ci.is_match("say HeLLo")
+    assert must_find(ci, "HELLO").text("HELLO") == "HELLO"
+    assert Regex.compile("hello")?.is_match("HELLO") == false
+    let ci_class = Regex.compile_options("[a-f]+", RegexOptions { case_insensitive: true })?
+    assert must_find(ci_class, "XYZAbC").text("XYZAbC") == "AbC"
+
+    let lines = "one\ntwo\nthree"
+    let plain = Regex.compile("^two$")?
+    assert !plain.is_match(lines)
+    let multi = Regex.compile_options("^two$", RegexOptions { multiline: true })?
+    assert must_find(multi, lines).text(lines) == "two"
+
+    let dot_plain = Regex.compile("a.b")?
+    assert !dot_plain.is_match("a\nb")
+    let dot_all = Regex.compile_options("a.b", RegexOptions { dot_all: true })?
+    assert dot_all.is_match("a\nb")
+}
+
+test "find_all, find_from, split, and replacement expansion" {
+    let word = Regex.compile("\\w+")?
+    let found = word.find_all("one, two; three")
+    assert found.len() == 3u64
+    assert found[0].text("one, two; three") == "one"
+    assert found[1].text("one, two; three") == "two"
+    assert found[2].text("one, two; three") == "three"
+    let from = must_find_from(word, "one two", 1u64)
+    assert from.text("one two") == "ne"
+
+    let sep = Regex.compile("\\s*,\\s*")?
+    let parts = sep.split("a , b,c,  d")
+    assert parts.len() == 4u64
+    assert parts[0] == "a"
+    assert parts[1] == "b"
+    assert parts[2] == "c"
+    assert parts[3] == "d"
+
+    let pair = Regex.compile("(\\w+)=(\\w+)")?
+    let replaced = pair.replace_first("a=1 b=2", "$2:$1")
+    assert replaced == "1:a b=2"
+    let all = pair.replace_all("a=1 b=2", "[$2=$1]")
+    assert all == "[1=a] [2=b]"
+    let dollar = std.text.from_utf8_lossy([36u8])
+    let replacement = "${dollar}${dollar}${dollar}0 ${dollar}{1}-${dollar}1"
+    assert pair.replace_first("a=1 b=2", replacement) == "${dollar}a=1 a-a b=2"
+    assert pair.replace_all("no pairs", "$1") == "no pairs"
+
+    // Empty-match handling must advance safely.
+    let empty = Regex.compile("")?
+    assert empty.split("ab").len() >= 2u64
+    let zeros = Regex.compile("a*")?
+    let zs = zeros.find_all("baaac")
+    assert zs.len() >= 3u64
+    assert zeros.replace_all("baaac", "-") == "-b--c-"
+}
+
+test "Regex rejects invalid patterns and bounds backtracking with max_steps" {
+    let invalid = ["(", ")", "[abc", "a{3,1}", "*a", "+", "?", "a\\", "(?=x)", "a{2,}?", "a{2"]
+    let rejected: u64 = 0u64
+    for pat in invalid {
+        let bad = try {
+            let _ = Regex.compile(pat)?
+            false
+        } catch {
+            _ => true
+        }
+        if bad { rejected += 1u64 }
+    }
+    // `a{2,}?` is a valid lazy open quantifier, not an error.
+    assert rejected == invalid.len() - 1u64
+    assert Regex.compile("a{b")?.is_match("a{b")
+    let range_bad = try { let _ = Regex.compile("[z-a]")?; false } catch { _ => true }
+    assert range_bad
+
+    let bounded = Regex.compile_options("(a+)+$", RegexOptions { max_steps: 400u64 })?
+    let matched = bounded.is_match("aaaaaaaaaaaaaaaaaaaaaaaaaaaaab")
+    assert !matched
+    assert regex_error_message(.UnbalancedGroup) == "unbalanced parenthesis in regular expression"
+
+    // Structural limits reject giant repetition counts.
+    let too_big = try { let _ = Regex.compile("a{1000}")?; false } catch { _ => true }
+    assert too_big
+}

@@ -4,10 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Component Atlas — MyBlood</title>
-  <meta name="description" content="The MyBlood Component Atlas: every primitive across five design systems and two polarities, plus live Calendar, Picker, Color Studio and Number Field workbenches, a WCAG readout and the full API catalog." />
+  <meta name="description" content="The MyBlood Component Atlas: every primitive across five design systems and two polarities, plus fourteen live workbenches spanning calendar, picker, editors, search, JSON and regex, a WCAG readout and the full API catalog." />
   <meta name="theme-color" content="#070203" />
   <meta property="og:title" content="Component Atlas — MyBlood" />
-  <meta property="og:description" content="Every primitive under glass: 5 design systems × 2 polarities, four live state-machine workbenches, WCAG readouts and the full public API." />
+  <meta property="og:description" content="Every primitive under glass: 5 design systems × 2 polarities, fourteen live workbenches, WCAG readouts and the full public API." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://agnogad.github.io/myblood/atlas/" />
   <meta property="og:image" content="https://agnogad.github.io/myblood/assets/banner.jpg" />
@@ -74,7 +74,7 @@
   <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
     <nav class="mm-links" aria-label="Mobile">
       <a href="#gallery"><span>01</span>Gallery<em>Every primitive under glass</em></a>
-      <a href="#workbenches"><span>02</span>Workbenches<em>Four state machines, live</em></a>
+      <a href="#workbenches"><span>02</span>Workbenches<em>Fourteen live workbenches</em></a>
       <a href="#matrix"><span>03</span>Matrix<em>Ten skins, one row</em></a>
       <a href="#a11y"><span>04</span>Accessibility<em>Measured WCAG contrast</em></a>
       <a href="#api"><span>05</span>API<em>Every public signature</em></a>
@@ -101,7 +101,7 @@
             <h1 class="at-hero-title" id="atlas-title">Every primitive,<br /><em>under glass.</em></h1>
           </div>
           <div class="at-hero-copy">
-            <p class="lede">One gallery for the whole MyBlood surface: <strong>18 specimens</strong> that re-skin live across five design languages and two polarities, <strong>four state-machine workbenches</strong> driven by the same logic as the Blood modules, a measured WCAG table, and the complete public API.</p>
+            <p class="lede">One gallery for the whole MyBlood surface: <strong>18 specimens</strong> that re-skin live across five design languages and two polarities, <strong>fourteen live workbenches</strong> driven by the same logic as the Blood modules, a measured WCAG table, and the complete public API.</p>
             <div class="at-hero-actions">
               <a class="btn btn-blood" href="#gallery">Browse gallery <svg><use href="#i-arrow"/></svg></a>
               <a class="btn btn-ghost" href="#workbenches">Try the workbenches <svg><use href="#i-out"/></svg></a>
@@ -109,9 +109,9 @@
           </div>
         </div>
         <dl class="at-stats" aria-label="Atlas totals">
-          <div><dt><span data-api-count="modules">133</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
-          <div><dt><span data-api-count="publicFunctions">1805</span></dt><dd>Public functions<br />documented live</dd></div>
-          <div><dt><span data-api-count="tests">424</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
+          <div><dt><span data-api-count="modules">136</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
+          <div><dt><span data-api-count="publicFunctions">1874</span></dt><dd>Public functions<br />documented live</dd></div>
+          <div><dt><span data-api-count="tests">443</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
           <div><dt>5<i>×</i>2</dt><dd>Design systems<br />and polarities</dd></div>
         </dl>
       </div>
@@ -736,8 +736,8 @@ myblood.ds_pagination(mut v, "pager", page, 5u64, dt, .PrevPage, .NextPage)</cod
           <span class="chap-tag">State machines, live</span>
         </header>
         <div class="at-sec-head">
-          <h2 class="at-display" id="bench-heading">Four state machines, <em>running live.</em></h2>
-          <p class="lede">Each workbench mirrors a headless Blood module — same calendar grid, fuzzy ranking, colour conversion and numeric snapping. Every readout panel shows the exact state the module would return, and each bench follows the system and polarity chosen above.</p>
+          <h2 class="at-display" id="bench-heading">Fourteen engines, <em>running live.</em></h2>
+          <p class="lede">Each workbench mirrors a headless Blood module — same calendar grid, fuzzy ranking, colour conversion, numeric snapping, BM25 ranking, JSON interop and Pike VM regex. Every readout panel shows the exact state the module would return, and each bench follows the system and polarity chosen above.</p>
         </div>
 
         <div class="at-benches">
@@ -1335,6 +1335,57 @@ let rep = reconcile_trees(old_tree, new_tree) // minimal keyed patch ops</code><
             </div>
           </article>
 
+          <!-- B.14 JSON Value & Regex Pike VM -->
+          <article class="at-bench at-bench--wide ds-scope ds-stage" id="bench-json-regex" data-ds="material3" data-mode="dark">
+            <span class="at-stage-tag" data-stage-tag>Material 3 · Dark</span>
+            <header class="at-bench-head">
+              <div>
+                <span class="at-bench-k">B.14 · JsonValue, RFC 6901 Pointer &amp; Regex Pike VM</span>
+                <h3>Format JSON, resolve pointers &amp; test regex matches</h3>
+                <p>Live mirror of <code>json_value.blood</code> and <code>regex_engine.blood</code>: format the document and walk it with an RFC 6901 JSON Pointer, then compile a pattern with flags to inspect captures and highlighted spans.</p>
+              </div>
+              <div class="at-fg-tools">
+                <button type="button" class="btn-ds btn-ghost at-sm" id="jr-pointer-demo">Cycle pointer</button>
+              </div>
+            </header>
+            <div class="at-jr-grid">
+              <div class="at-jr-panel">
+                <span class="at-ide-label">JSON Value (RFC 8259)</span>
+                <textarea class="at-jr-area" id="jr-json" rows="7" spellcheck="false" aria-label="JSON input">{"service":"myblood","version":2.3,"ready":true,"meta":{"tags":["ui","json","regex"],"build":{"host":"linux","cores":8}},"score":99.5}</textarea>
+                <div class="at-dp-bar">
+                  <span class="at-ide-label">JSON Pointer</span>
+                  <input class="at-input at-jr-pointer" id="jr-pointer" type="text" value="/meta/tags/1" spellcheck="false" aria-label="JSON Pointer" />
+                  <div class="at-vc-tools">
+                    <button type="button" class="btn-ds btn-ghost at-sm" id="jr-format">Pretty</button>
+                    <button type="button" class="btn-ds btn-ghost at-sm" id="jr-compact">Compact</button>
+                  </div>
+                </div>
+                <pre class="at-jr-out" id="jr-json-out" aria-live="polite"></pre>
+                <div class="at-jr-pointer-out" id="jr-pointer-out" role="status"></div>
+              </div>
+              <div class="at-jr-panel">
+                <div class="at-dp-bar">
+                  <span class="at-ide-label">Regex Pattern</span>
+                  <div class="at-jr-flags" role="group" aria-label="Regex flags">
+                    <label><input type="checkbox" id="jr-flag-i" />i</label>
+                    <label><input type="checkbox" id="jr-flag-m" />m</label>
+                    <label><input type="checkbox" id="jr-flag-s" />s</label>
+                  </div>
+                </div>
+                <input class="at-input at-jr-pattern" id="jr-regex" type="text" value="([a-z]+)=([0-9]+)" spellcheck="false" aria-label="Regex pattern" />
+                <textarea class="at-jr-area at-jr-area--sm" id="jr-subject" rows="3" spellcheck="false" aria-label="Regex subject">user=42 status=ready retries=3</textarea>
+                <div class="at-jr-count" id="jr-regex-count" aria-live="polite"></div>
+                <div class="at-jr-subject" id="jr-regex-out"></div>
+                <ul class="at-jr-matches" id="jr-regex-matches" aria-label="Regex matches and captures"></ul>
+              </div>
+            </div>
+            <div class="at-code-wrap">
+              <pre class="at-code"><code id="snip-jr">let doc = parse_json_value(src) // strict RFC 8259 + error offsets
+let hit = Regex.compile("([a-z]+)=([0-9]+)").find(subject) // Pike VM captures</code></pre>
+              <button type="button" class="at-copy" data-copy-target="snip-jr" aria-label="Copy JSON and regex snippet"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+            </div>
+          </article>
+
         </div>
       </div>
     </section>
@@ -1549,7 +1600,7 @@ let rep = reconcile_trees(old_tree, new_tree) // minimal keyed patch ops</code><
         <div class="foot-brand">
           <a class="brand" href="../" aria-label="MyBlood — back to manifesto"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
-          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 133 modules · 424 tests</span>
+          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 136 modules · 443 tests</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div><span class="micro">Atlas</span><a href="#gallery">Gallery</a><a href="#workbenches">Workbenches</a><a href="#matrix">Skin matrix</a><a href="#a11y">Accessibility</a><a href="#api">API index</a></div>

@@ -3283,4 +3283,154 @@
     renderVdom();
     renderBm25();
   }
+
+  /* ==========================================================================
+     B.14 — JSON VALUE, RFC 6901 POINTER & REGEX PIKE VM
+     ========================================================================== */
+  const jrJsonEl = $('#jr-json');
+  if (jrJsonEl) {
+    const jrPointerEl = $('#jr-pointer');
+    const jrOutEl = $('#jr-json-out');
+    const jrPointerOutEl = $('#jr-pointer-out');
+    const jrRegexEl = $('#jr-regex');
+    const jrSubjectEl = $('#jr-subject');
+    const jrCountEl = $('#jr-regex-count');
+    const jrRegexOutEl = $('#jr-regex-out');
+    const jrMatchesEl = $('#jr-regex-matches');
+    const jrSnipEl = $('#snip-jr');
+    let jrPretty = true;
+    let jrJsonSummary = 'parsed';
+    let jrRegexSummary = '0 matches';
+    let jrRegexPattern = '';
+
+    const updateJrSnip = () => {
+      if (!jrSnipEl) return;
+      jrSnipEl.textContent = `let doc = parse_json_value(src) // ${jrJsonSummary}\nlet hit = Regex.compile(${JSON.stringify(jrRegexPattern)}).find(subject) // ${jrRegexSummary}`;
+    };
+
+    const resolveJsonPointer = (root, pointer) => {
+      if (pointer === '') return { ok: true, value: root };
+      if (!pointer.startsWith('/')) return { ok: false, error: 'Pointer must be empty or start with /' };
+      let cur = root;
+      for (const raw of pointer.slice(1).split('/')) {
+        const token = raw.replace(/~1/g, '/').replace(/~0/g, '~');
+        if (Array.isArray(cur)) {
+          if (!/^(0|[1-9][0-9]*)$/.test(token)) return { ok: false, error: `Invalid array index "${token}"` };
+          const idx = Number(token);
+          if (idx >= cur.length) return { ok: false, error: `Index ${idx} out of range (length ${cur.length})` };
+          cur = cur[idx];
+        } else if (cur !== null && typeof cur === 'object') {
+          if (!Object.prototype.hasOwnProperty.call(cur, token)) return { ok: false, error: `Missing key "${token}"` };
+          cur = cur[token];
+        } else {
+          return { ok: false, error: `Cannot traverse primitive at "${token}"` };
+        }
+      }
+      return { ok: true, value: cur };
+    };
+
+    const jsonKind = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
+
+    const renderJson = () => {
+      const src = jrJsonEl.value;
+      let parsed;
+      try {
+        parsed = JSON.parse(src);
+      } catch (err) {
+        jrOutEl.innerHTML = `<span class="at-jr-bad">JSON error: ${esc(err.message)}</span>`;
+        jrPointerOutEl.innerHTML = '<span class="at-jr-bad">Cannot resolve pointer</span>';
+        jrJsonSummary = 'parse error';
+        updateJrSnip();
+        return;
+      }
+      jrOutEl.textContent = jrPretty ? JSON.stringify(parsed, null, 2) : JSON.stringify(parsed);
+      const pointer = jrPointerEl ? jrPointerEl.value : '';
+      const res = resolveJsonPointer(parsed, pointer);
+      if (res.ok) {
+        const kind = jsonKind(res.value);
+        jrPointerOutEl.innerHTML = `<span class="at-jr-ok">${esc(kind)}</span><code>${esc(JSON.stringify(res.value))}</code>`;
+        jrJsonSummary = `${jrPretty ? 'pretty' : 'compact'} output · pointer ${pointer || '(root)'} → ${kind}`;
+      } else {
+        jrPointerOutEl.innerHTML = `<span class="at-jr-bad">pointer error</span><code>${esc(res.error)}</code>`;
+        jrJsonSummary = `${jrPretty ? 'pretty' : 'compact'} output · pointer error`;
+      }
+      updateJrSnip();
+    };
+
+    const renderRegex = () => {
+      const pattern = jrRegexEl ? jrRegexEl.value : '';
+      const subject = jrSubjectEl ? jrSubjectEl.value : '';
+      const flagBits = [
+        $('#jr-flag-i')?.checked ? 'i' : '',
+        $('#jr-flag-m')?.checked ? 'm' : '',
+        $('#jr-flag-s')?.checked ? 's' : '',
+      ].join('');
+      jrRegexPattern = pattern;
+      let re;
+      try {
+        re = new RegExp(pattern, `g${flagBits}`);
+      } catch (err) {
+        jrCountEl.textContent = 'Compile error';
+        jrRegexOutEl.innerHTML = `<span class="at-jr-bad">${esc(err.message)}</span>`;
+        jrMatchesEl.innerHTML = '';
+        jrRegexSummary = 'compile error';
+        updateJrSnip();
+        return;
+      }
+      let matches = [];
+      try {
+        for (const m of subject.matchAll(re)) {
+          matches.push(m);
+          if (matches.length >= 128) break;
+        }
+      } catch (err) {
+        jrCountEl.textContent = 'Match error';
+        jrRegexOutEl.innerHTML = `<span class="at-jr-bad">${esc(err.message)}</span>`;
+        jrMatchesEl.innerHTML = '';
+        jrRegexSummary = 'match error';
+        updateJrSnip();
+        return;
+      }
+      const flagsLabel = flagBits ? `flags ${flagBits}` : 'no flags';
+      jrCountEl.textContent = `${matches.length} match${matches.length === 1 ? '' : 'es'} · ${flagsLabel}`;
+      let marked = '';
+      let last = 0;
+      matches.forEach((m) => {
+        marked += esc(subject.slice(last, m.index));
+        if (m[0].length === 0) {
+          marked += '<mark class="at-jr-zero" title="zero-length match">∅</mark>';
+        } else {
+          marked += `<mark>${esc(m[0])}</mark>`;
+        }
+        last = m.index + m[0].length;
+      });
+      marked += esc(subject.slice(last));
+      jrRegexOutEl.innerHTML = marked || '<span class="at-jr-bad">(empty subject)</span>';
+      jrMatchesEl.innerHTML = matches.length
+        ? matches.map((m, i) => {
+            const groups = m.slice(1).map((g, gi) => `<small>$${gi + 1}=${esc(g === undefined ? '∅' : JSON.stringify(g))}</small>`).join('');
+            return `<li><b>#${i + 1}</b><span>[${m.index}..${m.index + m[0].length}]</span><code>${esc(JSON.stringify(m[0]))}</code>${groups}</li>`;
+          }).join('')
+        : '<li><span>No matches</span></li>';
+      jrRegexSummary = `${matches.length} match${matches.length === 1 ? '' : 'es'}`;
+      updateJrSnip();
+    };
+
+    const jrPointers = ['/service', '/version', '/meta/tags/1', '/meta/build/cores', '/meta/tags/2', '/meta/missing', '/meta/build', ''];
+    let jrPointerIdx = 2;
+    $('#jr-pointer-demo')?.addEventListener('click', () => {
+      jrPointerIdx = (jrPointerIdx + 1) % jrPointers.length;
+      if (jrPointerEl) jrPointerEl.value = jrPointers[jrPointerIdx];
+      renderJson();
+    });
+    $('#jr-format')?.addEventListener('click', () => { jrPretty = true; renderJson(); });
+    $('#jr-compact')?.addEventListener('click', () => { jrPretty = false; renderJson(); });
+    jrJsonEl.addEventListener('input', renderJson);
+    jrPointerEl?.addEventListener('input', renderJson);
+    jrRegexEl?.addEventListener('input', renderRegex);
+    jrSubjectEl?.addEventListener('input', renderRegex);
+    ['#jr-flag-i', '#jr-flag-m', '#jr-flag-s'].forEach((sel) => $(sel)?.addEventListener('change', renderRegex));
+    renderJson();
+    renderRegex();
+  }
 })();

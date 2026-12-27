@@ -1,0 +1,107 @@
+namespace myblood
+
+test "hex encoding round-trips and rejects malformed input" {
+    let raw = std.bytes.of_str("MyBlood")
+    assert hex_encode(raw) == "4d79426c6f6f64"
+    assert hex_decode("4d79426C6F6F64")? == raw
+    assert hex_decode("")? == []
+    let odd = try { let _ = hex_decode("abc")?; false } catch { _ => true }
+    assert odd
+    let bad = try { let _ = hex_decode("zz")?; false } catch { _ => true }
+    assert bad
+}
+
+test "Base64 standard and URL-safe encoders match RFC 4648 vectors" {
+    let samples = [
+        ("", ""),
+        ("f", "Zg=="),
+        ("fo", "Zm8="),
+        ("foo", "Zm9v"),
+        ("foob", "Zm9vYg=="),
+        ("fooba", "Zm9vYmE="),
+        ("foobar", "Zm9vYmFy"),
+    ]
+    for pair in samples {
+        let (text, expected) = pair
+        let encoded = base64_encode(std.bytes.of_str(text))
+        assert encoded == expected
+        let decoded = base64_decode(encoded)?
+        assert decoded == std.bytes.of_str(text)
+    }
+    // Whitespace is tolerated during decode; unpadded input is accepted.
+    assert base64_decode("Zm9v\nYmFy")? == std.bytes.of_str("foobar")
+    assert base64_decode("Zg")? == std.bytes.of_str("f")
+
+    // URL-safe alphabet exercises indices 62/63 and omits padding.
+    let raw: Vec<u8> = [251u8, 239u8, 190u8]
+    assert base64_encode(raw) == "++++"
+    assert base64url_encode(raw) == "----"
+    assert base64url_decode("----")? == raw
+    assert base64url_decode("----")?.len() == 3u64
+
+    let bad_char = try { let _ = base64_decode("Zm9!")?; false } catch { _ => true }
+    assert bad_char
+    let bad_len = try { let _ = base64_decode("Z")?; false } catch { _ => true }
+    assert bad_len
+    let bad_pad = try { let _ = base64_decode("Zg=")?; false } catch { _ => true }
+    assert bad_pad
+    let chars_after_pad = try { let _ = base64_decode("Zg==Zg==")?; false } catch { _ => true }
+    assert chars_after_pad
+    let nonzero_tail = try { let _ = base64_decode("Zh==")?; false } catch { _ => true }
+    assert nonzero_tail
+}
+
+test "percent and form encoding follow RFC 3986 and HTML form rules" {
+    assert percent_encode("hello world/é?") == "hello%20world%2F%C3%A9%3F"
+    assert percent_encode("A-z_0.~") == "A-z_0.~"
+    assert percent_decode("hello%20world%2F%C3%A9%3F")? == "hello world/é?"
+    assert percent_decode("plain")? == "plain"
+    let bad_pct = try { let _ = percent_decode("bad%2")?; false } catch { _ => true }
+    assert bad_pct
+    let bad_hex = try { let _ = percent_decode("bad%GG")?; false } catch { _ => true }
+    assert bad_hex
+    let bad_utf8 = try { let _ = percent_decode("%FF")?; false } catch { _ => true }
+    assert bad_utf8
+
+    assert form_urlencode("a b+c&d=é") == "a+b%2Bc%26d%3D%C3%A9"
+    assert form_urldecode("a+b%2Bc%26d%3D%C3%A9")? == "a b+c&d=é"
+}
+
+test "CRC32, Adler-32 and FNV-1a match published check values" {
+    assert crc32(std.bytes.of_str("123456789")) == 0xCBF43926u32
+    assert crc32(std.bytes.of_str("")) == 0u32
+    assert crc32(std.bytes.of_str("The quick brown fox jumps over the lazy dog")) == 0x414FA339u32
+    assert adler32(std.bytes.of_str("Wikipedia")) == 0x11E60398u32
+    assert fnv1a_32(std.bytes.of_str("")) == 0x811C9DC5u32
+    assert fnv1a_32(std.bytes.of_str("a")) == 0xE40C292Cu32
+    assert fnv1a_32(std.bytes.of_str("foobar")) == 0xBF9CF968u32
+    assert fnv1a_64(std.bytes.of_str("a")) == 0xAF63DC4C8601EC8Cu64
+    assert fnv1a_64(std.bytes.of_str("foobar")) == 0x85944171F73967E8u64
+}
+
+test "SHA-256 matches FIPS 180-4 vectors across padding boundaries" {
+    assert sha256_text_hex("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    assert sha256_text_hex("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    assert sha256_text_hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+    assert sha256_text_hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq0123")
+        == "0829b5662d96d7d429a26d505aa91e9e53edae9ef27e3e6a71eea7e359726c47"
+
+    let digest = sha256_bytes(std.bytes.of_str("abc"))
+    assert digest.len() == 32u64
+    assert hex_encode(digest) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+}
+
+test "HMAC-SHA256 matches RFC 4231 test cases" {
+    let key1: Vec<u8> = []
+    for _ in 0..20u64 { key1.push(0x0bu8) }
+    assert hmac_sha256_hex(key1, std.bytes.of_str("Hi There")) == "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+    assert hmac_sha256_text_hex("Jefe", "what do ya want for nothing?") == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+
+    // Key longer than the 64-byte block is hashed first.
+    let long_key = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    assert hmac_sha256_text_hex(long_key, "Test Using Larger Than Block-Size Key - Hash Key First")
+        == "7502d8b2069f64dcbca4d51628fdc86a17200b3fad268755483946baf3d99fa8"
+    // Message longer than one block.
+    assert hmac_sha256_text_hex("key", "The quick brown fox jumps over the lazy dog")
+        == "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
+}

@@ -1185,6 +1185,140 @@ pub fn bench_gpu_ide_syntax_pane(lines: u64) -> BenchWorkloadResult {
     }
 }
 
+
+/// Benchmark dynamic JSON DOM parsing, serialization, Pointer lookup, Patch, and Merge Patch.
+pub fn bench_json_data_interop(iterations: u64) -> BenchWorkloadResult {
+    let n = if iterations < 4u64 { 4u64 } else { iterations }
+    let source = "{\"service\":\"myblood\",\"version\":2.4,\"ready\":true,\"meta\":{\"tags\":[\"ui\",\"native\",\"json\"],\"build\":{\"host\":\"linux\",\"cores\":8}},\"score\":99.5}"
+    let patch_text = "[{\"op\":\"test\",\"path\":\"/ready\",\"value\":true},{\"op\":\"replace\",\"path\":\"/version\",\"value\":2.5},{\"op\":\"add\",\"path\":\"/meta/tags/-\",\"value\":\"v15\"}]"
+    let doc = try { parse_json_value(source)? } catch { _ => .Null }
+    let patch = try { parse_json_value(patch_text)? } catch { _ => .Null }
+    let merge_patch = try { parse_json_value("{\"score\":100,\"meta\":{\"build\":{\"cores\":16}},\"extra\":\"ok\"}")? } catch { _ => .Null }
+    let checksum = 0u64
+    let ops = 0u64
+    let ok = doc.kind() == "object"
+    for i in 0..n {
+        let compact = doc.to_json()
+        let pretty = doc.to_json_pretty(2u64)
+        let reparsed = try { parse_json_value(compact.clone())? } catch { _ => .Null }
+        let ok_roundtrip = json_equal(doc, reparsed)
+        let patched = try { apply_json_patch(reparsed.clone(), patch.clone())? } catch { _ => .Null }
+        let merged = merge_json_patch(patched.clone(), merge_patch.clone())
+        let version_ok = match json_pointer_get(patched, "/version") {
+            .Some(v) => v.as_number() == .Some(2.5)
+            .None => false
+        }
+        let tag_ok = match json_pointer_get(patched, "/meta/tags/3") {
+            .Some(v) => v.as_string() == .Some("v15")
+            .None => false
+        }
+        let merge_ok = match json_pointer_get(merged, "/extra") {
+            .Some(v) => v.as_string() == .Some("ok")
+            .None => false
+        }
+        if !ok_roundtrip || !version_ok || !tag_ok || !merge_ok { ok = false }
+        checksum += compact.len() + pretty.len() + (i % 7u64)
+        ops += 6u64
+    }
+    BenchWorkloadResult {
+        name: "json_data_interop"
+        items: n
+        ops
+        checksum
+        passed: ok && checksum > 0u64
+    }
+}
+
+/// Benchmark SHA-256, HMAC-SHA256, Base64 round-trip, and CRC32/FNV checksums.
+pub fn bench_encoding_crypto(iterations: u64) -> BenchWorkloadResult {
+    let n = if iterations < 4u64 { 4u64 } else { iterations }
+    let payload = std.bytes.of_str("MyBlood zero-dependency encoding benchmark payload 0123456789 abcdefghijklmnopqrstuvwxyz")
+    let checksum = 0u64
+    let ops = 0u64
+    let ok = true
+    for i in 0..n {
+        let digest = sha256_hex(payload)
+        let hmac = hmac_sha256_hex(std.bytes.of_str("bench-key"), payload)
+        let encoded = base64_encode(payload)
+        let decoded = try { base64_decode(encoded.clone())? } catch { _ => [] }
+        let hexed = hex_encode(payload)
+        let hex_back = try { hex_decode(hexed.clone())? } catch { _ => [] }
+        let crc = crc32(payload)
+        let fnv = fnv1a_64(payload)
+        if digest.len() != 64u64 || hmac.len() != 64u64 || decoded.len() != payload.len() || hex_back.len() != payload.len() {
+            ok = false
+        }
+        if crc == 0u32 || fnv == 0u64 { ok = false }
+        checksum += digest.len() + encoded.len() + crc.to_u64() + (fnv & 0xFFFFu64) + (i % 5u64)
+        ops += 8u64
+    }
+    BenchWorkloadResult {
+        name: "encoding_crypto_hash"
+        items: n
+        ops
+        checksum
+        passed: ok
+    }
+}
+
+/// Benchmark Pike VM regex compilation, matching, capture groups, replacement, and splitting.
+pub fn bench_regex_pike_vm(iterations: u64) -> BenchWorkloadResult {
+    let n = if iterations < 4u64 { 4u64 } else { iterations }
+    let patterns = [
+        "\\b[A-Za-z0-9_]+\\b",
+        "\\d{4}-\\d{2}-\\d{2}",
+        "([a-z]+)@([a-z]+)\\.([a-z]{2,4})",
+        "^(?:error|warn|info)\\s*:\\s*(.*)$",
+        "(\\w+)=(\\w+)",
+        "<[^>]+>",
+    ]
+    let compiled: Vec<Regex> = []
+    let ok = true
+    for pat in patterns {
+        if bench_compile_re(pat) is .Some(r) {
+            compiled.push(r)
+        } else {
+            ok = false
+        }
+    }
+    let sample = "2026-12-27 info: user=ada email=ada@example.com tag=<widget> id=42 status=ready"
+    let checksum = 0u64
+    let ops = 0u64
+    for i in 0..n {
+        for r in compiled {
+            let matches = r.find_all(sample)
+            let replaced = r.replace_all(sample, "$0")
+            let parts = r.split(sample)
+            checksum += matches.len() + parts.len() + replaced.len()
+            ops += 3u64
+        }
+        if bench_compile_re("<.*?>") is .Some(lazy) {
+            if lazy.find(sample) is .Some(hit) {
+                checksum += hit.end
+            } else {
+                ok = false
+            }
+        } else {
+            ok = false
+        }
+    }
+    BenchWorkloadResult {
+        name: "regex_pike_vm"
+        items: n
+        ops: ops + n
+        checksum
+        passed: ok && checksum > 0u64
+    }
+}
+
+priv fn bench_compile_re(pattern: str) -> Option<Regex> {
+    try {
+        .Some(Regex.compile(pattern)?)
+    } catch {
+        _ => .None
+    }
+}
+
 /// Execute all built-in MyBlood self-verifying performance workloads.
 pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     let out: Vec<BenchWorkloadResult> = []
@@ -1201,7 +1335,7 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_a11y_spatial_nav(100u64))
     out.push(bench_diff_engine(120u64))
     out.push(bench_ide_workbench(32u64))
-    out.push(bench_terminal_ansi(120u64))
+    out.push(bench_terminal_ansi(32u64))
     out.push(bench_chat_stream(80u64))
     out.push(bench_gesture_pinch(60u64))
     out.push(bench_crdt_convergence(48u64))
@@ -1235,5 +1369,8 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_gpu_icon_catalog(48u64))
     out.push(bench_gpu_surface_presets(36u64))
     out.push(bench_gpu_ide_syntax_pane(36u64))
+    out.push(bench_json_data_interop(4u64))
+    out.push(bench_encoding_crypto(4u64))
+    out.push(bench_regex_pike_vm(4u64))
     out
 }

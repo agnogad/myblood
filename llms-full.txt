@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-133 modules · 1805 public functions · 424 tests.
+136 modules · 1874 public functions · 443 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -659,6 +659,30 @@ Enums: `DockZone`
 - `pub fn ds_step_indicator<Msg>( mut v: ui.View<Msg>, key: str, sf: myblood.StepFlow, width_pt: f32, dt: myblood.DesignTokens, )`
 - `pub fn ds_accordion_item<Msg>( mut v: ui.View<Msg>, key: str, title: str, expanded: bool, dt: myblood.DesignTokens, move on_toggle: Msg, body: |mut ui.View<Msg>| -> (), )`
 
+### `pkg/myblood/encoding.blood` (21 functions)
+Enums: `EncodingError`
+- `pub fn encoding_error_message(err: EncodingError) -> str`
+- `pub fn hex_encode(bytes: Vec<u8>) -> str`
+- `pub fn hex_decode(text: str) -> Vec<u8> fails`
+- `pub fn base64_encode(bytes: Vec<u8>) -> str`
+- `pub fn base64_decode(text: str) -> Vec<u8> fails`
+- `pub fn base64url_encode(bytes: Vec<u8>) -> str`
+- `pub fn base64url_decode(text: str) -> Vec<u8> fails`
+- `pub fn percent_encode(text: str) -> str`
+- `pub fn form_urlencode(text: str) -> str`
+- `pub fn percent_decode(text: str) -> str fails`
+- `pub fn form_urldecode(text: str) -> str fails`
+- `pub fn crc32(bytes: Vec<u8>) -> u32`
+- `pub fn adler32(bytes: Vec<u8>) -> u32`
+- `pub fn fnv1a_32(bytes: Vec<u8>) -> u32`
+- `pub fn fnv1a_64(bytes: Vec<u8>) -> u64`
+- `pub fn sha256_bytes(data: Vec<u8>) -> Vec<u8>`
+- `pub fn sha256_hex(data: Vec<u8>) -> str`
+- `pub fn sha256_text_hex(text: str) -> str`
+- `pub fn hmac_sha256_bytes(key: Vec<u8>, message: Vec<u8>) -> Vec<u8>`
+- `pub fn hmac_sha256_hex(key: Vec<u8>, message: Vec<u8>) -> str`
+- `pub fn hmac_sha256_text_hex(key: str, message: str) -> str`
+
 ### `pkg/myblood/events.blood` (18 functions)
 Structs: `CommandItem`, `CommandRegistry`, `EventLog`
 - `pub fn CommandRegistry.new() -> myblood.CommandRegistry`
@@ -1086,6 +1110,42 @@ Structs: `BoxModelReadout`, `TokenContrastReport`, `InspectorSnapshot`, `UiInspe
 - `pub fn UiInspector.snapshot( ins: UiInspector, a11y: A11yNavTree, perf: PerfMonitor, dt: DesignTokens, ) -> InspectorSnapshot`
 - `pub fn format_inspector_hud(snap: InspectorSnapshot) -> str`
 
+### `pkg/myblood/json_value.blood` (32 functions)
+Structs: `JsonEntry`
+Enums: `JsonValue`, `JsonError`
+- `pub fn json_error_message(err: JsonError) -> str`
+- `pub fn JsonValue.null() -> JsonValue`
+- `pub fn JsonValue.bool(b: bool) -> JsonValue`
+- `pub fn JsonValue.number(value: f64) -> JsonValue`
+- `pub fn JsonValue.string(value: str) -> JsonValue`
+- `pub fn JsonValue.array() -> JsonValue`
+- `pub fn JsonValue.object() -> JsonValue`
+- `pub fn JsonValue.kind(v: JsonValue) -> str`
+- `pub fn JsonValue.as_bool(v: JsonValue) -> Option<bool>`
+- `pub fn JsonValue.as_number(v: JsonValue) -> Option<f64>`
+- `pub fn JsonValue.as_string(v: JsonValue) -> Option<str>`
+- `pub fn JsonValue.is_null(v: JsonValue) -> bool`
+- `pub fn JsonValue.array_len(v: JsonValue) -> u64`
+- `pub fn JsonValue.object_len(v: JsonValue) -> u64`
+- `pub fn JsonValue.object_get(v: JsonValue, key: str) -> Option<JsonValue>`
+- `pub fn JsonValue.object_has(v: JsonValue, key: str) -> bool`
+- `pub fn JsonValue.with_array_push(v: JsonValue, value: JsonValue) -> JsonValue`
+- `pub fn JsonValue.array_get(v: JsonValue, index: u64) -> Option<JsonValue>`
+- `pub fn JsonValue.with_object_entry(v: JsonValue, key: str, value: JsonValue) -> JsonValue`
+- `pub fn json_equal(a: JsonValue, b: JsonValue) -> bool`
+- `pub fn parse_json_value(raw: str) -> JsonValue fails`
+- `pub fn parse_json_value_or_null(raw: str) -> JsonValue`
+- `pub fn JsonValue.to_json(v: JsonValue) -> str`
+- `pub fn JsonValue.to_json_pretty(v: JsonValue, indent: u64) -> str`
+- `pub fn parse_json_pointer(pointer: str) -> Vec<str> fails`
+- `pub fn json_pointer_get(root: JsonValue, pointer: str) -> Option<JsonValue>`
+- `pub fn json_pointer_add(root: JsonValue, pointer: str, value: JsonValue) -> JsonValue fails`
+- `pub fn json_pointer_replace(root: JsonValue, pointer: str, value: JsonValue) -> JsonValue fails`
+- `pub fn json_pointer_remove(root: JsonValue, pointer: str) -> JsonValue fails`
+- `pub fn apply_json_patch(doc: JsonValue, patch: JsonValue) -> JsonValue fails`
+- `pub fn json_diff_patch(from: JsonValue, to: JsonValue) -> JsonValue`
+- `pub fn merge_json_patch(target: JsonValue, patch: JsonValue) -> JsonValue`
+
 ### `pkg/myblood/kanban.blood` (8 functions)
 Enums: `TaskStatus`
 - `pub fn TaskStatus.label(st: myblood.TaskStatus) -> str`
@@ -1418,7 +1478,7 @@ Structs: `TonalRamp`
 - `pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color`
 - `pub fn generate_tokens_from_seed( style: DesignStyle, seed: ui.Color, is_dark: bool, ) -> DesignTokens`
 
-### `pkg/myblood/perf_bench.blood` (48 functions)
+### `pkg/myblood/perf_bench.blood` (51 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1467,6 +1527,9 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_gpu_icon_catalog(iterations: u64) -> BenchWorkloadResult`
 - `pub fn bench_gpu_surface_presets(cards: u64) -> BenchWorkloadResult`
 - `pub fn bench_gpu_ide_syntax_pane(lines: u64) -> BenchWorkloadResult`
+- `pub fn bench_json_data_interop(iterations: u64) -> BenchWorkloadResult`
+- `pub fn bench_encoding_crypto(iterations: u64) -> BenchWorkloadResult`
+- `pub fn bench_regex_pike_vm(iterations: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -1579,6 +1642,23 @@ Structs: `EntityHandle`, `EntityNotification`, `EntityPool`, `SignalId`, `Signal
 - `pub fn SignalGraph.add_edge(mut g: SignalGraph, src: SignalId, dst: SignalId) -> bool`
 - `pub fn SignalGraph.mark_dirty(mut g: SignalGraph, id: SignalId)`
 - `pub fn SignalGraph.flush_dirty(mut g: SignalGraph) -> Vec<SignalId>`
+
+### `pkg/myblood/regex_engine.blood` (13 functions)
+Structs: `RegexOptions`, `RegexSpan`, `RegexMatch`, `Regex`
+Enums: `RegexError`
+- `pub fn regex_error_message(err: RegexError) -> str`
+- `pub fn RegexMatch.group(m: RegexMatch, index: u64) -> Option<RegexSpan>`
+- `pub fn RegexMatch.group_text(m: RegexMatch, text: str, index: u64) -> Option<str>`
+- `pub fn RegexMatch.text(m: RegexMatch, text: str) -> str`
+- `pub fn Regex.compile(pattern: str) -> Regex fails`
+- `pub fn Regex.compile_options(pattern: str, options: RegexOptions) -> Regex fails`
+- `pub fn Regex.find_from(re: Regex, text: str, start: u64) -> Option<RegexMatch>`
+- `pub fn Regex.find(re: Regex, text: str) -> Option<RegexMatch>`
+- `pub fn Regex.is_match(re: Regex, text: str) -> bool`
+- `pub fn Regex.find_all(re: Regex, text: str) -> Vec<RegexMatch>`
+- `pub fn Regex.split(re: Regex, text: str) -> Vec<str>`
+- `pub fn Regex.replace_first(re: Regex, text: str, replacement: str) -> str`
+- `pub fn Regex.replace_all(re: Regex, text: str, replacement: str) -> str`
 
 ### `pkg/myblood/render_target.blood` (11 functions)
 Structs: `TargetConfig`

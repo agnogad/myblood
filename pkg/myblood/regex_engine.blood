@@ -1,0 +1,957 @@
+namespace myblood
+
+/// Failure returned by `Regex.compile`.
+@derive(Copy, Eq)
+pub enum RegexError {
+    UnexpectedEnd
+    UnbalancedGroup
+    UnbalancedClass
+    InvalidRange
+    InvalidQuantifier
+    InvalidEscape
+    NothingToRepeat
+    PatternTooLarge
+}
+
+/// Human-readable diagnostic for a `RegexError`.
+pub fn regex_error_message(err: RegexError) -> str {
+    match err {
+        .UnexpectedEnd => "unexpected end of regular expression"
+        .UnbalancedGroup => "unbalanced parenthesis in regular expression"
+        .UnbalancedClass => "unterminated character class in regular expression"
+        .InvalidRange => "inverted or invalid character class range"
+        .InvalidQuantifier => "invalid repetition quantifier"
+        .InvalidEscape => "invalid escape sequence in regular expression"
+        .NothingToRepeat => "repetition quantifier has nothing to repeat"
+        .PatternTooLarge => "regular expression exceeds instruction or repetition limits"
+    }
+}
+
+/// Compilation flags and safety budget for a compiled regular expression.
+@derive(Copy, Eq)
+pub struct RegexOptions {
+    pub case_insensitive: bool = false
+    pub multiline: bool = false
+    pub dot_all: bool = false
+    pub max_steps: u64 = 0u64
+}
+
+/// Byte range matched by a regular expression capture group.
+@derive(Copy, Eq, Show)
+pub struct RegexSpan {
+    pub start: u64
+    pub end: u64
+}
+
+/// Leftmost regular expression match with capture spans (`groups[0]` is the whole match).
+pub struct RegexMatch {
+    pub start: u64
+    pub end: u64
+    pub groups: Vec<Option<RegexSpan>>
+}
+
+/// Return the capture span for group `index`, if that group participated.
+pub fn RegexMatch.group(m: RegexMatch, index: u64) -> Option<RegexSpan> {
+    if index >= m.groups.len() { return .None }
+    m.groups[index]
+}
+
+/// Return the matched substring for group `index` of `text`.
+pub fn RegexMatch.group_text(m: RegexMatch, text: str, index: u64) -> Option<str> {
+    if m.group(index) is .Some(span) {
+        let raw = std.bytes.of_str(text)
+        if span.start <= span.end && span.end <= raw.len() {
+            let out: Vec<u8> = []
+            for i in span.start..span.end { out.push(raw[i]) }
+            return .Some(std.text.from_utf8_lossy(out))
+        }
+    }
+    .None
+}
+
+/// Return the whole matched substring of `text`.
+pub fn RegexMatch.text(m: RegexMatch, text: str) -> str {
+    m.group_text(text, 0u64) ?? ""
+}
+
+@derive(Copy, Eq)
+priv struct ReRange {
+    priv lo: u8
+    priv hi: u8
+}
+
+priv struct ReClass {
+    priv negated: bool
+    priv ranges: Vec<ReRange>
+}
+
+@derive(Copy, Eq)
+priv enum ReInst {
+    Char(u8)
+    Any
+    Class(u64)
+    AnchorStart
+    AnchorEnd
+    WordBoundary
+    NotWordBoundary
+    Split { a: u64, b: u64 }
+    Jump { target: u64 }
+    Save(u64)
+    Match
+}
+
+priv enum ReAst {
+    Empty
+    Char(u8)
+    Any
+    Class { negated: bool, ranges: Vec<ReRange> }
+    AnchorStart
+    AnchorEnd
+    WordBoundary
+    NotWordBoundary
+    Seq(Vec<ReAst>)
+    Alt(Vec<ReAst>)
+    Repeat { node: ReAst, min: u64, max: u64, has_max: bool, lazy: bool }
+    Group { index: u64, node: ReAst }
+}
+
+/// Zero-dependency regular expression compiled to a Thompson NFA and executed by a
+/// linear-time Pike VM with capture groups, greedy/lazy quantifiers, and a step budget.
+pub struct Regex {
+    pub pattern: str
+    pub options: RegexOptions
+    pub group_count: u64
+    priv prog: Vec<ReInst>
+    priv classes: Vec<ReClass>
+    priv num_slots: u64
+}
+
+priv const RE_UNSET: u64 = 18446744073709551615u64
+priv const RE_MAX_PROG: u64 = 20000u64
+priv const RE_MAX_REPEAT: u64 = 512u64
+
+priv fn re_digit_ranges() -> Vec<ReRange> {
+    [ReRange { lo: 48u8, hi: 57u8 }]
+}
+priv fn re_not_digit_ranges() -> Vec<ReRange> {
+    [ReRange { lo: 0u8, hi: 47u8 }, ReRange { lo: 58u8, hi: 255u8 }]
+}
+priv fn re_word_ranges() -> Vec<ReRange> {
+    [
+        ReRange { lo: 48u8, hi: 57u8 },
+        ReRange { lo: 65u8, hi: 90u8 },
+        ReRange { lo: 95u8, hi: 95u8 },
+        ReRange { lo: 97u8, hi: 122u8 },
+    ]
+}
+priv fn re_not_word_ranges() -> Vec<ReRange> {
+    [
+        ReRange { lo: 0u8, hi: 47u8 },
+        ReRange { lo: 58u8, hi: 64u8 },
+        ReRange { lo: 91u8, hi: 94u8 },
+        ReRange { lo: 96u8, hi: 96u8 },
+        ReRange { lo: 123u8, hi: 255u8 },
+    ]
+}
+priv fn re_space_ranges() -> Vec<ReRange> {
+    [ReRange { lo: 9u8, hi: 13u8 }, ReRange { lo: 32u8, hi: 32u8 }]
+}
+priv fn re_not_space_ranges() -> Vec<ReRange> {
+    [
+        ReRange { lo: 0u8, hi: 8u8 },
+        ReRange { lo: 14u8, hi: 31u8 },
+        ReRange { lo: 33u8, hi: 255u8 },
+    ]
+}
+
+priv struct ReParser {
+    data: Vec<u8>
+    pos: u64
+    group_count: u64
+}
+
+priv struct ReClassAtom {
+    single: Option<u8>
+    ranges: Vec<ReRange>
+}
+
+priv fn re_escape_ranges(e: u8) -> Option<Vec<ReRange>> {
+    if e == 100u8 { .Some(re_digit_ranges()) }
+    else if e == 68u8 { .Some(re_not_digit_ranges()) }
+    else if e == 119u8 { .Some(re_word_ranges()) }
+    else if e == 87u8 { .Some(re_not_word_ranges()) }
+    else if e == 115u8 { .Some(re_space_ranges()) }
+    else if e == 83u8 { .Some(re_not_space_ranges()) }
+    else { .None }
+}
+
+priv fn re_escape_literal(e: u8) -> Option<u8> {
+    if e == 110u8 { .Some(10u8) }
+    else if e == 114u8 { .Some(13u8) }
+    else if e == 116u8 { .Some(9u8) }
+    else if e == 102u8 { .Some(12u8) }
+    else if e == 118u8 { .Some(11u8) }
+    else if (e >= 65u8 && e <= 90u8) || (e >= 97u8 && e <= 122u8) || (e >= 48u8 && e <= 57u8) {
+        .None
+    } else {
+        .Some(e)
+    }
+}
+
+priv fn ReParser.parse_escape_atom(mut p: ReParser) -> ReAst fails { RegexError } {
+    p.pos += 1u64
+    if p.pos >= p.data.len() { fail .UnexpectedEnd }
+    let e = p.data[p.pos]
+    p.pos += 1u64
+    if e == 98u8 { return .WordBoundary }
+    if e == 66u8 { return .NotWordBoundary }
+    if re_escape_ranges(e) is .Some(ranges) {
+        return .Class { negated: false, ranges }
+    }
+    if re_escape_literal(e) is .Some(ch) {
+        return .Char(ch)
+    }
+    fail .InvalidEscape
+}
+
+priv fn ReParser.parse_class_atom(mut p: ReParser) -> ReClassAtom fails { RegexError } {
+    if p.pos >= p.data.len() { fail .UnbalancedClass }
+    if p.data[p.pos] == 92u8 {
+        p.pos += 1u64
+        if p.pos >= p.data.len() { fail .UnexpectedEnd }
+        let e = p.data[p.pos]
+        p.pos += 1u64
+        if re_escape_ranges(e) is .Some(ranges) {
+            return ReClassAtom { single: .None, ranges }
+        }
+        if re_escape_literal(e) is .Some(ch) {
+            return ReClassAtom { single: .Some(ch), ranges: [] }
+        }
+        fail .InvalidEscape
+    }
+    let ch = p.data[p.pos]
+    p.pos += 1u64
+    ReClassAtom { single: .Some(ch), ranges: [] }
+}
+
+priv fn ReParser.parse_class(mut p: ReParser) -> ReAst fails { RegexError } {
+    p.pos += 1u64
+    let negated = false
+    if p.pos < p.data.len() && p.data[p.pos] == 94u8 {
+        negated = true
+        p.pos += 1u64
+    }
+    let ranges: Vec<ReRange> = []
+    let first = true
+    let closed = false
+    while p.pos < p.data.len() {
+        if p.data[p.pos] == 93u8 && !first {
+            p.pos += 1u64
+            closed = true
+            break
+        }
+        let atom = p.parse_class_atom()?
+        if atom.single is .Some(lo) {
+            if atom_is_single_range_start(p, lo) {
+                // handled below by lookahead helper
+            }
+            if p.pos + 1u64 < p.data.len() && p.data[p.pos] == 45u8 && p.data[p.pos + 1u64] != 93u8 {
+                p.pos += 1u64
+                let end_atom = p.parse_class_atom()?
+                if end_atom.single is .Some(hi) {
+                    if lo > hi { fail .InvalidRange }
+                    ranges.push(ReRange { lo, hi })
+                } else {
+                    fail .InvalidRange
+                }
+            } else {
+                ranges.push(ReRange { lo, hi: lo })
+            }
+        } else {
+            for r in atom.ranges { ranges.push(r) }
+        }
+        first = false
+    }
+    if !closed { fail .UnbalancedClass }
+    .Class { negated, ranges }
+}
+
+priv fn atom_is_single_range_start(p: ReParser, lo: u8) -> bool {
+    let _ = p
+    let _ = lo
+    false
+}
+
+priv fn ReParser.parse_atom(mut p: ReParser) -> ReAst fails { RegexError } {
+    if p.pos >= p.data.len() { fail .UnexpectedEnd }
+    let b = p.data[p.pos]
+    if b == 40u8 {
+        p.pos += 1u64
+        let capturing = true
+        if p.pos + 1u64 < p.data.len() && p.data[p.pos] == 63u8 && p.data[p.pos + 1u64] == 58u8 {
+            capturing = false
+            p.pos += 2u64
+        } else if p.pos < p.data.len() && p.data[p.pos] == 63u8 {
+            fail .InvalidEscape
+        }
+        if capturing { p.group_count += 1u64 }
+        let idx = p.group_count
+        let inner = p.parse_alt()?
+        if p.pos >= p.data.len() || p.data[p.pos] != 41u8 { fail .UnbalancedGroup }
+        p.pos += 1u64
+        if capturing {
+            return .Group { index: idx, node: inner }
+        }
+        return inner
+    }
+    if b == 91u8 {
+        let cls = p.parse_class()?
+        match cls {
+            .Class { negated, ranges } => return .Class { negated, ranges },
+            _ => fail .UnbalancedClass
+        }
+    }
+    if b == 46u8 {
+        p.pos += 1u64
+        return .Any
+    }
+    if b == 94u8 {
+        p.pos += 1u64
+        return .AnchorStart
+    }
+    if b == 36u8 {
+        p.pos += 1u64
+        return .AnchorEnd
+    }
+    if b == 92u8 { return p.parse_escape_atom()? }
+    if b == 42u8 || b == 43u8 || b == 63u8 {
+        fail .NothingToRepeat
+    }
+    p.pos += 1u64
+    .Char(b)
+}
+
+priv fn ReParser.parse_number(mut p: ReParser) -> u64 fails { RegexError } {
+    let start = p.pos
+    let value: u64 = 0u64
+    while p.pos < p.data.len() && p.data[p.pos] >= 48u8 && p.data[p.pos] <= 57u8 {
+        let d = (p.data[p.pos] - 48u8).to_u64()
+        if value > 1000000u64 { fail .PatternTooLarge }
+        value = value * 10u64 + d
+        p.pos += 1u64
+    }
+    if p.pos == start { fail .InvalidQuantifier }
+    value
+}
+
+priv fn ReParser.parse_quantified(mut p: ReParser) -> ReAst fails { RegexError } {
+    let atom = p.parse_atom()?
+    if p.pos >= p.data.len() { return atom }
+    let b = p.data[p.pos]
+    if b != 42u8 && b != 43u8 && b != 63u8 && b != 123u8 { return atom }
+    let min: u64 = 0u64
+    let max: u64 = 0u64
+    let has_max = false
+    if b == 42u8 {
+        p.pos += 1u64
+        min = 0u64
+        has_max = false
+        max = 0u64
+    } else if b == 43u8 {
+        p.pos += 1u64
+        min = 1u64
+        has_max = false
+        max = 0u64
+    } else if b == 63u8 {
+        p.pos += 1u64
+        min = 0u64
+        has_max = true
+        max = 1u64
+    } else {
+        if p.pos + 1u64 >= p.data.len() || p.data[p.pos + 1u64] < 48u8 || p.data[p.pos + 1u64] > 57u8 {
+            // `{` not starting a quantifier is a literal atom.
+            p.pos += 1u64
+            return .Seq([atom, .Char(123u8)])
+        }
+        p.pos += 1u64
+        let first = p.parse_number()?
+        if p.pos >= p.data.len() { fail .InvalidQuantifier }
+        if p.data[p.pos] == 125u8 {
+            p.pos += 1u64
+            min = first
+            max = first
+            has_max = true
+        } else if p.data[p.pos] == 44u8 {
+            p.pos += 1u64
+            min = first
+            if p.pos < p.data.len() && p.data[p.pos] == 125u8 {
+                p.pos += 1u64
+                has_max = false
+                max = 0u64
+            } else {
+                let second = p.parse_number()?
+                if p.pos >= p.data.len() || p.data[p.pos] != 125u8 { fail .InvalidQuantifier }
+                p.pos += 1u64
+                if second < first { fail .InvalidQuantifier }
+                max = second
+                has_max = true
+            }
+        } else {
+            fail .InvalidQuantifier
+        }
+        if min > RE_MAX_REPEAT || (has_max && max > RE_MAX_REPEAT) { fail .PatternTooLarge }
+    }
+    let lazy = false
+    if p.pos < p.data.len() && p.data[p.pos] == 63u8 {
+        lazy = true
+        p.pos += 1u64
+    }
+    .Repeat { node: atom, min, max, has_max, lazy }
+}
+
+priv fn ReParser.parse_seq(mut p: ReParser) -> ReAst fails { RegexError } {
+    let nodes: Vec<ReAst> = []
+    while p.pos < p.data.len() {
+        let b = p.data[p.pos]
+        if b == 41u8 || b == 124u8 { break }
+        nodes.push(p.parse_quantified()?)
+    }
+    .Seq(nodes)
+}
+
+priv fn ReParser.parse_alt(mut p: ReParser) -> ReAst fails { RegexError } {
+    let parts: Vec<ReAst> = []
+    parts.push(p.parse_seq()?)
+    while p.pos < p.data.len() && p.data[p.pos] == 124u8 {
+        p.pos += 1u64
+        parts.push(p.parse_seq()?)
+    }
+    if parts.len() == 1u64 { parts[0].clone() } else { .Alt(parts) }
+}
+
+priv struct ReCompiler {
+    prog: Vec<ReInst>
+    classes: Vec<ReClass>
+}
+
+priv fn ReCompiler.push_inst(mut c: ReCompiler, inst: ReInst) -> u64 fails { RegexError } {
+    if c.prog.len() >= RE_MAX_PROG { fail .PatternTooLarge }
+    let idx = c.prog.len()
+    c.prog.push(inst)
+    idx
+}
+
+priv fn ReCompiler.emit_star(mut c: ReCompiler, node: ReAst, lazy: bool) fails { RegexError } {
+    let loop_idx = c.prog.len()
+    let split_idx = c.push_inst(.Split { a: loop_idx + 1u64, b: 0u64 })?
+    c.emit(node.clone())?
+    let _ = c.push_inst(.Jump { target: loop_idx })?
+    let end = c.prog.len()
+    if lazy {
+        c.prog[split_idx] = .Split { a: end, b: loop_idx + 1u64 }
+    } else {
+        c.prog[split_idx] = .Split { a: loop_idx + 1u64, b: end }
+    }
+}
+
+priv fn ReCompiler.emit_optional(mut c: ReCompiler, node: ReAst, lazy: bool) fails { RegexError } {
+    let split_idx = c.push_inst(.Split { a: c.prog.len() + 1u64, b: 0u64 })?
+    c.emit(node.clone())?
+    let end = c.prog.len()
+    if lazy {
+        c.prog[split_idx] = .Split { a: end, b: split_idx + 1u64 }
+    } else {
+        c.prog[split_idx] = .Split { a: split_idx + 1u64, b: end }
+    }
+}
+
+priv fn ReCompiler.emit(mut c: ReCompiler, ast: ReAst) fails { RegexError } {
+    match ast {
+        .Empty => ()
+        .Char(b) => { let _ = c.push_inst(.Char(b))? }
+        .Any => { let _ = c.push_inst(.Any)? }
+        .Class { negated, ranges } => {
+            let ci = c.classes.len()
+            c.classes.push(ReClass { negated, ranges: ranges.clone() })
+            let _ = c.push_inst(.Class(ci))?
+        }
+        .AnchorStart => { let _ = c.push_inst(.AnchorStart)? }
+        .AnchorEnd => { let _ = c.push_inst(.AnchorEnd)? }
+        .WordBoundary => { let _ = c.push_inst(.WordBoundary)? }
+        .NotWordBoundary => { let _ = c.push_inst(.NotWordBoundary)? }
+        .Seq(nodes) => {
+            for n in nodes { c.emit(n.clone())? }
+        }
+        .Alt(parts) => {
+            let jumps: Vec<u64> = []
+            for i in 0..parts.len() {
+                if i + 1u64 < parts.len() {
+                    let split_idx = c.prog.len()
+                    let _ = c.push_inst(.Split { a: split_idx + 1u64, b: 0u64 })? 
+                    c.emit(parts[i].clone())?
+                    let jump_idx = c.push_inst(.Jump { target: 0u64 })?
+                    jumps.push(jump_idx)
+                    let after = c.prog.len()
+                    c.prog[split_idx] = .Split { a: split_idx + 1u64, b: after }
+                } else {
+                    c.emit(parts[i].clone())?
+                }
+            }
+            let end = c.prog.len()
+            for j in jumps {
+                c.prog[j] = .Jump { target: end }
+            }
+        }
+        .Repeat { node, min, max, has_max, lazy } => {
+            for _ in 0..min {
+                c.emit(node.clone())?
+            }
+            if has_max {
+                let extra = max - min
+                for _ in 0..extra {
+                    c.emit_optional(node.clone(), lazy)?
+                }
+            } else {
+                c.emit_star(node.clone(), lazy)?
+            }
+        }
+        .Group { index, node } => {
+            if index > 0u64 {
+                let _ = c.push_inst(.Save(index * 2u64))?
+                c.emit(node.clone())?
+                let _ = c.push_inst(.Save(index * 2u64 + 1u64))?
+            } else {
+                c.emit(node.clone())?
+            }
+        }
+    }
+}
+
+/// Compile a regular expression with default options (case-sensitive, single-line).
+pub fn Regex.compile(pattern: str) -> Regex fails { RegexError } {
+    Regex.compile_options(pattern, RegexOptions {})?
+}
+
+/// Compile a regular expression with explicit options.
+pub fn Regex.compile_options(pattern: str, options: RegexOptions) -> Regex fails { RegexError } {
+    let p = ReParser { data: std.bytes.of_str(pattern), pos: 0u64, group_count: 0u64 }
+    let ast = p.parse_alt()?
+    if p.pos < p.data.len() { fail .UnbalancedGroup }
+    let c = ReCompiler { prog: [], classes: [] }
+    let _ = c.push_inst(.Save(0u64))?
+    c.emit(ast)?
+    let _ = c.push_inst(.Save(1u64))?
+    let _ = c.push_inst(.Match)?
+    Regex {
+        pattern: pattern.clone()
+        options
+        group_count: p.group_count
+        prog: c.prog.clone()
+        classes: c.classes.clone()
+        num_slots: (p.group_count + 1u64) * 2u64
+    }
+}
+
+priv fn re_ascii_lower(b: u8) -> u8 {
+    if b >= 65u8 && b <= 90u8 { b + 32u8 } else { b }
+}
+
+priv fn re_byte_eq(a: u8, b: u8, ci: bool) -> bool {
+    if a == b { return true }
+    if ci { re_ascii_lower(a) == re_ascii_lower(b) } else { false }
+}
+
+priv fn re_is_word_byte(b: u8) -> bool {
+    (b >= 48u8 && b <= 57u8)
+        || (b >= 65u8 && b <= 90u8)
+        || (b >= 97u8 && b <= 122u8)
+        || b == 95u8
+}
+
+priv fn re_class_positive(cls: ReClass, b: u8, ci: bool) -> bool {
+    for r in cls.ranges {
+        if b >= r.lo && b <= r.hi { return true }
+        if ci {
+            let other = if b >= 65u8 && b <= 90u8 { b + 32u8 } else if b >= 97u8 && b <= 122u8 { b - 32u8 } else { b }
+            if other >= r.lo && other <= r.hi { return true }
+        }
+    }
+    false
+}
+
+priv struct ReThread {
+    pc: u64
+    caps: Vec<u64>
+}
+
+priv struct ReVm {
+    list: Vec<ReThread>
+    visited: Vec<u8>
+    matched: bool
+    best_caps: Vec<u64>
+    steps: u64
+    max_steps: u64
+}
+
+priv fn re_reset_visited(mut vm: ReVm) {
+    for i in 0..vm.visited.len() { vm.visited[i] = 0u8 }
+}
+
+priv fn re_add_thread(
+    re: Regex,
+    text: Vec<u8>,
+    mut vm: ReVm,
+    pc: u64,
+    caps: Vec<u64>,
+    pos: u64,
+) {
+    if vm.steps >= vm.max_steps { return }
+    if pc >= re.prog.len() { return }
+    if vm.visited[pc] != 0u8 { return }
+    if vm.matched { return }
+    vm.steps += 1u64
+    vm.visited[pc] = 1u8
+    let inst = re.prog[pc]
+    match inst {
+        .Char(_) => {
+            vm.list.push(ReThread { pc, caps: caps.clone() })
+        }
+        .Any => {
+            vm.list.push(ReThread { pc, caps: caps.clone() })
+        }
+        .Class(_) => {
+            vm.list.push(ReThread { pc, caps: caps.clone() })
+        }
+        .AnchorStart => {
+            let ok = pos == 0u64 || (re.options.multiline && pos > 0u64 && text[pos - 1u64] == 10u8)
+            if ok { re_add_thread(re, text, mut vm, pc + 1u64, caps, pos) }
+        }
+        .AnchorEnd => {
+            let ok = pos == text.len() || (re.options.multiline && pos < text.len() && text[pos] == 10u8)
+            if ok { re_add_thread(re, text, mut vm, pc + 1u64, caps, pos) }
+        }
+        .WordBoundary => {
+            let before = pos > 0u64 && re_is_word_byte(text[pos - 1u64])
+            let after = pos < text.len() && re_is_word_byte(text[pos])
+            if before != after { re_add_thread(re, text, mut vm, pc + 1u64, caps, pos) }
+        }
+        .NotWordBoundary => {
+            let before = pos > 0u64 && re_is_word_byte(text[pos - 1u64])
+            let after = pos < text.len() && re_is_word_byte(text[pos])
+            if before == after { re_add_thread(re, text, mut vm, pc + 1u64, caps, pos) }
+        }
+        .Split { a, b } => {
+            re_add_thread(re, text, mut vm, a, caps.clone(), pos)
+            re_add_thread(re, text, mut vm, b, caps, pos)
+        }
+        .Jump { target } => {
+            re_add_thread(re, text, mut vm, target, caps, pos)
+        }
+        .Save(slot) => {
+            let updated: Vec<u64> = caps.clone()
+            if slot < updated.len() { updated[slot] = pos }
+            re_add_thread(re, text, mut vm, pc + 1u64, updated, pos)
+        }
+        .Match => {
+            vm.matched = true
+            vm.best_caps = caps.clone()
+        }
+    }
+}
+
+priv fn re_build_match(m: Vec<u64>, group_count: u64) -> Option<RegexMatch> {
+    if m.len() < 2u64 { return .None }
+    let start = m[0]
+    let end = m[1]
+    if start == RE_UNSET || end == RE_UNSET || start > end { return .None }
+    let groups: Vec<Option<RegexSpan>> = []
+    groups.push(.Some(RegexSpan { start, end }))
+    for g in 1..=group_count {
+        let si = g * 2u64
+        if si + 1u64 < m.len() && m[si] != RE_UNSET && m[si + 1u64] != RE_UNSET && m[si] <= m[si + 1u64] {
+            groups.push(.Some(RegexSpan { start: m[si], end: m[si + 1u64] }))
+        } else {
+            groups.push(.None)
+        }
+    }
+    .Some(RegexMatch { start, end, groups })
+}
+
+priv fn re_run_at(re: Regex, text: Vec<u8>, start: u64, max_steps: u64) -> Option<RegexMatch> {
+    let init: Vec<u64> = []
+    for i in 0..re.num_slots { init.push(RE_UNSET); let _ = i }
+    let visited: Vec<u8> = []
+    for i in 0..re.prog.len() { visited.push(0u8); let _ = i }
+    let vm = ReVm {
+        list: []
+        visited
+        matched: false
+        best_caps: init.clone()
+        steps: 0u64
+        max_steps: if max_steps == 0u64 { 1000000u64 } else { max_steps }
+    }
+    re_add_thread(re, text, mut vm, 0u64, init, start)
+    let pos = start
+    let best: Option<Vec<u64>> = .None
+    while true {
+        if vm.matched {
+            best = .Some(vm.best_caps.clone())
+        }
+        if pos >= text.len() { break }
+        let consumed: Vec<ReThread> = []
+        for t in vm.list {
+            let inst = re.prog[t.pc]
+            let matched = match inst {
+                .Char(ch) => re_byte_eq(text[pos], ch, re.options.case_insensitive)
+                .Any => re.options.dot_all || text[pos] != 10u8
+                .Class(ci) => {
+                    if ci < re.classes.len() {
+                        let cls = re.classes[ci]
+                        let positive = re_class_positive(cls, text[pos], re.options.case_insensitive)
+                        if cls.negated { !positive } else { positive }
+                    } else { false }
+                }
+                _ => false
+            }
+            if matched {
+                consumed.push(ReThread { pc: t.pc + 1u64, caps: t.caps.clone() })
+            }
+        }
+        if consumed.len() == 0u64 { break }
+        pos += 1u64
+        vm.list = []
+        re_reset_visited(mut vm)
+        vm.matched = false
+        for seed in consumed {
+            re_add_thread(re, text, mut vm, seed.pc, seed.caps, pos)
+        }
+        if vm.steps >= vm.max_steps { break }
+    }
+    if best is .Some(caps) {
+        re_build_match(caps, re.group_count)
+    } else {
+        .None
+    }
+}
+
+priv fn re_next_char(raw: Vec<u8>, pos: u64) -> u64 {
+    if pos >= raw.len() { return raw.len() }
+    let b = raw[pos]
+    let width: u64 = if b < 0x80u8 { 1u64 }
+        else if b >= 0xC0u8 && b < 0xE0u8 { 2u64 }
+        else if b >= 0xE0u8 && b < 0xF0u8 { 3u64 }
+        else if b >= 0xF0u8 && b < 0xF8u8 { 4u64 }
+        else { 1u64 }
+    let next = pos + width
+    if next > raw.len() { raw.len() } else { next }
+}
+
+priv fn re_find_in_bytes(re: Regex, raw: Vec<u8>, from: u64) -> Option<RegexMatch> {
+    let len = raw.len()
+    let start = if from > len { len } else { from }
+    let pos = start
+    while pos <= len {
+        if re_run_at(re, raw, pos, re.options.max_steps) is .Some(m) {
+            return .Some(m)
+        }
+        if pos == len { break }
+        pos = re_next_char(raw, pos)
+    }
+    .None
+}
+
+/// Return the leftmost match at or after byte offset `start`.
+pub fn Regex.find_from(re: Regex, text: str, start: u64) -> Option<RegexMatch> {
+    re_find_in_bytes(re, std.bytes.of_str(text), start)
+}
+
+/// Return the leftmost match in `text`.
+pub fn Regex.find(re: Regex, text: str) -> Option<RegexMatch> {
+    re_find_in_bytes(re, std.bytes.of_str(text), 0u64)
+}
+
+/// Return true when `text` contains at least one match.
+pub fn Regex.is_match(re: Regex, text: str) -> bool {
+    re.find(text).is_some()
+}
+
+/// Return all non-overlapping matches from left to right.
+pub fn Regex.find_all(re: Regex, text: str) -> Vec<RegexMatch> {
+    let raw = std.bytes.of_str(text)
+    let out: Vec<RegexMatch> = []
+    let cursor = 0u64
+    while cursor <= raw.len() {
+        if re_find_in_bytes(re, raw, cursor) is .Some(m) {
+            out.push(m.clone())
+            if m.end > m.start {
+                cursor = m.end
+            } else {
+                if m.end >= raw.len() { break }
+                cursor = re_next_char(raw, m.end)
+            }
+        } else {
+            break
+        }
+    }
+    out
+}
+
+/// Split `text` around every non-overlapping match.
+pub fn Regex.split(re: Regex, text: str) -> Vec<str> {
+    let raw = std.bytes.of_str(text)
+    let parts: Vec<str> = []
+    let cursor = 0u64
+    while cursor <= raw.len() {
+        if re_find_in_bytes(re, raw, cursor) is .Some(m) {
+            let part: Vec<u8> = []
+            for i in cursor..m.start { part.push(raw[i]) }
+            parts.push(std.text.from_utf8_lossy(part))
+            if m.end > m.start {
+                cursor = m.end
+            } else {
+                if m.end >= raw.len() {
+                    // trailing empty part after an empty match at end
+                    cursor = raw.len() + 1u64
+                    break
+                }
+                let next = re_next_char(raw, m.end)
+                let one: Vec<u8> = []
+                for i in m.end..next { one.push(raw[i]) }
+                parts.push(std.text.from_utf8_lossy(one))
+                cursor = next
+            }
+        } else {
+            break
+        }
+    }
+    if cursor <= raw.len() {
+        let tail: Vec<u8> = []
+        for i in cursor..raw.len() { tail.push(raw[i]) }
+        parts.push(std.text.from_utf8_lossy(tail))
+    }
+    parts
+}
+
+/// Replace the first match with `replacement` (`$0`, `$1`, `${2}`, `$$` supported).
+pub fn Regex.replace_first(re: Regex, text: str, replacement: str) -> str {
+    let raw = std.bytes.of_str(text)
+    if re_find_in_bytes(re, raw, 0u64) is .None { return text.clone() }
+    let m = re_find_in_bytes(re, raw, 0u64) ?? RegexMatch { start: 0u64, end: 0u64, groups: [] }
+    let out: Vec<u8> = []
+    for i in 0..m.start { out.push(raw[i]) }
+    re_expand_replacement(re, m.clone(), raw.clone(), replacement, mut out)
+    for i in m.end..raw.len() { out.push(raw[i]) }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Replace every non-overlapping match with `replacement`.
+pub fn Regex.replace_all(re: Regex, text: str, replacement: str) -> str {
+    let raw = std.bytes.of_str(text)
+    let out: Vec<u8> = []
+    let cursor = 0u64
+    let pos = 0u64
+    while cursor <= raw.len() {
+        if re_find_in_bytes(re, raw, cursor) is .Some(m) {
+            for i in pos..m.start { out.push(raw[i]) }
+            re_expand_replacement(re, m.clone(), raw.clone(), replacement, mut out)
+            if m.end > m.start {
+                cursor = m.end
+                pos = m.end
+            } else {
+                if m.end >= raw.len() {
+                    cursor = raw.len() + 1u64
+                    pos = raw.len()
+                    break
+                }
+                let next = re_next_char(raw, m.end)
+                for i in m.end..next { out.push(raw[i]) }
+                cursor = next
+                pos = next
+            }
+        } else {
+            break
+        }
+    }
+    if pos < raw.len() {
+        for i in pos..raw.len() { out.push(raw[i]) }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn re_append_group(mut out: Vec<u8>, m: RegexMatch, bytes: Vec<u8>, group: u64) {
+    if m.group(group) is .Some(span) {
+        if span.start <= span.end && span.end <= bytes.len() {
+            for i in span.start..span.end { out.push(bytes[i]) }
+        }
+    }
+}
+
+priv fn re_parse_group_digits(raw: Vec<u8>, start: u64, end: u64) -> Option<u64> {
+    if start >= end { return .None }
+    let value: u64 = 0u64
+    for i in start..end {
+        let b = raw[i]
+        if b < 48u8 || b > 57u8 { return .None }
+        value = value * 10u64 + (b - 48u8).to_u64()
+    }
+    .Some(value)
+}
+
+priv fn re_expand_replacement(
+    re: Regex,
+    m: RegexMatch,
+    bytes: Vec<u8>,
+    replacement: str,
+    mut out: Vec<u8>,
+) {
+    let _ = re
+    let raw = std.bytes.of_str(replacement)
+    let i = 0u64
+    while i < raw.len() {
+        let b = raw[i]
+        if b != 36u8 {
+            out.push(b)
+            i += 1u64
+            continue
+        }
+        if i + 1u64 >= raw.len() {
+            out.push(36u8)
+            break
+        }
+        let next = raw[i + 1u64]
+        if next == 36u8 {
+            out.push(36u8)
+            i += 2u64
+        } else if next == 38u8 {
+            re_append_group(mut out, m.clone(), bytes.clone(), 0u64)
+            i += 2u64
+        } else if next == 123u8 {
+            let close: Option<u64> = .None
+            let j = i + 2u64
+            while j < raw.len() {
+                if raw[j] == 125u8 { close = .Some(j); break }
+                j += 1u64
+            }
+            if close is .Some(end_idx) && re_parse_group_digits(raw.clone(), i + 2u64, end_idx) is .Some(num) {
+                re_append_group(mut out, m.clone(), bytes.clone(), num)
+                i = end_idx + 1u64
+            } else {
+                out.push(36u8)
+                i += 1u64
+            }
+        } else if next >= 48u8 && next <= 57u8 {
+            let j = i + 1u64
+            while j < raw.len() && raw[j] >= 48u8 && raw[j] <= 57u8 { j += 1u64 }
+            if re_parse_group_digits(raw.clone(), i + 1u64, j) is .Some(num) {
+                re_append_group(mut out, m.clone(), bytes.clone(), num)
+                i = j
+            } else {
+                out.push(36u8)
+                i += 1u64
+            }
+        } else {
+            out.push(36u8)
+            i += 1u64
+        }
+    }
+}
