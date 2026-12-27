@@ -1,0 +1,178 @@
+namespace myblood
+
+/// In-flight drag-and-drop gesture state with hit-tested drop targets.
+pub struct DragDropState {
+    priv payload_key: Option<str>
+    priv position: Option<Point<Pixels>>
+    priv target: Option<Hitbox>
+}
+
+pub struct DropResult {
+    pub payload_key: str
+    pub position: Point<Pixels>
+    pub target: Hitbox
+}
+
+pub fn DragDropState.new() -> DragDropState { DragDropState { payload_key: .None, position: .None, target: .None } }
+
+pub fn DragDropState.is_dragging(state: DragDropState) -> bool { state.payload_key.is_some() }
+pub fn DragDropState.payload(state: DragDropState) -> Option<str> {
+    if state.payload_key is .Some(key) { .Some(key.clone()) } else { .None }
+}
+pub fn DragDropState.position(state: DragDropState) -> Option<Point<Pixels>> { state.position }
+pub fn DragDropState.target(state: DragDropState) -> Option<Hitbox> {
+    if state.target is .Some(hitbox) { .Some(hitbox) } else { .None }
+}
+
+pub fn DragDropState.start(mut state: DragDropState, move payload_key: str, position: Point<Pixels>) {
+    state.payload_key = .Some(move payload_key)
+    state.position = .Some(position)
+    state.target = .None
+}
+
+pub fn DragDropState.update(mut state: DragDropState, position: Point<Pixels>, targets: Vec<Hitbox>) {
+    if !state.is_dragging() { return }
+    state.position = .Some(position)
+    state.target = .None
+    let i = targets.len()
+    while i > 0 {
+        i -= 1
+        if targets[i].bounds.contains(position) {
+            state.target = .Some(targets[i])
+            return
+        }
+    }
+}
+
+pub fn DragDropState.cancel(mut state: DragDropState) {
+    state.payload_key = .None
+    state.position = .None
+    state.target = .None
+}
+
+pub fn DragDropState.complete(mut state: DragDropState) -> Option<DropResult> {
+    let payload = std.mem.take(mut state.payload_key)
+    let position = std.mem.take(mut state.position)
+    let target = std.mem.take(mut state.target)
+    let .Some(at) = position else { return .None }
+    let .Some(key) = move payload else { return .None }
+    let .Some(hitbox) = move target else { return .None }
+    .Some(DropResult { payload_key: key, position: at, target: hitbox })
+}
+
+/// Native context menu model (kept separate from the app-level `MenuItem`).
+pub struct OsMenu {
+    pub label: str
+    pub items: Vec<OsMenuItem>
+}
+
+pub enum OsMenuItem {
+    Action { label: str, action: str }
+    Separator
+    Submenu(OsMenu)
+}
+
+/// Byte range inside UTF-8 text, always validated on a character boundary.
+@derive(Copy, Eq)
+pub struct TextRange {
+    pub start: u64
+    pub end: u64
+}
+
+fn valid_text_range(text: str, range: TextRange) -> bool {
+    range.start <= range.end && range.end <= text.len() && std.text.is_char_boundary(text, range.start) && std.text.is_char_boundary(text, range.end)
+}
+
+@derive(Copy, Eq)
+pub enum ImeError { InvalidRange }
+
+/// IME-aware text editing buffer with selection and marked (preedit) range.
+pub struct ImeState {
+    priv text: str
+    priv selection: TextRange
+    priv marked: Option<TextRange>
+}
+
+pub fn ImeState.new(move text: str) -> ImeState {
+    let end = text.len()
+    ImeState { text, selection: TextRange { start: end, end }, marked: .None }
+}
+
+pub fn ImeState.text(state: ImeState) -> view str { state.text }
+pub fn ImeState.selection(state: ImeState) -> TextRange { state.selection }
+pub fn ImeState.cursor(state: ImeState) -> u64 { state.selection.end }
+pub fn ImeState.marked_range(state: ImeState) -> Option<TextRange> { state.marked }
+
+pub fn ImeState.marked_text(state: ImeState) -> Option<str> {
+    let .Some(range) = state.marked else { return .None }
+    .Some(state.text[range.start..range.end].clone())
+}
+
+pub fn ImeState.set_selection(mut state: ImeState, range: TextRange) -> () fails { ImeError } {
+    if !valid_text_range(state.text, range) { fail .InvalidRange }
+    state.selection = range
+}
+
+pub fn ImeState.replace(mut state: ImeState, range: TextRange, replacement: str) -> () fails { ImeError } {
+    if !valid_text_range(state.text, range) { fail .InvalidRange }
+    let text = state.text[0..range.start].clone()
+    text.push(replacement)
+    let cursor = text.len()
+    text.push(state.text[range.end..state.text.len()])
+    state.text = move text
+    state.marked = .None
+    state.selection = TextRange { start: cursor, end: cursor }
+}
+
+pub fn ImeState.mark(mut state: ImeState, text: str, selection: TextRange) -> () fails { ImeError } {
+    if !valid_text_range(text, selection) { fail .InvalidRange }
+    let range = state.marked ?? state.selection
+    state.replace(range, text)?
+    state.marked = .Some(TextRange { start: range.start, end: range.start + text.len() })
+    state.selection = TextRange { start: range.start + selection.start, end: range.start + selection.end }
+}
+
+pub fn ImeState.commit(mut state: ImeState, text: str) -> () fails { ImeError } {
+    let range = state.marked ?? state.selection
+    state.replace(range, text)?
+}
+
+pub fn ImeState.unmark(mut state: ImeState) { state.marked = .None }
+
+/// Semantic accessibility roles for building an accessibility tree.
+@derive(Copy, Eq)
+pub enum A11yRole { Group, Window, Button, Label, TextInput, Image, List, ListItem, Menu, MenuItem, Checkbox, Link }
+
+/// Accessibility tree node paired with layout bounds and focus state.
+pub struct A11yNode {
+    pub id: u64
+    pub role: A11yRole
+    pub label: str
+    pub bounds: Bounds<Pixels>
+    pub focused: bool = false
+    pub children: Vec<A11yNode> = []
+}
+
+pub fn A11yNode.focused_id(node: A11yNode) -> Option<u64> {
+    if node.focused { return .Some(node.id) }
+    for child in node.children {
+        let found = child.focused_id()
+        if found.is_some() { return found }
+    }
+    .None
+}
+
+pub fn A11yNode.count(node: A11yNode) -> u64 {
+    let total = 1u64
+    for child in node.children { total += child.count() }
+    total
+}
+
+pub fn A11yNode.find(node: A11yNode, id: u64) -> Option<A11yNode> {
+    if node.id == id { return .Some(node.clone()) }
+    for child in node.children {
+        let found = child.find(id)
+        if found is .Some(found_node) { return .Some(found_node.clone()) }
+    }
+    .None
+}

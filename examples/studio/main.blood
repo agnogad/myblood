@@ -77,8 +77,9 @@ fn match_row(haystack: str, query: str, status_tag: str, tab: u64) -> bool {
         _ => status_tag == "Ready"
     }
     if !tab_ok { return false }
-    if query.len() == 0u64 { return true }
-    myblood.ascii_lower(haystack).contains(myblood.ascii_lower(query))
+    let q = myblood.trim_ascii(query)
+    if q.len() == 0u64 { return true }
+    myblood.ascii_lower(haystack).contains(myblood.ascii_lower(q))
 }
 
 fn draw(s: demo_studio.StudioState, mut v: ui.View<demo_studio.Msg>) {

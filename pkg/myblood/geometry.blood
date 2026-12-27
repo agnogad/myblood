@@ -1,0 +1,162 @@
+namespace myblood
+
+@derive(Copy, Eq)
+pub struct Pixels { pub value: f32 }
+
+@derive(Copy, Eq)
+pub struct Rems { pub value: f32 }
+
+@derive(Copy, Eq)
+pub struct ScaledPixels { pub value: f32 }
+
+pub fn px(value: f32) -> Pixels { Pixels { value } }
+pub fn rems(value: f32) -> Rems { Rems { value } }
+pub fn scaled_px(value: f32) -> ScaledPixels { ScaledPixels { value } }
+
+pub fn Pixels.scale(p: Pixels, factor: f32) -> ScaledPixels { scaled_px(p.value * factor) }
+pub fn Rems.to_pixels(r: Rems, root: Pixels) -> Pixels { px(r.value * root.value) }
+
+@derive(Copy, Eq)
+pub struct Point<T> { pub x: T, pub y: T }
+
+@derive(Copy, Eq)
+pub struct Size<T> { pub width: T, pub height: T }
+
+@derive(Copy, Eq)
+pub struct Bounds<T> { priv position: Point<T>, priv extent: Size<T> }
+
+@derive(Copy, Eq)
+pub struct Edges<T> { pub top: T, pub right: T, pub bottom: T, pub left: T }
+
+@derive(Copy, Eq)
+pub struct Corners<T> { pub top_left: T, pub top_right: T, pub bottom_right: T, pub bottom_left: T }
+
+pub fn point<T>(move x: T, move y: T) -> Point<T> { Point { x, y } }
+pub fn size<T>(move width: T, move height: T) -> Size<T> { Size { width, height } }
+
+pub fn Bounds.new<T>(move origin: Point<T>, move size: Size<T>) -> Bounds<T> {
+    Bounds { position: origin, extent: size }
+}
+
+pub fn Bounds.origin<T: std.Copy>(b: Bounds<T>) -> Point<T> { b.position }
+pub fn Bounds.size<T: std.Copy>(b: Bounds<T>) -> Size<T> { b.extent }
+
+pub fn Edges.all<T: std.Copy>(value: T) -> Edges<T> {
+    Edges { top: value, right: value, bottom: value, left: value }
+}
+
+pub fn Corners.all<T: std.Copy>(value: T) -> Corners<T> {
+    Corners { top_left: value, top_right: value, bottom_right: value, bottom_left: value }
+}
+
+pub fn Bounds.from_corners(top_left: Point<Pixels>, bottom_right: Point<Pixels>) -> Bounds<Pixels> {
+    Bounds.new(top_left, size(px(bottom_right.x.value - top_left.x.value), px(bottom_right.y.value - top_left.y.value)))
+}
+
+pub fn Bounds.bottom_right(b: Bounds<Pixels>) -> Point<Pixels> {
+    point(px(b.position.x.value + b.extent.width.value), px(b.position.y.value + b.extent.height.value))
+}
+
+pub fn Bounds.is_empty(b: Bounds<Pixels>) -> bool {
+    b.extent.width.value <= 0.0 || b.extent.height.value <= 0.0
+}
+
+pub fn Bounds.contains(b: Bounds<Pixels>, p: Point<Pixels>) -> bool {
+    let end = b.bottom_right()
+    p.x.value >= b.position.x.value && p.y.value >= b.position.y.value && p.x.value < end.x.value && p.y.value < end.y.value
+}
+
+pub fn Bounds.intersects(b: Bounds<Pixels>, other: Bounds<Pixels>) -> bool {
+    if b.is_empty() || other.is_empty() { return false }
+    let end = b.bottom_right()
+    let other_end = other.bottom_right()
+    b.position.x.value < other_end.x.value && other.position.x.value < end.x.value &&
+        b.position.y.value < other_end.y.value && other.position.y.value < end.y.value
+}
+
+pub fn Bounds.union(b: Bounds<Pixels>, other: Bounds<Pixels>) -> Bounds<Pixels> {
+    let end = b.bottom_right()
+    let other_end = other.bottom_right()
+    Bounds.from_corners(
+        point(px(std.num.min(b.position.x.value, other.position.x.value)), px(std.num.min(b.position.y.value, other.position.y.value))),
+        point(px(std.num.max(end.x.value, other_end.x.value)), px(std.num.max(end.y.value, other_end.y.value)))
+    )
+}
+
+pub fn Bounds.inset(b: Bounds<Pixels>, amount: Pixels) -> Bounds<Pixels> {
+    b.inset_edges(Edges.all(amount))
+}
+
+pub fn Bounds.inset_edges(b: Bounds<Pixels>, edges: Edges<Pixels>) -> Bounds<Pixels> {
+    Bounds.new(
+        point(px(b.position.x.value + edges.left.value), px(b.position.y.value + edges.top.value)),
+        size(px(b.extent.width.value - edges.left.value - edges.right.value), px(b.extent.height.value - edges.top.value - edges.bottom.value))
+    )
+}
+
+@derive(Copy, Eq)
+pub struct Rgba { pub r: f32, pub g: f32, pub b: f32, pub a: f32 }
+
+@derive(Copy, Eq)
+pub struct Hsla { pub h: f32, pub s: f32, pub l: f32, pub a: f32 }
+
+pub fn rgb(hex: u32) -> Rgba { rgba(((hex & 0xFFFFFF) << 8) | 0xFF) }
+
+pub fn rgba(hex: u32) -> Rgba {
+    Rgba {
+        r: ((hex >> 24) & 0xFF).to_f32() / 255.0,
+        g: ((hex >> 16) & 0xFF).to_f32() / 255.0,
+        b: ((hex >> 8) & 0xFF).to_f32() / 255.0,
+        a: (hex & 0xFF).to_f32() / 255.0,
+    }
+}
+
+pub fn hsla(h: f32, s: f32, l: f32, a: f32) -> Hsla {
+    Hsla {
+        h: std.num.clamp(h, 0.0, 1.0),
+        s: std.num.clamp(s, 0.0, 1.0),
+        l: std.num.clamp(l, 0.0, 1.0),
+        a: std.num.clamp(a, 0.0, 1.0),
+    }
+}
+
+pub fn Hsla.to_rgba(c: Hsla) -> Rgba {
+    let hue = (c.h - c.h.floor()) * 6.0
+    let chroma = (1.0 - (2.0 * c.l - 1.0).abs()) * c.s
+    let second = chroma * (1.0 - (hue - 2.0 * (hue / 2.0).floor() - 1.0).abs())
+    let offset = c.l - chroma * 0.5
+    let (r, g, b): (f32, f32, f32) = if hue < 1.0 { (chroma, second, 0.0) }
+        else if hue < 2.0 { (second, chroma, 0.0) }
+        else if hue < 3.0 { (0.0, chroma, second) }
+        else if hue < 4.0 { (0.0, second, chroma) }
+        else if hue < 5.0 { (second, 0.0, chroma) }
+        else { (chroma, 0.0, second) }
+    Rgba { r: r + offset, g: g + offset, b: b + offset, a: c.a }
+}
+
+pub fn Rgba.to_hsla(c: Rgba) -> Hsla {
+    let hi = std.num.max(c.r, std.num.max(c.g, c.b))
+    let lo = std.num.min(c.r, std.num.min(c.g, c.b))
+    let l = (hi + lo) * 0.5
+    let delta = hi - lo
+    if delta == 0.0 { return hsla(0.0, 0.0, l, c.a) }
+    let hue = if hi == c.r { (c.g - c.b) / delta }
+        else if hi == c.g { (c.b - c.r) / delta + 2.0 }
+        else { (c.r - c.g) / delta + 4.0 }
+    let h = hue / 6.0
+    hsla(h - h.floor(), delta / (1.0 - (2.0 * l - 1.0).abs()), l, c.a)
+}
+
+
+/// Intersection of two axis-aligned bounds, or `None` when they do not overlap.
+pub fn intersect_bounds(a: Bounds<Pixels>, b: Bounds<Pixels>) -> Option<Bounds<Pixels>> {
+    if !a.intersects(b) { return .None }
+    let pa = a.origin()
+    let pb = b.origin()
+    let ea = a.bottom_right()
+    let eb = b.bottom_right()
+    .Some(Bounds.from_corners(
+        point(px(std.num.max(pa.x.value, pb.x.value)), px(std.num.max(pa.y.value, pb.y.value))),
+        point(px(std.num.min(ea.x.value, eb.x.value)), px(std.num.min(ea.y.value, eb.y.value)))
+    ))
+}

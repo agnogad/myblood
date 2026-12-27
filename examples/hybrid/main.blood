@@ -1,0 +1,74 @@
+namespace demo_hybrid
+
+/// Shared backend RPC & event contract used identically by Native wgpu and WebView UIs.
+pub fn make_bridge() -> myblood.Bridge {
+    let b = myblood.Bridge.new("HybridStudio")
+    b.register("ping", "", "string", "Return backend health string")
+    b.register("get_theme", "", "{ style: string, dark: boolean }", "Read active design tokens")
+    b.register("switch_backend", "target: string", "string", "Select native_wgpu or webview")
+    b.register_event("ThemeChanged", "{ style: string, dark: boolean }", "Emitted when theme changes")
+    b
+}
+
+/// Dispatch an incoming JSON-RPC call from either the WebView IPC bridge or a native controller.
+pub fn dispatch_rpc(method: str, payload: str) -> str {
+    if method == "ping" {
+        "\"pong\""
+    } else if method == "get_theme" {
+        "{\"style\":\"glass\",\"dark\":true}"
+    } else if method == "switch_backend" {
+        let low = myblood.ascii_lower(payload)
+        if low == "\"native_wgpu\"" {
+            "\"native_wgpu\""
+        } else {
+            "\"webview\""
+        }
+    } else {
+        "\"\""
+    }
+}
+
+pub fn main() -> u8 {
+    let bridge = demo_hybrid.make_bridge()
+    let app = myblood.AppBuilder.new("MyBlood Hybrid Demo")
+        .size(1120.0, 720.0)
+        .with_webview_url("http://localhost:5173")
+        .with_devtools(true)
+
+    let native_target = myblood.TargetConfig.native("MyBlood Hybrid Demo")
+    let webview_target = app.to_target_config()
+    let wv_cfg = app.to_webview_config()
+    let body = "<main id=\"app\"><h1>MyBlood Hybrid (Native wgpu + WebView)</h1></main>"
+    let hosts: Vec<str> = Vec.with_capacity(1u64)
+    hosts.push("localhost")
+    let html = myblood.generate_webview_html_secure(wv_cfg, bridge, body, hosts)
+    let ts_client = bridge.generate_ts_client()
+
+    let rt = myblood.WebViewRuntime.new(move wv_cfg, move bridge)
+    rt.allow_host("localhost")
+    let ping_resp = rt.handle_rpc_json(
+        "{\"id\":1,\"method\":\"ping\",\"payload\":\"{}\"}",
+        demo_hybrid.dispatch_rpc,
+    )
+    let _ = rt.emit_event_checked("ThemeChanged", "{\"style\":\"glass\",\"dark\":true}")
+    rt.set_title("MyBlood Hybrid — Ready")
+    let status = rt.describe_runtime()
+    let scripts = rt.drain_js_scripts()
+
+    let out: str = "native target: ${native_target.backend.label()}\n"
+    out.push("webview target: ${webview_target.backend.label()}\n")
+    out.push("runtime: ${status}\n")
+    out.push("html shell bytes: ${html.len()}\n")
+    out.push("ts client bytes: ${ts_client.len()}\n")
+    out.push("rpc ping response: ${ping_resp}\n")
+    out.push("host js scripts: ${scripts.len()}\n")
+
+    provide { std.sys.Host } {
+        try {
+            std.sys.Stdio.write_out(out)?
+        } catch {
+            std.sys.IoError { .. } => ()
+        }
+    }
+    0u8
+}

@@ -1,0 +1,255 @@
+namespace myblood
+
+priv fn fixed(w: f32, h: f32) -> LayoutStyle {
+    LayoutStyle { box_size: size<Length>(.Px(w), .Px(h)) }
+}
+
+priv fn available(w: f32, h: f32) -> Size<AvailableSpace> { size<AvailableSpace>(.Definite(w), .Definite(h)) }
+
+priv fn rect(tree: LayoutTree, id: LayoutId) -> Bounds<Pixels> {
+    tree.bounds(id) ?? Bounds.new(point(px(-1.0), px(-1.0)), size(px(-1.0), px(-1.0)))
+}
+
+priv fn at(x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> {
+    Bounds.new(point(px(x), px(y)), size(px(w), px(h)))
+}
+
+test "flex row accounts for border padding margins and gaps" {
+    let tree = LayoutTree.new()
+    let a_style = fixed(10.0, 12.0)
+    a_style.rare.push(RareLayout { margin: Edges<Length> { top: .Px(0.0), right: .Px(4.0), bottom: .Px(0.0), left: .Px(3.0) } })
+    let a = tree.add_leaf(move a_style)
+    let b = tree.add_leaf(fixed(20.0, 20.0))
+    let root = tree.add_node(LayoutStyle {
+        padding: Edges.all<Length>(.Px(5.0))
+        rare: [RareLayout { border: Edges.all<Length>(.Px(2.0)) }]
+        gap: size<Length>(.Px(8.0), .Px(0.0))
+        align_items: .Center
+    }, [a, b])?
+    assert tree.compute_layout(root, available(100.0, 60.0))? == at(0.0, 0.0, 100.0, 60.0)
+    assert rect(tree, a) == at(10.0, 24.0, 10.0, 12.0)
+    assert rect(tree, b) == at(32.0, 20.0, 20.0, 20.0)
+}
+
+test "flex distributes grow and shrink with freezing from min and max dimensions" {
+    let tree = LayoutTree.new()
+    let a_style = fixed(20.0, 10.0)
+    a_style.flex_grow = 1.0
+    a_style.rare.push(RareLayout { min_size: size<Length>(.Px(14.0), .Auto), max_size: size<Length>(.Px(25.0), .Auto) })
+    let b_style = fixed(20.0, 10.0)
+    b_style.flex_grow = 2.0
+    let a = tree.add_leaf(move a_style)
+    let b = tree.add_leaf(move b_style)
+    let root = tree.add_node(LayoutStyle { align_items: .Start }, [a, b])?
+    let _ = tree.compute_layout(root, available(100.0, 40.0))?
+    assert rect(tree, a) == at(0.0, 0.0, 25.0, 10.0)
+    assert rect(tree, b) == at(25.0, 0.0, 75.0, 10.0)
+    let _ = tree.compute_layout(root, available(24.0, 40.0))?
+    assert rect(tree, a) == at(0.0, 0.0, 14.0, 10.0)
+    assert rect(tree, b) == at(14.0, 0.0, 10.0, 10.0)
+}
+
+test "column justify between and reversed row center respect axis and alignment" {
+    let tree = LayoutTree.new()
+    let a = tree.add_leaf(fixed(20.0, 10.0))
+    let up = fixed(10.0, 10.0)
+    up.align_self = .Start
+    let b = tree.add_leaf(move up)
+    let root = tree.add_node(LayoutStyle { flex_direction: .Column, align_items: .End, justify_content: .SpaceBetween }, [a, b])?
+    let _ = tree.compute_layout(root, available(100.0, 80.0))?
+    assert rect(tree, a) == at(80.0, 0.0, 20.0, 10.0)
+    assert rect(tree, b) == at(0.0, 70.0, 10.0, 10.0)
+    tree.set_style(root, LayoutStyle { flex_direction: .RowReverse, justify_content: .Center, align_items: .Center })?
+    let _ = tree.compute_layout(root, available(100.0, 80.0))?
+    assert rect(tree, a) == at(45.0, 35.0, 20.0, 10.0)
+    assert rect(tree, b) == at(35.0, 0.0, 10.0, 10.0)
+}
+
+test "wrapped reversed lines honor align content and row gap" {
+    let tree = LayoutTree.new()
+    let a = tree.add_leaf(fixed(40.0, 10.0))
+    let b = tree.add_leaf(fixed(40.0, 10.0))
+    let c = tree.add_leaf(fixed(40.0, 10.0))
+    let root = tree.add_node(LayoutStyle {
+        flex_wrap: .WrapReverse
+        align_content: .Center
+        gap: size<Length>(.Px(5.0), .Px(10.0))
+    }, [a, b, c])?
+    let _ = tree.compute_layout(root, available(100.0, 70.0))?
+    assert rect(tree, a) == at(0.0, 40.0, 40.0, 10.0)
+    assert rect(tree, b) == at(45.0, 40.0, 40.0, 10.0)
+    assert rect(tree, c) == at(0.0, 20.0, 40.0, 10.0)
+}
+
+test "nested percentage and rem lengths with absolute and hidden children" {
+    let tree = LayoutTree.new()
+    let normal = tree.add_leaf(LayoutStyle { box_size: size<Length>(.Percent(0.5), .Rems(1.0)) })
+    let absolute = tree.add_leaf(LayoutStyle {
+        position: .Absolute
+        box_size: size<Length>(.Auto, .Px(12.0))
+        rare: [RareLayout { inset: Edges { left: .Px(5.0), top: .Auto, right: .Px(15.0), bottom: .Px(4.0) } }]
+    })
+    let hidden_leaf = tree.add_leaf(fixed(20.0, 20.0))
+    let hidden = tree.add_node(LayoutStyle { display: .None }, [hidden_leaf])?
+    let nested = tree.add_node(LayoutStyle { display: .Block, flex_grow: 1.0, padding: Edges.all<Length>(.Px(10.0)) },
+        [normal, absolute, hidden])?
+    let root = tree.add_node(LayoutStyle { padding: Edges.all<Length>(.Px(5.0)) }, [nested])?
+    let _ = tree.compute_layout(root, available(110.0, 70.0))?
+    assert rect(tree, normal) == at(15.0, 15.0, 40.0, 16.0)
+    assert rect(tree, absolute) == at(10.0, 49.0, 80.0, 12.0)
+    assert rect(tree, hidden).is_empty()
+    assert tree.bounds(hidden_leaf).is_none()
+}
+
+test "grid auto places a two by two and stretches auto rows" {
+    let tree = LayoutTree.new()
+    let a = tree.add_leaf(LayoutStyle {})
+    let b = tree.add_leaf(LayoutStyle {})
+    let c = tree.add_leaf(LayoutStyle {})
+    let d = tree.add_leaf(LayoutStyle {})
+    let root = tree.add_node(LayoutStyle { display: .Grid, grid: [GridStyle { cols: 2, rows: 2 }], gap: size<Length>(.Px(10.0), .Px(6.0)) },
+        [a, b, c, d])?
+    let _ = tree.compute_layout(root, available(110.0, 66.0))?
+    assert rect(tree, a) == at(0.0, 0.0, 50.0, 30.0)
+    assert rect(tree, b) == at(60.0, 0.0, 50.0, 30.0)
+    assert rect(tree, c) == at(0.0, 36.0, 50.0, 30.0)
+    assert rect(tree, d) == at(60.0, 36.0, 50.0, 30.0)
+}
+
+test "grid mixes fixed fractional and auto tracks with gaps and column and row spans" {
+    let tree = LayoutTree.new()
+    let a = tree.add_leaf(LayoutStyle { grid: [GridStyle { col_span: 2, row_span: 2 }] })
+    let b = tree.add_leaf(LayoutStyle {})
+    let c = tree.add_leaf(LayoutStyle {})
+    let d = tree.add_leaf(LayoutStyle { grid: [GridStyle { col_span: 3 }] })
+    let root = tree.add_node(LayoutStyle {
+        display: .Grid
+        grid: [GridStyle {
+            cols: 3
+            column_tracks: [.Fixed(.Px(20.0)), .Fraction(1.0), .Fraction(2.0)]
+            row_tracks: [.Fixed(.Px(10.0)), .Fixed(.Px(20.0)), .Auto]
+        }]
+        gap: size<Length>(.Px(5.0), .Px(5.0))
+    }, [a, b, c, d])?
+    let _ = tree.compute_layout(root, available(120.0, 70.0))?
+    assert rect(tree, a) == at(0.0, 0.0, 55.0, 35.0)
+    assert rect(tree, b) == at(60.0, 0.0, 60.0, 10.0)
+    assert rect(tree, c) == at(60.0, 15.0, 60.0, 20.0)
+    assert rect(tree, d) == at(0.0, 40.0, 120.0, 30.0)
+}
+
+test "layout validates topology and supports min max and empty content" {
+    let tree = LayoutTree.new()
+    let leaf = tree.add_measured_leaf(LayoutStyle {}, size(10.0, 12.0), size(32.0, 12.0))
+    let parent = tree.add_node(LayoutStyle {}, [leaf])?
+    let missing = LayoutId { value: 90 }
+    assert (try { tree.set_children(leaf, [parent])? }) is .Err(.Cycle)
+    assert (try { tree.set_children(parent, [leaf, leaf])? }) is .Err(.DuplicateChild)
+    assert (try { tree.set_children(parent, [missing])? }) is .Err(.InvalidChild)
+    assert (try { tree.add_node(LayoutStyle {}, [leaf])? }) is .Err(.AlreadyParented)
+    assert tree.compute_layout(parent, size<AvailableSpace>(.MinContent, .MinContent))? == at(0.0, 0.0, 10.0, 12.0)
+    assert tree.compute_layout(parent, size<AvailableSpace>(.MaxContent, .MaxContent))? == at(0.0, 0.0, 32.0, 12.0)
+    tree.set_children(parent, [])?
+    assert tree.compute_layout(parent, size<AvailableSpace>(.MaxContent, .MaxContent))? == at(0.0, 0.0, 0.0, 0.0)
+    assert tree.bounds(leaf).is_none()
+    assert (try { tree.compute_layout(missing, available(10.0, 10.0))? }) is .Err(.MissingNode)
+}
+
+test "flex basis auto margins baseline and absolute static position share one line" {
+    let tree = LayoutTree.new()
+    let first = tree.add_leaf(LayoutStyle {
+        box_size: size<Length>(.Px(40.0), .Px(10.0))
+        flex_basis: .Px(25.0)
+    })
+    let second = tree.add_leaf(LayoutStyle {
+        box_size: size<Length>(.Px(20.0), .Px(20.0))
+        rare: [RareLayout { margin: Edges { left: .Auto, right: .Px(0.0), top: .Px(0.0), bottom: .Px(0.0) } }]
+    })
+    let floating = tree.add_leaf(LayoutStyle {
+        position: .Absolute
+        box_size: size<Length>(.Px(10.0), .Px(10.0))
+        align_self: .Center
+    })
+    let root = tree.add_node(LayoutStyle { align_items: .Baseline, justify_content: .Center }, [first, second, floating])?
+    let _ = tree.compute_layout(root, available(100.0, 60.0))?
+    assert rect(tree, first) == at(0.0, 10.0, 25.0, 10.0)
+    assert rect(tree, second) == at(80.0, 0.0, 20.0, 20.0)
+    assert rect(tree, floating) == at(45.0, 25.0, 10.0, 10.0)
+}
+
+test "measured flex leaves shrink to their automatic minimum unless scrollable" {
+    let tree = LayoutTree.new()
+    let line = tree.add_measured_leaf(LayoutStyle {}, size(48.0, 16.0), size(80.0, 16.0))
+    let root = tree.add_node(LayoutStyle { align_items: .Start }, [line])?
+    let _ = tree.compute_layout(root, available(30.0, 16.0))?
+    assert rect(tree, line).size().width == px(48.0)
+    tree.set_style(line, LayoutStyle { overflow: .Hidden })?
+    let _ = tree.compute_layout(root, available(30.0, 16.0))?
+    assert rect(tree, line).size().width == px(30.0)
+}
+
+priv fn build_incremental_sample(mut tree: LayoutTree, scroll_y: f32, leaf_w: f32, row0_h: f32) -> (LayoutId, LayoutId, LayoutId) fails { LayoutError } {
+    let c0 = tree.add_measured_leaf(LayoutStyle {}, size(leaf_w, 16.0), size(leaf_w, 16.0))
+    let r0 = tree.add_node(LayoutStyle { box_size: size<Length>(.Percent(1.0), .Px(row0_h)) }, [c0])?
+    let c1 = tree.add_measured_leaf(LayoutStyle {}, size(40.0, 16.0), size(40.0, 16.0))
+    let r1 = tree.add_node(LayoutStyle { box_size: size<Length>(.Percent(1.0), .Px(20.0)) }, [c1])?
+    let content = tree.add_node(LayoutStyle {
+        position: .Absolute, flex_direction: .Column,
+        box_size: size<Length>(.Percent(1.0), .Auto),
+        rare: [RareLayout { inset: Edges { top: .Px(-scroll_y), right: .Auto, bottom: .Auto, left: .Px(0.0) } }]
+    }, [r0, r1])?
+    let root = tree.add_node(LayoutStyle { box_size: size<Length>(.Percent(1.0), .Percent(1.0)) }, [content])?
+    (root, r0, r1)
+}
+
+test "incremental layout reuses unchanged and scrolled subtrees and invalidates on resize rem and content changes" {
+    let tree = LayoutTree.new()
+    let (root, r0, r1) = build_incremental_sample(mut tree, 0.0, 50.0, 20.0)?
+    let _ = tree.compute_layout(root, available(200.0, 100.0))?
+    assert tree.incremental_reused == 0
+    assert rect(tree, r0) == at(0.0, 0.0, 200.0, 20.0)
+    assert rect(tree, r1) == at(0.0, 20.0, 200.0, 20.0)
+
+    tree.clear()
+    let (root2, r0_2, r1_2) = build_incremental_sample(mut tree, 0.0, 50.0, 20.0)?
+    let _ = tree.compute_layout(root2, available(200.0, 100.0))?
+    assert tree.incremental_reused == 6
+    assert rect(tree, r0_2) == at(0.0, 0.0, 200.0, 20.0)
+    assert rect(tree, r1_2) == at(0.0, 20.0, 200.0, 20.0)
+
+    tree.clear()
+    let (root3, r0_3, r1_3) = build_incremental_sample(mut tree, 15.0, 50.0, 20.0)?
+    let _ = tree.compute_layout(root3, available(200.0, 100.0))?
+    assert tree.incremental_reused == 5
+    assert rect(tree, r0_3) == at(0.0, -15.0, 200.0, 20.0)
+    assert rect(tree, r1_3) == at(0.0, 5.0, 200.0, 20.0)
+
+    tree.clear()
+    let (root4, r0_4, r1_4) = build_incremental_sample(mut tree, 15.0, 50.0, 20.0)?
+    let _ = tree.compute_layout(root4, available(320.0, 100.0))?
+    assert tree.incremental_reused == 0
+    assert rect(tree, r0_4) == at(0.0, -15.0, 320.0, 20.0)
+    assert rect(tree, r1_4) == at(0.0, 5.0, 320.0, 20.0)
+
+    tree.clear()
+    let (root5, r0_5, r1_5) = build_incremental_sample(mut tree, 15.0, 50.0, 36.0)?
+    let _ = tree.compute_layout(root5, available(320.0, 100.0))?
+    assert rect(tree, r0_5) == at(0.0, -15.0, 320.0, 36.0)
+    assert rect(tree, r1_5) == at(0.0, 21.0, 320.0, 20.0)
+
+    tree.clear()
+    tree.rem_size = 24.0
+    let rem_leaf = tree.add_leaf(LayoutStyle { box_size: size<Length>(.Rems(2.0), .Rems(1.0)) })
+    let rem_root = tree.add_node(LayoutStyle { align_items: .Start }, [rem_leaf])?
+    let _ = tree.compute_layout(rem_root, available(320.0, 100.0))?
+    assert tree.incremental_reused == 0
+    assert rect(tree, rem_leaf) == at(0.0, 0.0, 48.0, 24.0)
+
+    tree.clear()
+    tree.rem_size = 16.0
+    let rem_leaf2 = tree.add_leaf(LayoutStyle { box_size: size<Length>(.Rems(2.0), .Rems(1.0)) })
+    let rem_root2 = tree.add_node(LayoutStyle { align_items: .Start }, [rem_leaf2])?
+    let _ = tree.compute_layout(rem_root2, available(320.0, 100.0))?
+    assert tree.incremental_reused == 0
+    assert rect(tree, rem_leaf2) == at(0.0, 0.0, 32.0, 16.0)
+}

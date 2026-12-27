@@ -1,0 +1,185 @@
+namespace myblood
+
+/// Stable identifier for a hit-testable region in a MyBlood view.
+@derive(Copy, Eq, Hash)
+pub struct HitboxId { pub value: u64 }
+
+/// Stable identifier for a logical UI element.
+@derive(Copy, Eq, Hash)
+pub struct ElementId { pub value: u64 }
+
+pub fn ElementId.new(value: u64) -> ElementId { ElementId { value } }
+
+/// A clipped, hit-testable rectangle produced during layout/painting.
+@derive(Copy)
+pub struct Hitbox {
+    pub id: HitboxId
+    pub element: Option<ElementId> = .None
+    pub bounds: Bounds<Pixels>
+    pub cursor: CursorStyle = .Default
+}
+
+pub fn Hitbox.new(id: HitboxId, bounds: Bounds<Pixels>) -> Hitbox {
+    Hitbox { id, bounds }
+}
+
+pub fn Hitbox.contains(hitbox: Hitbox, position: Point<Pixels>) -> bool {
+    hitbox.bounds.contains(position)
+}
+
+/// Find the topmost hitbox containing `position` (painted order: last wins).
+pub fn hit_test(hitboxes: Vec<Hitbox>, position: Point<Pixels>) -> Option<Hitbox> {
+    let i = hitboxes.len()
+    while i > 0 {
+        i -= 1
+        if hitboxes[i].bounds.contains(position) { return .Some(hitboxes[i]) }
+    }
+    .None
+}
+
+/// Keyboard modifier state attached to pointer and keyboard events.
+@derive(Copy, Eq)
+pub struct Modifiers {
+    pub control: bool = false
+    pub alt: bool = false
+    pub shift: bool = false
+    pub platform: bool = false
+    pub function: bool = false
+}
+
+/// A normalized key press such as `ctrl-shift-s` or `enter`.
+@derive(Eq)
+pub struct Keystroke {
+    pub key: str
+    pub modifiers: Modifiers = Modifiers {}
+    pub key_char: Option<str> = .None
+}
+
+@derive(Copy, Eq)
+pub enum KeystrokeError { MissingKey, UnknownModifier, DuplicateModifier, InvalidKey }
+
+/// Parse a dash-separated keystroke spec (`"ctrl-shift-s"`, `"cmd-k"`, `"enter"`).
+pub fn Keystroke.parse(spec: str) -> Keystroke fails { KeystrokeError } {
+    let parts = spec.trim().split("-")
+    let last = parts.len() - 1
+    let modifiers = Modifiers {}
+    for i in 0..last {
+        match parts[i] {
+            "ctrl" | "control" => {
+                if modifiers.control { fail .DuplicateModifier }
+                modifiers.control = true
+            }
+            "alt" | "option" => {
+                if modifiers.alt { fail .DuplicateModifier }
+                modifiers.alt = true
+            }
+            "shift" => {
+                if modifiers.shift { fail .DuplicateModifier }
+                modifiers.shift = true
+            }
+            "cmd" | "command" | "meta" | "super" | "platform" => {
+                if modifiers.platform { fail .DuplicateModifier }
+                modifiers.platform = true
+            }
+            "fn" | "function" => {
+                if modifiers.function { fail .DuplicateModifier }
+                modifiers.function = true
+            }
+            _ => { fail .UnknownModifier }
+        }
+    }
+    let key = parts[last].clone()
+    if key.is_empty() { fail .MissingKey }
+    let chars: u64 = 0
+    for c in key.chars() {
+        if c <= 32 || c == 127 { fail .InvalidKey }
+        chars += 1
+    }
+    let key_char: Option<str> = if chars == 1 && !modifiers.control && !modifiers.alt && !modifiers.platform && !modifiers.function {
+        .Some(key.clone())
+    } else { .None }
+    Keystroke { key, modifiers, key_char }
+}
+
+/// Compare a binding keystroke with an incoming event keystroke.
+pub fn Keystroke.matches(binding: Keystroke, event: Keystroke) -> bool {
+    binding.key == event.key && binding.modifiers == event.modifiers
+}
+
+@derive(Copy, Eq)
+pub enum MouseButton { Left, Right, Middle }
+
+@derive(Copy)
+pub struct MouseDownEvent {
+    pub position: Point<Pixels>
+    pub button: MouseButton
+    pub modifiers: Modifiers = Modifiers {}
+    pub click_count: u64 = 1
+}
+
+@derive(Copy)
+pub struct MouseUpEvent {
+    pub position: Point<Pixels>
+    pub button: MouseButton
+    pub modifiers: Modifiers = Modifiers {}
+    pub click_count: u64 = 1
+}
+
+@derive(Copy)
+pub struct MouseMoveEvent {
+    pub position: Point<Pixels>
+    pub pressed_button: Option<MouseButton> = .None
+    pub modifiers: Modifiers = Modifiers {}
+}
+
+@derive(Copy)
+pub struct ScrollWheelEvent {
+    pub position: Point<Pixels>
+    pub delta: Point<Pixels>
+    pub modifiers: Modifiers = Modifiers {}
+}
+
+pub struct KeyDownEvent {
+    pub keystroke: Keystroke
+    pub is_held: bool = false
+}
+
+pub struct KeyUpEvent { pub keystroke: Keystroke }
+
+@derive(Copy, Eq)
+pub enum DispatchPhase { Capture, Bubble }
+
+@derive(Copy)
+pub enum MouseEvent {
+    Down(MouseDownEvent)
+    Up(MouseUpEvent)
+    Move(MouseMoveEvent)
+    Scroll(ScrollWheelEvent)
+}
+
+pub struct MouseDispatch {
+    pub event: MouseEvent
+    pub target: Option<HitboxId>
+    pub element: Option<ElementId> = .None
+    pub handled: bool = false
+}
+
+pub enum KeyDispatch { Unmatched, Pending, Consumed, Action(ActionDispatch) }
+
+pub fn MouseEvent.position(event: MouseEvent) -> Point<Pixels> {
+    match event {
+        .Down(down) => down.position
+        .Up(up) => up.position
+        .Move(movement) => movement.position
+        .Scroll(scroll) => scroll.position
+    }
+}
+
+pub fn MouseEvent.modifiers(event: MouseEvent) -> Modifiers {
+    match event {
+        .Down(down) => down.modifiers
+        .Up(up) => up.modifiers
+        .Move(movement) => movement.modifiers
+        .Scroll(scroll) => scroll.modifiers
+    }
+}

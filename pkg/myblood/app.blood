@@ -33,7 +33,7 @@ pub struct Shortcut {
     description: str = ""
 }
 
-/// Fluent builder for configuring and launching a MyBlood desktop app.
+/// Fluent builder for configuring and launching a MyBlood desktop app (Native GPU `wgpu` or embedded `WebView`).
 pub struct AppBuilder {
     config: myblood.WindowConfig = myblood.WindowConfig {}
     tray: myblood.TrayConfig = myblood.TrayConfig {}
@@ -41,50 +41,17 @@ pub struct AppBuilder {
     shortcuts: Vec<myblood.Shortcut> = []
     single_instance: bool = false
     remember_bounds: bool = false
+    backend: myblood.RenderBackend = .NativeWgpu
+    webview_url: str = ""
+    webview_html: str = ""
+    webview_file: str = ""
+    devtools: bool = false
 }
 
 pub fn AppBuilder.new(title: str) -> myblood.AppBuilder {
     myblood.AppBuilder {
         config: myblood.WindowConfig { title: title.clone() }
         tray: myblood.TrayConfig {}
-    }
-}
-
-pub fn AppBuilder.size(move b: myblood.AppBuilder, width: f32, height: f32) -> myblood.AppBuilder {
-    let w: f32 = if width < b.config.min_w { b.config.min_w } else { width }
-    let h: f32 = if height < b.config.min_h { b.config.min_h } else { height }
-    let cfg = myblood.WindowConfig { width: w, height: h, ..b.config }
-    myblood.AppBuilder { config: cfg, ..b }
-}
-
-pub fn AppBuilder.min_size(move b: myblood.AppBuilder, min_w: f32, min_h: f32) -> myblood.AppBuilder {
-    let mw: f32 = if min_w < 160.0 { 160.0 } else { min_w }
-    let mh: f32 = if min_h < 120.0 { 120.0 } else { min_h }
-    let w: f32 = if b.config.width < mw { mw } else { b.config.width }
-    let h: f32 = if b.config.height < mh { mh } else { b.config.height }
-    let cfg = myblood.WindowConfig { width: w, height: h, min_w: mw, min_h: mh, ..b.config }
-    myblood.AppBuilder { config: cfg, ..b }
-}
-
-pub fn AppBuilder.frameless(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
-    let cfg = myblood.WindowConfig { frameless: flag, ..b.config }
-    myblood.AppBuilder { config: cfg, ..b }
-}
-
-pub fn AppBuilder.resizable(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
-    let cfg = myblood.WindowConfig { resizable: flag, ..b.config }
-    myblood.AppBuilder { config: cfg, ..b }
-}
-
-pub fn AppBuilder.theme(move b: myblood.AppBuilder, mode: myblood.PaletteMode) -> myblood.AppBuilder {
-    let cfg = myblood.WindowConfig { theme_mode: mode, ..b.config }
-    myblood.AppBuilder { config: cfg, ..b }
-}
-
-pub fn AppBuilder.with_tray(move b: myblood.AppBuilder, tooltip: str) -> myblood.AppBuilder {
-    myblood.AppBuilder {
-        tray: myblood.TrayConfig { enabled: true, tooltip: tooltip.clone(), show_badge: true }
-        ..b
     }
 }
 
@@ -102,12 +69,41 @@ pub fn AppBuilder.add_menu(move b: myblood.AppBuilder, id: str, label: str, shor
     myblood.AppBuilder { menus: items, ..b }
 }
 
+pub fn AppBuilder.frameless(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
+    let cfg = myblood.WindowConfig { frameless: flag, ..b.config }
+    myblood.AppBuilder { config: cfg, ..b }
+}
+
 /// Check whether a menu entry with `id` is registered.
 pub fn AppBuilder.has_menu(b: myblood.AppBuilder, id: str) -> bool {
     for it in b.menus {
         if it.id == id { return true }
     }
     false
+}
+
+/// Check whether a keyboard shortcut for `combo` is registered (case-insensitive, trims whitespace).
+pub fn AppBuilder.has_shortcut(b: myblood.AppBuilder, combo: str) -> bool {
+    let norm = myblood.ascii_lower(myblood.trim_ascii(combo))
+    if norm.len() == 0u64 { return false }
+    for sc in b.shortcuts {
+        if myblood.ascii_lower(myblood.trim_ascii(sc.combo)) == norm { return true }
+    }
+    false
+}
+
+pub fn AppBuilder.min_size(move b: myblood.AppBuilder, min_w: f32, min_h: f32) -> myblood.AppBuilder {
+    let mw: f32 = if min_w < 160.0 { 160.0 } else { min_w }
+    let mh: f32 = if min_h < 120.0 { 120.0 } else { min_h }
+    let w: f32 = if b.config.width < mw { mw } else { b.config.width }
+    let h: f32 = if b.config.height < mh { mh } else { b.config.height }
+    let cfg = myblood.WindowConfig { width: w, height: h, min_w: mw, min_h: mh, ..b.config }
+    myblood.AppBuilder { config: cfg, ..b }
+}
+
+/// Remember window size & position metadata across restarts.
+pub fn AppBuilder.remember_bounds(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
+    myblood.AppBuilder { remember_bounds: flag, ..b }
 }
 
 /// Remove a registered menu entry descriptor by `id`.
@@ -122,6 +118,107 @@ pub fn AppBuilder.remove_menu(move b: myblood.AppBuilder, id: str) -> myblood.Ap
         i += 1u64
     }
     myblood.AppBuilder { menus: items, ..b }
+}
+
+/// Remove a registered keyboard shortcut descriptor by `combo` (case-insensitive, trims whitespace).
+pub fn AppBuilder.remove_shortcut(move b: myblood.AppBuilder, combo: str) -> myblood.AppBuilder {
+    let norm = myblood.ascii_lower(myblood.trim_ascii(combo))
+    let list = b.shortcuts
+    if norm.len() == 0u64 {
+        return myblood.AppBuilder { shortcuts: list, ..b }
+    }
+    let i: u64 = 0u64
+    while i < list.len() {
+        if myblood.ascii_lower(myblood.trim_ascii(list[i].combo)) == norm {
+            try { let _ = list.remove(i)? } catch { std.NotFound { .. } => () }
+            return myblood.AppBuilder { shortcuts: list, ..b }
+        }
+        i += 1u64
+    }
+    myblood.AppBuilder { shortcuts: list, ..b }
+}
+
+pub fn AppBuilder.resizable(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
+    let cfg = myblood.WindowConfig { resizable: flag, ..b.config }
+    myblood.AppBuilder { config: cfg, ..b }
+}
+
+/// Launch from a configured `AppBuilder`.
+pub fn AppBuilder.run<S, Msg: std.Clone + std.Storable>(
+    move b: myblood.AppBuilder,
+    move state: S,
+    draw: |S, mut ui.View<Msg>| -> (),
+    on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
+) -> u8 needs { ui.WindowHost } {
+    myblood.run(b.config, move state, draw, on)
+}
+
+/// Enable single-instance lock metadata (mygo-style desktop guard).
+pub fn AppBuilder.single_instance(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
+    myblood.AppBuilder { single_instance: flag, ..b }
+}
+
+pub fn AppBuilder.size(move b: myblood.AppBuilder, width: f32, height: f32) -> myblood.AppBuilder {
+    let w: f32 = if width < b.config.min_w { b.config.min_w } else { width }
+    let h: f32 = if height < b.config.min_h { b.config.min_h } else { height }
+    let cfg = myblood.WindowConfig { width: w, height: h, ..b.config }
+    myblood.AppBuilder { config: cfg, ..b }
+}
+
+pub fn AppBuilder.theme(move b: myblood.AppBuilder, mode: myblood.PaletteMode) -> myblood.AppBuilder {
+    let cfg = myblood.WindowConfig { theme_mode: mode, ..b.config }
+    myblood.AppBuilder { config: cfg, ..b }
+}
+
+/// Export a cross-target `TargetConfig` matching this `AppBuilder`.
+pub fn AppBuilder.to_target_config(b: myblood.AppBuilder) -> myblood.TargetConfig {
+    let w: u64 = if b.config.width > 0.0 { b.config.width.to_u64() } else { 1040u64 }
+    let h: u64 = if b.config.height > 0.0 { b.config.height.to_u64() } else { 680u64 }
+    myblood.TargetConfig {
+        backend: b.backend
+        title: b.config.title.clone()
+        width: w
+        height: h
+        entry_url: b.webview_url.clone()
+    }
+}
+
+/// Export a `WebViewConfig` synchronized with this `AppBuilder`'s window dimensions and flags.
+pub fn AppBuilder.to_webview_config(b: myblood.AppBuilder) -> myblood.WebViewConfig {
+    let w: u64 = if b.config.width > 0.0 { b.config.width.to_u64() } else { 1040u64 }
+    let h: u64 = if b.config.height > 0.0 { b.config.height.to_u64() } else { 680u64 }
+    let mw: u64 = if b.config.min_w > 0.0 { b.config.min_w.to_u64() } else { 480u64 }
+    let mh: u64 = if b.config.min_h > 0.0 { b.config.min_h.to_u64() } else { 320u64 }
+    let src: myblood.WebViewSource = if b.webview_html.len() > 0u64 {
+        .Html { content: b.webview_html.clone() }
+    } else if b.webview_file.len() > 0u64 {
+        .File { path: b.webview_file.clone() }
+    } else if b.webview_url.len() > 0u64 {
+        .Url { url: b.webview_url.clone() }
+    } else {
+        .Html { content: "<!doctype html><html><body></body></html>" }
+    }
+    myblood.WebViewConfig {
+        title: b.config.title.clone()
+        width: w
+        height: h
+        min_w: mw
+        min_h: mh
+        resizable: b.config.resizable
+        frameless: b.config.frameless
+        devtools: b.devtools
+        source: src
+    }
+}
+
+/// Select the rendering backend (`NativeWgpu` like GPUI/Rune, or `WebView` like Electron/Tauri).
+pub fn AppBuilder.with_backend(move b: myblood.AppBuilder, backend: myblood.RenderBackend) -> myblood.AppBuilder {
+    myblood.AppBuilder { backend, ..b }
+}
+
+/// Enable or disable WebView developer tools when targeting `.WebView`.
+pub fn AppBuilder.with_devtools(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
+    myblood.AppBuilder { devtools: flag, ..b }
 }
 
 /// Register or update a keyboard shortcut descriptor by normalized `combo`.
@@ -144,42 +241,26 @@ pub fn AppBuilder.with_shortcut(move b: myblood.AppBuilder, combo: str, action_i
     myblood.AppBuilder { shortcuts: list, ..b }
 }
 
-/// Check whether a keyboard shortcut for `combo` is registered (case-insensitive, trims whitespace).
-pub fn AppBuilder.has_shortcut(b: myblood.AppBuilder, combo: str) -> bool {
-    let norm = myblood.ascii_lower(myblood.trim_ascii(combo))
-    if norm.len() == 0u64 { return false }
-    for sc in b.shortcuts {
-        if myblood.ascii_lower(myblood.trim_ascii(sc.combo)) == norm { return true }
+pub fn AppBuilder.with_tray(move b: myblood.AppBuilder, tooltip: str) -> myblood.AppBuilder {
+    myblood.AppBuilder {
+        tray: myblood.TrayConfig { enabled: true, tooltip: tooltip.clone(), show_badge: true }
+        ..b
     }
-    false
 }
 
-/// Remove a registered keyboard shortcut descriptor by `combo` (case-insensitive, trims whitespace).
-pub fn AppBuilder.remove_shortcut(move b: myblood.AppBuilder, combo: str) -> myblood.AppBuilder {
-    let norm = myblood.ascii_lower(myblood.trim_ascii(combo))
-    let list = b.shortcuts
-    if norm.len() == 0u64 {
-        return myblood.AppBuilder { shortcuts: list, ..b }
-    }
-    let i: u64 = 0u64
-    while i < list.len() {
-        if myblood.ascii_lower(myblood.trim_ascii(list[i].combo)) == norm {
-            try { let _ = list.remove(i)? } catch { std.NotFound { .. } => () }
-            return myblood.AppBuilder { shortcuts: list, ..b }
-        }
-        i += 1u64
-    }
-    myblood.AppBuilder { shortcuts: list, ..b }
+/// Configure a local bundled HTML file entry point and switch backend to `.WebView`.
+pub fn AppBuilder.with_webview_file(move b: myblood.AppBuilder, path: str) -> myblood.AppBuilder {
+    myblood.AppBuilder { backend: .WebView, webview_file: path.clone(), webview_url: "", webview_html: "", ..b }
 }
 
-/// Enable single-instance lock metadata (mygo-style desktop guard).
-pub fn AppBuilder.single_instance(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
-    myblood.AppBuilder { single_instance: flag, ..b }
+/// Configure an inline HTML entry point and switch backend to `.WebView`.
+pub fn AppBuilder.with_webview_html(move b: myblood.AppBuilder, html: str) -> myblood.AppBuilder {
+    myblood.AppBuilder { backend: .WebView, webview_html: html.clone(), webview_url: "", webview_file: "", ..b }
 }
 
-/// Remember window size & position metadata across restarts.
-pub fn AppBuilder.remember_bounds(move b: myblood.AppBuilder, flag: bool) -> myblood.AppBuilder {
-    myblood.AppBuilder { remember_bounds: flag, ..b }
+/// Configure an embedded WebView URL entry point and switch backend to `.WebView`.
+pub fn AppBuilder.with_webview_url(move b: myblood.AppBuilder, url: str) -> myblood.AppBuilder {
+    myblood.AppBuilder { backend: .WebView, webview_url: url.clone(), webview_html: "", webview_file: "", ..b }
 }
 
 /// Launch a MyBlood native desktop window powered by Blood's `ui.app.run`.
@@ -190,14 +271,4 @@ pub fn run<S, Msg: std.Clone + std.Storable>(
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
 ) -> u8 needs { ui.WindowHost } {
     ui.app.run(config.title, config.width, config.height, move state, draw, on)
-}
-
-/// Launch from a configured `AppBuilder`.
-pub fn AppBuilder.run<S, Msg: std.Clone + std.Storable>(
-    move b: myblood.AppBuilder,
-    move state: S,
-    draw: |S, mut ui.View<Msg>| -> (),
-    on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
-) -> u8 needs { ui.WindowHost } {
-    myblood.run(b.config, move state, draw, on)
 }

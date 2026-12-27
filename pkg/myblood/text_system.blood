@@ -1,0 +1,748 @@
+namespace myblood
+
+@derive(Copy, Eq, Hash)
+pub enum FontWeight { Thin, ExtraLight, Light, Normal, Medium, Semibold, Bold, ExtraBold, Black }
+
+@derive(Copy, Eq, Hash)
+pub enum FontStyle { Normal, Italic, Oblique }
+
+@derive(Eq, Hash)
+pub struct Font {
+    pub family: str = "monospace"
+    pub weight: FontWeight = .Normal
+    pub style: FontStyle = .Normal
+}
+
+pub struct FontRun {
+    pub len: u64
+    pub font: Font = Font {}
+    pub underline: bool = false
+}
+
+@derive(Copy, Eq)
+pub struct TextHighlight {
+    pub start: u64
+    pub end: u64
+    pub color: Option<Rgba> = .None
+    pub underline: bool = false
+}
+
+@derive(Copy, Eq, Hash)
+pub struct GlyphId { pub value: u32 }
+
+@derive(Copy)
+pub struct ShapedGlyph {
+    pub id: GlyphId
+    pub index: u64
+    pub position: Point<Pixels>
+    pub advance: Pixels
+    pub tile: AtlasTileId
+    pub bitmap_offset: Point<Pixels> = Point { x: Pixels { value: 0.0 }, y: Pixels { value: 0.0 } }
+    pub bitmap_size: Size<Pixels> = Size { width: Pixels { value: 0.0 }, height: Pixels { value: 0.0 } }
+}
+
+pub struct ShapedRun {
+    pub font: Font
+    pub glyphs: Vec<ShapedGlyph>
+    pub underline: bool = false
+}
+
+pub struct ShapedLine {
+    pub text: str
+    pub font_size: Pixels
+    pub width: Pixels
+    pub ascent: Pixels
+    pub descent: Pixels
+    pub runs: Vec<ShapedRun>
+}
+
+pub fn ShapedLine.x_for_index(line: ShapedLine, idx: u64) -> Pixels {
+    for run in line.runs {
+        for glyph in run.glyphs {
+            if glyph.index >= idx { return glyph.position.x }
+        }
+    }
+    line.width
+}
+
+pub fn ShapedLine.index_for_x(line: ShapedLine, x: Pixels) -> Option<u64> {
+    if x.value >= line.width.value { return .None }
+    let index: u64 = 0
+    for run in line.runs {
+        for glyph in run.glyphs {
+            if glyph.position.x.value <= x.value { index = glyph.index }
+        }
+    }
+    .Some(index)
+}
+
+pub fn ShapedLine.closest_index_for_x(line: ShapedLine, x: Pixels) -> u64 {
+    if x.value <= 0.0 { return 0 }
+    if x.value >= line.width.value { return line.text.len() }
+    let previous: u64 = 0
+    let previous_x: f32 = 0.0
+    for run in line.runs {
+        for glyph in run.glyphs {
+            let current = glyph.position.x.value
+            if current >= x.value {
+                return if current - x.value < x.value - previous_x { glyph.index } else { previous }
+            }
+            previous = glyph.index
+            previous_x = current
+        }
+    }
+    if line.width.value - x.value < x.value - previous_x { line.text.len() } else { previous }
+}
+
+pub struct WrappedLine {
+    pub line: ShapedLine
+    pub wrap_boundaries: Vec<u64>
+}
+
+pub fn WrappedLine.line_count(wrapped: WrappedLine) -> u64 { wrapped.wrap_boundaries.len() + 1 }
+pub fn WrappedLine.height(wrapped: WrappedLine, line_height: Pixels) -> Pixels { px(wrapped.line_count().to_f32() * line_height.value) }
+
+@derive(Copy)
+pub struct TextMetrics {
+    pub advance: f32 = 0.5
+    pub ascent: f32 = 0.75
+    pub descent: f32 = 0.25
+}
+
+priv struct LoadedFont {
+    priv id: u64
+    priv family: str
+    priv weight: FontWeight
+    priv style: FontStyle
+    priv face: FontFace
+}
+
+priv const LINE_CACHE_MAX_ENTRIES: u64 = 16384
+priv const FAST_SLOT_COUNT: u64 = 32768
+priv const FAST_SLOT_MASK: u64 = 32767
+priv const FAST_SLOT_EMPTY: u32 = 0xFFFFFFFF
+
+@derive(Eq, Hash)
+priv struct LineCacheKey {
+    priv requested_font_id: u32
+    priv font_size_q: u32
+    priv underline: bool
+    priv text: str
+}
+
+priv struct CachedLine {
+    priv line: ShapedLine
+    priv requested_font_id: u32
+    priv font_size_q: u32
+    priv underline: bool
+    priv min_width: f32
+    priv max_width: f32
+    priv height: f32
+    priv last_used_frame: u64
+}
+
+@derive(Copy)
+priv struct CachedLineHit {
+    priv line_id: u32
+    priv min_width: f32
+    priv max_width: f32
+    priv height: f32
+}
+
+pub struct TextSystem {
+    pub metrics: TextMetrics
+    priv hook: Option<fn(str, Pixels, Vec<FontRun>) -> ShapedLine>
+    priv fonts: Vec<LoadedFont>
+    priv requested_fonts: Vec<Font>
+    priv atlas: GlyphAtlas
+    priv line_store: Vec<CachedLine>
+    priv line_cache: Map<LineCacheKey, u32>
+    priv line_fast_index: Map<u64, u32>
+    priv fast_slots: Vec<u32>
+    priv frame_id: u64
+    pub line_cache_hits: u64
+    pub line_cache_misses: u64
+}
+
+pub fn TextSystem.new() -> TextSystem {
+    TextSystem {
+        metrics: TextMetrics {},
+        hook: .None,
+        fonts: [],
+        requested_fonts: [Font {}],
+        atlas: GlyphAtlas.new(),
+        line_store: [],
+        line_cache: Map.new(),
+        line_fast_index: Map.new(),
+        fast_slots: [],
+        frame_id: 1,
+        line_cache_hits: 0,
+        line_cache_misses: 0
+    }
+}
+
+@overflow(wrap)
+priv fn line_fast_key(text_hash: u64, requested_font_id: u32, font_size_q: u32, underline: bool) -> u64 {
+    let meta = (requested_font_id.to_u64() << 33u64) ^ (font_size_q.to_u64() << 1u64) ^ if underline { 1u64 } else { 0u64 }
+    let h = (text_hash ^ meta) * 11400714819323198485u64
+    h ^ (h >> 31u64)
+}
+
+priv fn intern_requested_font(mut system: TextSystem, font: Font) -> u32 {
+    if font.weight == .Normal && font.style == .Normal && (font.family.is_empty() || font.family == "monospace") { return 0 }
+    for i in 1..system.requested_fonts.len() {
+        if system.requested_fonts[i] == font { return i.to_u32() }
+    }
+    let id = system.requested_fonts.len().to_u32()
+    system.requested_fonts.push(font.clone())
+    id
+}
+
+pub fn TextSystem.set_shaper(mut system: TextSystem, hook: Option<fn(str, Pixels, Vec<FontRun>) -> ShapedLine>) {
+    system.hook = hook
+}
+
+pub fn TextSystem.atlas(system: TextSystem) -> view GlyphAtlas { system.atlas }
+pub fn TextSystem.font_count(system: TextSystem) -> u64 { system.fonts.len() }
+pub fn TextSystem.has_fonts(system: TextSystem) -> bool { !system.fonts.is_empty() }
+
+pub fn TextSystem.load_font_bytes(mut system: TextSystem, move family: str, weight: FontWeight, style: FontStyle, move data: Vec<u8>) -> u64 fails { FontError } {
+    let face = FontFace.from_bytes(move data)?
+    let id = system.fonts.len() + 1
+    system.fonts.push(LoadedFont { id, family, weight, style, face })
+    system.line_cache = Map.new()
+    system.line_fast_index = Map.new()
+    system.fast_slots.clear()
+    system.line_store.clear()
+    id
+}
+
+pub fn TextSystem.load_embedded_font(mut system: TextSystem) -> u64 fails { FontError } {
+    system.load_font_bytes("monospace", .Normal, .Normal, embedded_mono_font_bytes())?
+}
+
+pub fn TextSystem.load_font_file(mut system: TextSystem, move family: str, weight: FontWeight, style: FontStyle, path: str) -> u64 needs { std.sys.Fs } fails { FontError } {
+    let face = FontFace.from_file(path)?
+    let id = system.fonts.len() + 1
+    system.fonts.push(LoadedFont { id, family, weight, style, face })
+    system.line_cache = Map.new()
+    system.line_fast_index = Map.new()
+    system.fast_slots.clear()
+    system.line_store.clear()
+    id
+}
+
+priv fn try_load_first_font(mut system: TextSystem, family: str, weight: FontWeight, style: FontStyle, paths: Vec<str>) -> bool needs { std.sys.Fs } {
+    for path in paths {
+        let loaded: Option<u64> = try { system.load_font_file(family.clone(), weight, style, path)? }
+        if loaded.is_some() { return true }
+    }
+    false
+}
+
+pub fn TextSystem.load_system_fonts(mut system: TextSystem) -> u64 needs { std.sys.Fs } {
+    let loaded: u64 = 0
+    if try_load_first_font(mut system, "monospace", .Normal, .Normal, [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+        "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf",
+        "/System/Library/Fonts/Supplemental/Courier New.ttf"
+    ]) { loaded += 1 }
+    if try_load_first_font(mut system, "monospace", .Bold, .Normal, [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf",
+        "/usr/share/fonts/truetype/ubuntu/UbuntuMono-B.ttf",
+        "/System/Library/Fonts/Supplemental/Courier New Bold.ttf"
+    ]) { loaded += 1 }
+    if try_load_first_font(mut system, "sans-serif", .Normal, .Normal, [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf"
+    ]) { loaded += 1 }
+    if try_load_first_font(mut system, "sans-serif", .Bold, .Normal, [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
+    ]) { loaded += 1 }
+    loaded
+}
+
+pub fn TextSystem.finish_frame(mut system: TextSystem) {
+    system.frame_id += 1
+    if system.line_cache.len() > LINE_CACHE_MAX_ENTRIES {
+        system.line_cache = Map.new()
+        system.line_fast_index = Map.new()
+        system.fast_slots.clear()
+        system.line_store.clear()
+    }
+}
+
+pub fn TextSystem.clear_caches(mut system: TextSystem) {
+    system.line_cache = Map.new()
+    system.line_fast_index = Map.new()
+    system.fast_slots.clear()
+    system.line_store.clear()
+    system.atlas.clear()
+    system.line_cache_hits = 0
+    system.line_cache_misses = 0
+}
+
+priv fn font_weight_rank(weight: FontWeight) -> i32 {
+    match weight {
+        .Thin => 100
+        .ExtraLight => 200
+        .Light => 300
+        .Normal => 400
+        .Medium => 500
+        .Semibold => 600
+        .Bold => 700
+        .ExtraBold => 800
+        .Black => 900
+    }
+}
+
+priv fn resolve_font_index(system: TextSystem, font: Font) -> u64 {
+    let best_idx: u64 = 0
+    let best_score: i32 = -1
+    let target_w = font_weight_rank(font.weight)
+    for i in 0..system.fonts.len() {
+        let entry = system.fonts.get_view(i) ?? continue
+        let score: i32 = 0
+        if entry.family == font.family { score += 1000 }
+        if entry.style == font.style { score += 100 }
+        let diff = font_weight_rank(entry.weight) - target_w
+        let abs_diff = if diff < 0 { -diff } else { diff }
+        score += 100 - abs_diff / 10
+        if score > best_score {
+            best_score = score
+            best_idx = i
+        }
+    }
+    best_idx
+}
+
+priv fn utf8_length(codepoint: u32) -> u64 {
+    if codepoint < 0x80 { 1 } else if codepoint < 0x800 { 2 } else if codepoint < 0x10000 { 3 } else { 4 }
+}
+
+priv fn shape_fallback_line(system: TextSystem, text: str, font_size: Pixels, runs: Vec<FontRun>) -> ShapedLine {
+    let shaped: Vec<ShapedRun> = []
+    let glyphs: Vec<ShapedGlyph> = []
+    let run_index: u64 = 0
+    let run_end: u64 = 0
+    let index: u64 = 0
+    let x: f32 = 0.0
+    let active = FontRun { len: 0 }
+    let advance = system.metrics.advance * font_size.value
+    for codepoint in text.chars() {
+        while index >= run_end && run_index < runs.len() {
+            if !glyphs.is_empty() {
+                shaped.push(ShapedRun { font: active.font.clone(), glyphs: std.mem.take(mut glyphs), underline: active.underline })
+            }
+            active = runs[run_index].clone()
+            run_end += std.num.min(active.len, text.len() - run_end)
+            run_index += 1
+        }
+        if index >= run_end && run_index == runs.len() {
+            if !glyphs.is_empty() {
+                shaped.push(ShapedRun { font: active.font.clone(), glyphs: std.mem.take(mut glyphs), underline: active.underline })
+            }
+            active = FontRun { len: 0 }
+            run_end = text.len()
+        }
+        let width = if codepoint == 9 { advance * 4.0 } else { advance }
+        glyphs.push(ShapedGlyph {
+            id: GlyphId { value: codepoint },
+            index,
+            position: point(px(x), px(0.0)),
+            advance: px(width),
+            tile: AtlasTileId { texture_id: 0, tile_id: codepoint.to_u64() }
+        })
+        index += utf8_length(codepoint)
+        x += width
+    }
+    if !glyphs.is_empty() {
+        shaped.push(ShapedRun { font: active.font.clone(), glyphs, underline: active.underline })
+    }
+    ShapedLine {
+        text: text.clone(), font_size, width: px(x),
+        ascent: px(font_size.value * system.metrics.ascent),
+        descent: px(font_size.value * system.metrics.descent),
+        runs: shaped
+    }
+}
+
+priv fn fast_slot_set(mut system: TextSystem, fast_key: u64, idx: u32) {
+    if system.fast_slots.is_empty() {
+        system.fast_slots.reserve(FAST_SLOT_COUNT)
+        for _ in 0..FAST_SLOT_COUNT { system.fast_slots.push(FAST_SLOT_EMPTY) }
+    }
+    system.fast_slots[fast_key & FAST_SLOT_MASK] = idx
+}
+
+priv fn shape_default_font_cached_borrowed(
+    mut system: TextSystem, text: str, text_hash: u64, font_size: Pixels
+) -> Option<CachedLineHit> {
+    let font_size_q = quantize_font_size(font_size.value)
+    let fast_key = line_fast_key(text_hash, 0u32, font_size_q, false)
+    if !system.fast_slots.is_empty() {
+        let idx = system.fast_slots[fast_key & FAST_SLOT_MASK]
+        if idx != FAST_SLOT_EMPTY {
+            let i = idx.to_u64()
+            if system.line_store[i].requested_font_id == 0u32 &&
+                system.line_store[i].font_size_q == font_size_q &&
+                !system.line_store[i].underline &&
+                system.line_store[i].last_used_frame + 1 >= system.frame_id &&
+                system.line_store[i].line.text == text {
+                system.line_cache_hits += 1
+                system.line_store[i].last_used_frame = system.frame_id
+                return .Some(CachedLineHit {
+                    line_id: idx,
+                    min_width: system.line_store[i].min_width,
+                    max_width: system.line_store[i].max_width,
+                    height: system.line_store[i].height
+                })
+            }
+        }
+    }
+    if system.line_fast_index.get_view(fast_key) is .Some(idx_ref) {
+        let idx = idx_ref.to_owned()
+        let i = idx.to_u64()
+        if system.line_store[i].requested_font_id == 0u32 &&
+            system.line_store[i].font_size_q == font_size_q &&
+            !system.line_store[i].underline &&
+            system.line_store[i].last_used_frame + 1 >= system.frame_id &&
+            system.line_store[i].line.text == text {
+            system.line_cache_hits += 1
+            system.line_store[i].last_used_frame = system.frame_id
+            fast_slot_set(mut system, fast_key, idx)
+            return .Some(CachedLineHit {
+                line_id: idx,
+                min_width: system.line_store[i].min_width,
+                max_width: system.line_store[i].max_width,
+                height: system.line_store[i].height
+            })
+        }
+    }
+    shape_single_run_cached(mut system, text.clone(), Font {}, font_size, false)
+}
+
+priv fn shape_single_run_cached_borrowed(
+    mut system: TextSystem, text: str, text_hash: u64, font: Font, font_size: Pixels, underline: bool
+) -> Option<CachedLineHit> {
+    let requested_font_id = intern_requested_font(mut system, font)
+    let font_size_q = quantize_font_size(font_size.value)
+    let fast_key = line_fast_key(text_hash, requested_font_id, font_size_q, underline)
+    if !system.fast_slots.is_empty() {
+        let idx = system.fast_slots[fast_key & FAST_SLOT_MASK]
+        if idx != FAST_SLOT_EMPTY {
+            let i = idx.to_u64()
+            if system.line_store[i].requested_font_id == requested_font_id &&
+                system.line_store[i].font_size_q == font_size_q &&
+                system.line_store[i].underline == underline &&
+                system.line_store[i].last_used_frame + 1 >= system.frame_id &&
+                system.line_store[i].line.text == text {
+                system.line_cache_hits += 1
+                system.line_store[i].last_used_frame = system.frame_id
+                return .Some(CachedLineHit {
+                    line_id: idx,
+                    min_width: system.line_store[i].min_width,
+                    max_width: system.line_store[i].max_width,
+                    height: system.line_store[i].height
+                })
+            }
+        }
+    }
+    if system.line_fast_index.get_view(fast_key) is .Some(idx_ref) {
+        let idx = idx_ref.to_owned()
+        let i = idx.to_u64()
+        if system.line_store[i].requested_font_id == requested_font_id &&
+            system.line_store[i].font_size_q == font_size_q &&
+            system.line_store[i].underline == underline &&
+            system.line_store[i].last_used_frame + 1 >= system.frame_id &&
+            system.line_store[i].line.text == text {
+            system.line_cache_hits += 1
+            system.line_store[i].last_used_frame = system.frame_id
+            fast_slot_set(mut system, fast_key, idx)
+            return .Some(CachedLineHit {
+                line_id: idx,
+                min_width: system.line_store[i].min_width,
+                max_width: system.line_store[i].max_width,
+                height: system.line_store[i].height
+            })
+        }
+    }
+    shape_single_run_cached(mut system, text.clone(), font, font_size, underline)
+}
+
+priv fn shape_single_run_cached(mut system: TextSystem, move text: str, font: Font, font_size: Pixels, underline: bool) -> Option<CachedLineHit> {
+    let requested_font_id = intern_requested_font(mut system, font)
+    let font_size_q = quantize_font_size(font_size.value)
+    let text_hash = hash_str_fnv64(text)
+    let key = LineCacheKey {
+        requested_font_id,
+        font_size_q,
+        underline,
+        text: move text
+    }
+    let existing_slot: Option<u32> = if system.line_cache.get_view(key) is .Some(idx_ref) {
+        let idx = idx_ref.to_owned()
+        let i = idx.to_u64()
+        let last_used = system.line_store[i].last_used_frame
+        if last_used + 1 >= system.frame_id {
+            system.line_cache_hits += 1
+            system.line_store[i].last_used_frame = system.frame_id
+            return .Some(CachedLineHit {
+                line_id: idx,
+                min_width: system.line_store[i].min_width,
+                max_width: system.line_store[i].max_width,
+                height: system.line_store[i].height
+            })
+        }
+        .Some(idx)
+    } else { .None }
+    if existing_slot.is_none() && system.line_cache.len() >= LINE_CACHE_MAX_ENTRIES {
+        return .None
+    }
+    system.line_cache_misses += 1
+
+    let active_font_idx = resolve_font_index(system, font)
+    let active_font_id = system.fonts[active_font_idx].id
+    let size_cache_idx = system.atlas.size_cache_index(active_font_id, font_size.value)
+    let scale = font_size.value / system.fonts[active_font_idx].face.units_per_em.to_f32()
+    let max_ascent = system.fonts[active_font_idx].face.ascent.to_f32() * scale
+    let max_descent = (-system.fonts[active_font_idx].face.descent.to_i32()).to_f32() * scale
+    let has_kern = system.fonts[active_font_idx].face.has_kerning()
+    let glyphs: Vec<ShapedGlyph> = Vec.with_capacity<ShapedGlyph>(key.text.len())
+    let index: u64 = 0
+    let x: f32 = 0.0
+    let longest_word: f32 = 0.0
+    let word_start: f32 = 0.0
+    let prev_glyph: Option<GlyphId> = .None
+    for codepoint in key.text.chars() {
+        let lookup_cp: u32 = if codepoint == 9 { 32 } else { codepoint }
+        let gid = system.fonts[active_font_idx].face.glyph_id(lookup_cp)
+        if has_kern {
+            if prev_glyph is .Some(prev) {
+                let kern = system.fonts[active_font_idx].face.kerning(prev, gid)
+                if kern != 0 { x += kern.to_f32() * scale }
+            }
+        }
+        let adv_units = system.fonts[active_font_idx].face.advance_width(gid)
+        let width = adv_units.to_f32() * scale * (if codepoint == 9 { 4.0 } else { 1.0 })
+        if codepoint == 32 || codepoint == 9 {
+            longest_word = std.num.max(longest_word, x - word_start)
+            word_start = x + width
+        }
+        let tile = AtlasTileId { texture_id: GLYPH_ATLAS_BASE_TEXTURE_ID, tile_id: 0 }
+        let bitmap_offset = point(px(0.0), px(0.0))
+        let bitmap_size = size(px(0.0), px(0.0))
+        if codepoint != 32 && codepoint != 9 {
+            let atlas_tile = system.atlas.get_or_rasterize_cached(size_cache_idx, active_font_id, system.fonts[active_font_idx].face, gid, font_size.value)
+            tile = atlas_tile.tile
+            bitmap_offset = point(px(atlas_tile.offset_x.to_f32()), px(atlas_tile.offset_y.to_f32()))
+            bitmap_size = size(px(atlas_tile.width.to_f32()), px(atlas_tile.height.to_f32()))
+        }
+        glyphs.push(ShapedGlyph {
+            id: gid,
+            index,
+            position: point(px(x), px(0.0)),
+            advance: px(width),
+            tile,
+            bitmap_offset,
+            bitmap_size
+        })
+        prev_glyph = .Some(gid)
+        index += utf8_length(codepoint)
+        x += width
+    }
+    longest_word = std.num.max(longest_word, x - word_start)
+    let height = max_ascent + max_descent
+    let shaped: Vec<ShapedRun> = if glyphs.is_empty() { [] } else { [ShapedRun { font: font.clone(), glyphs, underline }] }
+    let line = ShapedLine {
+        text: key.text.clone(), font_size, width: px(x),
+        ascent: px(max_ascent),
+        descent: px(max_descent),
+        runs: shaped
+    }
+    let fast_key = line_fast_key(text_hash, requested_font_id, font_size_q, underline)
+    if existing_slot is .Some(slot) {
+        system.line_store[slot.to_u64()] = CachedLine { line, requested_font_id, font_size_q, underline, min_width: longest_word, max_width: x, height, last_used_frame: system.frame_id }
+        system.line_fast_index.insert(fast_key, slot)
+        fast_slot_set(mut system, fast_key, slot)
+        return .Some(CachedLineHit { line_id: slot, min_width: longest_word, max_width: x, height })
+    }
+    let new_idx = system.line_store.len().to_u32()
+    system.line_store.push(CachedLine { line, requested_font_id, font_size_q, underline, min_width: longest_word, max_width: x, height, last_used_frame: system.frame_id })
+    system.line_cache.insert(move key, new_idx)
+    system.line_fast_index.insert(fast_key, new_idx)
+    fast_slot_set(mut system, fast_key, new_idx)
+    .Some(CachedLineHit { line_id: new_idx, min_width: longest_word, max_width: x, height })
+}
+
+priv fn shape_single_line_cached(mut system: TextSystem, move text: str, font: Font, font_size: Pixels, underline: bool) -> Option<CachedLineHit> {
+    if system.hook.is_some() || system.fonts.is_empty() { return .None }
+    shape_single_run_cached(mut system, move text, font, font_size, underline)
+}
+
+priv fn shape_truetype_line(mut system: TextSystem, text: str, font_size: Pixels, runs: Vec<FontRun>) -> ShapedLine {
+    let single_run = runs.is_empty() || (runs.len() == 1 && runs[0].len >= text.len())
+    if single_run {
+        let single_font = if runs.is_empty() { Font {} } else { runs[0].font.clone() }
+        let single_underline = if runs.is_empty() { false } else { runs[0].underline }
+        if shape_single_run_cached(mut system, text.clone(), single_font, font_size, single_underline) is .Some(hit) {
+            return system.line_store[hit.line_id.to_u64()].line.clone()
+        }
+    }
+    system.line_cache_misses += 1
+
+    let shaped: Vec<ShapedRun> = Vec.with_capacity<ShapedRun>(runs.len() + 1)
+    let glyphs: Vec<ShapedGlyph> = Vec.with_capacity<ShapedGlyph>(text.len())
+    let run_index: u64 = 0
+    let run_end: u64 = 0
+    let index: u64 = 0
+    let x: f32 = 0.0
+    let active = if runs.is_empty() { FontRun { len: 0 } } else { FontRun { len: 0, font: runs[0].font.clone(), underline: runs[0].underline } }
+    let active_font_idx = resolve_font_index(system, active.font)
+    let active_font_id = system.fonts[active_font_idx].id
+    let size_cache_idx = system.atlas.size_cache_index(active_font_id, font_size.value)
+    let has_kern = system.fonts[active_font_idx].face.has_kerning()
+    let scale = font_size.value / system.fonts[active_font_idx].face.units_per_em.to_f32()
+    let max_ascent: f32 = 0.0
+    let max_descent: f32 = 0.0
+    let has_metrics = false
+    let prev_glyph: Option<GlyphId> = .None
+
+    for codepoint in text.chars() {
+        while index >= run_end && run_index < runs.len() {
+            if !glyphs.is_empty() {
+                shaped.push(ShapedRun { font: active.font.clone(), glyphs: std.mem.take(mut glyphs), underline: active.underline })
+            }
+            active = runs[run_index].clone()
+            run_end += std.num.min(active.len, text.len() - run_end)
+            run_index += 1
+            active_font_idx = resolve_font_index(system, active.font)
+            active_font_id = system.fonts[active_font_idx].id
+            size_cache_idx = system.atlas.size_cache_index(active_font_id, font_size.value)
+            has_kern = system.fonts[active_font_idx].face.has_kerning()
+            scale = font_size.value / system.fonts[active_font_idx].face.units_per_em.to_f32()
+            let run_ascent = system.fonts[active_font_idx].face.ascent.to_f32() * scale
+            let run_descent = (-system.fonts[active_font_idx].face.descent.to_i32()).to_f32() * scale
+            max_ascent = if has_metrics { std.num.max(max_ascent, run_ascent) } else { run_ascent }
+            max_descent = if has_metrics { std.num.max(max_descent, run_descent) } else { run_descent }
+            has_metrics = true
+            prev_glyph = .None
+        }
+        if index >= run_end && run_index == runs.len() {
+            if !glyphs.is_empty() {
+                shaped.push(ShapedRun { font: active.font.clone(), glyphs: std.mem.take(mut glyphs), underline: active.underline })
+            }
+            active = FontRun { len: 0 }
+            run_end = text.len()
+            active_font_idx = resolve_font_index(system, active.font)
+            active_font_id = system.fonts[active_font_idx].id
+            size_cache_idx = system.atlas.size_cache_index(active_font_id, font_size.value)
+            has_kern = system.fonts[active_font_idx].face.has_kerning()
+            scale = font_size.value / system.fonts[active_font_idx].face.units_per_em.to_f32()
+            let run_ascent = system.fonts[active_font_idx].face.ascent.to_f32() * scale
+            let run_descent = (-system.fonts[active_font_idx].face.descent.to_i32()).to_f32() * scale
+            max_ascent = if has_metrics { std.num.max(max_ascent, run_ascent) } else { run_ascent }
+            max_descent = if has_metrics { std.num.max(max_descent, run_descent) } else { run_descent }
+            has_metrics = true
+            prev_glyph = .None
+        }
+
+        let lookup_cp: u32 = if codepoint == 9 { 32 } else { codepoint }
+        let gid = system.fonts[active_font_idx].face.glyph_id(lookup_cp)
+        if has_kern {
+            if prev_glyph is .Some(prev) {
+                let kern = system.fonts[active_font_idx].face.kerning(prev, gid)
+                if kern != 0 { x += kern.to_f32() * scale }
+            }
+        }
+        let adv_units = system.fonts[active_font_idx].face.advance_width(gid)
+        let width = adv_units.to_f32() * scale * (if codepoint == 9 { 4.0 } else { 1.0 })
+        let tile = AtlasTileId { texture_id: GLYPH_ATLAS_BASE_TEXTURE_ID, tile_id: 0 }
+        let bitmap_offset = point(px(0.0), px(0.0))
+        let bitmap_size = size(px(0.0), px(0.0))
+        if codepoint != 32 && codepoint != 9 {
+            let atlas_tile = system.atlas.get_or_rasterize_cached(size_cache_idx, active_font_id, system.fonts[active_font_idx].face, gid, font_size.value)
+            tile = atlas_tile.tile
+            bitmap_offset = point(px(atlas_tile.offset_x.to_f32()), px(atlas_tile.offset_y.to_f32()))
+            bitmap_size = size(px(atlas_tile.width.to_f32()), px(atlas_tile.height.to_f32()))
+        }
+        glyphs.push(ShapedGlyph {
+            id: gid,
+            index,
+            position: point(px(x), px(0.0)),
+            advance: px(width),
+            tile,
+            bitmap_offset,
+            bitmap_size
+        })
+        prev_glyph = .Some(gid)
+        index += utf8_length(codepoint)
+        x += width
+    }
+    if !glyphs.is_empty() {
+        shaped.push(ShapedRun { font: active.font.clone(), glyphs, underline: active.underline })
+    }
+    if !has_metrics {
+        max_ascent = system.fonts[active_font_idx].face.ascent.to_f32() * scale
+        max_descent = (-system.fonts[active_font_idx].face.descent.to_i32()).to_f32() * scale
+    }
+    ShapedLine {
+        text: text.clone(), font_size, width: px(x),
+        ascent: px(max_ascent),
+        descent: px(max_descent),
+        runs: shaped
+    }
+}
+
+pub fn TextSystem.shape_line(mut system: TextSystem, text: str, font_size: Pixels, runs: Vec<FontRun>) -> ShapedLine {
+    if system.hook is .Some(shape) {
+        let shaped = shape(text.clone(), font_size, runs.clone())
+        return shaped.clone()
+    }
+    if system.fonts.is_empty() {
+        return shape_fallback_line(system, text, font_size, runs)
+    }
+    shape_truetype_line(mut system, text, font_size, runs)
+}
+
+priv fn text_break(byte: u8) -> bool { byte == 32 || byte == 9 }
+
+pub fn TextSystem.wrap_line(mut system: TextSystem, text: str, font_size: Pixels, runs: Vec<FontRun>, wrap_width: Pixels) -> WrappedLine {
+    let line = system.shape_line(text, font_size, runs)
+    let wrap_boundaries: Vec<u64> = []
+    let start: u64 = 0
+    let start_x: f32 = 0.0
+    let word_start: u64 = 0
+    let word_x: f32 = 0.0
+    let after_space = false
+    for run in line.runs {
+        for glyph in run.glyphs {
+            if glyph.index >= text.len() { continue }
+            let x = glyph.position.x.value
+            let space = text_break(text.byte(glyph.index))
+            if after_space && !space {
+                word_start = glyph.index
+                word_x = x
+            }
+            if !space && glyph.index > start && x + glyph.advance.value - start_x > wrap_width.value {
+                if word_start > start && x + glyph.advance.value - word_x <= wrap_width.value {
+                    start = word_start
+                    start_x = word_x
+                } else {
+                    start = glyph.index
+                    start_x = x
+                }
+                wrap_boundaries.push(start)
+            }
+            after_space = space
+        }
+    }
+    WrappedLine { line, wrap_boundaries }
+}

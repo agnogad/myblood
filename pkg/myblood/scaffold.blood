@@ -58,3 +58,25 @@ pub fn generate_starter_ds_main_blood(name: str, title: str) -> str {
     out.push("    provide { ui.WindowHost } { app.run(${name}.State {}, draw, on) }\n}\n")
     out
 }
+
+/// Generate a dual-mode starter `main.blood` that shares a single `myblood.Bridge`
+/// between the native GPU (`wgpu`) backend and the embedded `WebView` HTML/JS backend.
+pub fn generate_starter_hybrid_main_blood(name: str, title: str) -> str {
+    let out: str = "namespace ${name}\n\n"
+    out.push("pub fn make_bridge() -> myblood.Bridge {\n")
+    out.push("    let b = myblood.Bridge.new(\"${name}\")\n")
+    out.push("    b.register(\"ping\", \"\", \"string\", \"Health check\")\n")
+    out.push("    b.register_event(\"Status\", \"string\", \"Backend status update\")\n")
+    out.push("    b\n}\n\n")
+    out.push("pub fn build_app() -> myblood.AppBuilder {\n")
+    out.push("    myblood.AppBuilder.new(\"${title}\")\n")
+    out.push("        .size(1040.0, 680.0)\n")
+    out.push("        .with_webview_url(\"http://localhost:5173\")\n")
+    out.push("        .with_devtools(true)\n")
+    out.push("}\n\n")
+    out.push("pub fn make_webview_html() -> str {\n")
+    out.push("    let app = ${name}.build_app()\n")
+    out.push("    myblood.generate_webview_html(app.to_webview_config(), ${name}.make_bridge(), \"<div id=\\\"app\\\">${title}</div>\")\n")
+    out.push("}\n")
+    out
+}

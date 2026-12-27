@@ -91,6 +91,21 @@ for src in shell_linux.c wgpu_linux.c text_linux.c a11y_linux.c protocols_linux.
   clang "${CFLAGS[@]}" -Wno-unused-command-line-argument -c "$NATIVE_DIR/linux/$src" -o "$OBJ_DIR/${src%.c}.o"
 done
 
+WEBVIEW_SHIM="$ROOT/pkg/myblood/native/webview_linux.c"
+if [[ -f "$WEBVIEW_SHIM" ]]; then
+  WV_CFLAGS=(-O2 -I "$ROOT/pkg/myblood/native")
+  if pkg-config --exists webkit2gtk-4.1 gtk+-3.0; then
+    echo "==> [2b/4] Compiling MyBlood WebView shim (with webkit2gtk-4.1 + gtk+-3.0)"
+    # shellcheck disable=SC2207
+    WV_CFLAGS+=($(pkg-config --cflags webkit2gtk-4.1 gtk+-3.0))
+    # shellcheck disable=SC2207
+    LDFLAGS+=($(pkg-config --libs webkit2gtk-4.1 gtk+-3.0))
+  else
+    echo "==> [2b/4] Compiling MyBlood WebView shim (stub; install webkit2gtk-4.1 + gtk+-3.0 to enable native WebView)"
+  fi
+  clang "${WV_CFLAGS[@]}" -Wno-unused-command-line-argument -c "$WEBVIEW_SHIM" -o "$OBJ_DIR/myblood_webview_linux.o"
+fi
+
 echo "==> [3/4] Compiling LLVM IR shards"
 shopt -s nullglob
 for ir in "$IR_DIR"/*.ll; do

@@ -359,19 +359,20 @@ pub fn FilterBarState.reset(mut fb: myblood.FilterBarState) {
 }
 
 pub fn FilterBarState.is_active(fb: myblood.FilterBarState) -> bool {
-    fb.query.len() > 0u64 || fb.active_tag != "all"
+    myblood.trim_ascii(fb.query).len() > 0u64 || fb.active_tag != "all"
 }
 
 pub fn FilterBarState.matches(fb: myblood.FilterBarState, haystack: str, row_tag: str) -> bool {
-    if fb.active_tag != "all" && myblood.ascii_lower(row_tag) != fb.active_tag {
+    if fb.active_tag != "all" && myblood.ascii_lower(myblood.trim_ascii(row_tag)) != fb.active_tag {
         return false
     }
-    if fb.query.len() == 0u64 {
+    let q = myblood.trim_ascii(fb.query)
+    if q.len() == 0u64 {
         return true
     }
     if fb.case_sensitive {
-        haystack.contains(fb.query)
+        haystack.contains(q)
     } else {
-        myblood.ascii_lower(haystack).contains(myblood.ascii_lower(fb.query))
+        myblood.ascii_lower(haystack).contains(myblood.ascii_lower(q))
     }
 }

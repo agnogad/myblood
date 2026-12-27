@@ -1,0 +1,59 @@
+namespace myblood
+
+priv fn scene_rect(x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> {
+    Bounds.new(point(px(x), px(y)), size(px(w), px(h)))
+}
+
+test "scene sorts primitives, keeps ties stable, and batches consecutive types and textures" {
+    let scene = Scene.new()
+    let bounds = scene_rect(0.0, 0.0, 10.0, 10.0)
+    let color = rgb(0xABCDEF)
+    let a = AtlasTileId { texture_id: 1, tile_id: 3 }
+    let b = AtlasTileId { texture_id: 2, tile_id: 4 }
+    scene.insert_path(Path { order: 10, bounds, vertices: [PathVertex { position: bounds.origin(), uv: point(0.0f32, 0.0f32), color }] })
+    scene.insert_monochrome_sprite(MonochromeSprite { order: 5, bounds, tile: a, color })
+    scene.insert_shadow(Shadow { order: 1, bounds, color, blur_radius: px(2.0), corner_radius: px(0.0) })
+    scene.insert_quad(Quad { order: 2, bounds, background: .Some(color) })
+    scene.insert_quad(Quad { order: 2, bounds })
+    scene.insert_underline(Underline { order: 3, bounds, color, thickness: px(1.0) })
+    scene.insert_quad(Quad { order: 4, bounds })
+    scene.insert_monochrome_sprite(MonochromeSprite { order: 6, bounds, tile: a, color })
+    scene.insert_monochrome_sprite(MonochromeSprite { order: 7, bounds, tile: b, color })
+    scene.insert_polychrome_sprite(PolychromeSprite { order: 8, bounds, tile: a })
+    let batches = scene.finish()
+    assert batches.len() == 8
+    assert batches[0] is .Shadows(items) && items.len() == 1
+    let .Quads(quads) = batches[1] else { assert false; return }
+    assert quads.len() == 2 && quads[0].background == .Some(color) && quads[1].background.is_none()
+    assert batches[2] is .Underlines(items) && items.len() == 1
+    assert batches[3] is .Quads(items) && items.len() == 1
+    assert batches[4] is .MonochromeSprites { texture_id: texture, sprites } && texture == 1 && sprites.len() == 2
+    assert batches[5] is .MonochromeSprites { texture_id: texture, sprites } && texture == 2 && sprites.len() == 1
+    assert batches[6] is .PolychromeSprites { sprites, .. } && sprites.len() == 1
+    assert batches[7] is .Paths(items) && items[0].vertices.len() == 1
+}
+
+test "scene intersects nested and primitive masks, culls empty intersections, and restores masks" {
+    let scene = Scene.new()
+    assert scene.finish().is_empty()
+    assert !scene.pop_content_mask()
+    let outer = scene_rect(0.0, 0.0, 20.0, 20.0)
+    scene.push_content_mask(outer)
+    scene.push_content_mask(scene_rect(10.0, 10.0, 20.0, 20.0))
+    scene.insert_quad(Quad { bounds: outer, content_mask: .Some(ContentMask { bounds: scene_rect(5.0, 15.0, 10.0, 10.0) }) })
+    scene.insert_quad(Quad { bounds: scene_rect(0.0, 0.0, 10.0, 10.0) })
+    scene.push_content_mask(scene_rect(21.0, 21.0, 3.0, 3.0))
+    scene.insert_quad(Quad { bounds: outer })
+    assert scene.pop_content_mask() && scene.pop_content_mask()
+    scene.insert_quad(Quad { bounds: outer })
+    assert scene.pop_content_mask() && !scene.pop_content_mask()
+    let batches = scene.finish()
+    let .Quads(quads) = batches[0] else { assert false; return }
+    assert quads.len() == 2
+    assert quads[0].content_mask == .Some(ContentMask { bounds: scene_rect(10.0, 15.0, 5.0, 5.0) })
+    assert quads[1].content_mask == .Some(ContentMask { bounds: outer })
+    scene.push_content_mask(outer)
+    scene.clear()
+    assert scene.finish().is_empty() && scene.content_mask().is_none()
+    assert scene.next_draw_order() == 0
+}

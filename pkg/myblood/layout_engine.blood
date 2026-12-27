@@ -1,0 +1,1684 @@
+namespace myblood
+
+@derive(Copy, Eq)
+pub enum Display { Flex, Grid, Block, None }
+
+@derive(Copy, Eq)
+pub enum FlexDirection { Row, Column, RowReverse, ColumnReverse }
+
+@derive(Copy, Eq)
+pub enum FlexWrap { NoWrap, Wrap, WrapReverse }
+
+@derive(Copy, Eq)
+pub enum AlignItems { Stretch, Start, End, FlexStart, FlexEnd, Center, Baseline }
+
+@derive(Copy, Eq)
+pub enum AlignSelf { Auto, Stretch, Start, End, FlexStart, FlexEnd, Center, Baseline }
+
+@derive(Copy, Eq)
+pub enum AlignContent { Stretch, Start, End, FlexStart, FlexEnd, Center, SpaceBetween, SpaceAround, SpaceEvenly }
+
+@derive(Copy, Eq)
+pub enum JustifyContent { Start, End, FlexStart, FlexEnd, Center, SpaceBetween, SpaceAround, SpaceEvenly }
+
+@derive(Copy, Eq)
+pub enum Position { Relative, Absolute }
+
+@derive(Copy, Eq)
+pub enum Overflow { Visible, Hidden, Clip, Scroll }
+
+@derive(Copy, Eq)
+pub enum Length { Auto, Px(f32), Percent(f32), Rems(f32) }
+
+@derive(Copy, Eq)
+pub enum AvailableSpace { Definite(f32), MinContent, MaxContent }
+
+@derive(Copy, Eq)
+pub enum GridTrack { Auto, Fixed(Length), Fraction(f32) }
+
+pub struct GridStyle {
+    pub cols: u64 = 1
+    pub rows: u64 = 0
+    pub column_start: Option<u64> = .None
+    pub row_start: Option<u64> = .None
+    pub col_span: u64 = 1
+    pub row_span: u64 = 1
+    pub column_tracks: Vec<GridTrack> = []
+    pub row_tracks: Vec<GridTrack> = []
+}
+
+pub struct RareLayout {
+    pub min_size: Size<Length> = Size { width: .Auto, height: .Auto }
+    pub max_size: Size<Length> = Size { width: .Auto, height: .Auto }
+    pub margin: Edges<Length> = Edges { top: .Px(0.0), right: .Px(0.0), bottom: .Px(0.0), left: .Px(0.0) }
+    pub border: Edges<Length> = Edges { top: .Px(0.0), right: .Px(0.0), bottom: .Px(0.0), left: .Px(0.0) }
+    pub inset: Edges<Length> = Edges { top: .Auto, right: .Auto, bottom: .Auto, left: .Auto }
+}
+
+pub struct LayoutStyle {
+    pub display: Display = .Flex
+    pub flex_direction: FlexDirection = .Row
+    pub flex_wrap: FlexWrap = .NoWrap
+    pub flex_grow: f32 = 0.0
+    pub flex_shrink: f32 = 1.0
+    pub flex_basis: Length = .Auto
+    pub align_items: AlignItems = .Stretch
+    pub align_self: AlignSelf = .Auto
+    pub align_content: AlignContent = .Stretch
+    pub justify_content: JustifyContent = .FlexStart
+    pub position: Position = .Relative
+    pub overflow: Overflow = .Visible
+    pub box_size: Size<Length> = Size { width: .Auto, height: .Auto }
+    pub gap: Size<Length> = Size { width: .Px(0.0), height: .Px(0.0) }
+    pub padding: Edges<Length> = Edges { top: .Px(0.0), right: .Px(0.0), bottom: .Px(0.0), left: .Px(0.0) }
+    pub rare: Vec<RareLayout> = []
+    pub grid: Vec<GridStyle> = []
+}
+
+@derive(Copy, Eq, Hash)
+pub struct LayoutId { pub value: u64 }
+
+@derive(Copy, Eq)
+pub enum LayoutError { MissingNode, InvalidChild, Cycle, DuplicateChild, AlreadyParented }
+
+@derive(Copy)
+priv struct MeasureCacheEntry {
+    priv gen: u32 = 0
+    priv parent: Size<Option<f32>> = Size { width: .None, height: .None }
+    priv forced: Size<Option<f32>> = Size { width: .None, height: .None }
+    priv available: Size<AvailableSpace> = Size { width: .MaxContent, height: .MaxContent }
+    priv result: Size<f32> = Size { width: 0.0, height: 0.0 }
+}
+
+priv struct LayoutScratch {
+    priv items: Vec<FlexItem> = []
+    priv lines: Vec<FlexLine> = []
+    priv placements: Vec<Placement> = []
+}
+
+@derive(Copy)
+priv struct ContainerFlex {
+    priv display: Display
+    priv flex_direction: FlexDirection
+    priv flex_wrap: FlexWrap
+    priv justify_content: JustifyContent
+    priv align_items: AlignItems
+}
+
+priv const LAYOUT_NONE: u32 = 0xFFFFFFFF
+
+priv struct PrevNodeCache {
+    priv inner_hash: u64
+    priv subtree_start: u32
+    priv parent: Size<Option<f32>>
+    priv forced: Size<Option<f32>>
+    priv available: Size<AvailableSpace>
+    priv computed: Bounds<Pixels>
+    priv computed_border: Edges<f32>
+    priv has_computed: bool
+    priv valid: bool
+}
+
+priv fn empty_prev_cache() -> PrevNodeCache {
+    PrevNodeCache {
+        inner_hash: 0, subtree_start: LAYOUT_NONE,
+        parent: Size { width: .None, height: .None },
+        forced: Size { width: .None, height: .None },
+        available: Size { width: .MaxContent, height: .MaxContent },
+        computed: Bounds.new(point(px(0.0), px(0.0)), size(px(0.0), px(0.0))),
+        computed_border: Edges.all(0.0),
+        has_computed: false, valid: false
+    }
+}
+
+priv struct LayoutNode {
+    priv display: Display
+    priv flex_direction: FlexDirection
+    priv flex_wrap: FlexWrap
+    priv align_items: AlignItems
+    priv align_self: AlignSelf
+    priv align_content: AlignContent
+    priv justify_content: JustifyContent
+    priv position: Position
+    priv overflow: Overflow
+    priv flex_grow: f32
+    priv flex_shrink: f32
+    priv flex_basis: Length
+    priv box_size: Size<Length>
+    priv gap: Size<Length>
+    priv padding: Edges<Length>
+    priv rare_idx: u32
+    priv grid_idx: u32
+    priv first_child: u32
+    priv last_child: u32
+    priv next_sibling: u32
+    priv children_len: u32
+    priv parent: u32
+    priv subtree_start: u32
+    priv min_content: Size<f32>
+    priv max_content: Size<f32>
+    priv inner_hash: u64
+    priv full_hash: u64
+    priv computed: Bounds<Pixels>
+    priv has_computed: bool
+    priv computed_border: Edges<f32>
+}
+
+pub struct LayoutTree {
+    priv nodes: Vec<LayoutNode>
+    priv rare_layouts: Vec<RareLayout>
+    priv grid_styles: Vec<GridStyle>
+    priv measure_cache: Vec<MeasureCacheEntry>
+    priv prev_cache: Vec<PrevNodeCache>
+    priv cur_cache: Vec<PrevNodeCache>
+    priv prev_cache_len: u64
+    priv cur_cache_len: u64
+    priv scratch: LayoutScratch
+    priv cache_gen: u32
+    priv has_computed: bool
+    priv fast_reuse: bool
+    priv prev_valid: bool
+    priv mutated_in_place: bool
+    priv prev_rem_size: f32
+    priv cur_rem_size: f32
+    pub incremental_reused: u64
+    pub rem_size: f32
+}
+
+pub fn LayoutTree.new() -> LayoutTree {
+    LayoutTree {
+        nodes: [], rare_layouts: [], grid_styles: [], measure_cache: [],
+        prev_cache: [], cur_cache: [], prev_cache_len: 0, cur_cache_len: 0, scratch: LayoutScratch {},
+        cache_gen: 0, has_computed: false, fast_reuse: false, prev_valid: false, mutated_in_place: false,
+        prev_rem_size: 16.0, cur_rem_size: 16.0, incremental_reused: 0, rem_size: 16.0
+    }
+}
+
+pub fn LayoutTree.clear(mut tree: LayoutTree) {
+    if tree.has_computed && !tree.mutated_in_place {
+        let old_prev = std.mem.take(mut tree.prev_cache)
+        tree.prev_cache = std.mem.take(mut tree.cur_cache)
+        tree.cur_cache = move old_prev
+        tree.prev_cache_len = tree.cur_cache_len
+        tree.cur_cache_len = 0
+        tree.prev_rem_size = tree.cur_rem_size
+        tree.prev_valid = true
+    } else {
+        tree.prev_valid = false
+        tree.prev_cache_len = 0
+        tree.cur_cache_len = 0
+    }
+    tree.nodes.clear()
+    tree.rare_layouts.clear()
+    tree.grid_styles.clear()
+    tree.has_computed = false
+    tree.fast_reuse = false
+    tree.mutated_in_place = false
+}
+
+@overflow(wrap)
+priv fn lmix(h: u64, v: u64) -> u64 {
+    let x = (h ^ v) * 1099511628211u64
+    x ^ (x >> 31u64)
+}
+
+priv fn f32_key(v: f32) -> u64 {
+    if v == 0.0 { 0u64 } else { v.to_bits().to_u64() }
+}
+
+priv fn length_key(l: Length) -> u64 {
+    match l {
+        .Auto => 1u64
+        .Px(v) => (2u64 << 32u64) | f32_key(v)
+        .Percent(v) => (3u64 << 32u64) | f32_key(v)
+        .Rems(v) => (4u64 << 32u64) | f32_key(v)
+    }
+}
+
+priv fn display_tag(d: Display) -> u64 { match d { .Flex => 0, .Block => 1, .Grid => 2, .None => 3 } }
+priv fn flex_dir_tag(d: FlexDirection) -> u64 { match d { .Row => 0, .Column => 1, .RowReverse => 2, .ColumnReverse => 3 } }
+priv fn flex_wrap_tag(w: FlexWrap) -> u64 { match w { .NoWrap => 0, .Wrap => 1, .WrapReverse => 2 } }
+priv fn align_items_tag(a: AlignItems) -> u64 { match a { .Start => 0, .End => 1, .FlexStart => 2, .FlexEnd => 3, .Center => 4, .Stretch => 5, .Baseline => 6 } }
+priv fn align_self_tag(a: AlignSelf) -> u64 { match a { .Auto => 0, .Start => 1, .End => 2, .FlexStart => 3, .FlexEnd => 4, .Center => 5, .Stretch => 6, .Baseline => 7 } }
+priv fn align_content_tag(a: AlignContent) -> u64 { match a { .Start => 0, .End => 1, .FlexStart => 2, .FlexEnd => 3, .Center => 4, .Stretch => 5, .SpaceBetween => 6, .SpaceAround => 7, .SpaceEvenly => 8 } }
+priv fn justify_tag(j: JustifyContent) -> u64 { match j { .Start => 0, .End => 1, .FlexStart => 2, .FlexEnd => 3, .Center => 4, .SpaceBetween => 5, .SpaceAround => 6, .SpaceEvenly => 7 } }
+priv fn pos_tag(p: Position) -> u64 { match p { .Relative => 0, .Absolute => 1 } }
+priv fn overflow_tag(o: Overflow) -> u64 { match o { .Visible => 0, .Hidden => 1, .Clip => 2, .Scroll => 3 } }
+
+priv fn grid_track_key(t: GridTrack) -> u64 {
+    match t {
+        .Auto => 1u64
+        .Fixed(l) => (2u64 << 40u64) ^ length_key(l)
+        .Fraction(f) => (3u64 << 40u64) ^ f32_key(f)
+    }
+}
+
+priv fn make_layout_node(
+    mut tree: LayoutTree, move style: LayoutStyle, first_child: u32, last_child: u32, children_len: u32,
+    min_content: Size<f32>, max_content: Size<f32>, subtree_start: u32, ch: u64
+) -> LayoutNode {
+    let LayoutStyle {
+        display, flex_direction, flex_wrap, flex_grow, flex_shrink, flex_basis,
+        align_items, align_self, align_content, justify_content, position, overflow,
+        box_size, gap, padding, rare, grid
+    } = move style
+    let has_flex = flex_grow != 0.0 || flex_shrink != 1.0 || flex_basis != .Auto
+    let has_box = box_size.width != .Auto || box_size.height != .Auto
+    let has_gap = gap.width != .Px(0.0) || gap.height != .Px(0.0)
+    let has_pad = padding.top != .Px(0.0) || padding.right != .Px(0.0) || padding.bottom != .Px(0.0) || padding.left != .Px(0.0)
+    let has_content = min_content.width != 0.0 || min_content.height != 0.0 || max_content.width != 0.0 || max_content.height != 0.0
+    let has_rare = !rare.is_empty()
+    let has_grid = !grid.is_empty()
+    let mask: u64 = (if has_flex { 1u64 } else { 0u64 }) |
+        (if has_box { 2u64 } else { 0u64 }) |
+        (if has_gap { 4u64 } else { 0u64 }) |
+        (if has_pad { 8u64 } else { 0u64 }) |
+        (if has_content { 16u64 } else { 0u64 }) |
+        (if ch != 0 { 32u64 } else { 0u64 }) |
+        (if has_rare { 64u64 } else { 0u64 }) |
+        (if has_grid { 128u64 } else { 0u64 })
+    let flags = display_tag(display) |
+        (flex_dir_tag(flex_direction) << 3u64) |
+        (flex_wrap_tag(flex_wrap) << 6u64) |
+        (align_items_tag(align_items) << 9u64) |
+        (align_self_tag(align_self) << 13u64) |
+        (align_content_tag(align_content) << 17u64) |
+        (justify_tag(justify_content) << 21u64) |
+        (pos_tag(position) << 25u64) |
+        (overflow_tag(overflow) << 27u64) |
+        (mask << 29u64) |
+        (children_len.to_u64() << 37u64)
+    let h = lmix(14695981039346656037u64, flags)
+    if has_flex {
+        h = lmix(lmix(h, (f32_key(flex_grow) << 32u64) | f32_key(flex_shrink)), length_key(flex_basis))
+    }
+    if has_box {
+        h = lmix(lmix(h, length_key(box_size.width)), length_key(box_size.height))
+    }
+    if has_gap {
+        h = lmix(lmix(h, length_key(gap.width)), length_key(gap.height))
+    }
+    if has_pad {
+        h = lmix(lmix(lmix(lmix(h, length_key(padding.top)), length_key(padding.right)), length_key(padding.bottom)), length_key(padding.left))
+    }
+    if has_content {
+        h = lmix(lmix(h, (f32_key(min_content.width) << 32u64) | f32_key(min_content.height)), (f32_key(max_content.width) << 32u64) | f32_key(max_content.height))
+    }
+    if ch != 0 { h = lmix(h, ch) }
+    let inset_h: u64 = 0
+    let rare_idx = if !rare.is_empty() {
+        let r = rare.pop() ?? RareLayout {}
+        h = lmix(lmix(lmix(lmix(h, length_key(r.min_size.width)), length_key(r.min_size.height)), length_key(r.max_size.width)), length_key(r.max_size.height))
+        h = lmix(lmix(lmix(lmix(h, length_key(r.margin.top)), length_key(r.margin.right)), length_key(r.margin.bottom)), length_key(r.margin.left))
+        h = lmix(lmix(lmix(lmix(h, length_key(r.border.top)), length_key(r.border.right)), length_key(r.border.bottom)), length_key(r.border.left))
+        inset_h = lmix(lmix(lmix(lmix(1u64, length_key(r.inset.top)), length_key(r.inset.right)), length_key(r.inset.bottom)), length_key(r.inset.left))
+        let idx = tree.rare_layouts.len().to_u32()
+        tree.rare_layouts.push(r)
+        idx
+    } else { LAYOUT_NONE }
+    let grid_idx = if !grid.is_empty() {
+        let g = grid.pop() ?? GridStyle {}
+        h = lmix(lmix(lmix(lmix(h, g.cols), g.rows), g.col_span), g.row_span)
+        let gcs = if g.column_start is .Some(v) { v + 1 } else { 0 }
+        let grs = if g.row_start is .Some(v) { v + 1 } else { 0 }
+        h = lmix(lmix(h, gcs), grs)
+        h = lmix(lmix(h, g.column_tracks.len()), g.row_tracks.len())
+        for t in g.column_tracks { h = lmix(h, grid_track_key(t)) }
+        for t in g.row_tracks { h = lmix(h, grid_track_key(t)) }
+        let idx = tree.grid_styles.len().to_u32()
+        tree.grid_styles.push(move g)
+        idx
+    } else { LAYOUT_NONE }
+    let full_hash = if inset_h == 0 { h } else { lmix(h, inset_h) }
+    LayoutNode {
+        display, flex_direction, flex_wrap, align_items, align_self, align_content, justify_content,
+        position, overflow, flex_grow, flex_shrink, flex_basis, box_size, gap, padding,
+        rare_idx, grid_idx, first_child, last_child, next_sibling: LAYOUT_NONE, children_len,
+        parent: LAYOUT_NONE, subtree_start, min_content, max_content,
+        inner_hash: h, full_hash,
+        computed: Bounds.new(point(px(0.0), px(0.0)), size(px(0.0), px(0.0))),
+        has_computed: false, computed_border: Edges.all(0.0)
+    }
+}
+
+priv fn add_text_leaf(mut tree: LayoutTree, min_content: Size<f32>, max_content: Size<f32>) -> LayoutId {
+    let id = LayoutId { value: tree.nodes.len() }
+    let h = lmix(
+        lmix(14695981039346656037u64, 0x200000u64),
+        (f32_key(min_content.width) << 32u64) | f32_key(min_content.height)
+    )
+    h = lmix(h, (f32_key(max_content.width) << 32u64) | f32_key(max_content.height))
+    tree.nodes.push(LayoutNode {
+        display: .Flex, flex_direction: .Row, flex_wrap: .NoWrap, align_items: .Stretch,
+        align_self: .Auto, align_content: .Stretch, justify_content: .FlexStart,
+        position: .Relative, overflow: .Visible, flex_grow: 0.0, flex_shrink: 1.0, flex_basis: .Auto,
+        box_size: Size { width: .Auto, height: .Auto }, gap: Size { width: .Px(0.0), height: .Px(0.0) },
+        padding: Edges { top: .Px(0.0), right: .Px(0.0), bottom: .Px(0.0), left: .Px(0.0) },
+        rare_idx: LAYOUT_NONE, grid_idx: LAYOUT_NONE, first_child: LAYOUT_NONE, last_child: LAYOUT_NONE,
+        next_sibling: LAYOUT_NONE, children_len: 0, parent: LAYOUT_NONE, subtree_start: id.value.to_u32(),
+        min_content, max_content, inner_hash: h, full_hash: h,
+        computed: Bounds.new(point(px(0.0), px(0.0)), size(px(0.0), px(0.0))),
+        has_computed: false, computed_border: Edges.all(0.0)
+    })
+    id
+}
+
+priv fn layout_node_style(tree: LayoutTree, id: LayoutId) -> LayoutStyle {
+    let rare_idx = tree.nodes[id.value].rare_idx
+    let grid_idx = tree.nodes[id.value].grid_idx
+    let rare: Vec<RareLayout> = if rare_idx == LAYOUT_NONE { [] } else { [tree.rare_layouts[rare_idx.to_u64()].clone()] }
+    let grid: Vec<GridStyle> = if grid_idx == LAYOUT_NONE { [] } else { [tree.grid_styles[grid_idx.to_u64()].clone()] }
+    LayoutStyle {
+        display: tree.nodes[id.value].display, flex_direction: tree.nodes[id.value].flex_direction, flex_wrap: tree.nodes[id.value].flex_wrap,
+        flex_grow: tree.nodes[id.value].flex_grow, flex_shrink: tree.nodes[id.value].flex_shrink, flex_basis: tree.nodes[id.value].flex_basis,
+        align_items: tree.nodes[id.value].align_items, align_self: tree.nodes[id.value].align_self, align_content: tree.nodes[id.value].align_content,
+        justify_content: tree.nodes[id.value].justify_content, position: tree.nodes[id.value].position, overflow: tree.nodes[id.value].overflow,
+        box_size: tree.nodes[id.value].box_size, gap: tree.nodes[id.value].gap, padding: tree.nodes[id.value].padding,
+        rare, grid
+    }
+}
+
+pub fn LayoutTree.add_leaf(mut tree: LayoutTree, move style: LayoutStyle) -> LayoutId {
+    tree.add_measured_leaf(move style, size(0.0, 0.0), size(0.0, 0.0))
+}
+
+pub fn LayoutTree.add_measured_leaf(
+    mut tree: LayoutTree, move style: LayoutStyle, min_content: Size<f32>, max_content: Size<f32>
+) -> LayoutId {
+    let id = LayoutId { value: tree.nodes.len() }
+    let node = make_layout_node(mut tree, move style, LAYOUT_NONE, LAYOUT_NONE, 0, min_content, max_content, id.value.to_u32(), 0u64)
+    tree.nodes.push(move node)
+    id
+}
+
+priv fn rollback_parents_linked(mut tree: LayoutTree, first: u32) {
+    let cur = first
+    while cur != LAYOUT_NONE {
+        let next = tree.nodes[cur.to_u64()].next_sibling
+        tree.nodes[cur.to_u64()].parent = LAYOUT_NONE
+        tree.nodes[cur.to_u64()].next_sibling = LAYOUT_NONE
+        cur = next
+    }
+}
+
+priv fn layout_add_node_slice(mut tree: LayoutTree, move style: LayoutStyle, src: Vec<LayoutId>, src_start: u64, count: u64) -> LayoutId fails { LayoutError } {
+    let id = LayoutId { value: tree.nodes.len() }
+    let id_u32 = id.value.to_u32()
+    let first: u32 = LAYOUT_NONE
+    let last: u32 = LAYOUT_NONE
+    let ch: u64 = 0
+    let min_s: u32 = id_u32
+    let desc: u32 = 0
+    let contiguous = true
+    for i in 0..count {
+        let child = src[src_start + i]
+        if child == id {
+            rollback_parents_linked(mut tree, first)
+            fail .Cycle
+        }
+        if child.value >= id.value {
+            rollback_parents_linked(mut tree, first)
+            fail .InvalidChild
+        }
+        let existing_parent = tree.nodes[child.value].parent
+        if existing_parent != LAYOUT_NONE {
+            rollback_parents_linked(mut tree, first)
+            if existing_parent == id_u32 { fail .DuplicateChild } else { fail .AlreadyParented }
+        }
+        let c_u32 = child.value.to_u32()
+        tree.nodes[child.value].parent = id_u32
+        tree.nodes[child.value].next_sibling = LAYOUT_NONE
+        if first == LAYOUT_NONE { first = c_u32 } else { tree.nodes[last.to_u64()].next_sibling = c_u32 }
+        last = c_u32
+        ch = lmix(ch ^ c_u32.to_u64(), tree.nodes[child.value].full_hash)
+        let cs = tree.nodes[child.value].subtree_start
+        if cs == LAYOUT_NONE { contiguous = false } else {
+            if cs < min_s { min_s = cs }
+            desc += (c_u32 - cs) + 1
+        }
+    }
+    let subtree_start = if count == 0 { id_u32 } else if contiguous && (id_u32 - min_s) == desc { min_s } else { LAYOUT_NONE }
+    let node = make_layout_node(mut tree, move style, first, last, count.to_u32(), size(0.0, 0.0), size(0.0, 0.0), subtree_start, ch)
+    tree.nodes.push(move node)
+    id
+}
+
+priv fn layout_add_node_trusted(mut tree: LayoutTree, move style: LayoutStyle, src: Vec<LayoutId>, src_start: u64, count: u64) -> LayoutId {
+    let id = LayoutId { value: tree.nodes.len() }
+    let id_u32 = id.value.to_u32()
+    let first: u32 = LAYOUT_NONE
+    let last: u32 = LAYOUT_NONE
+    let ch: u64 = 0
+    let min_s: u32 = id_u32
+    let desc: u32 = 0
+    let contiguous = true
+    for i in 0..count {
+        let child = src[src_start + i]
+        let c_u32 = child.value.to_u32()
+        tree.nodes[child.value].parent = id_u32
+        tree.nodes[child.value].next_sibling = LAYOUT_NONE
+        if first == LAYOUT_NONE { first = c_u32 } else { tree.nodes[last.to_u64()].next_sibling = c_u32 }
+        last = c_u32
+        ch = lmix(ch ^ c_u32.to_u64(), tree.nodes[child.value].full_hash)
+        let cs = tree.nodes[child.value].subtree_start
+        if cs == LAYOUT_NONE || c_u32 >= id_u32 { contiguous = false } else {
+            if cs < min_s { min_s = cs }
+            desc += (c_u32 - cs) + 1
+        }
+    }
+    let subtree_start = if count == 0 { id_u32 } else if contiguous && (id_u32 - min_s) == desc { min_s } else { LAYOUT_NONE }
+    let node = make_layout_node(mut tree, move style, first, last, count.to_u32(), size(0.0, 0.0), size(0.0, 0.0), subtree_start, ch)
+    tree.nodes.push(move node)
+    id
+}
+
+priv fn layout_add_node_linked(mut tree: LayoutTree, move style: LayoutStyle, first_child: u32, last_child: u32, children_len: u32) -> LayoutId {
+    let id = LayoutId { value: tree.nodes.len() }
+    let id_u32 = id.value.to_u32()
+    let ch: u64 = 0
+    let min_s: u32 = id_u32
+    let desc: u32 = 0
+    let contiguous = true
+    let cur = first_child
+    while cur != LAYOUT_NONE {
+        let cu = cur.to_u64()
+        tree.nodes[cu].parent = id_u32
+        ch = lmix(ch ^ cur.to_u64(), tree.nodes[cu].full_hash)
+        let cs = tree.nodes[cu].subtree_start
+        if cs == LAYOUT_NONE || cur >= id_u32 { contiguous = false } else {
+            if cs < min_s { min_s = cs }
+            desc += (cur - cs) + 1
+        }
+        cur = tree.nodes[cu].next_sibling
+    }
+    let subtree_start = if children_len == 0 { id_u32 } else if contiguous && (id_u32 - min_s) == desc { min_s } else { LAYOUT_NONE }
+    let node = make_layout_node(mut tree, move style, first_child, last_child, children_len, size(0.0, 0.0), size(0.0, 0.0), subtree_start, ch)
+    tree.nodes.push(move node)
+    id
+}
+
+pub fn LayoutTree.add_node(mut tree: LayoutTree, move style: LayoutStyle, move children: Vec<LayoutId>) -> LayoutId fails { LayoutError } {
+    layout_add_node_slice(mut tree, move style, children, 0, children.len())?
+}
+
+priv fn validate_children(tree: LayoutTree, id: LayoutId, children: Vec<LayoutId>) -> () fails { LayoutError } {
+    let id_u32 = id.value.to_u32()
+    let seen: Set<LayoutId> = Set.new()
+    for child in children {
+        if child == id { fail .Cycle }
+        if child.value >= tree.nodes.len() { fail .InvalidChild }
+        if !seen.insert(child) { fail .DuplicateChild }
+        let existing_parent = tree.nodes[child.value].parent
+        if existing_parent != LAYOUT_NONE && existing_parent != id_u32 { fail .AlreadyParented }
+        let current = if id.value < tree.nodes.len() { tree.nodes[id.value].parent } else { LAYOUT_NONE }
+        while current != LAYOUT_NONE {
+            if current.to_u64() == child.value { fail .Cycle }
+            current = tree.nodes[current.to_u64()].parent
+        }
+    }
+}
+
+priv fn commit_children(mut tree: LayoutTree, id: LayoutId, move children: Vec<LayoutId>) {
+    let id_u32 = id.value.to_u32()
+    let cur = tree.nodes[id.value].first_child
+    while cur != LAYOUT_NONE {
+        let next = tree.nodes[cur.to_u64()].next_sibling
+        tree.nodes[cur.to_u64()].parent = LAYOUT_NONE
+        tree.nodes[cur.to_u64()].next_sibling = LAYOUT_NONE
+        cur = next
+    }
+    let first: u32 = LAYOUT_NONE
+    let last: u32 = LAYOUT_NONE
+    let new_len = children.len()
+    for child in children {
+        let c_u32 = child.value.to_u32()
+        tree.nodes[child.value].parent = id_u32
+        tree.nodes[child.value].next_sibling = LAYOUT_NONE
+        if first == LAYOUT_NONE { first = c_u32 } else { tree.nodes[last.to_u64()].next_sibling = c_u32 }
+        last = c_u32
+    }
+    tree.nodes[id.value].first_child = first
+    tree.nodes[id.value].last_child = last
+    tree.nodes[id.value].children_len = new_len.to_u32()
+}
+
+pub fn LayoutTree.set_children(mut tree: LayoutTree, id: LayoutId, move children: Vec<LayoutId>) -> () fails { LayoutError } {
+    if id.value >= tree.nodes.len() { fail .MissingNode }
+    validate_children(tree, id, children)?
+    tree.prev_valid = false
+    tree.mutated_in_place = true
+    commit_children(mut tree, id, move children)
+}
+
+pub fn LayoutTree.set_style(mut tree: LayoutTree, id: LayoutId, move style: LayoutStyle) -> () fails { LayoutError } {
+    if id.value >= tree.nodes.len() { fail .MissingNode }
+    tree.prev_valid = false
+    tree.mutated_in_place = true
+    let old_rare = tree.nodes[id.value].rare_idx
+    let old_grid = tree.nodes[id.value].grid_idx
+    let LayoutStyle {
+        display, flex_direction, flex_wrap, flex_grow, flex_shrink, flex_basis,
+        align_items, align_self, align_content, justify_content, position, overflow,
+        box_size, gap, padding, rare, grid
+    } = move style
+    let rare_idx = if !rare.is_empty() {
+        let r = rare.pop() ?? RareLayout {}
+        if old_rare != LAYOUT_NONE {
+            tree.rare_layouts[old_rare.to_u64()] = r
+            old_rare
+        } else {
+            let idx = tree.rare_layouts.len().to_u32()
+            tree.rare_layouts.push(r)
+            idx
+        }
+    } else { LAYOUT_NONE }
+    let grid_idx = if !grid.is_empty() {
+        let g = grid.pop() ?? GridStyle {}
+        if old_grid != LAYOUT_NONE {
+            tree.grid_styles[old_grid.to_u64()] = move g
+            old_grid
+        } else {
+            let idx = tree.grid_styles.len().to_u32()
+            tree.grid_styles.push(move g)
+            idx
+        }
+    } else {
+        if old_grid != LAYOUT_NONE { tree.grid_styles[old_grid.to_u64()] = GridStyle {} }
+        LAYOUT_NONE
+    }
+    tree.nodes[id.value].display = display
+    tree.nodes[id.value].flex_direction = flex_direction
+    tree.nodes[id.value].flex_wrap = flex_wrap
+    tree.nodes[id.value].flex_grow = flex_grow
+    tree.nodes[id.value].flex_shrink = flex_shrink
+    tree.nodes[id.value].flex_basis = flex_basis
+    tree.nodes[id.value].align_items = align_items
+    tree.nodes[id.value].align_self = align_self
+    tree.nodes[id.value].align_content = align_content
+    tree.nodes[id.value].justify_content = justify_content
+    tree.nodes[id.value].position = position
+    tree.nodes[id.value].overflow = overflow
+    tree.nodes[id.value].box_size = box_size
+    tree.nodes[id.value].gap = gap
+    tree.nodes[id.value].padding = padding
+    tree.nodes[id.value].rare_idx = rare_idx
+    tree.nodes[id.value].grid_idx = grid_idx
+}
+
+pub fn LayoutTree.bounds(tree: LayoutTree, id: LayoutId) -> Option<Bounds<Pixels>> {
+    if id.value >= tree.nodes.len() { return .None }
+    if tree.fast_reuse {
+        if id.value < tree.cur_cache_len && tree.cur_cache[id.value].has_computed { .Some(tree.cur_cache[id.value].computed) } else { .None }
+    } else {
+        if tree.nodes[id.value].has_computed { .Some(tree.nodes[id.value].computed) } else { .None }
+    }
+}
+
+priv fn layout_border(tree: LayoutTree, id: LayoutId) -> Edges<f32> {
+    if tree.fast_reuse {
+        if id.value < tree.cur_cache_len { tree.cur_cache[id.value].computed_border } else { Edges.all(0.0) }
+    } else { tree.nodes[id.value].computed_border }
+}
+
+pub fn LayoutTree.compute_layout(mut tree: LayoutTree, root: LayoutId, available: Size<AvailableSpace>) -> Bounds<Pixels> fails { LayoutError } {
+    if root.value >= tree.nodes.len() { fail .MissingNode }
+    let node_count = tree.nodes.len()
+    let parent = size(definite(available.width), definite(available.height))
+    let root_w = tree.nodes[root.value].box_size.width
+    let root_h = tree.nodes[root.value].box_size.height
+    let force = size<Option<f32>>(
+        if root_w == .Auto { parent.width } else { .None },
+        if root_h == .Auto { parent.height } else { .None }
+    )
+    if !tree.has_computed && tree.prev_valid && tree.rem_size == tree.prev_rem_size &&
+        root.value + 1 == node_count && tree.prev_cache_len == node_count &&
+        tree.prev_cache[root.value].valid && tree.prev_cache[root.value].subtree_start == 0 &&
+        tree.nodes[root.value].subtree_start == 0 &&
+        tree.prev_cache[root.value].inner_hash == tree.nodes[root.value].inner_hash &&
+        tree.prev_cache[root.value].parent == parent &&
+        tree.prev_cache[root.value].forced == force &&
+        tree.prev_cache[root.value].available == available &&
+        tree.prev_cache[root.value].computed.position.x.value == 0.0 &&
+        tree.prev_cache[root.value].computed.position.y.value == 0.0 {
+        let swapped = std.mem.take(mut tree.prev_cache)
+        tree.cur_cache = move swapped
+        tree.cur_cache_len = node_count
+        tree.prev_valid = false
+        tree.prev_cache_len = 0
+        tree.has_computed = true
+        tree.fast_reuse = true
+        tree.cur_rem_size = tree.rem_size
+        tree.incremental_reused = node_count
+        return tree.cur_cache[root.value].computed
+    }
+    tree.fast_reuse = false
+    tree.cur_cache_len = node_count
+    if tree.has_computed {
+        for node in mut tree.nodes { node.has_computed = false }
+    }
+    tree.has_computed = true
+    tree.cur_rem_size = tree.rem_size
+    tree.incremental_reused = 0
+    tree.cache_gen += 1
+    if tree.cache_gen == 0 {
+        for entry in mut tree.measure_cache { entry.gen = 0 }
+        tree.cache_gen = 1
+    }
+    if tree.measure_cache.len() < node_count {
+        tree.measure_cache.reserve(node_count - tree.measure_cache.len())
+        while tree.measure_cache.len() < node_count { tree.measure_cache.push(MeasureCacheEntry {}) }
+    }
+    if tree.cur_cache.len() < node_count {
+        tree.cur_cache.reserve(node_count - tree.cur_cache.len())
+        while tree.cur_cache.len() < node_count { tree.cur_cache.push(empty_prev_cache()) }
+    }
+    for i in 0..node_count {
+        tree.cur_cache[i].valid = false
+        tree.cur_cache[i].has_computed = false
+    }
+    let scratch = std.mem.replace(mut tree.scratch, LayoutScratch {})
+    scratch.items.clear()
+    scratch.lines.clear()
+    scratch.placements.clear()
+    arrange_with_size(mut tree, mut scratch, root, point(0.0, 0.0), parent, force, available, .None)
+    tree.scratch = move scratch
+    tree.bounds(root) ?? to_bounds(point(0.0, 0.0), size(0.0, 0.0))
+}
+
+priv fn definite(space: AvailableSpace) -> Option<f32> {
+    if space is .Definite(n) { .Some(n) } else { .None }
+}
+
+priv fn resolve_length(l: Length, available: Option<f32>, rem: f32) -> Option<f32> {
+    match l {
+        .Auto => .None
+        .Px(n) => .Some(n)
+        .Rems(n) => .Some(n * rem)
+        .Percent(n) => if available is .Some(basis) { .Some(n * basis) } else { .None }
+    }
+}
+
+priv fn nonnegative(n: f32) -> f32 { std.num.max(0.0, n) }
+
+priv fn resolved_edges(e: Edges<Length>, width: Option<f32>, rem: f32) -> Edges<f32> {
+    if e.top == .Px(0.0) && e.right == .Px(0.0) && e.bottom == .Px(0.0) && e.left == .Px(0.0) {
+        return Edges.all(0.0)
+    }
+    Edges {
+        top: resolve_length(e.top, width, rem) ?? 0.0,
+        right: resolve_length(e.right, width, rem) ?? 0.0,
+        bottom: resolve_length(e.bottom, width, rem) ?? 0.0,
+        left: resolve_length(e.left, width, rem) ?? 0.0,
+    }
+}
+
+priv fn add_edges(a: Edges<f32>, b: Edges<f32>) -> Edges<f32> {
+    Edges { top: a.top + b.top, right: a.right + b.right, bottom: a.bottom + b.bottom, left: a.left + b.left }
+}
+
+priv fn edge_size(e: Edges<f32>) -> Size<f32> { size(e.left + e.right, e.top + e.bottom) }
+
+priv fn to_bounds(p: Point<f32>, s: Size<f32>) -> Bounds<Pixels> {
+    Bounds.new(point(px(p.x), px(p.y)), size(px(s.width), px(s.height)))
+}
+
+priv fn dimension(s: Size<f32>, row: bool) -> f32 { if row { s.width } else { s.height } }
+
+priv fn axis_size(main: f32, cross: f32, row: bool) -> Size<f32> {
+    if row { size(main, cross) } else { size(cross, main) }
+}
+
+priv fn axis_point(main: f32, cross: f32, row: bool) -> Point<f32> {
+    if row { point(main, cross) } else { point(cross, main) }
+}
+
+priv fn edge_start(edges: Edges<f32>, row: bool, reverse: bool) -> f32 {
+    if row { if reverse { edges.right } else { edges.left } }
+    else { if reverse { edges.bottom } else { edges.top } }
+}
+
+priv fn edge_end(edges: Edges<f32>, row: bool, reverse: bool) -> f32 {
+    edge_start(edges, row, !reverse)
+}
+
+priv fn axis_length(l: Size<Length>, row: bool) -> Length { if row { l.width } else { l.height } }
+
+priv fn axis_optional(s: Size<Option<f32>>, row: bool) -> Option<f32> { if row { s.width } else { s.height } }
+
+priv fn no_forced_size() -> Size<Option<f32>> { size(.None, .None) }
+
+priv fn limit(n: f32, min: f32, max: f32) -> f32 { std.num.max(min, std.num.min(n, max)) }
+
+priv fn min_limit_rare(rare: RareLayout, parent: Size<Option<f32>>, rem: f32) -> Size<f32> {
+    let w = if rare.min_size.width == .Auto { 0.0 } else { nonnegative(resolve_length(rare.min_size.width, parent.width, rem) ?? 0.0) }
+    let h = if rare.min_size.height == .Auto { 0.0 } else { nonnegative(resolve_length(rare.min_size.height, parent.height, rem) ?? 0.0) }
+    size(w, h)
+}
+
+priv fn max_limit_rare(rare: RareLayout, parent: Size<Option<f32>>, rem: f32) -> Size<f32> {
+    let w = if rare.max_size.width == .Auto { std.f32.MAX } else { resolve_length(rare.max_size.width, parent.width, rem) ?? std.f32.MAX }
+    let h = if rare.max_size.height == .Auto { std.f32.MAX } else { resolve_length(rare.max_size.height, parent.height, rem) ?? std.f32.MAX }
+    size(w, h)
+}
+
+priv fn inner_axis(value: Option<f32>, edge: f32) -> Option<f32> {
+    if value is .Some(n) { .Some(nonnegative(n - edge)) } else { .None }
+}
+
+priv fn clamp_axis(value: Option<f32>, min: f32, max: f32) -> Option<f32> {
+    if value is .Some(n) { .Some(limit(n, min, max)) } else { .None }
+}
+
+priv struct BoxMetrics {
+    priv edge: Edges<f32>
+    priv extent: Size<f32>
+    priv known: Size<Option<f32>>
+    priv inner: Size<Option<f32>>
+    priv min: Size<f32>
+    priv max: Size<f32>
+}
+
+priv fn metrics(tree: LayoutTree, id: LayoutId, parent: Size<Option<f32>>, forced: Size<Option<f32>>, rem: f32) -> BoxMetrics {
+    let pad = resolved_edges(tree.nodes[id.value].padding, parent.width, rem)
+    let rare_idx = tree.nodes[id.value].rare_idx
+    let bw = tree.nodes[id.value].box_size.width
+    let bh = tree.nodes[id.value].box_size.height
+    if rare_idx == LAYOUT_NONE {
+        let extent = edge_size(pad)
+        let min = extent
+        let max = size(std.f32.MAX, std.f32.MAX)
+        let known = size(
+            clamp_axis(if forced.width.is_some() { forced.width } else { resolve_length(bw, parent.width, rem) }, min.width, max.width),
+            clamp_axis(if forced.height.is_some() { forced.height } else { resolve_length(bh, parent.height, rem) }, min.height, max.height)
+        )
+        return BoxMetrics { edge: pad, extent, known, inner: size(inner_axis(known.width, extent.width), inner_axis(known.height, extent.height)), min, max }
+    }
+    let rare = tree.rare_layouts[rare_idx.to_u64()]
+    let edge = add_edges(pad, resolved_edges(rare.border, parent.width, rem))
+    let extent = edge_size(edge)
+    let min_size = min_limit_rare(rare, parent, rem)
+    let min = size(std.num.max(min_size.width, extent.width), std.num.max(min_size.height, extent.height))
+    let max = max_limit_rare(rare, parent, rem)
+    let known = size(
+        clamp_axis(if forced.width.is_some() { forced.width } else { resolve_length(bw, parent.width, rem) }, min.width, max.width),
+        clamp_axis(if forced.height.is_some() { forced.height } else { resolve_length(bh, parent.height, rem) }, min.height, max.height)
+    )
+    BoxMetrics { edge, extent, known, inner: size(inner_axis(known.width, extent.width), inner_axis(known.height, extent.height)), min, max }
+}
+
+priv fn finish_box(box: BoxMetrics, measured: Size<f32>) -> Size<f32> {
+    size(
+        limit(box.known.width ?? (measured.width + box.extent.width), box.min.width, box.max.width),
+        limit(box.known.height ?? (measured.height + box.extent.height), box.min.height, box.max.height)
+    )
+}
+
+priv fn gaps(gap: Size<Length>, inner: Size<Option<f32>>, rem: f32) -> Size<f32> {
+    let w = if gap.width == .Px(0.0) { 0.0 } else { nonnegative(resolve_length(gap.width, inner.width, rem) ?? 0.0) }
+    let h = if gap.height == .Px(0.0) { 0.0 } else { nonnegative(resolve_length(gap.height, inner.height, rem) ?? 0.0) }
+    size(w, h)
+}
+
+priv fn available_inside(inner: Size<Option<f32>>, fallback: Size<AvailableSpace>) -> Size<AvailableSpace> {
+    size(
+        if inner.width is .Some(w) { .Definite(w) } else { fallback.width },
+        if inner.height is .Some(h) { .Definite(h) } else { fallback.height }
+    )
+}
+
+priv fn axis_available(s: Size<AvailableSpace>, row: bool) -> AvailableSpace { if row { s.width } else { s.height } }
+
+priv fn measure_with_box(
+    mut tree: LayoutTree, mut scratch: LayoutScratch, id: LayoutId, parent: Size<Option<f32>>, forced: Size<Option<f32>>, available: Size<AvailableSpace>, box: BoxMetrics
+) -> Size<f32> {
+    let display = tree.nodes[id.value].display
+    if display == .None { return size(0.0, 0.0) }
+    let is_leaf = tree.nodes[id.value].children_len == 0
+    if box.known.width.is_some() && box.known.height.is_some() {
+        let res = finish_box(box, size(0.0, 0.0))
+        if !is_leaf {
+            tree.measure_cache[id.value] = MeasureCacheEntry { gen: tree.cache_gen, parent, forced, available, result: res }
+        }
+        return res
+    }
+    if !is_leaf {
+        let cached = tree.measure_cache[id.value]
+        if cached.gen == tree.cache_gen && cached.parent == parent && cached.forced == forced && cached.available == available {
+            return cached.result
+        }
+        if tree.prev_valid && tree.rem_size == tree.prev_rem_size && id.value < tree.prev_cache_len {
+            let prev = tree.prev_cache[id.value]
+            if prev.valid && prev.inner_hash == tree.nodes[id.value].inner_hash &&
+                prev.parent == parent && prev.forced == forced && prev.available == available {
+                let res = size(prev.computed.extent.width.value, prev.computed.extent.height.value)
+                tree.measure_cache[id.value] = MeasureCacheEntry { gen: tree.cache_gen, parent, forced, available, result: res }
+                return res
+            }
+        }
+    }
+    let inside = available_inside(box.inner, available)
+    let measured = if is_leaf {
+        let min_c = tree.nodes[id.value].min_content
+        let max_c = tree.nodes[id.value].max_content
+        size(
+            if inside.width == .MinContent { min_c.width } else { max_c.width },
+            if inside.height == .MinContent { min_c.height } else { max_c.height }
+        )
+    } else if display == .Grid {
+        grid_plan(mut tree, mut scratch, id, box.inner, inside, false)
+    } else {
+        flex_plan(mut tree, mut scratch, id, box.inner, inside, false)
+    }
+    let res = finish_box(box, measured)
+    if !is_leaf {
+        tree.measure_cache[id.value] = MeasureCacheEntry { gen: tree.cache_gen, parent, forced, available, result: res }
+    }
+    res
+}
+
+priv fn measure(
+    mut tree: LayoutTree, mut scratch: LayoutScratch, id: LayoutId, parent: Size<Option<f32>>, forced: Size<Option<f32>>, available: Size<AvailableSpace>
+) -> Size<f32> {
+    let display = tree.nodes[id.value].display
+    if display == .None { return size(0.0, 0.0) }
+    let is_leaf = tree.nodes[id.value].children_len == 0
+    if !is_leaf {
+        let cached = tree.measure_cache[id.value]
+        if cached.gen == tree.cache_gen && cached.parent == parent && cached.forced == forced && cached.available == available {
+            return cached.result
+        }
+    }
+    let box = metrics(tree, id, parent, forced, tree.rem_size)
+    measure_with_box(mut tree, mut scratch, id, parent, forced, available, box)
+}
+
+priv fn arrange(
+    mut tree: LayoutTree, mut scratch: LayoutScratch, id: LayoutId, p: Point<f32>, parent: Size<Option<f32>>,
+    forced: Size<Option<f32>>, available: Size<AvailableSpace>
+) {
+    arrange_with_size(mut tree, mut scratch, id, p, parent, forced, available, .None)
+}
+
+priv fn arrange_with_size(
+    mut tree: LayoutTree, mut scratch: LayoutScratch, id: LayoutId, p: Point<f32>, parent: Size<Option<f32>>,
+    forced: Size<Option<f32>>, available: Size<AvailableSpace>, known_dimensions: Option<Size<f32>>
+) {
+    let idx = id.value
+    if tree.prev_valid && tree.rem_size == tree.prev_rem_size && idx < tree.prev_cache_len {
+        let prev = tree.prev_cache[idx]
+        let s_start = tree.nodes[idx].subtree_start
+        if prev.valid && s_start != LAYOUT_NONE && prev.subtree_start == s_start &&
+            prev.inner_hash == tree.nodes[idx].inner_hash &&
+            prev.parent == parent && prev.forced == forced && prev.available == available {
+            let size_ok = match known_dimensions {
+                .Some(d) => d.width == prev.computed.extent.width.value && d.height == prev.computed.extent.height.value
+                .None => true
+            }
+            if size_ok {
+                let dx = p.x - prev.computed.position.x.value
+                let dy = p.y - prev.computed.position.y.value
+                let start_u = s_start.to_u64()
+                tree.incremental_reused += (idx - start_u) + 1
+                if dx == 0.0 && dy == 0.0 {
+                    for i in start_u..=idx {
+                        tree.nodes[i].computed = tree.prev_cache[i].computed
+                        tree.nodes[i].computed_border = tree.prev_cache[i].computed_border
+                        tree.nodes[i].has_computed = tree.prev_cache[i].has_computed
+                        tree.cur_cache[i] = tree.prev_cache[i].clone()
+                    }
+                } else {
+                    for i in start_u..=idx {
+                        let shifted = Bounds.new(
+                            point(px(tree.prev_cache[i].computed.position.x.value + dx), px(tree.prev_cache[i].computed.position.y.value + dy)),
+                            tree.prev_cache[i].computed.extent
+                        )
+                        tree.nodes[i].computed = shifted
+                        tree.nodes[i].computed_border = tree.prev_cache[i].computed_border
+                        tree.nodes[i].has_computed = tree.prev_cache[i].has_computed
+                        let entry = tree.prev_cache[i].clone()
+                        entry.computed = shifted
+                        tree.cur_cache[i] = move entry
+                    }
+                }
+                return
+            }
+        }
+    }
+    let dimensions = match known_dimensions {
+        .Some(d) => d
+        .None => measure(mut tree, mut scratch, id, parent, forced, available)
+    }
+    let computed_bounds = to_bounds(p, dimensions)
+    tree.nodes[idx].computed = computed_bounds
+    tree.nodes[idx].has_computed = true
+    let display = tree.nodes[idx].display
+    if display == .None {
+        tree.cur_cache[idx] = PrevNodeCache {
+            inner_hash: tree.nodes[idx].inner_hash,
+            subtree_start: tree.nodes[idx].subtree_start, parent, forced, available,
+            computed: computed_bounds, computed_border: Edges.all(0.0), has_computed: true, valid: true
+        }
+        return
+    }
+    let rare_idx = tree.nodes[idx].rare_idx
+    let border = if rare_idx == LAYOUT_NONE { Edges.all(0.0) } else { resolved_edges(tree.rare_layouts[rare_idx.to_u64()].border, parent.width, tree.rem_size) }
+    tree.nodes[idx].computed_border = border
+    tree.cur_cache[idx] = PrevNodeCache {
+        inner_hash: tree.nodes[idx].inner_hash,
+        subtree_start: tree.nodes[idx].subtree_start, parent, forced, available,
+        computed: computed_bounds, computed_border: border, has_computed: true, valid: true
+    }
+    let child_count = tree.nodes[id.value].children_len.to_u64()
+    if child_count == 0 { return }
+    let edge = add_edges(resolved_edges(tree.nodes[id.value].padding, parent.width, tree.rem_size), border)
+    let extent = edge_size(edge)
+    let container_flex = ContainerFlex {
+        display,
+        flex_direction: tree.nodes[id.value].flex_direction,
+        flex_wrap: tree.nodes[id.value].flex_wrap,
+        justify_content: tree.nodes[id.value].justify_content,
+        align_items: tree.nodes[id.value].align_items,
+    }
+    let content_size = size(nonnegative(dimensions.width - extent.width), nonnegative(dimensions.height - extent.height))
+    let inner = size<Option<f32>>(.Some(content_size.width), .Some(content_size.height))
+    let inside = available_inside(inner, available)
+    let place_base = scratch.placements.len()
+    let _ = if display == .Grid { grid_plan(mut tree, mut scratch, id, inner, inside, true) }
+        else { flex_plan(mut tree, mut scratch, id, inner, inside, true) }
+    let place_end = scratch.placements.len()
+    let content_origin = point(p.x + edge.left, p.y + edge.top)
+    for pi in place_base..place_end {
+        let placement = scratch.placements[pi]
+        let child = placement.id
+        let c_rare = tree.nodes[child.value].rare_idx
+        let basis = placement.basis
+        let x: f32 = 0.0
+        let y: f32 = 0.0
+        if c_rare != LAYOUT_NONE {
+            let inset = tree.rare_layouts[c_rare.to_u64()].inset
+            x = relative_offset(inset.left, inset.right, basis.width, tree.rem_size)
+            y = relative_offset(inset.top, inset.bottom, basis.height, tree.rem_size)
+        }
+        let known_dim: Option<Size<f32>> = if c_rare == LAYOUT_NONE && tree.nodes[child.value].display != .None {
+            let cpad = resolved_edges(tree.nodes[child.value].padding, basis.width, tree.rem_size)
+            let cext = edge_size(cpad)
+            .Some(size(std.num.max(placement.extent.width, cext.width), std.num.max(placement.extent.height, cext.height)))
+        } else { .None }
+        arrange_with_size(mut tree, mut scratch, child, point(content_origin.x + placement.origin.x + x, content_origin.y + placement.origin.y + y),
+            basis, size<Option<f32>>(.Some(placement.extent.width), .Some(placement.extent.height)), available_inside(basis, inside), known_dim)
+    }
+    scratch.placements.truncate(place_base)
+    if place_end - place_base < child_count {
+        let absolute_origin = point(p.x + border.left, p.y + border.top)
+        let absolute_size = size<Option<f32>>(.Some(nonnegative(dimensions.width - border.left - border.right)),
+            .Some(nonnegative(dimensions.height - border.top - border.bottom)))
+        let cur = tree.nodes[id.value].first_child
+        while cur != LAYOUT_NONE {
+            let child = LayoutId { value: cur.to_u64() }
+            let child_display = tree.nodes[child.value].display
+            let child_pos = tree.nodes[child.value].position
+            if child_display == .None {
+                arrange_with_size(mut tree, mut scratch, child, content_origin, inner, no_forced_size(), inside, .None)
+            } else if child_pos == .Absolute {
+                arrange_absolute(mut tree, mut scratch, child, absolute_origin, absolute_size, inside, container_flex, content_origin, content_size)
+            }
+            cur = tree.nodes[cur.to_u64()].next_sibling
+        }
+    }
+}
+
+priv fn relative_offset(start: Length, end: Length, basis: Option<f32>, rem: f32) -> f32 {
+    resolve_length(start, basis, rem) ?? -(resolve_length(end, basis, rem) ?? 0.0)
+}
+
+priv fn absolute_axis(start: Option<f32>, end: Option<f32>, extent: Option<f32>, margin: f32) -> Option<f32> {
+    match (start, end, extent) {
+        (.Some(a), .Some(b), .Some(n)) => .Some(nonnegative(n - a - b - margin))
+        _ => .None
+    }
+}
+
+priv fn absolute_offset(start: Option<f32>, end: Option<f32>, extent: Option<f32>, child: f32, leading: f32, trailing: f32) -> f32 {
+    if start is .Some(n) { return n + leading }
+    if end is .Some(n) { return (extent ?? 0.0) - n - child - trailing }
+    leading
+}
+
+priv fn arrange_absolute(
+    mut tree: LayoutTree, mut scratch: LayoutScratch, id: LayoutId, origin: Point<f32>, parent: Size<Option<f32>>, available: Size<AvailableSpace>,
+    container: ContainerFlex, content_origin: Point<f32>, content_size: Size<f32>
+) {
+    let rare_idx = tree.nodes[id.value].rare_idx
+    let margin = if rare_idx == LAYOUT_NONE { Edges.all(0.0) } else { resolved_edges(tree.rare_layouts[rare_idx.to_u64()].margin, parent.width, tree.rem_size) }
+    let inset = if rare_idx == LAYOUT_NONE { Edges.all<Length>(.Auto) } else { tree.rare_layouts[rare_idx.to_u64()].inset }
+    let box_size = tree.nodes[id.value].box_size
+    let align_self = tree.nodes[id.value].align_self
+    let left = resolve_length(inset.left, parent.width, tree.rem_size)
+    let right = resolve_length(inset.right, parent.width, tree.rem_size)
+    let top = resolve_length(inset.top, parent.height, tree.rem_size)
+    let bottom = resolve_length(inset.bottom, parent.height, tree.rem_size)
+    let force = size<Option<f32>>(
+        if box_size.width == .Auto { absolute_axis(left, right, parent.width, margin.left + margin.right) } else { .None },
+        if box_size.height == .Auto { absolute_axis(top, bottom, parent.height, margin.top + margin.bottom) } else { .None }
+    )
+    let s = measure(mut tree, mut scratch, id, parent, force, available)
+    let x = origin.x + absolute_offset(left, right, parent.width, s.width, margin.left, margin.right)
+    let y = origin.y + absolute_offset(top, bottom, parent.height, s.height, margin.top, margin.bottom)
+    if container.display == .Flex {
+        let row = container.flex_direction == .Row || container.flex_direction == .RowReverse
+        let reverse = container.flex_direction == .RowReverse || container.flex_direction == .ColumnReverse
+        let cross_reverse = container.flex_wrap == .WrapReverse
+        let leftover = size(content_size.width - s.width - margin.left - margin.right,
+            content_size.height - s.height - margin.top - margin.bottom)
+        let (main, _) = justify_space(container.justify_content, dimension(leftover, row), 1, reverse)
+        let cross = align_offset(flex_align(container.align_items, align_self), dimension(leftover, !row), cross_reverse)
+        let offset = axis_point(if reverse { dimension(leftover, row) - main } else { main },
+            if cross_reverse { dimension(leftover, !row) - cross } else { cross }, row)
+        if left.is_none() && right.is_none() { x = content_origin.x + margin.left + offset.x }
+        if top.is_none() && bottom.is_none() { y = content_origin.y + margin.top + offset.y }
+    }
+    let p = point(x, y)
+    arrange_with_size(mut tree, mut scratch, id, p, parent, force, available, .Some(s))
+}
+
+@derive(Copy)
+priv struct Placement {
+    priv id: LayoutId
+    priv origin: Point<f32>
+    priv extent: Size<f32>
+    priv basis: Size<Option<f32>>
+}
+
+@derive(Copy)
+priv struct FlexItem {
+    priv id: LayoutId
+    priv basis: f32
+    priv measured_main: f32
+    priv main: f32
+    priv cross: f32
+    priv min: f32
+    priv max: f32
+    priv grow: f32
+    priv shrink: f32
+    priv margin: Edges<f32>
+    priv auto_main_start: bool
+    priv auto_main_end: bool
+    priv auto_cross_start: bool
+    priv auto_cross_end: bool
+    priv align: AlignItems
+    priv auto_cross: bool
+    priv frozen: bool
+}
+
+@derive(Copy)
+priv struct FlexLine { priv start: u64, priv end: u64, priv main: f32, priv cross: f32, priv baseline: f32, priv any_grow: bool, priv any_shrink: bool }
+
+priv fn edge_length(edges: Edges<Length>, row: bool, reverse: bool) -> Length {
+    if row { if reverse { edges.right } else { edges.left } }
+    else { if reverse { edges.bottom } else { edges.top } }
+}
+
+priv fn gap_count(count: u64) -> f32 { if count == 0 { 0.0 } else { (count - 1).to_f32() } }
+
+priv fn flex_align(parent: AlignItems, child: AlignSelf) -> AlignItems {
+    match child {
+        .Auto => parent
+        .Stretch => .Stretch
+        .Start => .Start
+        .End => .End
+        .FlexStart => .FlexStart
+        .FlexEnd => .FlexEnd
+        .Center => .Center
+        .Baseline => .Baseline
+    }
+}
+
+priv fn align_offset(align: AlignItems, free: f32, reverse: bool) -> f32 {
+    match align {
+        .Start => if reverse { free } else { 0.0 }
+        .End => if reverse { 0.0 } else { free }
+        .FlexEnd => free
+        .Center => free * 0.5
+        _ => 0.0
+    }
+}
+
+priv fn flex_item(
+    mut tree: LayoutTree, mut scratch: LayoutScratch, id: LayoutId, parent_align_items: AlignItems, inner: Size<Option<f32>>,
+    available: Size<AvailableSpace>, row: bool, reverse: bool, cross_reverse: bool
+) -> FlexItem {
+    let box = metrics(tree, id, inner, no_forced_size(), tree.rem_size)
+    let measured = measure_with_box(mut tree, mut scratch, id, inner, no_forced_size(), available, box)
+    let rare_idx = tree.nodes[id.value].rare_idx
+    let margin = if rare_idx == LAYOUT_NONE { Edges.all(0.0) } else { resolved_edges(tree.rare_layouts[rare_idx.to_u64()].margin, inner.width, tree.rem_size) }
+    let basis = resolve_length(tree.nodes[id.value].flex_basis, axis_optional(inner, row), tree.rem_size) ?? dimension(measured, row)
+    let min = dimension(box.min, row)
+    let max = dimension(box.max, row)
+    let min_is_auto = if rare_idx == LAYOUT_NONE { true } else { axis_length(tree.rare_layouts[rare_idx.to_u64()].min_size, row) == .Auto }
+    let overflow = tree.nodes[id.value].overflow
+    if tree.nodes[id.value].children_len == 0 && min_is_auto && (overflow == .Visible || overflow == .Clip) {
+        let intrinsic = dimension(tree.nodes[id.value].min_content, row) + dimension(box.extent, row)
+        let bound = axis_optional(box.known, row) ?? max
+        min = limit(intrinsic, min, std.num.min(bound, max))
+    }
+    let auto_main_start = if rare_idx == LAYOUT_NONE { false } else { edge_length(tree.rare_layouts[rare_idx.to_u64()].margin, row, reverse) == .Auto }
+    let auto_main_end = if rare_idx == LAYOUT_NONE { false } else { edge_length(tree.rare_layouts[rare_idx.to_u64()].margin, row, !reverse) == .Auto }
+    let auto_cross_start = if rare_idx == LAYOUT_NONE { false } else { edge_length(tree.rare_layouts[rare_idx.to_u64()].margin, !row, cross_reverse) == .Auto }
+    let auto_cross_end = if rare_idx == LAYOUT_NONE { false } else { edge_length(tree.rare_layouts[rare_idx.to_u64()].margin, !row, !cross_reverse) == .Auto }
+    FlexItem {
+        id, basis: nonnegative(basis), measured_main: dimension(measured, row), main: limit(basis, min, max), cross: dimension(measured, !row),
+        min, max, grow: nonnegative(tree.nodes[id.value].flex_grow), shrink: nonnegative(tree.nodes[id.value].flex_shrink), margin,
+        auto_main_start, auto_main_end, auto_cross_start, auto_cross_end,
+        align: flex_align(parent_align_items, tree.nodes[id.value].align_self),
+        auto_cross: axis_optional(box.known, !row).is_none(),
+        frozen: false,
+    }
+}
+
+priv fn distribute_flex(mut items: Vec<FlexItem>, start: u64, end: u64, target: f32, gap: f32, row: bool) -> f32 {
+    let used = gap * gap_count(end - start)
+    for i in start..end { used += items[i].main + dimension(edge_size(items[i].margin), row) }
+    let grow = used < target
+    if used == target { return used }
+    for i in start..end {
+        let item = items[i]
+        let factor = if grow { item.grow } else { item.shrink }
+        items[i].frozen = factor == 0.0 || (grow && item.basis > item.main) || (!grow && item.basis < item.main)
+        if !items[i].frozen { items[i].main = item.basis }
+    }
+    let initial_free = target - used
+    for _ in start..end {
+        let occupied = gap * gap_count(end - start)
+        let weights: f32 = 0.0
+        let factors: f32 = 0.0
+        for i in start..end {
+            let item = items[i]
+            occupied += dimension(edge_size(item.margin), row) + if item.frozen { item.main } else { item.basis }
+            if !item.frozen {
+                weights += if grow { item.grow } else { item.shrink * item.basis }
+                factors += if grow { item.grow } else { item.shrink }
+            }
+        }
+        if weights <= 0.0 { break }
+        let free = target - occupied
+        if factors < 1.0 && (initial_free * factors).abs() < free.abs() { free = initial_free * factors }
+        let violation: f32 = 0.0
+        for i in start..end {
+            let item = items[i]
+            if item.frozen { continue }
+            let factor = if grow { item.grow } else { item.shrink * item.basis }
+            let desired = item.basis + free * factor / weights
+            let actual = limit(desired, item.min, item.max)
+            items[i].main = actual
+            violation += actual - desired
+        }
+        if violation.abs() < 0.0001 { break }
+        for i in start..end {
+            let item = items[i]
+            if item.frozen { continue }
+            let factor = if grow { item.grow } else { item.shrink * item.basis }
+            let desired = item.basis + free * factor / weights
+            if (violation > 0.0 && item.main > desired) || (violation < 0.0 && item.main < desired) {
+                items[i].frozen = true
+            }
+        }
+    }
+    used = gap * gap_count(end - start)
+    for i in start..end { used += items[i].main + dimension(edge_size(items[i].margin), row) }
+    used
+}
+
+priv fn justify_space(j: JustifyContent, free: f32, count: u64, reverse: bool) -> (f32, f32) {
+    match j {
+        .Start => (if reverse { free } else { 0.0 }, 0.0)
+        .End => (if reverse { 0.0 } else { free }, 0.0)
+        .FlexEnd => (free, 0.0)
+        .Center => (free * 0.5, 0.0)
+        .SpaceBetween => (0.0, if count > 1 { nonnegative(free) / (count - 1).to_f32() } else { 0.0 })
+        .SpaceAround => if count > 0 && free >= 0.0 {
+            let spacing = free / count.to_f32()
+            (spacing * 0.5, spacing)
+        } else { (free * 0.5, 0.0) }
+        .SpaceEvenly => if count > 0 && free >= 0.0 {
+            let spacing = free / (count + 1).to_f32()
+            (spacing, spacing)
+        } else { (free * 0.5, 0.0) }
+        .FlexStart => (0.0, 0.0)
+    }
+}
+
+priv fn content_justify(a: AlignContent) -> JustifyContent {
+    match a {
+        .Stretch | .FlexStart => .FlexStart
+        .Start => .Start
+        .End => .End
+        .FlexEnd => .FlexEnd
+        .Center => .Center
+        .SpaceBetween => .SpaceBetween
+        .SpaceAround => .SpaceAround
+        .SpaceEvenly => .SpaceEvenly
+    }
+}
+
+priv fn flex_plan(
+    mut tree: LayoutTree, mut scratch: LayoutScratch, id: LayoutId, inner: Size<Option<f32>>, available: Size<AvailableSpace>, place: bool
+) -> Size<f32> {
+    let display = tree.nodes[id.value].display
+    let flex_direction = tree.nodes[id.value].flex_direction
+    let flex_wrap = tree.nodes[id.value].flex_wrap
+    let align_items = tree.nodes[id.value].align_items
+    let align_content = tree.nodes[id.value].align_content
+    let justify_content = tree.nodes[id.value].justify_content
+    let block = display == .Block
+    let row = !block && (flex_direction == .Row || flex_direction == .RowReverse)
+    let reverse = !block && (flex_direction == .RowReverse || flex_direction == .ColumnReverse)
+    let cross_reverse = !block && flex_wrap == .WrapReverse
+    let wrap = !block && flex_wrap != .NoWrap
+    let gap = gaps(tree.nodes[id.value].gap, inner, tree.rem_size)
+    let main_gap = dimension(gap, row)
+    let cross_gap = dimension(gap, !row)
+    let main_limit = axis_optional(inner, row)
+    let cross_limit = axis_optional(inner, !row)
+    let item_base = scratch.items.len()
+    let line_base = scratch.lines.len()
+    let start = item_base
+    let used: f32 = 0.0
+    let any_grow = false
+    let any_shrink = false
+    let cur = tree.nodes[id.value].first_child
+    while cur != LAYOUT_NONE {
+        let child = LayoutId { value: cur.to_u64() }
+        cur = tree.nodes[cur.to_u64()].next_sibling
+        let child_display = tree.nodes[child.value].display
+        let child_pos = tree.nodes[child.value].position
+        if child_display == .None || child_pos == .Absolute { continue }
+        let item = flex_item(mut tree, mut scratch, child, align_items, inner, available, row, reverse, cross_reverse)
+        let extent = item.main + dimension(edge_size(item.margin), row)
+        let cur_len = scratch.items.len()
+        let front_gap = if cur_len == start { 0.0 } else { main_gap }
+        let lim = main_limit ?? if axis_available(available, row) == .MinContent { 0.0 } else { std.f32.MAX }
+        if wrap && cur_len > start && used + front_gap + extent > lim {
+            scratch.lines.push(FlexLine { start, end: cur_len, main: used, cross: 0.0, baseline: 0.0, any_grow, any_shrink })
+            start = cur_len
+            used = extent
+            any_grow = item.grow > 0.0
+            any_shrink = item.shrink > 0.0
+        } else {
+            used += front_gap + extent
+            if item.grow > 0.0 { any_grow = true }
+            if item.shrink > 0.0 { any_shrink = true }
+        }
+        scratch.items.push(item)
+    }
+    if scratch.items.len() > start {
+        scratch.lines.push(FlexLine { start, end: scratch.items.len(), main: used, cross: 0.0, baseline: 0.0, any_grow, any_shrink })
+    }
+    let line_end = scratch.lines.len()
+    let line_count = line_end - line_base
+    let largest: f32 = 0.0
+    let total_cross = cross_gap * gap_count(line_count)
+    for li in line_base..line_end {
+        let line_start = scratch.lines[li].start
+        let line_item_end = scratch.lines[li].end
+        let line_main = scratch.lines[li].main
+        if !block && main_limit is .Some(n) {
+            let need_dist = (line_main < n && scratch.lines[li].any_grow) || (line_main > n && scratch.lines[li].any_shrink)
+            if need_dist {
+                line_main = distribute_flex(mut scratch.items, line_start, line_item_end, n, main_gap, row)
+                scratch.lines[li].main = line_main
+            }
+        }
+        largest = std.num.max(largest, line_main)
+        let cross: f32 = 0.0
+        let baseline: f32 = 0.0
+        let baseline_after: f32 = 0.0
+        for k in line_start..line_item_end {
+            let item = scratch.items[k]
+            if item.main != item.measured_main {
+                let skip_cross = tree.nodes[item.id.value].children_len == 0 && tree.nodes[item.id.value].min_content.height == tree.nodes[item.id.value].max_content.height
+                if !skip_cross {
+                    let forced = if row { size<Option<f32>>(.Some(item.main), .None) } else { size<Option<f32>>(.None, .Some(item.main)) }
+                    scratch.items[k].cross = dimension(measure(mut tree, mut scratch, item.id, inner, forced, available), !row)
+                }
+            }
+            let item_cross = scratch.items[k].cross
+            cross = std.num.max(cross, item_cross + dimension(edge_size(item.margin), !row))
+            if row && item.align == .Baseline && !item.auto_cross_start && !item.auto_cross_end {
+                baseline = std.num.max(baseline, item.margin.top + item_cross)
+                baseline_after = std.num.max(baseline_after, item.margin.bottom)
+            }
+        }
+        cross = std.num.max(cross, baseline + baseline_after)
+        scratch.lines[li].cross = cross
+        scratch.lines[li].baseline = baseline
+        total_cross += cross
+    }
+    let extent = axis_size(largest, total_cross, row)
+    if !place || line_count == 0 {
+        scratch.items.truncate(item_base)
+        scratch.lines.truncate(line_base)
+        return extent
+    }
+    let final_main = main_limit ?? largest
+    let final_cross = cross_limit ?? total_cross
+    let cross_free = final_cross - total_cross
+    let (cross_cursor, extra_cross_gap): (f32, f32) = if wrap {
+        justify_space(content_justify(align_content), cross_free, line_count, cross_reverse)
+    } else { (0.0, 0.0) }
+    let line_stretch = if wrap && align_content == .Stretch { nonnegative(cross_free) / line_count.to_f32() } else { 0.0 }
+    for li in line_base..line_end {
+        let line = scratch.lines[li]
+        let line_cross = if wrap { line.cross + line_stretch } else { final_cross }
+        let available_main = final_main - line.main
+        let auto_count: u64 = 0
+        for k in line.start..line.end {
+            if scratch.items[k].auto_main_start { auto_count += 1 }
+            if scratch.items[k].auto_main_end { auto_count += 1 }
+        }
+        let auto_main = if auto_count > 0 { nonnegative(available_main) / auto_count.to_f32() } else { 0.0 }
+        let (cursor, extra_gap): (f32, f32) = if block || auto_main > 0.0 { (0.0, 0.0) }
+            else { justify_space(justify_content, available_main, line.end - line.start, reverse) }
+        for k in line.start..line.end {
+            let item = scratch.items[k]
+            let before = edge_start(item.margin, row, reverse)
+            let after = edge_end(item.margin, row, reverse)
+            let cross_before = edge_start(item.margin, !row, cross_reverse)
+            let cross_after = edge_end(item.margin, !row, cross_reverse)
+            let free_cross = line_cross - cross_before - cross_after
+            let stretch = (block || item.align == .Stretch) && item.auto_cross && !item.auto_cross_start && !item.auto_cross_end
+            let cross_size = if stretch {
+                if tree.nodes[item.id.value].rare_idx == LAYOUT_NONE {
+                    let cpad = resolved_edges(tree.nodes[item.id.value].padding, inner.width, tree.rem_size)
+                    std.num.max(free_cross, dimension(edge_size(cpad), !row))
+                } else {
+                    let child_box = metrics(tree, item.id, inner, no_forced_size(), tree.rem_size)
+                    limit(free_cross, dimension(child_box.min, !row), dimension(child_box.max, !row))
+                }
+            } else { item.cross }
+            let cross_slack = free_cross - cross_size
+            let align = if item.auto_cross_start {
+                if item.auto_cross_end { nonnegative(cross_slack) * 0.5 } else { nonnegative(cross_slack) }
+            } else if item.auto_cross_end || block { 0.0 } else { align_offset(item.align, cross_slack, cross_reverse) }
+            cursor += before + if item.auto_main_start { auto_main } else { 0.0 }
+            let cross = if row && item.align == .Baseline && !item.auto_cross_start && !item.auto_cross_end {
+                if cross_reverse { cross_cursor + line_cross - line.baseline } else { cross_cursor + line.baseline - cross_size }
+            } else { cross_cursor + cross_before + align }
+            scratch.placements.push(Placement {
+                id: item.id,
+                origin: axis_point(if reverse { final_main - cursor - item.main } else { cursor },
+                    if cross_reverse { final_cross - cross - cross_size } else { cross }, row),
+                extent: axis_size(item.main, cross_size, row),
+                basis: inner,
+            })
+            cursor += item.main + after + main_gap + extra_gap + if item.auto_main_end { auto_main } else { 0.0 }
+        }
+        cross_cursor += line_cross + cross_gap + extra_cross_gap
+    }
+    scratch.items.truncate(item_base)
+    scratch.lines.truncate(line_base)
+    extent
+}
+
+priv struct GridItem {
+    priv id: LayoutId
+    priv sequence: u64
+    priv col: u64
+    priv row: u64
+    priv cols: u64
+    priv rows: u64
+    priv extent: Size<f32>
+    priv margin: Edges<f32>
+}
+
+priv fn free_cells(items: Vec<GridItem>, col: u64, row: u64, cols: u64, rows: u64) -> bool {
+    for item in items {
+        if col < item.col + item.cols && item.col < col + cols && row < item.row + item.rows && item.row < row + rows {
+            return false
+        }
+    }
+    true
+}
+
+priv fn track_at(tracks: Vec<GridTrack>, i: u64, columns: bool) -> GridTrack {
+    tracks.get_cloned(i) ?? if columns { .Fraction(1.0) } else { .Auto }
+}
+
+priv fn axis_track_total(tracks: Vec<f32>, start: u64, count: u64, gap: f32) -> f32 {
+    let n = gap_count(count) * gap
+    for i in start..(start + count) { n += tracks[i] }
+    n
+}
+
+priv fn solve_tracks(
+    tracks: Vec<GridTrack>, count: u64, items: Vec<GridItem>, gap: f32, available: Option<f32>, rem: f32, columns: bool
+) -> Vec<f32> {
+    let values = Vec.filled(count, 0.0f32)
+    for i in 0..count {
+        if track_at(tracks, i, columns) is .Fixed(length) { values[i] = nonnegative(resolve_length(length, available, rem) ?? 0.0) }
+    }
+    for span in 1..=count {
+        for item in items {
+            let item_span = if columns { item.cols } else { item.rows }
+            if span != item_span { continue }
+            let at = if columns { item.col } else { item.row }
+            let space = dimension(item.extent, columns) + dimension(edge_size(item.margin), columns)
+            let used = axis_track_total(values, at, span, gap)
+            if used >= space { continue }
+            let fraction_weight: f32 = 0.0
+            for i in at..(at + span) {
+                if track_at(tracks, i, columns) is .Fraction(factor) && factor > 0.0 { fraction_weight += factor }
+            }
+            if fraction_weight > 0.0 {
+                for i in at..(at + span) {
+                    if track_at(tracks, i, columns) is .Fraction(factor) && factor > 0.0 {
+                        values[i] += (space - used) * (factor / fraction_weight)
+                    }
+                }
+                continue
+            }
+            let expandable: u64 = 0
+            for i in at..(at + span) {
+                if !(track_at(tracks, i, columns) is .Fixed(_)) { expandable += 1 }
+            }
+            if expandable > 0 {
+                let add = (space - used) / expandable.to_f32()
+                for i in at..(at + span) {
+                    if !(track_at(tracks, i, columns) is .Fixed(_)) { values[i] += add }
+                }
+            }
+        }
+    }
+    let unit: f32 = 0.0
+    if available is .Some(space) {
+        let left = space - gap_count(count) * gap
+        let fractions: f32 = 0.0
+        for i in 0..count {
+            if track_at(tracks, i, columns) is .Fraction(f) && f > 0.0 { fractions += f }
+            else { left -= values[i] }
+        }
+        unit = if fractions > 0.0 { nonnegative(left) / std.num.max(1.0, fractions) } else { 0.0 }
+        let frozen = Vec.filled(count, false)
+        for _ in 0..count {
+            let changed = false
+            for i in 0..count {
+                if track_at(tracks, i, columns) is .Fraction(f) && f > 0.0 && !frozen[i] && values[i] > unit * f {
+                    left -= values[i]
+                    fractions -= f
+                    frozen[i] = true
+                    changed = true
+                }
+            }
+            if !changed || fractions <= 0.0 { break }
+            unit = nonnegative(left) / std.num.max(1.0, fractions)
+        }
+        for i in 0..count {
+            if track_at(tracks, i, columns) is .Fraction(f) && f > 0.0 && !frozen[i] { values[i] = unit * f }
+        }
+    } else {
+        for i in 0..count {
+            if track_at(tracks, i, columns) is .Fraction(f) && f > 0.0 { unit = std.num.max(unit, values[i] / f) }
+        }
+        for i in 0..count {
+            if track_at(tracks, i, columns) is .Fraction(f) && f > 0.0 { values[i] = unit * f }
+        }
+    }
+    values
+}
+
+priv fn grid_cols_node(tree: LayoutTree, id: LayoutId) -> u64 {
+    let gi = tree.nodes[id.value].grid_idx
+    if gi == LAYOUT_NONE { 1 } else { tree.grid_styles[gi.to_u64()].cols }
+}
+priv fn grid_rows_node(tree: LayoutTree, id: LayoutId) -> u64 {
+    let gi = tree.nodes[id.value].grid_idx
+    if gi == LAYOUT_NONE { 0 } else { tree.grid_styles[gi.to_u64()].rows }
+}
+priv fn grid_col_start_node(tree: LayoutTree, id: LayoutId) -> Option<u64> {
+    let gi = tree.nodes[id.value].grid_idx
+    if gi == LAYOUT_NONE { .None } else { tree.grid_styles[gi.to_u64()].column_start }
+}
+priv fn grid_row_start_node(tree: LayoutTree, id: LayoutId) -> Option<u64> {
+    let gi = tree.nodes[id.value].grid_idx
+    if gi == LAYOUT_NONE { .None } else { tree.grid_styles[gi.to_u64()].row_start }
+}
+priv fn grid_col_span_node(tree: LayoutTree, id: LayoutId) -> u64 {
+    let gi = tree.nodes[id.value].grid_idx
+    if gi == LAYOUT_NONE { 1 } else { tree.grid_styles[gi.to_u64()].col_span }
+}
+priv fn grid_row_span_node(tree: LayoutTree, id: LayoutId) -> u64 {
+    let gi = tree.nodes[id.value].grid_idx
+    if gi == LAYOUT_NONE { 1 } else { tree.grid_styles[gi.to_u64()].row_span }
+}
+priv fn grid_col_tracks_node(tree: LayoutTree, id: LayoutId) -> Vec<GridTrack> {
+    let gi = tree.nodes[id.value].grid_idx
+    if gi == LAYOUT_NONE { [] } else { tree.grid_styles[gi.to_u64()].column_tracks.clone() }
+}
+priv fn grid_row_tracks_node(tree: LayoutTree, id: LayoutId) -> Vec<GridTrack> {
+    let gi = tree.nodes[id.value].grid_idx
+    if gi == LAYOUT_NONE { [] } else { tree.grid_styles[gi.to_u64()].row_tracks.clone() }
+}
+priv fn node_margin_resolved(tree: LayoutTree, id: LayoutId, width: Option<f32>) -> Edges<f32> {
+    let ri = tree.nodes[id.value].rare_idx
+    if ri == LAYOUT_NONE { Edges.all(0.0) } else { resolved_edges(tree.rare_layouts[ri.to_u64()].margin, width, tree.rem_size) }
+}
+
+priv fn grid_plan(mut tree: LayoutTree, mut scratch: LayoutScratch, id: LayoutId, inner: Size<Option<f32>>, available: Size<AvailableSpace>, place: bool) -> Size<f32> {
+    let col_tracks = grid_col_tracks_node(tree, id)
+    let row_tracks = grid_row_tracks_node(tree, id)
+    let columns = std.num.max(1, std.num.max(grid_cols_node(tree, id), col_tracks.len()))
+    let rows = std.num.max(grid_rows_node(tree, id), row_tracks.len())
+    let cur_scan = tree.nodes[id.value].first_child
+    while cur_scan != LAYOUT_NONE {
+        let child = LayoutId { value: cur_scan.to_u64() }
+        cur_scan = tree.nodes[cur_scan.to_u64()].next_sibling
+        if tree.nodes[child.value].display == .None || tree.nodes[child.value].position == .Absolute { continue }
+        let start = grid_start(grid_col_start_node(tree, child))
+        columns = std.num.max(columns, (start ?? 0) + std.num.max(1, grid_col_span_node(tree, child)))
+    }
+    let gap = gaps(tree.nodes[id.value].gap, inner, tree.rem_size)
+    let items: Vec<GridItem> = []
+    let col: u64 = 0
+    let row: u64 = 0
+    for phase in 0..3 {
+        let sequence: u64 = 0
+        let cur = tree.nodes[id.value].first_child
+        while cur != LAYOUT_NONE {
+            let child = LayoutId { value: cur.to_u64() }
+            cur = tree.nodes[cur.to_u64()].next_sibling
+            let seq = sequence
+            sequence += 1
+            let child_display = tree.nodes[child.value].display
+            let child_pos = tree.nodes[child.value].position
+            if child_display == .None || child_pos == .Absolute { continue }
+            let fixed_col = grid_start(grid_col_start_node(tree, child))
+            let fixed_row = grid_start(grid_row_start_node(tree, child))
+            let kind = if fixed_row.is_some() { if fixed_col.is_some() { 0 } else { 1 } } else { 2 }
+            if phase != kind { continue }
+            let cols = std.num.min(columns, std.num.max(1, grid_col_span_node(tree, child)))
+            let span = std.num.max(1, grid_row_span_node(tree, child))
+            let child_margin = node_margin_resolved(tree, child, .None)
+            let x = fixed_col ?? if phase == 2 { col } else { 0 }
+            let y = fixed_row ?? row
+            if phase == 1 {
+                while !free_cells(items, x, y, cols, span) { x += 1 }
+                columns = std.num.max(columns, x + cols)
+            } else if phase == 2 {
+                if fixed_col.is_some() {
+                    if x < col { y += 1 }
+                    while !free_cells(items, x, y, cols, span) { y += 1 }
+                } else {
+                    while true {
+                        if x > columns - cols { x = 0; y += 1 }
+                        if free_cells(items, x, y, cols, span) { break }
+                        x += 1
+                    }
+                }
+                col = x + cols
+                row = y
+            }
+            let intrinsic = measure(mut tree, mut scratch, child, no_forced_size(), no_forced_size(), available)
+            items.push(GridItem { id: child, sequence: seq, col: x, row: y, cols, rows: span, extent: intrinsic, margin: child_margin })
+            rows = std.num.max(rows, y + span)
+        }
+    }
+    let widths = solve_tracks(col_tracks, columns, items, gap.width, inner.width, tree.rem_size, true)
+    for item in mut items {
+        let width = axis_track_total(widths, item.col, item.cols, gap.width)
+        let basis = size<Option<f32>>(.Some(width), .None)
+        let margin = node_margin_resolved(tree, item.id, basis.width)
+        let force = if tree.nodes[item.id.value].box_size.width == .Auto {
+            size<Option<f32>>(.Some(nonnegative(width - margin.left - margin.right)), .None)
+        } else { no_forced_size() }
+        item.margin = margin
+        item.extent = measure(mut tree, mut scratch, item.id, basis, force, available_inside(basis, available))
+    }
+    let heights = solve_tracks(row_tracks, rows, items, gap.height, inner.height, tree.rem_size, false)
+    let grid_height = axis_track_total(heights, 0, rows, gap.height)
+    let style_align_content = tree.nodes[id.value].align_content
+    if style_align_content == .Stretch && rows > 0 && inner.height is .Some(height) && height > grid_height {
+        let auto: u64 = 0
+        for i in 0..rows { if track_at(row_tracks, i, false) == .Auto { auto += 1 } }
+        if auto > 0 {
+            let extra = (height - grid_height) / auto.to_f32()
+            for i in 0..rows { if track_at(row_tracks, i, false) == .Auto { heights[i] += extra } }
+        }
+    }
+    let extent = size(axis_track_total(widths, 0, columns, gap.width), axis_track_total(heights, 0, rows, gap.height))
+    if !place { return extent }
+    let style_align_items = tree.nodes[id.value].align_items
+    let ordered: Vec<GridItem> = []
+    let used: Vec<bool> = Vec.filled(items.len(), false)
+    for _ in 0..items.len() {
+        let best: u64 = 0
+        let best_seq = std.u64.MAX
+        for j in 0..items.len() {
+            if !used[j] && items[j].sequence < best_seq {
+                best = j
+                best_seq = items[j].sequence
+            }
+        }
+        used[best] = true
+        ordered.push(items[best].clone())
+    }
+    for item in ordered {
+        let cell_w = axis_track_total(widths, item.col, item.cols, gap.width)
+        let cell_h = axis_track_total(heights, item.row, item.rows, gap.height)
+        let x = axis_track_total(widths, 0, item.col, gap.width) + (if item.col == 0 { 0.0 } else { gap.width }) + item.margin.left
+        let y = axis_track_total(heights, 0, item.row, gap.height) + (if item.row == 0 { 0.0 } else { gap.height }) + item.margin.top
+        let align = flex_align(style_align_items, tree.nodes[item.id.value].align_self)
+        let basis = size<Option<f32>>(.Some(cell_w), .Some(cell_h))
+        let box = metrics(tree, item.id, basis, no_forced_size(), tree.rem_size)
+        let width = box.known.width ?? limit(cell_w - item.margin.left - item.margin.right, box.min.width, box.max.width)
+        let height = if box.known.height.is_none() && align == .Stretch {
+            limit(cell_h - item.margin.top - item.margin.bottom, box.min.height, box.max.height)
+        } else { box.known.height ?? item.extent.height }
+        scratch.placements.push(Placement { id: item.id,
+            origin: point(x, y + align_offset(align, cell_h - height - item.margin.top - item.margin.bottom, false)),
+            extent: size(width, height), basis })
+    }
+    extent
+}
+
+priv fn grid_start(line: Option<u64>) -> Option<u64> {
+    if line is .Some(n) && n > 0 { .Some(n - 1) } else { .None }
+}

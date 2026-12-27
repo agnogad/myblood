@@ -1,0 +1,212 @@
+namespace myblood
+
+@derive(Copy, Eq)
+pub enum CursorStyle { Default, Pointer, Text, Crosshair, Move, NotAllowed, Grab, Grabbing, ResizeHorizontal, ResizeVertical }
+
+@derive(Copy, Eq)
+pub struct BoxShadow {
+    pub color: Rgba
+    pub offset: Point<Pixels>
+    pub blur_radius: Pixels
+    pub spread_radius: Pixels
+}
+
+pub struct Style {
+    pub layout: LayoutStyle = LayoutStyle {}
+    pub background: Option<Rgba> = .None
+    pub text_color: Option<Rgba> = .None
+    pub border_color: Option<Rgba> = .None
+    pub corner_radius: Pixels = Pixels { value: 0.0 }
+    pub shadows: Vec<BoxShadow> = []
+    pub opacity: f32 = 1.0
+    pub cursor: CursorStyle = .Default
+}
+
+pub enum StyleRefinement {
+    Layout(LayoutStyle)
+    Display(Display)
+    FlexDirection(FlexDirection)
+    Flex { grow: f32, shrink: f32, basis: Length }
+    FlexGrow(f32)
+    FlexShrink(f32)
+    AlignItems(AlignItems)
+    JustifyContent(JustifyContent)
+    Gap(Size<Length>)
+    Padding(Edges<Length>)
+    PaddingX(Length)
+    PaddingY(Length)
+    PaddingTop(Length)
+    PaddingRight(Length)
+    PaddingBottom(Length)
+    PaddingLeft(Length)
+    Margin(Edges<Length>)
+    MarginX(Length)
+    MarginY(Length)
+    Width(Length)
+    Height(Length)
+    Size(Size<Length>)
+    MinWidth(Length)
+    MinHeight(Length)
+    MaxWidth(Length)
+    MaxHeight(Length)
+    Background(Option<Rgba>)
+    TextColor(Option<Rgba>)
+    BorderColor(Option<Rgba>)
+    Border(Edges<Length>)
+    Rounded(Pixels)
+    Shadow(BoxShadow)
+    Opacity(f32)
+    Overflow(Overflow)
+    Position(Position)
+    Top(Length)
+    Left(Length)
+    Right(Length)
+    Bottom(Length)
+    GridColumns(u64)
+    Cursor(CursorStyle)
+}
+
+pub fn Style.refine(mut style: Style, move refinement: StyleRefinement) {
+    match move refinement {
+        .Layout(layout) => { style.layout = move layout }
+        .Display(display) => { style.layout.display = display }
+        .FlexDirection(direction) => { style.layout.flex_direction = direction }
+        .Flex { grow, shrink, basis } => {
+            style.layout.flex_grow = grow
+            style.layout.flex_shrink = shrink
+            style.layout.flex_basis = basis
+        }
+        .FlexGrow(grow) => { style.layout.flex_grow = grow }
+        .FlexShrink(shrink) => { style.layout.flex_shrink = shrink }
+        .AlignItems(align) => { style.layout.align_items = align }
+        .JustifyContent(justify) => { style.layout.justify_content = justify }
+        .Gap(gap) => { style.layout.gap = gap }
+        .Padding(edges) => { style.layout.padding = edges }
+        .PaddingX(edge) => { style.layout.padding.left = edge; style.layout.padding.right = edge }
+        .PaddingY(edge) => { style.layout.padding.top = edge; style.layout.padding.bottom = edge }
+        .PaddingTop(edge) => { style.layout.padding.top = edge }
+        .PaddingRight(edge) => { style.layout.padding.right = edge }
+        .PaddingBottom(edge) => { style.layout.padding.bottom = edge }
+        .PaddingLeft(edge) => { style.layout.padding.left = edge }
+        .Margin(edges) => { if style.layout.rare.is_empty() { style.layout.rare.push(RareLayout { margin: edges }) } else { style.layout.rare[0].margin = edges } }
+        .MarginX(edge) => {
+            if style.layout.rare.is_empty() { style.layout.rare.push(RareLayout {}) }
+            style.layout.rare[0].margin.left = edge
+            style.layout.rare[0].margin.right = edge
+        }
+        .MarginY(edge) => {
+            if style.layout.rare.is_empty() { style.layout.rare.push(RareLayout {}) }
+            style.layout.rare[0].margin.top = edge
+            style.layout.rare[0].margin.bottom = edge
+        }
+        .Width(w) => { style.layout.box_size.width = w }
+        .Height(h) => { style.layout.box_size.height = h }
+        .Size(size) => { style.layout.box_size = size }
+        .MinWidth(w) => {
+            if style.layout.rare.is_empty() { style.layout.rare.push(RareLayout {}) }
+            style.layout.rare[0].min_size.width = w
+        }
+        .MinHeight(h) => {
+            if style.layout.rare.is_empty() { style.layout.rare.push(RareLayout {}) }
+            style.layout.rare[0].min_size.height = h
+        }
+        .MaxWidth(w) => {
+            if style.layout.rare.is_empty() { style.layout.rare.push(RareLayout {}) }
+            style.layout.rare[0].max_size.width = w
+        }
+        .MaxHeight(h) => {
+            if style.layout.rare.is_empty() { style.layout.rare.push(RareLayout {}) }
+            style.layout.rare[0].max_size.height = h
+        }
+        .Background(color) => { style.background = color }
+        .TextColor(color) => { style.text_color = color }
+        .BorderColor(color) => { style.border_color = color }
+        .Border(edges) => {
+            if style.layout.rare.is_empty() { style.layout.rare.push(RareLayout { border: edges }) } else { style.layout.rare[0].border = edges }
+        }
+        .Rounded(radius) => { style.corner_radius = radius }
+        .Shadow(shadow) => { style.shadows.push(shadow) }
+        .Opacity(opacity) => { style.opacity = std.num.clamp(opacity, 0.0, 1.0) }
+        .Overflow(overflow) => { style.layout.overflow = overflow }
+        .Position(position) => { style.layout.position = position }
+        .Top(inset) => {
+            if style.layout.rare.is_empty() { style.layout.rare.push(RareLayout {}) }
+            style.layout.rare[0].inset.top = inset
+        }
+        .Left(inset) => {
+            if style.layout.rare.is_empty() { style.layout.rare.push(RareLayout {}) }
+            style.layout.rare[0].inset.left = inset
+        }
+        .Right(inset) => {
+            if style.layout.rare.is_empty() { style.layout.rare.push(RareLayout {}) }
+            style.layout.rare[0].inset.right = inset
+        }
+        .Bottom(inset) => {
+            if style.layout.rare.is_empty() { style.layout.rare.push(RareLayout {}) }
+            style.layout.rare[0].inset.bottom = inset
+        }
+        .GridColumns(count) => {
+            if style.layout.grid.is_empty() {
+                style.layout.grid.push(GridStyle { cols: count })
+            } else {
+                style.layout.grid[0].cols = count
+            }
+        }
+        .Cursor(cursor) => { style.cursor = cursor }
+    }
+}
+
+pub trait Styled {
+    fn refine(move item: Self, move refinement: StyleRefinement) -> Self
+    fn flex(move item: Self) -> Self { Styled.refine(move item, .Display(.Flex)) }
+    fn flex_col(move item: Self) -> Self { Styled.refine(move item, .FlexDirection(.Column)) }
+    fn flex_row(move item: Self) -> Self { Styled.refine(move item, .FlexDirection(.Row)) }
+    fn flex_1(move item: Self) -> Self { Styled.refine(move item, .Flex { grow: 1.0, shrink: 1.0, basis: .Px(0.0) }) }
+    fn flex_grow(move item: Self) -> Self { Styled.refine(move item, .FlexGrow(1.0)) }
+    fn flex_shrink_0(move item: Self) -> Self { Styled.refine(move item, .FlexShrink(0.0)) }
+    fn items_center(move item: Self) -> Self { Styled.refine(move item, .AlignItems(.Center)) }
+    fn items_start(move item: Self) -> Self { Styled.refine(move item, .AlignItems(.FlexStart)) }
+    fn items_end(move item: Self) -> Self { Styled.refine(move item, .AlignItems(.FlexEnd)) }
+    fn justify_center(move item: Self) -> Self { Styled.refine(move item, .JustifyContent(.Center)) }
+    fn justify_between(move item: Self) -> Self { Styled.refine(move item, .JustifyContent(.SpaceBetween)) }
+    fn justify_start(move item: Self) -> Self { Styled.refine(move item, .JustifyContent(.FlexStart)) }
+    fn justify_end(move item: Self) -> Self { Styled.refine(move item, .JustifyContent(.FlexEnd)) }
+    fn gap(move item: Self, n: f32) -> Self { Styled.refine(move item, .Gap(myblood.size<Length>(.Px(n), .Px(n)))) }
+    fn p(move item: Self, n: f32) -> Self { Styled.refine(move item, .Padding(Edges.all<Length>(.Px(n)))) }
+    fn px(move item: Self, n: f32) -> Self { Styled.refine(move item, .PaddingX(.Px(n))) }
+    fn py(move item: Self, n: f32) -> Self { Styled.refine(move item, .PaddingY(.Px(n))) }
+    fn pt(move item: Self, n: f32) -> Self { Styled.refine(move item, .PaddingTop(.Px(n))) }
+    fn pr(move item: Self, n: f32) -> Self { Styled.refine(move item, .PaddingRight(.Px(n))) }
+    fn pb(move item: Self, n: f32) -> Self { Styled.refine(move item, .PaddingBottom(.Px(n))) }
+    fn pl(move item: Self, n: f32) -> Self { Styled.refine(move item, .PaddingLeft(.Px(n))) }
+    fn m(move item: Self, n: f32) -> Self { Styled.refine(move item, .Margin(Edges.all<Length>(.Px(n)))) }
+    fn mx(move item: Self, n: f32) -> Self { Styled.refine(move item, .MarginX(.Px(n))) }
+    fn my(move item: Self, n: f32) -> Self { Styled.refine(move item, .MarginY(.Px(n))) }
+    fn w(move item: Self, n: Length) -> Self { Styled.refine(move item, .Width(n)) }
+    fn h(move item: Self, n: Length) -> Self { Styled.refine(move item, .Height(n)) }
+    fn size(move item: Self, w: Length, h: Length) -> Self { Styled.refine(move item, .Size(myblood.size(w, h))) }
+    fn size_full(move item: Self) -> Self { Styled.refine(move item, .Size(myblood.size<Length>(.Percent(1.0), .Percent(1.0)))) }
+    fn w_full(move item: Self) -> Self { Styled.refine(move item, .Width(.Percent(1.0))) }
+    fn h_full(move item: Self) -> Self { Styled.refine(move item, .Height(.Percent(1.0))) }
+    fn min_w(move item: Self, n: Length) -> Self { Styled.refine(move item, .MinWidth(n)) }
+    fn min_h(move item: Self, n: Length) -> Self { Styled.refine(move item, .MinHeight(n)) }
+    fn max_w(move item: Self, n: Length) -> Self { Styled.refine(move item, .MaxWidth(n)) }
+    fn max_h(move item: Self, n: Length) -> Self { Styled.refine(move item, .MaxHeight(n)) }
+    fn bg(move item: Self, color: Rgba) -> Self { Styled.refine(move item, .Background(.Some(color))) }
+    fn text_color(move item: Self, color: Rgba) -> Self { Styled.refine(move item, .TextColor(.Some(color))) }
+    fn border_color(move item: Self, color: Rgba) -> Self { Styled.refine(move item, .BorderColor(.Some(color))) }
+    fn border_1(move item: Self) -> Self { Styled.refine(move item, .Border(Edges.all<Length>(.Px(1.0)))) }
+    fn rounded(move item: Self, n: f32) -> Self { Styled.refine(move item, .Rounded(myblood.px(n))) }
+    fn shadow(move item: Self, shadow: BoxShadow) -> Self { Styled.refine(move item, .Shadow(shadow)) }
+    fn opacity(move item: Self, n: f32) -> Self { Styled.refine(move item, .Opacity(n)) }
+    fn overflow_hidden(move item: Self) -> Self { Styled.refine(move item, .Overflow(.Hidden)) }
+    fn absolute(move item: Self) -> Self { Styled.refine(move item, .Position(.Absolute)) }
+    fn relative(move item: Self) -> Self { Styled.refine(move item, .Position(.Relative)) }
+    fn top(move item: Self, n: Length) -> Self { Styled.refine(move item, .Top(n)) }
+    fn left(move item: Self, n: Length) -> Self { Styled.refine(move item, .Left(n)) }
+    fn right(move item: Self, n: Length) -> Self { Styled.refine(move item, .Right(n)) }
+    fn bottom(move item: Self, n: Length) -> Self { Styled.refine(move item, .Bottom(n)) }
+    fn grid(move item: Self) -> Self { Styled.refine(move item, .Display(.Grid)) }
+    fn grid_cols(move item: Self, n: u64) -> Self { Styled.refine(move item, .GridColumns(n)) }
+    fn cursor(move item: Self, cursor: CursorStyle) -> Self { Styled.refine(move item, .Cursor(cursor)) }
+}

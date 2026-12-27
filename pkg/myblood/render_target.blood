@@ -1,9 +1,10 @@
 namespace myblood
 
-/// Supported rendering targets so a MyBlood app can target Native Desktop or Web/WebGPU.
+/// Supported rendering targets so a MyBlood app can target Native GPU, Embedded WebView, or Browser Web/WebGPU.
 @derive(Copy, Eq, Show)
 pub enum RenderBackend {
     NativeWgpu
+    WebView
     WebGpu
     WebCanvas
     Headless
@@ -12,6 +13,7 @@ pub enum RenderBackend {
 pub fn RenderBackend.label(b: myblood.RenderBackend) -> str {
     match b {
         .NativeWgpu => "Native wgpu (Vulkan/Metal/D3D12)"
+        .WebView => "Native WebView (WebKitGTK/WebView2/WKWebView)"
         .WebGpu => "WebGPU (Browser WGSL)"
         .WebCanvas => "Web Canvas 2D (Fallback)"
         .Headless => "Headless (VM/CI)"
@@ -19,7 +21,11 @@ pub fn RenderBackend.label(b: myblood.RenderBackend) -> str {
 }
 
 pub fn RenderBackend.is_web(b: myblood.RenderBackend) -> bool {
-    b == .WebGpu || b == .WebCanvas
+    b == .WebGpu || b == .WebCanvas || b == .WebView
+}
+
+pub fn RenderBackend.is_native_window(b: myblood.RenderBackend) -> bool {
+    b == .NativeWgpu || b == .WebView
 }
 
 pub fn RenderBackend.supports_shaders(b: myblood.RenderBackend) -> bool {
@@ -30,6 +36,7 @@ pub fn RenderBackend.supports_shaders(b: myblood.RenderBackend) -> bool {
 pub fn RenderBackend.to_id(b: myblood.RenderBackend) -> str {
     match b {
         .NativeWgpu => "native_wgpu"
+        .WebView => "webview"
         .WebGpu => "webgpu"
         .WebCanvas => "web_canvas"
         .Headless => "headless"
@@ -39,7 +46,9 @@ pub fn RenderBackend.to_id(b: myblood.RenderBackend) -> str {
 /// Resolve a `RenderBackend` from its persisted string ID, defaulting to `.NativeWgpu`.
 pub fn RenderBackend.from_id(id: str) -> myblood.RenderBackend {
     let low = myblood.ascii_lower(myblood.trim_ascii(id))
-    if low == "webgpu" {
+    if low == "webview" || low == "web_view" || low == "html" {
+        .WebView
+    } else if low == "webgpu" {
         .WebGpu
     } else if low == "web_canvas" || low == "canvas" {
         .WebCanvas
@@ -50,18 +59,23 @@ pub fn RenderBackend.from_id(id: str) -> myblood.RenderBackend {
     }
 }
 
-/// Cross-target surface configuration for Native and Web/WebGPU apps.
+/// Cross-target surface configuration for Native GPU, WebView, and Web/WebGPU apps.
 pub struct TargetConfig {
     backend: myblood.RenderBackend = .NativeWgpu
     title: str = "MyBlood App"
     width: u64 = 1120u64
     height: u64 = 720u64
     canvas_id: str = "myblood-canvas"
+    entry_url: str = ""
     vsync: bool = true
 }
 
 pub fn TargetConfig.native(title: str) -> myblood.TargetConfig {
     myblood.TargetConfig { backend: .NativeWgpu, title: title.clone() }
+}
+
+pub fn TargetConfig.webview(title: str, entry_url: str) -> myblood.TargetConfig {
+    myblood.TargetConfig { backend: .WebView, title: title.clone(), entry_url: entry_url.clone() }
 }
 
 pub fn TargetConfig.webgpu(title: str, canvas_id: str) -> myblood.TargetConfig {

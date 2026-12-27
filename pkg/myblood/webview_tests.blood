@@ -1,0 +1,360 @@
+namespace myblood
+
+test "RenderBackend.WebView supports native window and web queries" {
+    assert myblood.RenderBackend.from_id("  WEBVIEW ") == .WebView
+    assert myblood.RenderBackend.from_id("web_view") == .WebView
+    assert myblood.RenderBackend.from_id("html") == .WebView
+    assert myblood.RenderBackend.WebView.to_id() == "webview"
+    assert myblood.RenderBackend.WebView.is_web()
+    assert myblood.RenderBackend.WebView.is_native_window()
+    assert myblood.RenderBackend.NativeWgpu.is_native_window()
+    assert !myblood.RenderBackend.NativeWgpu.is_web()
+    assert !myblood.RenderBackend.WebGpu.is_native_window()
+    assert !myblood.RenderBackend.Headless.is_native_window()
+
+    let tc = myblood.TargetConfig.webview("Hybrid App", "http://localhost:5173")
+    assert tc.backend == .WebView
+    assert tc.title == "Hybrid App"
+    assert tc.entry_url == "http://localhost:5173"
+}
+
+test "WebViewConfig builders clamp sizes and store flags" {
+    let cfg = myblood.WebViewConfig.from_url("Studio Web", "https://example.com")
+        .min_size(600u64, 400u64)
+        .size(300u64, 200u64)
+        .devtools(true)
+        .frameless(true)
+        .transparent(true)
+        .resizable(false)
+        .background("#0a0a0c")
+        .user_agent("MyBlood/2.2")
+
+    assert cfg.title == "Studio Web"
+    assert cfg.min_w == 600u64 && cfg.min_h == 400u64
+    assert cfg.width == 600u64 && cfg.height == 400u64
+    assert cfg.devtools && cfg.frameless && cfg.transparent && !cfg.resizable
+    assert cfg.background_hex == "#0a0a0c"
+    assert cfg.user_agent == "MyBlood/2.2"
+}
+
+test "is_safe_webview_url allows safe schemes and blocks script injection" {
+    assert myblood.is_safe_webview_url("https://example.com/app")
+    assert myblood.is_safe_webview_url("HTTP://localhost:5173")
+    assert myblood.is_safe_webview_url("file:///opt/app/index.html")
+    assert myblood.is_safe_webview_url("about:blank")
+    assert !myblood.is_safe_webview_url("")
+    assert !myblood.is_safe_webview_url("   ")
+    assert !myblood.is_safe_webview_url("javascript:alert(1)")
+    assert !myblood.is_safe_webview_url("JAVASCRIPT:void(0)")
+    assert !myblood.is_safe_webview_url("vbscript:msgbox(1)")
+    assert !myblood.is_safe_webview_url("data:text/html,<script>alert(1)</script>")
+}
+
+test "WebViewRuntime queues eval, emit, navigate, title, and close commands" {
+    let cfg = myblood.WebViewConfig.from_html("Demo", "<h1>Hi</h1>")
+    let bridge = myblood.Bridge.new("App")
+    let rt = myblood.WebViewRuntime.new(move cfg, move bridge)
+
+    assert rt.running && rt.outbox_len() == 0u64
+    rt.eval("console.log('ready')")
+    rt.eval("")
+    rt.emit("Tick", "{\"n\":1}")
+    rt.emit("   ", "{}")
+    assert !rt.navigate("javascript:alert(1)")
+    assert rt.last_error.len() > 0u64
+    assert rt.navigate("https://myblood.dev")
+    assert rt.last_error.len() == 0u64
+    rt.set_title("Updated")
+    assert rt.config.title == "Updated"
+    rt.close()
+    assert !rt.running
+    rt.eval("ignored after close")
+
+    let msgs = rt.drain_outbox()
+    assert rt.outbox_len() == 0u64
+    assert msgs.len() == 5u64
+    assert msgs[0u64] == .Eval { script: "console.log('ready')" }
+    assert msgs[1u64] == .Emit { event: "Tick", payload: "{\"n\":1}" }
+    assert msgs[2u64] == .Navigate { url: "https://myblood.dev" }
+    assert msgs[3u64] == .SetTitle { title: "Updated" }
+    assert msgs[4u64] == .Close
+}
+
+test "WebViewRuntime.handle_rpc_json dispatches registered methods and rejects invalid calls" {
+    let cfg = myblood.WebViewConfig.new("RPC Test")
+    let bridge = myblood.Bridge.new("Api")
+    bridge.register("ping", "", "string", "Health check")
+    let rt = myblood.WebViewRuntime.new(move cfg, move bridge)
+
+    let ok_raw = rt.handle_rpc_json(
+        "{\"id\":7,\"method\":\"ping\",\"payload\":\"{}\"}",
+        |m: str, _p: str| -> str { if m == "ping" { "\"pong\"" } else { "\"\"" } },
+    )
+    let ok_resp: myblood.RpcResponse = try {
+        std.json.decode<myblood.RpcResponse>(ok_raw)?
+    } catch {
+        std.json.Bad { .. } => myblood.Bridge.err(0u64, "decode failed")
+    }
+    assert ok_resp.id == 7u64 && ok_resp.ok && ok_resp.result == "\"pong\""
+
+    let miss_raw = rt.handle_rpc_json(
+        "{\"id\":8,\"method\":\"nope\",\"payload\":\"{}\"}",
+        |_m: str, _p: str| -> str { "\"x\"" },
+    )
+    let miss_resp: myblood.RpcResponse = try {
+        std.json.decode<myblood.RpcResponse>(miss_raw)?
+    } catch {
+        std.json.Bad { .. } => myblood.Bridge.ok(0u64, "unexpected")
+    }
+    assert miss_resp.id == 8u64 && !miss_resp.ok
+
+    let bad_raw = rt.handle_rpc_json(
+        "{not-json",
+        |_m: str, _p: str| -> str { "\"x\"" },
+    )
+    let bad_resp: myblood.RpcResponse = try {
+        std.json.decode<myblood.RpcResponse>(bad_raw)?
+    } catch {
+        std.json.Bad { .. } => myblood.Bridge.ok(0u64, "unexpected")
+    }
+    assert bad_resp.id == 0u64 && !bad_resp.ok
+    assert rt.inbox_count == 3u64
+}
+
+test "generate_webview_html escapes metadata and embeds IPC bootstrap" {
+    let cfg = myblood.WebViewConfig.new("My <App> & \"Co\"")
+    let bridge = myblood.Bridge.new("Studio<Api>")
+    bridge.register("open", "path: string", "void", "Open")
+    let html = myblood.generate_webview_html(cfg, bridge, "<div id=\"app\"></div>")
+
+    assert html.len() > 200u64
+    let js = myblood.generate_ipc_bootstrap_js()
+    assert js.len() > 200u64
+}
+
+test "WebViewConfig.from_file and min_size enforce floor bounds" {
+    let cfg = myblood.WebViewConfig.from_file("Local App", "/app/dist/index.html")
+        .min_size(10u64, 10u64)
+        .size(50u64, 50u64)
+    assert cfg.min_w == 160u64 && cfg.min_h == 120u64
+    assert cfg.width == 160u64 && cfg.height == 120u64
+    assert cfg.source == .File { path: "/app/dist/index.html" }
+}
+
+test "WebViewRuntime close and drain_outbox are idempotent" {
+    let cfg = myblood.WebViewConfig.new("Idempotent")
+    let bridge = myblood.Bridge.new("App")
+    let rt = myblood.WebViewRuntime.new(move cfg, move bridge)
+
+    rt.close()
+    rt.close()
+    rt.set_title("After Close")
+    assert !rt.navigate("https://example.com")
+    assert rt.config.title == "Idempotent"
+
+    let first = rt.drain_outbox()
+    let second = rt.drain_outbox()
+    assert first.len() == 1u64
+    assert first[0u64] == .Close
+    assert second.len() == 0u64
+}
+
+test "AppBuilder dual-mode helpers export TargetConfig and WebViewConfig" {
+    let native_app = myblood.AppBuilder.new("Native GPU App").size(1280.0, 800.0)
+    let nt = native_app.to_target_config()
+    assert nt.backend == .NativeWgpu
+    assert nt.backend.is_native_window() && !nt.backend.is_web()
+    assert nt.width == 1280u64 && nt.height == 800u64
+
+    let web_app = myblood.AppBuilder.new("Hybrid WebView")
+        .size(1100.0, 720.0)
+        .with_webview_url("http://localhost:5173")
+        .with_devtools(true)
+        .frameless(true)
+    let wt = web_app.to_target_config()
+    assert wt.backend == .WebView
+    assert wt.backend.is_native_window() && wt.backend.is_web()
+    assert wt.entry_url == "http://localhost:5173"
+
+    let wcfg = web_app.to_webview_config()
+    assert wcfg.title == "Hybrid WebView"
+    assert wcfg.width == 1100u64 && wcfg.height == 720u64
+    assert wcfg.devtools && wcfg.frameless
+    assert wcfg.source == .Url { url: "http://localhost:5173" }
+
+    let inline_app = myblood.AppBuilder.new("Inline HTML")
+        .with_webview_html("<h1>Hello</h1>")
+        .with_backend(.WebView)
+    let icfg = inline_app.to_webview_config()
+    assert icfg.source == .Html { content: "<h1>Hello</h1>" }
+
+    let file_app = myblood.AppBuilder.new("Bundled App")
+        .with_webview_file("/app/dist/index.html")
+    let fcfg = file_app.to_webview_config()
+    assert file_app.backend == .WebView
+    assert fcfg.source == .File { path: "/app/dist/index.html" }
+}
+
+test "generate_starter_hybrid_main_blood emits bridge and webview starter" {
+    let code = myblood.generate_starter_hybrid_main_blood("hybrid_demo", "Hybrid Demo")
+    assert code.len() > 200u64
+}
+
+test "js_escape_string and js_emit_script neutralize quotes and closing script tags" {
+    let esc = myblood.js_escape_string("a'b\"c\\d\n</script>")
+    assert esc == "a\\'b\\\"c\\\\d\\n\\u003c/script>"
+    let script = myblood.js_emit_script("ThemeChanged", "{\"dark\":true}")
+    assert script.len() > 50u64
+}
+
+test "generate_bridge_js_client and generate_webview_html_with_client include bindings" {
+    let cfg = myblood.WebViewConfig.new("Bound App")
+    let bridge = myblood.Bridge.new("Studio")
+    bridge.register("ping", "", "string", "Health")
+    bridge.register_event("Tick", "number", "Timer tick")
+
+    let client = myblood.generate_bridge_js_client(bridge)
+    assert client.len() > 80u64
+    let html = myblood.generate_webview_html_with_client(cfg, bridge, "<div id=\"app\"></div>")
+    let base = myblood.generate_webview_html(cfg, bridge, "<div id=\"app\"></div>")
+    assert html.len() > base.len()
+}
+
+test "WebViewRuntime.new_capped enforces zero-cap safety and drops oldest when full" {
+    let cfg0 = myblood.WebViewConfig.new("ZeroCap")
+    let b0 = myblood.Bridge.new("App")
+    let rt0 = myblood.WebViewRuntime.new_capped(move cfg0, move b0, 0u64)
+    rt0.eval("one")
+    rt0.emit("Tick", "{}")
+    assert rt0.outbox_len() == 0u64
+    assert rt0.dropped_count == 2u64
+
+    let cfg2 = myblood.WebViewConfig.new("Cap2")
+    let b2 = myblood.Bridge.new("App")
+    let rt2 = myblood.WebViewRuntime.new_capped(move cfg2, move b2, 2u64)
+    rt2.eval("1")
+    rt2.eval("2")
+    rt2.eval("3")
+    assert rt2.outbox_len() == 2u64
+    assert rt2.dropped_count == 1u64
+    let msgs = rt2.drain_outbox()
+    assert msgs.len() == 2u64
+    assert msgs[0u64] == .Eval { script: "2" }
+    assert msgs[1u64] == .Eval { script: "3" }
+}
+
+test "AppPrefs normalizes and round-trips backend_id" {
+    let p = myblood.AppPrefs { backend_id: "  WEBVIEW  " }
+    let s = p.sanitized()
+    assert s.backend_id == "webview"
+    let raw = myblood.encode_prefs(s)
+    let decoded = myblood.decode_prefs(raw)
+    assert decoded.backend_id == "webview"
+
+    let fallback = myblood.AppPrefs { backend_id: "unknown_backend" }.sanitized()
+    assert fallback.backend_id == "native_wgpu"
+}
+
+test "escape_html escapes special markup characters shared by web and webview" {
+    assert myblood.escape_html("<b>\"a\" & 'b'</b>") == "&lt;b&gt;&quot;a&quot; &amp; &#39;b&#39;&lt;/b&gt;"
+    assert myblood.escape_html("plain text") == "plain text"
+}
+
+test "js_resolve_rpc_script and drain_js_scripts emit safe host JS" {
+    let ok_js = myblood.js_resolve_rpc_script(myblood.Bridge.ok(42u64, "\"ok\""))
+    let err_js = myblood.js_resolve_rpc_script(myblood.Bridge.err(9u64, "bad '</script>'"))
+    assert ok_js.len() > 40u64
+    assert err_js.len() > 40u64
+
+    let cfg = myblood.WebViewConfig.new("JS Host")
+    let bridge = myblood.Bridge.new("App")
+    let rt = myblood.WebViewRuntime.new(move cfg, move bridge)
+    assert rt.is_running()
+    rt.eval("window.ready = true;")
+    rt.emit("Ping", "{\"n\":1}")
+    assert rt.navigate("https://example.com")
+    rt.set_title("Title 'Safe'")
+    rt.close()
+    assert !rt.is_running()
+
+    let scripts = rt.drain_js_scripts()
+    assert rt.outbox_len() == 0u64
+    assert scripts.len() == 4u64
+    assert scripts[0u64] == "window.ready = true;"
+}
+
+test "generate_bridge_js_client falls back to MyBlood when namespace is blank" {
+    let b = myblood.Bridge.new("   ")
+    b.register("ping", "", "string", "Health")
+    let js = myblood.generate_bridge_js_client(b)
+    assert js.contains("window['MyBlood']")
+    assert b.describe() == "MyBlood (1 methods, 0 events)"
+}
+
+test "WebViewRuntime.emit_event_checked and describe_runtime validate registered events" {
+    let cfg = myblood.WebViewConfig.new("Checked Events")
+    let b = myblood.Bridge.new("Studio")
+    b.register("ping", "", "string", "Health")
+    b.register_event("Saved", "string", "Saved file")
+    let rt = myblood.WebViewRuntime.new(move cfg, move b)
+
+    assert !rt.emit_event_checked("TypoEvent", "{}")
+    assert rt.last_error == "unregistered bridge event"
+    assert rt.outbox_len() == 0u64
+
+    assert rt.emit_event_checked("Saved", "\"a.blood\"")
+    assert rt.last_error == ""
+    assert rt.outbox_len() == 1u64
+
+    let desc = rt.describe_runtime()
+    assert desc.contains("Studio (1 methods, 1 events) [running]")
+    assert desc.contains("outbox=1/256")
+}
+
+test "extract_url_host and WebViewRuntime allow_host restrict external navigation" {
+    assert myblood.extract_url_host("HTTPS://Example.COM:8443/app?x=1") == "example.com"
+    assert myblood.extract_url_host("http://localhost:5173/") == "localhost"
+    assert myblood.extract_url_host("file:///tmp/index.html") == ""
+
+    let cfg = myblood.WebViewConfig.new("Allowlist Test")
+    let b = myblood.Bridge.new("App")
+    let rt = myblood.WebViewRuntime.new(move cfg, move b)
+    rt.allow_host("  LOCALHOST ")
+    rt.allow_host("localhost")
+    assert rt.allowed_hosts.len() == 1u64
+
+    assert rt.navigate("http://localhost:5173/home")
+    assert rt.navigate("about:blank")
+    assert rt.navigate("file:///opt/app/index.html")
+    assert !rt.navigate("https://evil.example/phish")
+    assert rt.last_error == "blocked unsafe or disallowed webview URL"
+    assert !rt.remove_host("missing.example")
+    assert rt.remove_host("LOCALHOST")
+    assert rt.allowed_hosts.len() == 0u64
+    assert rt.navigate("https://example.com")
+    rt.allow_host("app.local")
+    rt.clear_hosts()
+    assert rt.allowed_hosts.len() == 0u64
+}
+
+test "generate_csp_meta and generate_webview_html_secure embed escaped CSP policy" {
+    let hosts: Vec<str> = Vec.with_capacity(4u64)
+    hosts.push("  API.Example.com ")
+    hosts.push("   ")
+    hosts.push("evil.com; script-src *")
+    let meta = myblood.generate_csp_meta(hosts.clone())
+    assert meta.contains("Content-Security-Policy")
+    assert meta.contains("https://api.example.com")
+    assert !meta.contains("evil.com")
+    assert meta.contains("default-src 'self'")
+
+    let cfg = myblood.WebViewConfig.new("Secure Hybrid")
+    let b = myblood.Bridge.new("App")
+    b.register("ping", "", "string", "Health")
+    let rt = myblood.WebViewRuntime.new(move cfg.clone(), move b.clone())
+    rt.allow_host("bad host; inject")
+    assert rt.allowed_hosts.len() == 0u64
+    let html = myblood.generate_webview_html_secure(cfg, b, "<main></main>", hosts)
+    assert html.contains("Content-Security-Policy")
+    assert html.contains("window['App']")
+}

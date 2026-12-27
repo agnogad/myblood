@@ -1,0 +1,576 @@
+namespace myblood
+
+/// Content source loaded by an embedded WebView window (Electron/Tauri/Wails style).
+@derive(Eq)
+pub enum WebViewSource {
+    Html { content: str }
+    Url { url: str }
+    File { path: str }
+}
+
+/// Configuration for a MyBlood embedded WebView desktop window.
+pub struct WebViewConfig {
+    title: str = "MyBlood WebView App"
+    width: u64 = 1040u64
+    height: u64 = 680u64
+    min_w: u64 = 480u64
+    min_h: u64 = 320u64
+    resizable: bool = true
+    frameless: bool = false
+    devtools: bool = false
+    transparent: bool = false
+    background_hex: str = "#140c0d"
+    user_agent: str = ""
+    source: myblood.WebViewSource = .Html { content: "<!doctype html><html><body></body></html>" }
+}
+
+pub fn WebViewConfig.new(title: str) -> myblood.WebViewConfig {
+    myblood.WebViewConfig { title: title.clone() }
+}
+
+pub fn WebViewConfig.from_html(title: str, html: str) -> myblood.WebViewConfig {
+    myblood.WebViewConfig {
+        title: title.clone()
+        source: .Html { content: html.clone() }
+    }
+}
+
+pub fn WebViewConfig.from_url(title: str, url: str) -> myblood.WebViewConfig {
+    myblood.WebViewConfig {
+        title: title.clone()
+        source: .Url { url: url.clone() }
+    }
+}
+
+pub fn WebViewConfig.from_file(title: str, path: str) -> myblood.WebViewConfig {
+    myblood.WebViewConfig {
+        title: title.clone()
+        source: .File { path: path.clone() }
+    }
+}
+
+pub fn WebViewConfig.size(move cfg: myblood.WebViewConfig, width: u64, height: u64) -> myblood.WebViewConfig {
+    let w: u64 = if width < cfg.min_w { cfg.min_w } else { width }
+    let h: u64 = if height < cfg.min_h { cfg.min_h } else { height }
+    myblood.WebViewConfig { width: w, height: h, ..cfg }
+}
+
+pub fn WebViewConfig.min_size(move cfg: myblood.WebViewConfig, min_w: u64, min_h: u64) -> myblood.WebViewConfig {
+    let mw: u64 = if min_w < 160u64 { 160u64 } else { min_w }
+    let mh: u64 = if min_h < 120u64 { 120u64 } else { min_h }
+    let w: u64 = if cfg.width < mw { mw } else { cfg.width }
+    let h: u64 = if cfg.height < mh { mh } else { cfg.height }
+    myblood.WebViewConfig { width: w, height: h, min_w: mw, min_h: mh, ..cfg }
+}
+
+pub fn WebViewConfig.devtools(move cfg: myblood.WebViewConfig, flag: bool) -> myblood.WebViewConfig {
+    myblood.WebViewConfig { devtools: flag, ..cfg }
+}
+
+pub fn WebViewConfig.frameless(move cfg: myblood.WebViewConfig, flag: bool) -> myblood.WebViewConfig {
+    myblood.WebViewConfig { frameless: flag, ..cfg }
+}
+
+pub fn WebViewConfig.transparent(move cfg: myblood.WebViewConfig, flag: bool) -> myblood.WebViewConfig {
+    myblood.WebViewConfig { transparent: flag, ..cfg }
+}
+
+pub fn WebViewConfig.resizable(move cfg: myblood.WebViewConfig, flag: bool) -> myblood.WebViewConfig {
+    myblood.WebViewConfig { resizable: flag, ..cfg }
+}
+
+pub fn WebViewConfig.background(move cfg: myblood.WebViewConfig, hex: str) -> myblood.WebViewConfig {
+    myblood.WebViewConfig { background_hex: hex.clone(), ..cfg }
+}
+
+pub fn WebViewConfig.user_agent(move cfg: myblood.WebViewConfig, ua: str) -> myblood.WebViewConfig {
+    myblood.WebViewConfig { user_agent: ua.clone(), ..cfg }
+}
+
+/// Outbound command emitted from Blood backend to a native WebView host
+/// (WebKitGTK on Linux, WebView2 on Windows, WKWebView on macOS, or headless VM test harness).
+@derive(Eq)
+pub enum WebViewMessage {
+    Eval { script: str }
+    Emit { event: str, payload: str }
+    Navigate { url: str }
+    SetTitle { title: str }
+    Close
+}
+
+priv fn starts_with_ascii_ci(s: str, prefix: str) -> bool {
+    let low_s = myblood.ascii_lower(myblood.trim_ascii(s))
+    let low_p = myblood.ascii_lower(prefix)
+    let sb = std.bytes.of_str(low_s)
+    let pb = std.bytes.of_str(low_p)
+    if sb.len() < pb.len() {
+        return false
+    }
+    for i in 0..pb.len() {
+        if sb[i] != pb[i] {
+            return false
+        }
+    }
+    true
+}
+
+/// Validate that a navigation URL uses a safe scheme (blocks `javascript:`/`vbscript:`/`data:` injection).
+pub fn is_safe_webview_url(url: str) -> bool {
+    let trimmed = myblood.trim_ascii(url)
+    if trimmed.len() == 0u64 {
+        return false
+    }
+    starts_with_ascii_ci(trimmed, "https://")
+        || starts_with_ascii_ci(trimmed, "http://")
+        || starts_with_ascii_ci(trimmed, "file://")
+        || starts_with_ascii_ci(trimmed, "about:blank")
+}
+
+/// Extract the lowercase ASCII host (without port/path) from an `http://` or `https://` URL.
+pub fn extract_url_host(url: str) -> str {
+    let low = myblood.ascii_lower(myblood.trim_ascii(url))
+    let start: u64 = if starts_with_ascii_ci(low, "https://") {
+        8u64
+    } else if starts_with_ascii_ci(low, "http://") {
+        7u64
+    } else {
+        return ""
+    }
+    let raw: Vec<u8> = std.bytes.of_str(low)
+    let out: Vec<u8> = Vec.with_capacity(32u64)
+    let i: u64 = start
+    while i < raw.len() {
+        let ch: u8 = raw[i]
+        // Stop at '/', '?', '#', or ':' (port separator).
+        if ch == 47u8 || ch == 63u8 || ch == 35u8 || ch == 58u8 {
+            break
+        }
+        out.push(ch)
+        i += 1u64
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Check whether `url` passes safe-scheme validation and (when non-empty) the host allowlist.
+pub fn is_allowed_webview_url(url: str, allowed_hosts: Vec<str>) -> bool {
+    if !myblood.is_safe_webview_url(url) {
+        return false
+    }
+    if allowed_hosts.len() == 0u64 {
+        return true
+    }
+    let trimmed = myblood.trim_ascii(url)
+    if starts_with_ascii_ci(trimmed, "about:blank") || starts_with_ascii_ci(trimmed, "file://") {
+        return true
+    }
+    let host = myblood.extract_url_host(trimmed)
+    if host.len() == 0u64 {
+        return false
+    }
+    for h in allowed_hosts {
+        if myblood.ascii_lower(myblood.trim_ascii(h)) == host {
+            return true
+        }
+    }
+    false
+}
+
+priv fn webview_push_bytes(mut dst: Vec<u8>, s: str) {
+    for b in std.bytes.of_str(s) {
+        dst.push(b)
+    }
+}
+
+/// Stateful WebView runtime connecting a `WebViewConfig`, a `Bridge` RPC registry,
+/// and a bounded, zero-cap-safe outbound command queue for host backends.
+pub struct WebViewRuntime {
+    config: myblood.WebViewConfig
+    bridge: myblood.Bridge
+    outbox: Vec<myblood.WebViewMessage> = []
+    allowed_hosts: Vec<str> = []
+    max_outbox: u64 = 256u64
+    dropped_count: u64 = 0u64
+    running: bool = true
+    inbox_count: u64 = 0u64
+    last_error: str = ""
+}
+
+priv fn is_safe_host_token(s: str) -> bool {
+    let raw: Vec<u8> = std.bytes.of_str(s)
+    if raw.len() == 0u64 {
+        return false
+    }
+    for b in raw {
+        let ok: bool = (b >= 97u8 && b <= 122u8)
+            || (b >= 65u8 && b <= 90u8)
+            || (b >= 48u8 && b <= 57u8)
+            || b == 46u8  // '.'
+            || b == 45u8  // '-'
+            || b == 95u8  // '_'
+        if !ok {
+            return false
+        }
+    }
+    true
+}
+
+/// Add a lowercase host to the navigation allowlist (deduplicated; rejects invalid/injection tokens).
+pub fn WebViewRuntime.allow_host(mut rt: myblood.WebViewRuntime, host: str) {
+    let norm = myblood.ascii_lower(myblood.trim_ascii(host))
+    if !is_safe_host_token(norm) {
+        return
+    }
+    for h in rt.allowed_hosts {
+        if h == norm {
+            return
+        }
+    }
+    rt.allowed_hosts.push(norm)
+}
+
+/// Remove a host from the navigation allowlist (case-insensitive ASCII).
+pub fn WebViewRuntime.remove_host(mut rt: myblood.WebViewRuntime, host: str) -> bool {
+    let norm = myblood.ascii_lower(myblood.trim_ascii(host))
+    if norm.len() == 0u64 {
+        return false
+    }
+    let i: u64 = 0u64
+    while i < rt.allowed_hosts.len() {
+        if rt.allowed_hosts[i] == norm {
+            try { let _ = rt.allowed_hosts.remove(i)? } catch { std.NotFound { .. } => () }
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Clear all allowed hosts (returns to safe-scheme-only navigation checks).
+pub fn WebViewRuntime.clear_hosts(mut rt: myblood.WebViewRuntime) {
+    rt.allowed_hosts.clear()
+}
+
+pub fn WebViewRuntime.new(move config: myblood.WebViewConfig, move bridge: myblood.Bridge) -> myblood.WebViewRuntime {
+    myblood.WebViewRuntime { config, bridge }
+}
+
+/// Construct a `WebViewRuntime` with an explicit bounded outbox capacity (`0` drops cleanly).
+pub fn WebViewRuntime.new_capped(
+    move config: myblood.WebViewConfig,
+    move bridge: myblood.Bridge,
+    max_outbox: u64,
+) -> myblood.WebViewRuntime {
+    myblood.WebViewRuntime { config, bridge, max_outbox }
+}
+
+priv fn push_webview_msg(mut rt: myblood.WebViewRuntime, move msg: myblood.WebViewMessage) {
+    if rt.max_outbox == 0u64 {
+        rt.dropped_count += 1u64
+        return
+    }
+    while rt.outbox.len() >= rt.max_outbox {
+        try { let _ = rt.outbox.remove(0u64)? } catch { std.NotFound { .. } => break }
+        rt.dropped_count += 1u64
+    }
+    rt.outbox.push(move msg)
+}
+
+pub fn WebViewRuntime.eval(mut rt: myblood.WebViewRuntime, script: str) {
+    if !rt.running || script.len() == 0u64 {
+        return
+    }
+    push_webview_msg(mut rt, .Eval { script: script.clone() })
+}
+
+pub fn WebViewRuntime.emit(mut rt: myblood.WebViewRuntime, event: str, payload_json: str) {
+    if !rt.running || myblood.trim_ascii(event).len() == 0u64 {
+        return
+    }
+    push_webview_msg(mut rt, .Emit { event: event.clone(), payload: payload_json.clone() })
+}
+
+/// Emit an event only when it is registered on `rt.bridge`, guarding against typoed channel names.
+pub fn WebViewRuntime.emit_event_checked(mut rt: myblood.WebViewRuntime, event: str, payload_json: str) -> bool {
+    if !rt.running || !rt.bridge.has_event(event) {
+        rt.last_error = "unregistered bridge event"
+        return false
+    }
+    rt.last_error = ""
+    push_webview_msg(mut rt, .Emit { event: event.clone(), payload: payload_json.clone() })
+    true
+}
+
+/// Return a compact single-line runtime status string for logging and DevTools HUDs.
+pub fn WebViewRuntime.describe_runtime(rt: myblood.WebViewRuntime) -> str {
+    let state = if rt.running { "running" } else { "closed" }
+    "${rt.bridge.describe()} [${state}] outbox=${rt.outbox.len()}/${rt.max_outbox} dropped=${rt.dropped_count} inbox=${rt.inbox_count}"
+}
+
+pub fn WebViewRuntime.navigate(mut rt: myblood.WebViewRuntime, url: str) -> bool {
+    if !rt.running || !myblood.is_allowed_webview_url(url, rt.allowed_hosts.clone()) {
+        rt.last_error = "blocked unsafe or disallowed webview URL"
+        return false
+    }
+    rt.last_error = ""
+    push_webview_msg(mut rt, .Navigate { url: url.clone() })
+    true
+}
+
+pub fn WebViewRuntime.set_title(mut rt: myblood.WebViewRuntime, title: str) {
+    if !rt.running {
+        return
+    }
+    let next_cfg = myblood.WebViewConfig { title: title.clone(), ..rt.config }
+    rt.config = next_cfg
+    push_webview_msg(mut rt, .SetTitle { title: title.clone() })
+}
+
+pub fn WebViewRuntime.close(mut rt: myblood.WebViewRuntime) {
+    if !rt.running {
+        return
+    }
+    rt.running = false
+    push_webview_msg(mut rt, .Close)
+}
+
+pub fn WebViewRuntime.outbox_len(rt: myblood.WebViewRuntime) -> u64 {
+    rt.outbox.len()
+}
+
+pub fn WebViewRuntime.is_running(rt: myblood.WebViewRuntime) -> bool {
+    rt.running
+}
+
+pub fn WebViewRuntime.drain_outbox(mut rt: myblood.WebViewRuntime) -> Vec<myblood.WebViewMessage> {
+    let drained: Vec<myblood.WebViewMessage> = rt.outbox.clone()
+    rt.outbox.clear()
+    drained
+}
+
+/// Drain queued outbound messages and convert `.Eval` / `.Emit` commands into
+/// safe executable JS snippets ready for `webkit_web_view_evaluate_javascript` / WebView2.
+pub fn WebViewRuntime.drain_js_scripts(mut rt: myblood.WebViewRuntime) -> Vec<str> {
+    let msgs = rt.drain_outbox()
+    let scripts: Vec<str> = Vec.with_capacity(msgs.len())
+    for m in msgs {
+        match m {
+            .Eval { script } => scripts.push(script.clone())
+            .Emit { event, payload } => scripts.push(myblood.js_emit_script(event, payload))
+            .Navigate { url } => {
+                if myblood.is_safe_webview_url(url) {
+                    let safe = myblood.js_escape_string(url)
+                    scripts.push("window.location.href='${safe}';")
+                }
+            }
+            .SetTitle { title } => {
+                let safe = myblood.js_escape_string(title)
+                scripts.push("document.title='${safe}';")
+            }
+            .Close => ()
+        }
+    }
+    scripts
+}
+
+/// Validate an incoming JSON-RPC request against `rt.bridge` and encode the JSON response.
+/// The caller provides the serialized JSON result string when invoking a handler,
+/// or uses `handle_rpc_json` with a direct Blood closure.
+pub fn WebViewRuntime.handle_rpc_json(
+    mut rt: myblood.WebViewRuntime,
+    raw_json: str,
+    handler: |str, str| -> str,
+) -> str {
+    rt.inbox_count += 1u64
+    try {
+        let req = myblood.decode_request(raw_json)?
+        if !rt.bridge.has_method(req.method) {
+            rt.last_error = "unknown RPC method"
+            return myblood.encode_response(myblood.Bridge.err(req.id, "unknown method: ${req.method}"))
+        }
+        let result = handler(req.method, req.payload)
+        rt.last_error = ""
+        myblood.encode_response(myblood.Bridge.ok(req.id, result))
+    } catch {
+        std.json.Bad { .. } => {
+            rt.last_error = "invalid JSON-RPC request"
+            myblood.encode_response(myblood.Bridge.err(0u64, "invalid JSON-RPC request"))
+        }
+    }
+}
+
+/// Generate the JS IPC bootstrap injected into embedded WebView windows.
+/// Supports WebKitGTK/WKWebView (`window.webkit.messageHandlers.myblood`),
+/// WebView2 (`window.chrome.webview`), and HTTP `fetch` fallback for browser dev mode.
+pub fn generate_ipc_bootstrap_js() -> str {
+    let s: str = "// Auto-generated by MyBlood WebView IPC Runtime\n"
+    s.push("(function(){\n")
+    s.push("  if (window.__myblood) return;\n")
+    s.push("  let nextId = 1;\n")
+    s.push("  const pending = new Map();\n")
+    s.push("  const listeners = new Map();\n")
+    s.push("  function postNative(envelope) {\n")
+    s.push("    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.myblood) {\n")
+    s.push("      window.webkit.messageHandlers.myblood.postMessage(envelope); return true;\n")
+    s.push("    }\n")
+    s.push("    if (window.chrome && window.chrome.webview && window.chrome.webview.postMessage) {\n")
+    s.push("      window.chrome.webview.postMessage(envelope); return true;\n")
+    s.push("    }\n")
+    s.push("    return false;\n")
+    s.push("  }\n")
+    s.push("  window.__myblood = {\n")
+    s.push("    invoke(method, payload = {}) {\n")
+    s.push("      const id = nextId++;\n")
+    s.push("      const body = JSON.stringify({ id, method, payload: JSON.stringify(payload) });\n")
+    s.push("      return new Promise((resolve, reject) => {\n")
+    s.push("        pending.set(id, { resolve, reject });\n")
+    s.push("        if (!postNative(body)) {\n")
+    s.push("          fetch('/__myblood/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })\n")
+    s.push("            .then(r => r.json())\n")
+    s.push("            .then(d => window.__myblood.__resolveRpc(d.id, d.ok, d.result, d.error))\n")
+    s.push("            .catch(err => window.__myblood.__resolveRpc(id, false, '', String(err)));\n")
+    s.push("        }\n")
+    s.push("      });\n")
+    s.push("    },\n")
+    s.push("    subscribe(event, fn) {\n")
+    s.push("      if (!listeners.has(event)) listeners.set(event, new Set());\n")
+    s.push("      listeners.get(event).add(fn);\n")
+    s.push("      return () => { const set = listeners.get(event); if (set) set.delete(fn); };\n")
+    s.push("    },\n")
+    s.push("    __resolveRpc(id, ok, result, error) {\n")
+    s.push("      const p = pending.get(id); if (!p) return;\n")
+    s.push("      pending.delete(id);\n")
+    s.push("      if (ok) { try { p.resolve(JSON.parse(result)); } catch { p.resolve(result); } }\n")
+    s.push("      else { p.reject(new Error(error || 'MyBlood RPC failed')); }\n")
+    s.push("    },\n")
+    s.push("    __receiveEvent(event, payload) {\n")
+    s.push("      const set = listeners.get(event); if (!set) return;\n")
+    s.push("      for (const fn of set) { try { fn(payload); } catch (e) { if (window.console) console.error(e); } }\n")
+    s.push("    }\n")
+    s.push("  };\n")
+    s.push("})();\n")
+    s
+}
+
+/// Generate a `<meta http-equiv="Content-Security-Policy">` tag restricting `connect-src`
+/// and `img-src` to `'self'` plus normalized entries from `allowed_hosts`.
+pub fn generate_csp_meta(allowed_hosts: Vec<str>) -> str {
+    let hosts_buf: str = ""
+    for h in allowed_hosts {
+        let norm = myblood.ascii_lower(myblood.trim_ascii(h))
+        if is_safe_host_token(norm) {
+            hosts_buf.push(" https://${norm} http://${norm}")
+        }
+    }
+    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:${hosts_buf}; connect-src 'self'${hosts_buf};\">"
+}
+
+priv fn render_webview_shell(
+    cfg: myblood.WebViewConfig,
+    bridge: myblood.Bridge,
+    body_html: str,
+    extra_script: str,
+    csp_meta: str,
+) -> str {
+    let safe_title = myblood.escape_html(cfg.title)
+    let safe_bg = myblood.escape_html(cfg.background_hex)
+    let ipc_js = myblood.generate_ipc_bootstrap_js()
+    let ns_name = myblood.escape_html(bridge.namespace_name)
+    let out: str = "<!doctype html>\n<html lang=\"en\">\n<head>\n"
+    out.push("  <meta charset=\"utf-8\">\n")
+    out.push("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+    if csp_meta.len() > 0u64 {
+        out.push("  ${csp_meta}\n")
+    }
+    out.push("  <title>${safe_title}</title>\n")
+    out.push("  <style>html,body{margin:0;height:100%;background:${safe_bg};color:#f0dedf;font-family:system-ui,sans-serif;}</style>\n")
+    out.push("  <script>${ipc_js}</script>\n")
+    if extra_script.len() > 0u64 {
+        out.push("  <script>${extra_script}</script>\n")
+    }
+    out.push("</head>\n<body>\n")
+    out.push("  ${body_html}\n")
+    out.push("  <!-- MyBlood Bridge namespace: ${ns_name} (${bridge.len()} methods, ${bridge.event_count()} events) -->\n")
+    out.push("</body>\n</html>\n")
+    out
+}
+
+/// Generate a complete self-contained HTML5 shell for a MyBlood WebView app,
+/// embedding the `window.__myblood` IPC bootstrap and typed bridge method metadata.
+pub fn generate_webview_html(cfg: myblood.WebViewConfig, bridge: myblood.Bridge, body_html: str) -> str {
+    render_webview_shell(cfg, bridge, body_html, "", "")
+}
+
+/// Escape a string for safe inclusion inside a single-quoted JS string literal.
+pub fn js_escape_string(s: str) -> str {
+    let raw: Vec<u8> = std.bytes.of_str(s)
+    let out: Vec<u8> = Vec.with_capacity(raw.len() + 8u64)
+    for b in raw {
+        if b == 92u8 {
+            webview_push_bytes(mut out, "\\\\")
+        } else if b == 39u8 {
+            webview_push_bytes(mut out, "\\'")
+        } else if b == 34u8 {
+            webview_push_bytes(mut out, "\\\"")
+        } else if b == 10u8 {
+            webview_push_bytes(mut out, "\\n")
+        } else if b == 13u8 {
+            webview_push_bytes(mut out, "\\r")
+        } else if b == 60u8 {
+            webview_push_bytes(mut out, "\\u003c")
+        } else {
+            out.push(b)
+        }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Build a JS snippet that delivers a backend event to `window.__myblood.__receiveEvent(...)`.
+pub fn js_emit_script(event: str, payload_json: str) -> str {
+    let ev = myblood.js_escape_string(event)
+    let pl = myblood.js_escape_string(payload_json)
+    "(function(){if(window.__myblood)window.__myblood.__receiveEvent('${ev}',JSON.parse('${pl}'));})();"
+}
+
+/// Build a JS snippet that resolves a pending `window.__myblood.invoke(...)` promise safely.
+pub fn js_resolve_rpc_script(resp: myblood.RpcResponse) -> str {
+    let ok_js = if resp.ok { "true" } else { "false" }
+    let res_js = myblood.js_escape_string(resp.result)
+    let err_js = myblood.js_escape_string(resp.error)
+    "(function(){if(window.__myblood)window.__myblood.__resolveRpc(${resp.id},${ok_js},'${res_js}','${err_js}');})();"
+}
+
+/// Generate a JS object binding `window.<namespace>` wrapping every registered `Bridge` method/event
+/// over `window.__myblood.invoke(...)` and `window.__myblood.subscribe(...)`.
+pub fn generate_bridge_js_client(bridge: myblood.Bridge) -> str {
+    let raw_ns = myblood.trim_ascii(bridge.namespace_name)
+    let ns = myblood.js_escape_string(if raw_ns.len() == 0u64 { "MyBlood" } else { raw_ns })
+    let out: str = "window['${ns}'] = {\n"
+    for m in bridge.methods {
+        let name = myblood.js_escape_string(m.name)
+        out.push("  ['${name}'](payload = {}) { return window.__myblood.invoke('${name}', payload); },\n")
+    }
+    for e in bridge.events {
+        let ename = myblood.js_escape_string(e.name)
+        out.push("  ['on${ename}'](handler) { return window.__myblood.subscribe('${ename}', handler); },\n")
+    }
+    out.push("};\n")
+    out
+}
+
+/// Generate a self-contained HTML5 shell embedding both `window.__myblood` IPC bootstrap
+/// and the typed `window.<namespace>` JS client bindings for every registered bridge method/event.
+pub fn generate_webview_html_with_client(cfg: myblood.WebViewConfig, bridge: myblood.Bridge, body_html: str) -> str {
+    render_webview_shell(cfg, bridge, body_html, myblood.generate_bridge_js_client(bridge), "")
+}
+
+/// Generate a hardened self-contained HTML5 shell embedding a CSP meta tag,
+/// `window.__myblood` IPC bootstrap, and typed `window.<namespace>` JS bindings.
+pub fn generate_webview_html_secure(
+    cfg: myblood.WebViewConfig,
+    bridge: myblood.Bridge,
+    body_html: str,
+    allowed_hosts: Vec<str>,
+) -> str {
+    let csp = myblood.generate_csp_meta(allowed_hosts)
+    render_webview_shell(cfg, bridge, body_html, myblood.generate_bridge_js_client(bridge), csp)
+}

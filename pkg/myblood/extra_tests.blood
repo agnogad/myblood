@@ -25,6 +25,9 @@ test "roving non-wrap clamps and zoom pan respects bounds" {
     assert r.home() == 0u64
 
     let zp = myblood.ZoomPanState.new()
+    zp.zoom_in(0.0)
+    zp.zoom_in(-2.0)
+    assert (zp.zoom - 1.0).abs() < 0.01
     zp.zoom_in(100.0)
     assert (zp.zoom - zp.max_zoom).abs() < 0.01
     zp.zoom_out(100.0)
@@ -361,13 +364,17 @@ test "recent files supports case-insensitive extension match, remove, and clear"
     assert !myblood.has_extension_ci("scene.blood", ".png")
 
     let rf = myblood.RecentFiles.new(4u64)
+    assert rf.is_empty()
+    rf.push("")
+    rf.push("   ")
+    assert rf.is_empty()
     rf.push("a.blood")
     rf.push("b.blood")
     assert !rf.remove("missing.blood")
     assert rf.remove("b.blood")
     assert rf.len() == 1u64
     rf.clear()
-    assert rf.len() == 0u64
+    assert rf.len() == 0u64 && rf.is_empty()
 }
 
 test "message catalog has/remove and format_compact billions work cleanly" {

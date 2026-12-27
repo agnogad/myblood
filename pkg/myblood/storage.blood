@@ -61,3 +61,18 @@ pub fn load_manifest_file(path: str) -> Option<myblood.AppManifest> needs { std.
 pub fn save_manifest_file(path: str, manifest: myblood.AppManifest) -> bool needs { std.sys.Fs } {
     write_text_file(path, myblood.encode_manifest(manifest))
 }
+
+/// Export a self-contained WebView HTML shell (with `window.__myblood` IPC bootstrap + JS client) to disk.
+pub fn save_webview_html_file(
+    path: str,
+    cfg: myblood.WebViewConfig,
+    bridge: myblood.Bridge,
+    body_html: str,
+) -> bool needs { std.sys.Fs } {
+    write_text_file(path, myblood.generate_webview_html_with_client(cfg, bridge, body_html))
+}
+
+/// Export the generated typed TypeScript IPC client for a `Bridge` to disk.
+pub fn save_bridge_ts_client_file(path: str, bridge: myblood.Bridge) -> bool needs { std.sys.Fs } {
+    write_text_file(path, bridge.generate_ts_client())
+}

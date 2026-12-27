@@ -5,6 +5,7 @@ namespace myblood
 @derive(std.Json, Eq)
 pub struct AppPrefs {
     theme_id: str = "crimson_dark"
+    backend_id: str = "native_wgpu"
     win_w: u64 = 1180u64
     win_h: u64 = 760u64
     volume_pct: u64 = 72u64
@@ -18,10 +19,11 @@ pub fn encode_prefs(p: myblood.AppPrefs) -> str {
     std.json.encode(p)
 }
 
-/// Clamp persisted preferences into safe desktop bounds and normalize unknown theme IDs.
+/// Clamp persisted preferences into safe desktop bounds and normalize unknown theme/backend IDs.
 pub fn AppPrefs.sanitized(p: myblood.AppPrefs) -> myblood.AppPrefs {
     myblood.AppPrefs {
         theme_id: myblood.preset_to_id(myblood.preset_from_id(p.theme_id))
+        backend_id: myblood.RenderBackend.to_id(myblood.RenderBackend.from_id(p.backend_id))
         win_w: if p.win_w < 320u64 { 320u64 } else { p.win_w }
         win_h: if p.win_h < 240u64 { 240u64 } else { p.win_h }
         volume_pct: if p.volume_pct > 100u64 { 100u64 } else { p.volume_pct }

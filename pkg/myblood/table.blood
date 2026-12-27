@@ -58,10 +58,11 @@ pub fn TableState.set_filter(mut ts: myblood.TableState, query: str) {
     ts.page = 1u64
 }
 
-/// Check whether `haystack` matches the active case-insensitive ASCII filter.
+/// Check whether `haystack` matches the active case-insensitive ASCII filter (trims whitespace).
 pub fn TableState.matches(ts: myblood.TableState, haystack: str) -> bool {
-    if ts.filter.len() == 0u64 { return true }
-    myblood.ascii_lower(haystack).contains(myblood.ascii_lower(ts.filter))
+    let q = myblood.trim_ascii(ts.filter)
+    if q.len() == 0u64 { return true }
+    myblood.ascii_lower(haystack).contains(myblood.ascii_lower(q))
 }
 
 /// Compute total page count (minimum `1`) for `total_items`.

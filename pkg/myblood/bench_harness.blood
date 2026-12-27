@@ -1,0 +1,94 @@
+namespace myblood
+
+/// Frame time budget derived from a target refresh rate.
+@derive(Copy, Eq)
+pub struct FrameBudget { pub hz: u64, pub ns: u64 }
+
+pub fn FrameBudget.at_hz(hz: u64) -> FrameBudget {
+    FrameBudget { hz, ns: if hz == 0 { 0 } else { 1000000000 / hz } }
+}
+
+@derive(Copy, Eq)
+pub enum FramePhase { Render, Compile, Present, Total }
+
+/// Nanosecond timings captured for one rendered frame.
+@derive(Copy, Eq)
+pub struct FrameSample {
+    pub render_ns: u64 = 0
+    pub compile_ns: u64 = 0
+    pub present_ns: u64 = 0
+}
+
+pub fn FrameSample.phase_ns(sample: FrameSample, phase: FramePhase) -> u64 {
+    match phase {
+        .Render => sample.render_ns
+        .Compile => sample.compile_ns
+        .Present => sample.present_ns
+        .Total => sample.render_ns.saturating_add(sample.compile_ns).saturating_add(sample.present_ns)
+    }
+}
+
+@derive(Copy, Eq)
+pub struct FramePercentiles {
+    pub p50: u64 = 0
+    pub p90: u64 = 0
+    pub p95: u64 = 0
+    pub p99: u64 = 0
+    pub max: u64 = 0
+}
+
+/// Rolling frame-time samples with nearest-rank percentile and budget-overrun reports.
+pub struct FrameStats { priv samples: Vec<FrameSample> = [] }
+
+pub fn FrameStats.new() -> FrameStats { FrameStats {} }
+pub fn FrameStats.record(mut stats: FrameStats, sample: FrameSample) { stats.samples.push(sample) }
+pub fn FrameStats.len(stats: FrameStats) -> u64 { stats.samples.len() }
+pub fn FrameStats.is_empty(stats: FrameStats) -> bool { stats.samples.is_empty() }
+pub fn FrameStats.clear(mut stats: FrameStats) { stats.samples.clear() }
+
+fn nearest_rank(sorted: Vec<u64>, percent: u64) -> u64 {
+    let count = sorted.len()
+    if count == 0 { return 0 }
+    let rank = std.num.max((percent * count + 99) / 100, 1)
+    sorted[std.num.min(rank, count) - 1]
+}
+
+pub fn FrameStats.percentiles(stats: FrameStats, phase: FramePhase) -> FramePercentiles {
+    let sorted: Vec<u64> = Vec.with_capacity<u64>(stats.samples.len())
+    for sample in stats.samples { sorted.push(sample.phase_ns(phase)) }
+    sorted.sort()
+    FramePercentiles {
+        p50: nearest_rank(sorted, 50), p90: nearest_rank(sorted, 90), p95: nearest_rank(sorted, 95),
+        p99: nearest_rank(sorted, 99), max: nearest_rank(sorted, 100)
+    }
+}
+
+pub fn FrameStats.overruns(stats: FrameStats, budget: FrameBudget) -> u64 {
+    let over: u64 = 0
+    for sample in stats.samples { if sample.phase_ns(.Total) > budget.ns { over += 1 } }
+    over
+}
+
+pub fn FrameStats.summary(stats: FrameStats, budget: FrameBudget) -> str {
+    let total = stats.percentiles(.Total)
+    let render = stats.percentiles(.Render)
+    let compile = stats.percentiles(.Compile)
+    "frames=${stats.len()} total_ns p50=${total.p50} p90=${total.p90} p95=${total.p95} p99=${total.p99} max=${total.max} render_p50=${render.p50} compile_p50=${compile.p50} over_${budget.hz}hz=${stats.overruns(budget)}"
+}
+
+/// Count primitives in a finished scene for lightweight benchmark checksums.
+pub fn scene_checksum(batches: Vec<PrimitiveBatch>) -> u64 {
+    let total: u64 = 0
+    for batch in batches {
+        total += match batch {
+            .Quads(items) => items.len()
+            .Shadows(items) => items.len()
+            .Underlines(items) => items.len()
+            .MonochromeSprites { sprites, .. } => sprites.len()
+            .PolychromeSprites { sprites, .. } => sprites.len()
+            .Paths(items) => items.len()
+            .TextRuns(items) => items.len()
+        }
+    }
+    total
+}

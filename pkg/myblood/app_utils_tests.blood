@@ -25,10 +25,12 @@ test "table state handles sort cycling, filtering, pagination bounds, and select
     assert !t.next_page(7u64)
     assert t.prev_page()
 
-    t.set_filter("STUDIO")
+    t.set_filter("  STUDIO  ")
     assert t.page == 1u64
     assert t.matches("MyBlood Studio v2.2")
     assert !t.matches("Music Player")
+    t.set_filter("   ")
+    assert t.matches("Music Player")
 
     t.select_row(2u64)
     let sel = match t.selected_row { .Some(i) => i, .None => 99u64 }

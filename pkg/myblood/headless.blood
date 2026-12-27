@@ -104,7 +104,8 @@ pub fn ZoomPanState.new() -> myblood.ZoomPanState {
 }
 
 pub fn ZoomPanState.zoom_in(mut zp: myblood.ZoomPanState, factor: f32) {
-    zp.zoom = myblood.clamp_f32(zp.zoom * factor, zp.min_zoom, zp.max_zoom)
+    let f: f32 = if factor > 0.01 { factor } else { 1.0 }
+    zp.zoom = myblood.clamp_f32(zp.zoom * f, zp.min_zoom, zp.max_zoom)
 }
 
 pub fn ZoomPanState.zoom_out(mut zp: myblood.ZoomPanState, factor: f32) {

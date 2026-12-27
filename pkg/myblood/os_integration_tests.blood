@@ -1,0 +1,79 @@
+namespace myblood
+
+test "ime state tracks marked preedit, commits, and validates utf8 ranges" {
+    let ime = ImeState.new("ab")
+    assert ime.text() == "ab" && ime.cursor() == 2 && ime.selection() == TextRange { start: 2, end: 2 }
+    ime.set_selection(TextRange { start: 0, end: 1 })?
+    ime.mark("x", TextRange { start: 1, end: 1 })?
+    assert ime.text() == "xb" && ime.cursor() == 1
+    assert ime.marked_range() == .Some(TextRange { start: 0, end: 1 })
+    assert ime.marked_text() == .Some("x")
+    ime.mark("xy", TextRange { start: 2, end: 2 })?
+    assert ime.text() == "xyb" && ime.marked_range() == .Some(TextRange { start: 0, end: 2 })
+    ime.commit("é")?
+    assert ime.text() == "éb" && ime.marked_range().is_none()
+    assert ime.cursor() == 2
+    ime.replace(TextRange { start: 0, end: 2 }, "z")?
+    assert ime.text() == "zb" && ime.cursor() == 1
+    assert (try { ime.set_selection(TextRange { start: 0, end: 9 })? }) is .Err(.InvalidRange)
+    assert (try { ime.replace(TextRange { start: 1, end: 3 }, "x")? }) is .Err(.InvalidRange)
+    ime.unmark()
+    assert ime.marked_range().is_none()
+}
+
+test "drag drop finds topmost target and completes or cancels cleanly" {
+    let state = DragDropState.new()
+    assert !state.is_dragging() && state.complete().is_none()
+    state.start("card:7", point(px(10.0), px(10.0)))
+    assert state.is_dragging() && state.payload() == .Some("card:7")
+    let targets: Vec<Hitbox> = [
+        Hitbox.new(HitboxId { value: 1 }, Bounds.new(point(px(0.0), px(0.0)), size(px(100.0), px(100.0))))
+        Hitbox.new(HitboxId { value: 2 }, Bounds.new(point(px(50.0), px(50.0)), size(px(100.0), px(100.0))))
+    ]
+    state.update(point(px(60.0), px(60.0)), targets)
+    assert state.target() is .Some(hitbox) && hitbox.id.value == 2
+    state.update(point(px(20.0), px(20.0)), targets)
+    assert state.target() is .Some(hitbox) && hitbox.id.value == 1
+    let result = state.complete()
+    assert result.is_some()
+    if result is .Some(drop) { assert drop.payload_key == "card:7" && drop.target.id.value == 1 }
+    assert !state.is_dragging()
+    state.start("x", point(px(0.0), px(0.0)))
+    state.cancel()
+    assert !state.is_dragging() && state.complete().is_none()
+}
+
+test "accessibility tree finds focused node and counts nodes" {
+    let bounds = Bounds.new(point(px(0.0), px(0.0)), size(px(100.0), px(100.0)))
+    let child = A11yNode { id: 2, role: .Button, label: "Save", bounds, focused: true }
+    let root = A11yNode {
+        id: 1
+        role: .Window
+        label: "App"
+        bounds
+        children: [child, A11yNode { id: 3, role: .Label, label: "Status", bounds }]
+    }
+    assert root.focused_id() == .Some(2)
+    assert root.count() == 3
+    assert root.find(3) is .Some(node) && node.label == "Status"
+    assert root.find(99).is_none()
+}
+
+test "input hit testing returns topmost painted hitbox and parses keystrokes" {
+    let outer = Hitbox.new(HitboxId { value: 1 }, Bounds.new(point(px(0.0), px(0.0)), size(px(100.0), px(100.0))))
+    let inner = Hitbox.new(HitboxId { value: 2 }, Bounds.new(point(px(20.0), px(20.0)), size(px(40.0), px(40.0))))
+    assert outer.contains(point(px(30.0), px(30.0)))
+    assert hit_test([outer, inner], point(px(30.0), px(30.0))) is .Some(hit) && hit.id.value == 2
+    assert hit_test([outer, inner], point(px(90.0), px(90.0))) is .Some(hit) && hit.id.value == 1
+    assert hit_test([outer, inner], point(px(150.0), px(90.0))).is_none()
+    let ctrl_shift_s = Keystroke.parse("ctrl-shift-s")?
+    assert ctrl_shift_s.key == "s" && ctrl_shift_s.modifiers.control && ctrl_shift_s.modifiers.shift
+    assert ctrl_shift_s.key_char.is_none()
+    assert Keystroke.parse("cmd-k")?.modifiers.platform
+    assert Keystroke.parse("a")?.key_char == .Some("a")
+    assert (try { Keystroke.parse("")? }) is .Err(.MissingKey)
+    assert (try { Keystroke.parse("ctrl-")? }) is .Err(.MissingKey)
+    assert (try { Keystroke.parse("bogus-k")? }) is .Err(.UnknownModifier)
+    assert (try { Keystroke.parse("ctrl-control-k")? }) is .Err(.DuplicateModifier)
+    assert (try { Keystroke.parse("a b")? }) is .Err(.InvalidKey)
+}

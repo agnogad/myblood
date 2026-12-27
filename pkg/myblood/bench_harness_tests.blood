@@ -1,0 +1,32 @@
+namespace myblood
+
+test "frame stats report nearest-rank percentiles and budget overruns" {
+    let stats = FrameStats.new()
+    for i in 1..101u64 { stats.record(FrameSample { render_ns: i * 3, compile_ns: i * 2, present_ns: 0 }) }
+    let total = stats.percentiles(.Total)
+    assert total == FramePercentiles { p50: 250, p90: 450, p95: 475, p99: 495, max: 500 }
+    assert stats.percentiles(.Compile).p90 == 180 && stats.percentiles(.Present).max == 0
+    assert FrameBudget.at_hz(144).ns == 6944444 && FrameBudget.at_hz(0).ns == 0
+    assert stats.overruns(FrameBudget { hz: 0, ns: 475 }) == 5
+    assert stats.summary(FrameBudget { hz: 144, ns: 475 }).contains("p99=495")
+    assert FrameStats.new().percentiles(.Total) == FramePercentiles {}
+    assert FrameStats.new().is_empty() && stats.len() == 100
+}
+
+test "frame stats clear and scene checksum counts batched primitives" {
+    let stats = FrameStats.new()
+    stats.record(FrameSample { render_ns: 10, compile_ns: 5, present_ns: 2 })
+    assert stats.percentiles(.Total).max == 17
+    stats.clear()
+    assert stats.is_empty()
+
+    let scene = Scene.new()
+    scene.insert_quad(Quad { bounds: Bounds.new(point(px(0.0), px(0.0)), size(px(10.0), px(10.0))) })
+    scene.insert_quad(Quad { bounds: Bounds.new(point(px(5.0), px(5.0)), size(px(10.0), px(10.0))) })
+    scene.insert_underline(Underline {
+        bounds: Bounds.new(point(px(0.0), px(0.0)), size(px(10.0), px(1.0)))
+        color: rgb(0xFF0000)
+        thickness: px(1.0)
+    })
+    assert scene_checksum(scene.finish()) == 3
+}

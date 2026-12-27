@@ -1,0 +1,103 @@
+namespace myblood
+
+@derive(Copy)
+struct InputTrace { value: u64 }
+
+fn trace_input(mut state: InputTrace, digit: u64) {
+    state.value = state.value * 10u64 + digit
+}
+
+fn trace_capture(mut state: InputTrace, mut _: ActionDispatch, id: FocusId) {
+    trace_input(mut state, id.value + 1u64)
+}
+
+fn trace_bubble(mut state: InputTrace, mut _: ActionDispatch, id: FocusId) {
+    trace_input(mut state, id.value + 4u64)
+}
+
+fn stop_action(mut state: InputTrace, mut event: ActionDispatch, _: FocusId) {
+    trace_input(mut state, 9u64)
+    event.stop_propagation()
+}
+
+test "focus dispatch captures and bubbles in path order and stops immediately" {
+    let focus: FocusMap<InputTrace> = FocusMap.new<InputTrace>()
+    let root = focus.add(.None)?
+    let target = focus.add(.Some(root))?
+    let sibling = focus.add(.Some(root))?
+    let missing = FocusHandle { id: FocusId { value: 42 } }
+    assert (try { focus.add(.Some(missing))? }) is .Err(.UnknownHandle)
+    assert !focus.focus(missing)
+    assert focus.focus(target) && target.is_focused(focus)
+    assert root.contains_focused(focus) && !sibling.contains_focused(focus)
+    assert focus.path() == [root.id, target.id]
+    assert focus.on_action(root, "run", .Capture, trace_capture)
+    assert focus.on_action(target, "run", .Capture, trace_capture)
+    assert focus.on_action(target, "run", .Bubble, trace_bubble)
+    assert focus.on_action(root, "run", .Bubble, trace_bubble)
+    assert focus.on_action(sibling, "run", .Capture, trace_capture)
+    let state = InputTrace { value: 0 }
+    let delivered = focus.dispatch_action("run", mut state)
+    assert delivered.target() == .Some(target.id) && !delivered.propagation_stopped()
+    assert state.value == 1254
+    assert focus.on_action(root, "stop", .Capture, stop_action)
+    assert focus.on_action(root, "stop", .Capture, trace_capture)
+    assert focus.on_action(target, "stop", .Bubble, trace_bubble)
+    assert focus.dispatch_action("stop", mut state).propagation_stopped()
+    assert state.value == 12549
+    focus.blur()
+    assert focus.path().is_empty() && !root.contains_focused(focus)
+    assert focus.dispatch_action("run", mut state).target().is_none()
+    assert state.value == 12549
+}
+
+test "focus key contexts follow ancestor path root to leaf" {
+    let focus: FocusMap<InputTrace> = FocusMap.new<InputTrace>()
+    let root = focus.add(.None)?
+    let child = focus.add(.Some(root))?
+    let parent_ctx = KeyContext.new()
+    parent_ctx.add("desktop")
+    parent_ctx.set("mode", "normal")
+    let child_ctx = KeyContext.new()
+    child_ctx.add("editor")
+    child_ctx.set("mode", "insert")
+    assert focus.set_key_context(root, parent_ctx)
+    assert focus.set_key_context(child, child_ctx)
+    assert focus.focus(child)
+    let contexts = focus.key_contexts()
+    assert contexts.len() == 2
+    assert contexts[0].contains("desktop") && contexts[0].value("mode") == .Some("normal")
+    assert contexts[1].contains("editor") && contexts[1].value("mode") == .Some("insert")
+    assert !focus.set_key_context(FocusHandle { id: FocusId { value: 99 } }, KeyContext.new())
+}
+
+test "keymap ranks active context depth, specificity and last registration" {
+    let keymap = Keymap.new()
+    let desktop = KeyContext.new()
+    desktop.add("desktop")
+    let editor = KeyContext.new()
+    editor.add("editor")
+    editor.set("mode", "insert")
+    let predicate = KeyPredicate.All([.Has("editor"), .Equals { key: "mode", value: "insert" }])
+    assert editor.matches(predicate) && !desktop.matches(predicate)
+    assert editor.matches(.Any([.Missing("editor"), .NotEquals { key: "mode", value: "normal" }]))
+    let sequence: Vec<Keystroke> = [Keystroke.parse("cmd-k")?]
+    assert !keymap.add(KeyBinding { sequence: [], action: "invalid" })
+    assert keymap.add(KeyBinding { sequence: sequence.clone(), action: "global" })
+    assert keymap.add(KeyBinding { sequence: sequence.clone(), action: "older editor", context: .Some(predicate.clone()) })
+    assert keymap.add(KeyBinding { sequence: sequence.clone(), action: "newer editor", context: .Some(predicate) })
+    assert keymap.add(KeyBinding { sequence: sequence.clone(), action: "shallow", context: .Some(.All([.Has("desktop"), .Missing("mode"), .Missing("editor")])) })
+    assert keymap.add(KeyBinding { sequence: sequence.clone(), action: "less specific", context: .Some(.Has("editor")) })
+    let contexts: Vec<KeyContext> = [desktop.clone(), editor]
+    assert keymap.match_keystrokes(sequence, contexts) is .Action(name) && name == "newer editor"
+    assert keymap.match_keystrokes(sequence, [desktop]) is .Action(name) && name == "shallow"
+    let empty: Vec<KeyContext> = []
+    assert keymap.match_keystrokes(sequence, empty) is .Action(name) && name == "global"
+    assert keymap.match_keystrokes([], empty) is .None
+    let binding = KeyBinding.parse("ctrl-x ctrl-s", "save")?
+    let prefix: Vec<Keystroke> = [Keystroke.parse("ctrl-x")?]
+    assert keymap.add(binding)
+    assert keymap.match_keystrokes(prefix, empty) is .Pending
+    assert keymap.match_keystrokes([prefix[0].clone(), Keystroke.parse("ctrl-s")?], empty) is .Action(name) && name == "save"
+    assert (try { KeyBinding.parse(" ", "empty")? }) is .Err(.MissingKey)
+}

@@ -1,0 +1,217 @@
+namespace myblood
+
+@derive(Copy, Eq, Hash)
+pub struct GlyphAtlasKey {
+    pub font_id: u64
+    pub glyph_id: GlyphId
+    pub font_size_q: u32
+}
+
+@derive(Copy, Eq)
+pub struct GlyphAtlasTile {
+    pub tile: AtlasTileId
+    pub atlas_bounds: Bounds<Pixels>
+    pub offset_x: i32
+    pub offset_y: i32
+    pub width: u32
+    pub height: u32
+}
+
+pub struct GlyphAtlasPage {
+    pub texture_id: u64
+    pub width: u32
+    pub height: u32
+    pub pixels: Vec<u8>
+    priv cursor_x: u32 = 1
+    priv cursor_y: u32 = 1
+    priv shelf_height: u32 = 0
+}
+
+priv fn GlyphAtlasPage.new(texture_id: u64, width: u32, height: u32) -> GlyphAtlasPage {
+    GlyphAtlasPage {
+        texture_id,
+        width,
+        height,
+        pixels: Vec.filled<u8>(width.to_u64() * height.to_u64(), 0u8)
+    }
+}
+
+pub fn GlyphAtlasPage.to_rgba(page: GlyphAtlasPage) -> Vec<u8> {
+    let out: Vec<u8> = Vec.with_capacity<u8>(page.pixels.len() * 4)
+    for alpha in page.pixels {
+        out.push(255)
+        out.push(255)
+        out.push(255)
+        out.push(alpha)
+    }
+    out
+}
+
+priv fn GlyphAtlasPage.allocate(mut page: GlyphAtlasPage, glyph: RasterizedGlyph) -> Option<(u32, u32)> {
+    let gw = glyph.width
+    let gh = glyph.height
+    if gw == 0 || gh == 0 { return .Some((0u32, 0u32)) }
+    if gw + 2 > page.width || gh + 2 > page.height { return .None }
+    if page.cursor_x + gw + 1 > page.width {
+        page.cursor_x = 1
+        page.cursor_y += page.shelf_height + 1
+        page.shelf_height = 0
+    }
+    if page.cursor_y + gh + 1 > page.height { return .None }
+    let x = page.cursor_x
+    let y = page.cursor_y
+    page.cursor_x += gw + 1
+    if gh > page.shelf_height { page.shelf_height = gh }
+    let pw = page.width.to_u64()
+    let gwu = gw.to_u64()
+    let ghu = gh.to_u64()
+    for row in 0..ghu {
+        let dst = (y.to_u64() + row) * pw + x.to_u64()
+        let src = row * gwu
+        for col in 0..gwu {
+            page.pixels[dst + col] = glyph.pixels[src + col]
+        }
+    }
+    .Some((x, y))
+}
+
+pub const GLYPH_ATLAS_DEFAULT_SIZE: u32 = 1024
+pub const GLYPH_ATLAS_BASE_TEXTURE_ID: u64 = 100
+
+priv const GLYPH_FAST_CACHE_LIMIT: u64 = 256
+
+priv struct GlyphSizeCache {
+    priv font_id: u64
+    priv font_size_q: u32
+    priv tiles: Vec<Option<GlyphAtlasTile>>
+}
+
+pub struct GlyphAtlas {
+    priv page_size: u32
+    priv pages: Vec<GlyphAtlasPage>
+    priv entries: Map<GlyphAtlasKey, GlyphAtlasTile>
+    priv fast_caches: Vec<GlyphSizeCache>
+    priv next_tile_id: u64 = 1
+    pub rasterized_count: u64 = 0
+    pub cache_hits: u64 = 0
+}
+
+pub fn GlyphAtlas.new() -> GlyphAtlas {
+    GlyphAtlas.with_page_size(GLYPH_ATLAS_DEFAULT_SIZE)
+}
+
+pub fn GlyphAtlas.with_page_size(page_size: u32) -> GlyphAtlas {
+    let clamped = std.num.max(page_size, 64u32)
+    GlyphAtlas {
+        page_size: clamped,
+        pages: [],
+        entries: Map.new(),
+        fast_caches: []
+    }
+}
+
+pub fn GlyphAtlas.page_count(atlas: GlyphAtlas) -> u64 { atlas.pages.len() }
+pub fn GlyphAtlas.entry_count(atlas: GlyphAtlas) -> u64 { atlas.entries.len() }
+
+pub fn GlyphAtlas.page(atlas: GlyphAtlas, index: u64) -> Option<view GlyphAtlasPage> {
+    atlas.pages.get_view(index)
+}
+
+pub fn GlyphAtlas.lookup(atlas: GlyphAtlas, key: GlyphAtlasKey) -> Option<GlyphAtlasTile> {
+    atlas.entries.lookup(key)
+}
+
+pub fn GlyphAtlas.clear(mut atlas: GlyphAtlas) {
+    atlas.pages.clear()
+    atlas.entries = Map.new()
+    atlas.fast_caches.clear()
+    atlas.next_tile_id = 1
+    atlas.rasterized_count = 0
+    atlas.cache_hits = 0
+}
+
+pub fn GlyphAtlas.size_cache_index(mut atlas: GlyphAtlas, font_id: u64, font_size: f32) -> u64 {
+    let font_size_q = quantize_font_size(font_size)
+    for i in 0..atlas.fast_caches.len() {
+        if atlas.fast_caches[i].font_id == font_id && atlas.fast_caches[i].font_size_q == font_size_q {
+            return i
+        }
+    }
+    let idx = atlas.fast_caches.len()
+    atlas.fast_caches.push(GlyphSizeCache {
+        font_id,
+        font_size_q,
+        tiles: Vec.filled<Option<GlyphAtlasTile>>(GLYPH_FAST_CACHE_LIMIT, .None)
+    })
+    idx
+}
+
+pub fn GlyphAtlas.get_or_rasterize_cached(mut atlas: GlyphAtlas, cache_idx: u64, font_id: u64, face: FontFace, glyph_id: GlyphId, font_size: f32) -> GlyphAtlasTile {
+    let gid = glyph_id.value.to_u64()
+    if gid < GLYPH_FAST_CACHE_LIMIT {
+        if atlas.fast_caches[cache_idx].tiles[gid] is .Some(existing) {
+            atlas.cache_hits += 1
+            return existing
+        }
+        let tile = atlas.get_or_rasterize(font_id, face, glyph_id, font_size)
+        atlas.fast_caches[cache_idx].tiles[gid] = .Some(tile)
+        return tile
+    }
+    atlas.get_or_rasterize(font_id, face, glyph_id, font_size)
+}
+
+pub fn quantize_font_size(font_size: f32) -> u32 {
+    if !font_size.is_finite() || font_size <= 0.0 { return 0u32 }
+    (font_size * 4.0 + 0.5).to_u32()
+}
+
+pub fn GlyphAtlas.get_or_rasterize(mut atlas: GlyphAtlas, font_id: u64, face: FontFace, glyph_id: GlyphId, font_size: f32) -> GlyphAtlasTile {
+    let key = GlyphAtlasKey { font_id, glyph_id, font_size_q: quantize_font_size(font_size) }
+    if atlas.entries.lookup(key) is .Some(existing) {
+        atlas.cache_hits += 1
+        return existing
+    }
+    let bitmap = face.rasterize_glyph(glyph_id, font_size)
+    atlas.rasterized_count += 1
+    if bitmap.width == 0 || bitmap.height == 0 {
+        let empty = GlyphAtlasTile {
+            tile: AtlasTileId { texture_id: GLYPH_ATLAS_BASE_TEXTURE_ID, tile_id: 0 },
+            atlas_bounds: Bounds.new(point(px(0.0), px(0.0)), size(px(0.0), px(0.0))),
+            offset_x: bitmap.offset_x,
+            offset_y: bitmap.offset_y,
+            width: 0,
+            height: 0
+        }
+        atlas.entries.insert(key, empty)
+        return empty
+    }
+    let placed: Option<(u64, u32, u32)> = .None
+    if !atlas.pages.is_empty() {
+        let last = atlas.pages.len() - 1
+        if atlas.pages[last].allocate(bitmap) is .Some((x, y)) {
+            placed = .Some((atlas.pages[last].texture_id, x, y))
+        }
+    }
+    if placed.is_none() {
+        let tex_id = GLYPH_ATLAS_BASE_TEXTURE_ID + atlas.pages.len()
+        let side = std.num.max(atlas.page_size, std.num.max(bitmap.width + 2, bitmap.height + 2))
+        let page = GlyphAtlasPage.new(tex_id, side, side)
+        if page.allocate(bitmap) is .Some((x, y)) {
+            placed = .Some((tex_id, x, y))
+        }
+        atlas.pages.push(move page)
+    }
+    let (texture_id, ax, ay) = placed ?? (GLYPH_ATLAS_BASE_TEXTURE_ID, 0u32, 0u32)
+    let tile_id = atlas.next_tile_id
+    atlas.next_tile_id += 1
+    let entry = GlyphAtlasTile {
+        tile: AtlasTileId { texture_id, tile_id },
+        atlas_bounds: Bounds.new(point(px(ax.to_f32()), px(ay.to_f32())), size(px(bitmap.width.to_f32()), px(bitmap.height.to_f32()))),
+        offset_x: bitmap.offset_x,
+        offset_y: bitmap.offset_y,
+        width: bitmap.width,
+        height: bitmap.height
+    }
+    atlas.entries.insert(key, entry)
+    entry
+}

@@ -1,0 +1,166 @@
+namespace myblood
+
+priv fn taffy_fixed(w: f32, h: f32) -> LayoutStyle {
+    LayoutStyle { box_size: size<Length>(.Px(w), .Px(h)) }
+}
+
+priv fn taffy_layout(mut tree: LayoutTree, root: LayoutId) -> () fails { LayoutError } {
+    let _ = tree.compute_layout(root, size<AvailableSpace>(.MaxContent, .MaxContent))?
+}
+
+priv fn taffy_rect(tree: LayoutTree, id: LayoutId, x: f32, y: f32, w: f32, h: f32) -> bool {
+    let .Some(rect) = tree.bounds(id) else { return false }
+    let p = rect.origin()
+    let s = rect.size()
+    (p.x.value - x).abs() < 0.001 && (p.y.value - y).abs() < 0.001 &&
+        (s.width.value - w).abs() < 0.001 && (s.height.value - h).abs() < 0.001
+}
+
+// https://github.com/DioxusLabs/taffy/tree/v0.9.1/tests/generated/flex
+test "Taffy flex distributes growing and shrinking bases proportionally" {
+    let tree = LayoutTree.new()
+    let a = tree.add_leaf(LayoutStyle { flex_basis: .Px(50.0), flex_grow: 1.0 })
+    let b = tree.add_leaf(LayoutStyle { flex_grow: 1.0 })
+    let grow = tree.add_node(taffy_fixed(100.0, 100.0), [a, b])?
+    taffy_layout(mut tree, grow)?
+    assert taffy_rect(tree, a, 0.0, 0.0, 75.0, 100.0)
+    assert taffy_rect(tree, b, 75.0, 0.0, 25.0, 100.0)
+    tree.set_style(a, LayoutStyle { flex_basis: .Px(100.0) })?
+    tree.set_style(b, LayoutStyle { flex_basis: .Px(50.0) })?
+    taffy_layout(mut tree, grow)?
+    assert taffy_rect(tree, a, 0.0, 0.0, 200.0 / 3.0, 100.0)
+    assert taffy_rect(tree, b, 200.0 / 3.0, 0.0, 100.0 / 3.0, 100.0)
+    tree.set_style(a, LayoutStyle { flex_basis: .Px(50.0), flex_grow: 1.0 })?
+    tree.set_style(b, LayoutStyle { flex_grow: 3.0 })?
+    tree.set_style(grow, taffy_fixed(130.0, 100.0))?
+    taffy_layout(mut tree, grow)?
+    assert taffy_rect(tree, a, 0.0, 0.0, 70.0, 100.0)
+    assert taffy_rect(tree, b, 70.0, 0.0, 60.0, 100.0)
+}
+
+// https://github.com/DioxusLabs/taffy/blob/v0.9.1/tests/generated/flex/gap_column_gap_row_gap_wrapping.rs
+test "Taffy flex wrapping keeps separate main and cross gaps in both axes" {
+    for direction in [FlexDirection.Row, FlexDirection.Column] {
+        let tree = LayoutTree.new()
+        let children: Vec<LayoutId> = []
+        for _ in 0..9 { children.push(tree.add_leaf(taffy_fixed(20.0, 20.0))) }
+        let row = direction == .Row
+        let extent = if row { size<Length>(.Px(80.0), .Auto) } else { size<Length>(.Auto, .Px(80.0)) }
+        let gap = if row { size<Length>(.Px(10.0), .Px(20.0)) } else { size<Length>(.Px(20.0), .Px(10.0)) }
+        let root = tree.add_node(LayoutStyle { box_size: extent, gap, flex_direction: direction, flex_wrap: .Wrap }, children.clone())?
+        taffy_layout(mut tree, root)?
+        for i in 0..children.len() {
+            let main = (i % 3).to_f32() * 30.0
+            let cross = (i / 3).to_f32() * 40.0
+            assert taffy_rect(tree, children[i], if row { main } else { cross }, if row { cross } else { main }, 20.0, 20.0)
+        }
+    }
+}
+
+// https://github.com/DioxusLabs/taffy/tree/v0.9.1/tests/generated/flex
+test "Taffy flex justifies three gap-separated children in all six modes" {
+    let cases: Vec<(JustifyContent, [f32; 3])> = [
+        (.Start, [0.0, 30.0, 60.0]), (.Center, [10.0, 40.0, 70.0]), (.End, [20.0, 50.0, 80.0]),
+        (.SpaceBetween, [0.0, 40.0, 80.0]), (.SpaceAround, [10.0 / 3.0, 40.0, 230.0 / 3.0]),
+        (.SpaceEvenly, [5.0, 40.0, 75.0])
+    ]
+    for (justify, starts) in cases {
+        let tree = LayoutTree.new()
+        let ids: Vec<LayoutId> = [tree.add_leaf(LayoutStyle { box_size: size<Length>(.Px(20.0), .Auto) }),
+            tree.add_leaf(LayoutStyle { box_size: size<Length>(.Px(20.0), .Auto) }),
+            tree.add_leaf(LayoutStyle { box_size: size<Length>(.Px(20.0), .Auto) })]
+        let root = tree.add_node(LayoutStyle { justify_content: justify, gap: size<Length>(.Px(10.0), .Px(0.0)), ..taffy_fixed(100.0, 100.0) }, ids.clone())?
+        taffy_layout(mut tree, root)?
+        for i in 0..ids.len() { assert taffy_rect(tree, ids[i], starts[i], 0.0, 20.0, 100.0) }
+    }
+}
+
+// https://github.com/DioxusLabs/taffy/tree/v0.9.1/tests/generated/flex
+test "Taffy flex cross alignment supports start center end and automatic stretch" {
+    let cases: Vec<(AlignItems, f32, f32)> = [(.Start, 0.0, 10.0), (.Center, 45.0, 10.0), (.End, 90.0, 10.0), (.Stretch, 0.0, 100.0)]
+    for (align, y, h) in cases {
+        let tree = LayoutTree.new()
+        let child = tree.add_leaf(LayoutStyle { box_size: size<Length>(.Px(10.0), if align == .Stretch { .Auto } else { .Px(10.0) }) })
+        let root = tree.add_node(LayoutStyle { align_items: align, ..taffy_fixed(100.0, 100.0) }, [child])?
+        taffy_layout(mut tree, root)?
+        assert taffy_rect(tree, child, 0.0, y, 10.0, h)
+    }
+}
+
+// https://github.com/DioxusLabs/taffy/blob/v0.9.1/tests/generated/flex/flex_grow_flex_basis_percent_min_max.rs
+test "Taffy flex freezes a maximum and redistributes past a minimum" {
+    let tree = LayoutTree.new()
+    let a = tree.add_leaf(LayoutStyle { flex_grow: 1.0, flex_basis: .Px(0.0), rare: [RareLayout { min_size: size<Length>(.Px(60.0), .Auto) }], box_size: size<Length>(.Auto, .Px(20.0)) })
+    let b = tree.add_leaf(LayoutStyle { flex_grow: 1.0, flex_basis: .Percent(0.5), rare: [RareLayout { max_size: size<Length>(.Px(20.0), .Auto) }], ..taffy_fixed(20.0, 20.0) })
+    let root = tree.add_node(LayoutStyle { box_size: size<Length>(.Px(120.0), .Auto) }, [a, b])?
+    taffy_layout(mut tree, root)?
+    assert taffy_rect(tree, a, 0.0, 0.0, 100.0, 20.0)
+    assert taffy_rect(tree, b, 100.0, 0.0, 20.0, 20.0)
+}
+
+test "Taffy nested percentage flex and absolute insets use their respective boxes" {
+    let tree = LayoutTree.new()
+    let half = tree.add_leaf(LayoutStyle { box_size: size<Length>(.Percent(0.5), .Percent(0.5)) })
+    let nested = tree.add_node(LayoutStyle {
+        box_size: size<Length>(.Percent(0.5), .Percent(0.5)),
+        rare: [RareLayout { margin: Edges.all<Length>(.Px(4.0)), border: Edges.all<Length>(.Px(1.0)) }],
+        padding: Edges.all<Length>(.Px(2.0)), flex_direction: .Column
+    }, [half])?
+    let overlay = tree.add_leaf(LayoutStyle {
+        position: .Absolute, rare: [RareLayout { inset: Edges<Length> { top: .Px(10.0), right: .Px(20.0), bottom: .Px(14.0), left: .Px(12.0) } }]
+    })
+    let root = tree.add_node(LayoutStyle {
+        padding: Edges.all<Length>(.Px(8.0)), rare: [RareLayout { border: Edges.all<Length>(.Px(2.0)) }], ..taffy_fixed(220.0, 140.0)
+    }, [nested, overlay])?
+    taffy_layout(mut tree, root)?
+    assert taffy_rect(tree, nested, 14.0, 14.0, 100.0, 60.0)
+    assert taffy_rect(tree, half, 17.0, 17.0, 47.0, 27.0)
+    assert taffy_rect(tree, overlay, 14.0, 12.0, 184.0, 112.0)
+}
+
+// https://github.com/DioxusLabs/taffy/blob/v0.9.1/tests/generated/grid/grid_gap.rs
+test "Taffy grid keeps fixed track gaps on both axes" {
+    let tree = LayoutTree.new()
+    let children: Vec<LayoutId> = []
+    for _ in 0..9 { children.push(tree.add_leaf(LayoutStyle {})) }
+    let tracks = Vec.filled(3, GridTrack.Fixed(.Px(40.0)))
+    let root = tree.add_node(LayoutStyle { display: .Grid, grid: [GridStyle { column_tracks: tracks.clone(), row_tracks: move tracks }],
+        gap: size<Length>(.Px(40.0), .Px(40.0)), ..taffy_fixed(200.0, 200.0) }, children.clone())?
+    taffy_layout(mut tree, root)?
+    for i in 0..children.len() { assert taffy_rect(tree, children[i], (i % 3).to_f32() * 80.0, (i / 3).to_f32() * 80.0, 40.0, 40.0) }
+}
+
+// https://github.com/DioxusLabs/taffy/blob/v0.9.1/tests/generated/grid/grid_fr_span_2_proportion.rs
+test "Taffy grid distributes an intrinsic spanning contribution by fraction" {
+    let tree = LayoutTree.new()
+    let span = tree.add_leaf(LayoutStyle { grid: [GridStyle { col_span: 2 }], box_size: size<Length>(.Px(60.0), .Auto) })
+    let a = tree.add_leaf(LayoutStyle {})
+    let b = tree.add_leaf(LayoutStyle {})
+    let root = tree.add_node(LayoutStyle { display: .Grid, grid: [GridStyle { column_tracks: [.Fraction(1.0), .Fraction(2.0)],
+        row_tracks: [.Fixed(.Px(40.0)), .Fixed(.Px(40.0))] }] }, [span, a, b])?
+    taffy_layout(mut tree, root)?
+    assert taffy_rect(tree, root, 0.0, 0.0, 60.0, 80.0)
+    assert taffy_rect(tree, span, 0.0, 0.0, 60.0, 40.0)
+    assert taffy_rect(tree, a, 0.0, 40.0, 20.0, 40.0)
+    assert taffy_rect(tree, b, 20.0, 40.0, 40.0, 40.0)
+}
+
+test "Taffy grid reserves explicit cells before auto placement and lays out nested flex across a span" {
+    let tree = LayoutTree.new()
+    let automatic = tree.add_leaf(taffy_fixed(25.0, 20.0))
+    let pinned = tree.add_leaf(LayoutStyle { grid: [GridStyle { column_start: .Some(1), row_start: .Some(1) }], ..taffy_fixed(40.0, 20.0) })
+    let third = tree.add_leaf(LayoutStyle { grid: [GridStyle { column_start: .Some(3) }], ..taffy_fixed(10.0, 20.0) })
+    let a = tree.add_leaf(LayoutStyle { flex_grow: 1.0 })
+    let b = tree.add_leaf(LayoutStyle { flex_grow: 2.0 })
+    let span = tree.add_node(LayoutStyle { grid: [GridStyle { column_start: .Some(2), row_start: .Some(2), col_span: 2 }] }, [a, b])?
+    let root = tree.add_node(LayoutStyle { display: .Grid, grid: [GridStyle { column_tracks: [.Fixed(.Px(40.0)), .Fraction(1.0), .Fraction(2.0)],
+        row_tracks: [.Auto, .Fixed(.Px(30.0))] }], gap: size<Length>(.Px(5.0), .Px(7.0)), ..taffy_fixed(200.0, 57.0) },
+        [automatic, pinned, third, span])?
+    taffy_layout(mut tree, root)?
+    assert taffy_rect(tree, automatic, 45.0, 0.0, 25.0, 20.0)
+    assert taffy_rect(tree, pinned, 0.0, 0.0, 40.0, 20.0)
+    assert taffy_rect(tree, third, 100.0, 0.0, 10.0, 20.0)
+    assert taffy_rect(tree, span, 45.0, 27.0, 155.0, 30.0)
+    assert taffy_rect(tree, a, 45.0, 27.0, 155.0 / 3.0, 30.0)
+    assert taffy_rect(tree, b, 45.0 + 155.0 / 3.0, 27.0, 310.0 / 3.0, 30.0)
+}

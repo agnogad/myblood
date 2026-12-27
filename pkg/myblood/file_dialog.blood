@@ -29,6 +29,10 @@ pub fn RecentFiles.len(rf: myblood.RecentFiles) -> u64 {
     rf.paths.len()
 }
 
+pub fn RecentFiles.is_empty(rf: myblood.RecentFiles) -> bool {
+    rf.paths.len() == 0u64
+}
+
 pub fn RecentFiles.contains(rf: myblood.RecentFiles, path: str) -> bool {
     for p in rf.paths {
         if p == path { return true }
@@ -36,9 +40,9 @@ pub fn RecentFiles.contains(rf: myblood.RecentFiles, path: str) -> bool {
     false
 }
 
-/// Record a file path at the front (index 0), deduplicating and respecting `max_items`.
+/// Record a file path at the front (index 0), deduplicating, ignoring blanks, and respecting `max_items`.
 pub fn RecentFiles.push(mut rf: myblood.RecentFiles, path: str) {
-    if rf.max_items == 0u64 { return }
+    if rf.max_items == 0u64 || myblood.is_blank(path) { return }
     let i: u64 = 0u64
     while i < rf.paths.len() {
         if rf.paths[i] == path {

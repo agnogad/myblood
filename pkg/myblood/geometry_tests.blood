@@ -1,0 +1,39 @@
+namespace myblood
+
+test "pixel units convert using scale and root size" {
+    assert px(8.0).scale(1.5) == scaled_px(12.0)
+    assert rems(1.5).to_pixels(px(16.0)) == px(24.0)
+}
+
+test "bounds use half-open edges and preserve geometry through union and inset" {
+    let a = Bounds.new(point(px(0.0), px(0.0)), size(px(10.0), px(8.0)))
+    let b = Bounds.from_corners(point(px(4.0), px(3.0)), point(px(14.0), px(13.0)))
+    assert a.contains(point(px(0.0), px(0.0)))
+    assert !a.contains(point(px(10.0), px(7.0)))
+    assert a.intersects(b)
+    assert a.union(b).bottom_right() == point(px(14.0), px(13.0))
+    let inset = a.inset_edges(Edges { top: px(1.0), right: px(2.0), bottom: px(3.0), left: px(4.0) })
+    assert inset.origin() == point(px(4.0), px(1.0))
+    assert inset.size() == size(px(4.0), px(4.0))
+    assert a.inset(px(2.0)).size() == size(px(6.0), px(4.0))
+    assert Corners.all(px(5.0)).bottom_right == px(5.0)
+}
+
+test "empty and touching bounds never intersect" {
+    let outer = Bounds.new(point(px(0.0), px(0.0)), size(px(10.0), px(10.0)))
+    let touching = Bounds.new(point(px(10.0), px(0.0)), size(px(1.0), px(1.0)))
+    let empty = outer.inset(px(5.0))
+    assert !outer.intersects(touching)
+    assert empty.is_empty() && !outer.intersects(empty)
+    assert !empty.contains(empty.origin())
+}
+
+test "packed RGBA and HSL preserve channels and alpha" {
+    assert rgb(0xFF0000) == Rgba { r: 1.0, g: 0.0, b: 0.0, a: 1.0 }
+    let green = rgba(0x00FF0080)
+    assert green == Rgba { r: 0.0, g: 1.0, b: 0.0, a: 128.0 / 255.0 }
+    assert green.to_hsla().to_rgba() == green
+    assert rgb(0xFFFFFF).to_hsla() == hsla(0.0, 0.0, 1.0, 1.0)
+    assert hsla(-1.0, 2.0, 3.0, -0.5) == Hsla { h: 0.0, s: 1.0, l: 1.0, a: 0.0 }
+    assert hsla(-1.0, 1.0, 0.5, 0.0).to_rgba() == rgba(0xFF000000)
+}

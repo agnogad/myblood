@@ -258,14 +258,17 @@ test "FilterBarState handles query, case-insensitivity, and tag normalization" {
     assert fb.matches("Crimson Horizon", "Synth")
     assert !fb.matches("Glass Rain", "Ambient")
 
-    fb.set_query("HORIZ")
-    assert fb.matches("Crimson Horizon", "Synth")
+    fb.set_query("  HORIZ  ")
+    assert fb.matches("Crimson Horizon", "  Synth ")
     assert !fb.matches("Midnight Pulse", "Synth")
 
     fb.clear_query()
     assert fb.is_active()
     fb.set_tag("")
     assert !fb.is_active()
+    fb.set_query("   ")
+    assert !fb.is_active()
+    assert fb.matches("Crimson Horizon", "Synth")
 }
 
 test "FilterBarState supports case-sensitive matching and reset" {

@@ -3,16 +3,20 @@ set -euo pipefail
 
 # oxy-create-style project scaffolder for MyBlood apps.
 # Usage:
-#   ./scripts/new-app.sh [--ds] <pkg_name> [display_title]
+#   ./scripts/new-app.sh [--ds|--hybrid] <pkg_name> [display_title]
 
 USE_DS=0
+USE_HYBRID=0
 if [[ "${1:-}" == "--ds" ]]; then
   USE_DS=1
+  shift
+elif [[ "${1:-}" == "--hybrid" ]]; then
+  USE_HYBRID=1
   shift
 fi
 
 if [[ $# -lt 1 ]]; then
-  echo "usage: $0 [--ds] <pkg_name> [display_title]" >&2
+  echo "usage: $0 [--ds|--hybrid] <pkg_name> [display_title]" >&2
   exit 2
 fi
 
@@ -47,7 +51,43 @@ Package {
 }
 EOF
 
-if [[ "$USE_DS" -eq 1 ]]; then
+if [[ "$USE_HYBRID" -eq 1 ]]; then
+cat > "$APP_DIR/main.blood" <<EOF
+namespace $NAME
+
+pub fn make_bridge() -> myblood.Bridge {
+    let b = myblood.Bridge.new("$NAME")
+    b.register("ping", "", "string", "Health check")
+    b.register_event("Status", "string", "Backend status update")
+    b
+}
+
+pub fn build_app() -> myblood.AppBuilder {
+    myblood.AppBuilder.new("$TITLE_ESC")
+        .size(1040.0, 680.0)
+        .with_webview_url("http://localhost:5173")
+        .with_devtools(true)
+}
+
+pub fn main() -> u8 {
+    let bridge = $NAME.make_bridge()
+    let app = $NAME.build_app()
+    let html = myblood.generate_webview_html_with_client(
+        app.to_webview_config(),
+        bridge,
+        "<main id=\"app\"><h1>$TITLE_ESC</h1></main>",
+    )
+    provide { std.sys.Host } {
+        try {
+            std.sys.Stdio.write_out("hybrid app ready (html bytes: \${html.len()})\n")?
+        } catch {
+            std.sys.IoError { .. } => ()
+        }
+    }
+    0u8
+}
+EOF
+elif [[ "$USE_DS" -eq 1 ]]; then
 cat > "$APP_DIR/main.blood" <<EOF
 namespace $NAME
 

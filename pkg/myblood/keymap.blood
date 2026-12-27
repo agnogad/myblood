@@ -1,0 +1,131 @@
+namespace myblood
+
+pub struct KeyContext {
+    priv names: Set<str>
+    priv attributes: Map<str, str>
+}
+
+pub fn KeyContext.new() -> KeyContext { KeyContext { names: Set.new(), attributes: Map.new() } }
+
+pub fn KeyContext.add(mut context: KeyContext, move name: str) {
+    let _ = context.names.insert(move name)
+}
+
+pub fn KeyContext.set(mut context: KeyContext, move key: str, move value: str) {
+    context.attributes.insert(move key, move value)
+}
+
+pub fn KeyContext.contains(context: KeyContext, name: str) -> bool {
+    context.names.contains(name) || context.attributes.contains(name)
+}
+
+pub fn KeyContext.value(context: KeyContext, key: str) -> Option<str> { context.attributes.lookup(key) }
+
+pub enum KeyPredicate {
+    Has(str)
+    Missing(str)
+    Equals { key: str, value: str }
+    NotEquals { key: str, value: str }
+    All(Vec<KeyPredicate>)
+    Any(Vec<KeyPredicate>)
+}
+
+pub fn KeyContext.matches(context: KeyContext, predicate: KeyPredicate) -> bool {
+    predicate_score(context, predicate).is_some()
+}
+
+priv fn predicate_score(context: KeyContext, predicate: KeyPredicate) -> Option<u64> {
+    match predicate {
+        .Has(name) => if context.contains(name) { .Some(1) } else { .None }
+        .Missing(name) => if !context.contains(name) { .Some(1) } else { .None }
+        .Equals { key, value } => if context.value(key) is .Some(found) && found == value { .Some(1) } else { .None }
+        .NotEquals { key, value } => if context.value(key) is .Some(found) && found != value { .Some(1) } else { .None }
+        .All(predicates) => {
+            let score: u64 = 0
+            for part in predicates {
+                let .Some(value) = predicate_score(context, part) else { return .None }
+                score += value
+            }
+            .Some(score)
+        }
+        .Any(predicates) => {
+            let best: Option<u64> = .None
+            for part in predicates {
+                if predicate_score(context, part) is .Some(value) {
+                    best = .Some(std.num.max(best ?? 0, value))
+                }
+            }
+            best
+        }
+    }
+}
+
+pub struct KeyBinding {
+    pub sequence: Vec<Keystroke>
+    pub action: str
+    pub context: Option<KeyPredicate> = .None
+}
+
+pub fn KeyBinding.parse(spec: str, move action: str) -> KeyBinding fails { KeystrokeError } {
+    let sequence: Vec<Keystroke> = []
+    for stroke in std.text.split_whitespace(spec) {
+        sequence.push(Keystroke.parse(stroke)?)
+    }
+    if sequence.is_empty() { fail .MissingKey }
+    KeyBinding { sequence, action }
+}
+
+pub struct Keymap { priv bindings: Vec<KeyBinding> }
+
+pub enum KeyMatch { None, Pending, Action(str) }
+
+pub fn Keymap.new() -> Keymap { Keymap { bindings: [] } }
+
+pub fn Keymap.add(mut keymap: Keymap, move binding: KeyBinding) -> bool {
+    if binding.sequence.is_empty() { return false }
+    keymap.bindings.push(move binding)
+    true
+}
+
+priv fn sequence_starts_with(sequence: Vec<Keystroke>, prefix: Vec<Keystroke>) -> bool {
+    if sequence.len() < prefix.len() { return false }
+    for i in 0..prefix.len() {
+        if !sequence[i].matches(prefix[i]) { return false }
+    }
+    true
+}
+
+priv fn binding_rank(binding: KeyBinding, contexts: Vec<KeyContext>) -> Option<(u64, u64)> {
+    let .Some(predicate) = binding.context else { return .Some((0u64, 0u64)) }
+    let depth = contexts.len()
+    while depth > 0 {
+        if predicate_score(contexts[depth - 1], predicate) is .Some(score) { return .Some((depth, score)) }
+        depth -= 1
+    }
+    .None
+}
+
+pub fn Keymap.match_keystrokes(keymap: Keymap, sequence: Vec<Keystroke>, contexts: Vec<KeyContext>) -> KeyMatch {
+    if sequence.is_empty() { return .None }
+    let pending = false
+    let best: Option<u64> = .None
+    let best_depth: u64 = 0
+    let best_score: u64 = 0
+    for i in 0..keymap.bindings.len() {
+        let binding = keymap.bindings[i]
+        if !sequence_starts_with(binding.sequence, sequence) { continue }
+        let .Some(rank) = binding_rank(binding, contexts) else { continue }
+        if binding.sequence.len() != sequence.len() {
+            pending = true
+            continue
+        }
+        let (depth, score) = rank
+        if best.is_none() || depth > best_depth || (depth == best_depth && score >= best_score) {
+            best = .Some(i)
+            best_depth = depth
+            best_score = score
+        }
+    }
+    if best is .Some(i) { return .Action(keymap.bindings[i].action.clone()) }
+    if pending { .Pending } else { .None }
+}

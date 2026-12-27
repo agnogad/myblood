@@ -1,0 +1,47 @@
+namespace myblood
+
+@derive(Eq, Hash)
+pub struct SharedString {
+    priv text: str
+    priv hash: u64
+    priv has_nl: bool
+}
+
+@overflow(wrap)
+priv fn hash_str_fnv64(s: str) -> u64 {
+    let bytes: [u8] = s
+    let h: u64 = 14695981039346656037u64
+    for b in bytes {
+        h = (h ^ b.to_u64()) * 1099511628211u64
+    }
+    h
+}
+
+@overflow(wrap)
+priv fn hash_and_scan_str(s: str) -> (u64, bool) {
+    let bytes: [u8] = s
+    let h: u64 = 14695981039346656037u64
+    let has_nl = false
+    for b in bytes {
+        h = (h ^ b.to_u64()) * 1099511628211u64
+        if b == 10u8 { has_nl = true }
+    }
+    (h, has_nl)
+}
+
+pub fn SharedString.new(move text: str) -> SharedString {
+    let (hash, has_nl) = hash_and_scan_str(text)
+    SharedString { text, hash, has_nl }
+}
+
+pub fn SharedString.from_str(s: str) -> SharedString {
+    SharedString.new(s.clone())
+}
+
+pub fn SharedString.as_str(s: SharedString) -> view str { s.text }
+pub fn SharedString.len(s: SharedString) -> u64 { s.text.len() }
+pub fn SharedString.is_empty(s: SharedString) -> bool { s.text.is_empty() }
+pub fn SharedString.has_newline(s: SharedString) -> bool { s.has_nl }
+pub fn SharedString.contains(s: SharedString, needle: str) -> bool { s.text.contains(needle) }
+pub fn SharedString.hash_value(s: SharedString) -> u64 { s.hash }
+pub fn SharedString.to_owned_str(s: SharedString) -> str { s.text.clone() }

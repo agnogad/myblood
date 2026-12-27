@@ -8,6 +8,7 @@ demo-music-app
 demo-gallery-app
 demo-studio-app
 demo-gui-app
+demo-hybrid-app
 *.exe
 *.dll
 *.pdb

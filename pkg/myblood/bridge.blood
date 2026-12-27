@@ -160,6 +160,12 @@ pub fn Bridge.len(b: myblood.Bridge) -> u64 {
     b.methods.len()
 }
 
+/// Return a compact single-line summary of this bridge's namespace, method count, and event count.
+pub fn Bridge.describe(b: myblood.Bridge) -> str {
+    let ns = if myblood.trim_ascii(b.namespace_name).len() == 0u64 { "MyBlood" } else { b.namespace_name.clone() }
+    "${ns} (${b.methods.len()} methods, ${b.events.len()} events)"
+}
+
 pub fn Bridge.has_method(b: myblood.Bridge, name: str) -> bool {
     for m in b.methods {
         if m.name == name {

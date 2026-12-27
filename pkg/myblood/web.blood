@@ -27,7 +27,8 @@ priv fn push_bytes(mut dst: Vec<u8>, s: str) {
     }
 }
 
-priv fn escape_html(s: str) -> str {
+/// Escape HTML special characters (`&`, `<`, `>`, `"`, `'`) safely across UTF-8 bytes.
+pub fn escape_html(s: str) -> str {
     let raw: Vec<u8> = std.bytes.of_str(s)
     let out: Vec<u8> = Vec.with_capacity(raw.len())
     for b in raw {

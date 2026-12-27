@@ -1,0 +1,707 @@
+namespace myblood
+
+@derive(Copy, Eq)
+pub enum FontError {
+    InvalidFont
+    MissingTable
+    UnsupportedFormat
+    IoFailed
+}
+
+@derive(Copy)
+priv struct FontTable {
+    priv offset: u64
+    priv length: u64
+}
+
+@derive(Copy)
+priv struct CmapSegment {
+    priv start_code: u32
+    priv end_code: u32
+    priv id_delta: i32
+    priv id_range_offset: u32
+    priv range_offset_pos: u64
+}
+
+@derive(Copy)
+priv struct CmapGroup {
+    priv start_code: u32
+    priv end_code: u32
+    priv start_glyph: u32
+}
+
+@derive(Copy)
+priv struct KernSubtable {
+    priv offset: u64
+    priv n_pairs: u64
+}
+
+@derive(Copy)
+priv struct OutlineEdge {
+    priv x0: f32
+    priv y0: f32
+    priv x1: f32
+    priv y1: f32
+}
+
+@derive(Copy)
+priv struct GlyphPoint {
+    priv x: f32
+    priv y: f32
+    priv on_curve: bool
+}
+
+pub struct RasterizedGlyph {
+    pub width: u32
+    pub height: u32
+    pub offset_x: i32
+    pub offset_y: i32
+    pub pixels: Vec<u8>
+}
+
+pub struct FontFace {
+    priv data: Vec<u8>
+    pub units_per_em: u16
+    pub ascent: i16
+    pub descent: i16
+    pub line_gap: i16
+    pub num_glyphs: u16
+    priv num_hmetrics: u16
+    priv index_to_loc_format: i16
+    priv hmtx_offset: u64
+    priv loca_offset: u64
+    priv glyf_offset: u64
+    priv glyf_length: u64
+    priv cmap_format: u16
+    priv cmap_segments: Vec<CmapSegment>
+    priv cmap_groups: Vec<CmapGroup>
+    priv kern_tables: Vec<KernSubtable>
+    priv ascii_glyph_ids: Vec<u32>
+    priv advance_widths: Vec<i32>
+}
+
+priv fn read_u16_be(data: Vec<u8>, off: u64) -> u16 {
+    ((data[off].to_u16() << 8) | data[off + 1].to_u16())
+}
+
+priv fn read_i16_be(data: Vec<u8>, off: u64) -> i16 {
+    let raw = read_u16_be(data, off).to_i32()
+    if raw >= 32768 { (raw - 65536).to_i16() } else { raw.to_i16() }
+}
+
+priv fn read_u32_be(data: Vec<u8>, off: u64) -> u32 {
+    (data[off].to_u32() << 24) | (data[off + 1].to_u32() << 16) | (data[off + 2].to_u32() << 8) | data[off + 3].to_u32()
+}
+
+priv fn tag_matches(data: Vec<u8>, off: u64, a: u8, b: u8, c: u8, d: u8) -> bool {
+    data[off] == a && data[off + 1] == b && data[off + 2] == c && data[off + 3] == d
+}
+
+priv fn find_table(data: Vec<u8>, num_tables: u64, a: u8, b: u8, c: u8, d: u8) -> Option<FontTable> {
+    for i in 0..num_tables {
+        let rec = 12 + i * 16
+        if rec + 16 > data.len() { return .None }
+        if tag_matches(data, rec, a, b, c, d) {
+            let offset = read_u32_be(data, rec + 8).to_u64()
+            let length = read_u32_be(data, rec + 12).to_u64()
+            if offset + length <= data.len() {
+                return .Some(FontTable { offset, length })
+            }
+            return .None
+        }
+    }
+    .None
+}
+
+priv fn parse_cmap_format4(data: Vec<u8>, sub_off: u64) -> Vec<CmapSegment> fails { FontError } {
+    if sub_off + 14 > data.len() { fail .InvalidFont }
+    let seg_count_x2 = read_u16_be(data, sub_off + 6).to_u64()
+    if seg_count_x2 == 0 || seg_count_x2 % 2 != 0 { fail .InvalidFont }
+    let seg_count = seg_count_x2 / 2
+    let end_codes_off = sub_off + 14
+    let start_codes_off = end_codes_off + seg_count_x2 + 2
+    let id_delta_off = start_codes_off + seg_count_x2
+    let id_range_off = id_delta_off + seg_count_x2
+    if id_range_off + seg_count_x2 > data.len() { fail .InvalidFont }
+    let segments: Vec<CmapSegment> = Vec.with_capacity<CmapSegment>(seg_count)
+    for i in 0..seg_count {
+        let end_code = read_u16_be(data, end_codes_off + i * 2).to_u32()
+        let start_code = read_u16_be(data, start_codes_off + i * 2).to_u32()
+        let id_delta = read_i16_be(data, id_delta_off + i * 2).to_i32()
+        let range_pos = id_range_off + i * 2
+        let id_range_offset = read_u16_be(data, range_pos).to_u32()
+        segments.push(CmapSegment { start_code, end_code, id_delta, id_range_offset, range_offset_pos: range_pos })
+    }
+    segments
+}
+
+priv fn parse_cmap_format12(data: Vec<u8>, sub_off: u64) -> Vec<CmapGroup> fails { FontError } {
+    if sub_off + 16 > data.len() { fail .InvalidFont }
+    let num_groups = read_u32_be(data, sub_off + 12).to_u64()
+    if sub_off + 16 + num_groups * 12 > data.len() { fail .InvalidFont }
+    let groups: Vec<CmapGroup> = Vec.with_capacity<CmapGroup>(num_groups)
+    for i in 0..num_groups {
+        let off = sub_off + 16 + i * 12
+        groups.push(CmapGroup {
+            start_code: read_u32_be(data, off),
+            end_code: read_u32_be(data, off + 4),
+            start_glyph: read_u32_be(data, off + 8)
+        })
+    }
+    groups
+}
+
+priv fn parse_kern_tables(data: Vec<u8>, table: FontTable) -> Vec<KernSubtable> {
+    let out: Vec<KernSubtable> = []
+    if table.length < 4 { return out }
+    let version = read_u16_be(data, table.offset)
+    if version != 0 { return out }
+    let n_tables = read_u16_be(data, table.offset + 2).to_u64()
+    let cursor = table.offset + 4
+    let end = table.offset + table.length
+    for _ in 0..n_tables {
+        if cursor + 6 > end { break }
+        let sub_len = read_u16_be(data, cursor + 2).to_u64()
+        let coverage = read_u16_be(data, cursor + 4)
+        if sub_len < 6 || cursor + sub_len > end { break }
+        let format = coverage >> 8
+        let horizontal = (coverage & 1) != 0
+        if format == 0 && horizontal && cursor + 14 <= end {
+            let n_pairs = read_u16_be(data, cursor + 6).to_u64()
+            if cursor + 14 + n_pairs * 6 <= end {
+                out.push(KernSubtable { offset: cursor + 14, n_pairs })
+            }
+        }
+        cursor += sub_len
+    }
+    out
+}
+
+pub fn FontFace.from_bytes(move data: Vec<u8>) -> FontFace fails { FontError } {
+    if data.len() < 12 { fail .InvalidFont }
+    let sfnt = read_u32_be(data, 0)
+    if sfnt != 0x00010000u32 && sfnt != 0x74727565u32 { fail .UnsupportedFormat }
+    let num_tables = read_u16_be(data, 4).to_u64()
+    if 12 + num_tables * 16 > data.len() { fail .InvalidFont }
+
+    let .Some(head) = find_table(data, num_tables, 104, 101, 97, 100) else { fail .MissingTable }
+    let .Some(hhea) = find_table(data, num_tables, 104, 104, 101, 97) else { fail .MissingTable }
+    let .Some(maxp) = find_table(data, num_tables, 109, 97, 120, 112) else { fail .MissingTable }
+    let .Some(hmtx) = find_table(data, num_tables, 104, 109, 116, 120) else { fail .MissingTable }
+    let .Some(cmap) = find_table(data, num_tables, 99, 109, 97, 112) else { fail .MissingTable }
+    let .Some(loca) = find_table(data, num_tables, 108, 111, 99, 97) else { fail .MissingTable }
+    let .Some(glyf) = find_table(data, num_tables, 103, 108, 121, 102) else { fail .MissingTable }
+
+    if head.length < 54 || hhea.length < 36 || maxp.length < 6 || cmap.length < 4 { fail .InvalidFont }
+
+    let units_per_em = read_u16_be(data, head.offset + 18)
+    if units_per_em == 0 { fail .InvalidFont }
+    let index_to_loc_format = read_i16_be(data, head.offset + 50)
+    let ascent = read_i16_be(data, hhea.offset + 4)
+    let descent = read_i16_be(data, hhea.offset + 6)
+    let line_gap = read_i16_be(data, hhea.offset + 8)
+    let num_hmetrics = read_u16_be(data, hhea.offset + 34)
+    let num_glyphs = read_u16_be(data, maxp.offset + 4)
+    if num_hmetrics == 0 || num_glyphs == 0 { fail .InvalidFont }
+
+    let cmap_count = read_u16_be(data, cmap.offset + 2).to_u64()
+    if cmap.offset + 4 + cmap_count * 8 > data.len() { fail .InvalidFont }
+
+    let chosen_sub: Option<u64> = .None
+    let chosen_format: u16 = 0
+    for i in 0..cmap_count {
+        let rec = cmap.offset + 4 + i * 8
+        let platform = read_u16_be(data, rec)
+        let encoding = read_u16_be(data, rec + 2)
+        let sub_off = cmap.offset + read_u32_be(data, rec + 4).to_u64()
+        if sub_off + 2 > data.len() { continue }
+        let fmt = read_u16_be(data, sub_off)
+        if fmt == 12 && ((platform == 3 && encoding == 10) || (platform == 0 && encoding == 4)) {
+            chosen_sub = .Some(sub_off)
+            chosen_format = 12
+            break
+        }
+        if fmt == 4 && chosen_format != 12 && ((platform == 3 && encoding == 1) || platform == 0) {
+            chosen_sub = .Some(sub_off)
+            chosen_format = 4
+        }
+    }
+    let .Some(sub_off) = chosen_sub else { fail .UnsupportedFormat }
+    let cmap_segments: Vec<CmapSegment> = if chosen_format == 4 { parse_cmap_format4(data, sub_off)? } else { [] }
+    let cmap_groups: Vec<CmapGroup> = if chosen_format == 12 { parse_cmap_format12(data, sub_off)? } else { [] }
+
+    let kern_tables: Vec<KernSubtable> = if find_table(data, num_tables, 107, 101, 114, 110) is .Some(kern) {
+        parse_kern_tables(data, kern)
+    } else { [] }
+
+    let advance_widths: Vec<i32> = Vec.with_capacity<i32>(num_hmetrics.to_u64())
+    for i in 0..num_hmetrics.to_u64() {
+        let off = hmtx.offset + i * 4
+        advance_widths.push(if off + 2 <= data.len() { read_u16_be(data, off).to_i32() } else { 0 })
+    }
+    let face = FontFace {
+        data,
+        units_per_em,
+        ascent,
+        descent,
+        line_gap,
+        num_glyphs,
+        num_hmetrics,
+        index_to_loc_format,
+        hmtx_offset: hmtx.offset,
+        loca_offset: loca.offset,
+        glyf_offset: glyf.offset,
+        glyf_length: glyf.length,
+        cmap_format: chosen_format,
+        cmap_segments,
+        cmap_groups,
+        kern_tables,
+        ascii_glyph_ids: [],
+        advance_widths
+    }
+    let ascii: Vec<u32> = Vec.with_capacity<u32>(128)
+    for cp in 0u32..128u32 {
+        ascii.push(face.lookup_cmap_slow(cp).value)
+    }
+    face.ascii_glyph_ids = move ascii
+    face
+}
+
+pub fn FontFace.has_kerning(face: FontFace) -> bool { !face.kern_tables.is_empty() }
+
+pub fn FontFace.from_file(path: str) -> FontFace needs { std.sys.Fs } fails { FontError } {
+    let bytes = std.sys.Fs.read(path) catch { _ => fail .IoFailed }
+    FontFace.from_bytes(move bytes)?
+}
+
+pub fn FontFace.glyph_id(face: FontFace, codepoint: u32) -> GlyphId {
+    if codepoint < 128 && face.ascii_glyph_ids.len() == 128 {
+        return GlyphId { value: face.ascii_glyph_ids[codepoint.to_u64()] }
+    }
+    face.lookup_cmap_slow(codepoint)
+}
+
+priv fn FontFace.lookup_cmap_slow(face: FontFace, codepoint: u32) -> GlyphId {
+    if face.cmap_format == 12 {
+        let lo: u64 = 0
+        let hi = face.cmap_groups.len()
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2
+            let group = face.cmap_groups[mid]
+            if codepoint < group.start_code {
+                hi = mid
+            } else if codepoint > group.end_code {
+                lo = mid + 1
+            } else {
+                return GlyphId { value: group.start_glyph + (codepoint - group.start_code) }
+            }
+        }
+        return GlyphId { value: 0 }
+    }
+    if codepoint > 0xFFFF { return GlyphId { value: 0 } }
+    let lo: u64 = 0
+    let hi = face.cmap_segments.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        let seg = face.cmap_segments[mid]
+        if codepoint < seg.start_code {
+            hi = mid
+        } else if codepoint > seg.end_code {
+            lo = mid + 1
+        } else {
+            if seg.id_range_offset == 0 {
+                let gid = ((codepoint.to_i32() + seg.id_delta) & 0xFFFF).to_u32()
+                return GlyphId { value: gid }
+            }
+            let addr = seg.range_offset_pos + seg.id_range_offset.to_u64() + (codepoint - seg.start_code).to_u64() * 2
+            if addr + 2 > face.data.len() { return GlyphId { value: 0 } }
+            let raw = read_u16_be(face.data, addr)
+            if raw == 0 { return GlyphId { value: 0 } }
+            let gid = ((raw.to_i32() + seg.id_delta) & 0xFFFF).to_u32()
+            return GlyphId { value: gid }
+        }
+    }
+    GlyphId { value: 0 }
+}
+
+pub fn FontFace.advance_width(face: FontFace, glyph: GlyphId) -> i32 {
+    if face.advance_widths.is_empty() { return 0 }
+    let idx = glyph.value.to_u64()
+    if idx < face.advance_widths.len() { face.advance_widths[idx] } else { face.advance_widths[face.advance_widths.len() - 1] }
+}
+
+pub fn FontFace.left_side_bearing(face: FontFace, glyph: GlyphId) -> i32 {
+    let idx = glyph.value.to_u64()
+    let nhm = face.num_hmetrics.to_u64()
+    if idx < nhm {
+        let off = face.hmtx_offset + idx * 4 + 2
+        if off + 2 > face.data.len() { return 0 }
+        return read_i16_be(face.data, off).to_i32()
+    }
+    let off = face.hmtx_offset + nhm * 4 + (idx - nhm) * 2
+    if off + 2 > face.data.len() { return 0 }
+    read_i16_be(face.data, off).to_i32()
+}
+
+pub fn FontFace.kerning(face: FontFace, left: GlyphId, right: GlyphId) -> i32 {
+    if face.kern_tables.is_empty() { return 0 }
+    let target = (left.value << 16) | (right.value & 0xFFFF)
+    let total: i32 = 0
+    for table in face.kern_tables {
+        let lo: u64 = 0
+        let hi = table.n_pairs
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2
+            let off = table.offset + mid * 6
+            let key = read_u32_be(face.data, off)
+            if target < key {
+                hi = mid
+            } else if target > key {
+                lo = mid + 1
+            } else {
+                total += read_i16_be(face.data, off + 4).to_i32()
+                break
+            }
+        }
+    }
+    total
+}
+
+priv fn glyph_data_range(face: FontFace, glyph: GlyphId) -> Option<(u64, u64)> {
+    let gid = glyph.value.to_u64()
+    if gid >= face.num_glyphs.to_u64() { return .None }
+    let (start, end): (u64, u64) = if face.index_to_loc_format == 0 {
+        let off = face.loca_offset + gid * 2
+        if off + 4 > face.data.len() { return .None }
+        (read_u16_be(face.data, off).to_u64() * 2, read_u16_be(face.data, off + 2).to_u64() * 2)
+    } else {
+        let off = face.loca_offset + gid * 4
+        if off + 8 > face.data.len() { return .None }
+        (read_u32_be(face.data, off).to_u64(), read_u32_be(face.data, off + 4).to_u64())
+    }
+    if start >= end || end > face.glyf_length { return .None }
+    .Some((face.glyf_offset + start, face.glyf_offset + end))
+}
+
+priv fn push_quad_bezier(mut edges: Vec<OutlineEdge>, x0: f32, y0: f32, cx: f32, cy: f32, x1: f32, y1: f32) {
+    let dx = (x0 + x1) * 0.5 - cx
+    let dy = (y0 + y1) * 0.5 - cy
+    let flatness = dx * dx + dy * dy
+    let steps: u64 = if flatness < 0.04 { 1 } else if flatness < 0.5 { 3 } else if flatness < 4.0 { 6 } else { 10 }
+    let px_prev = x0
+    let py_prev = y0
+    let inv = 1.0 / steps.to_f32()
+    for i in 1..(steps + 1) {
+        let t = i.to_f32() * inv
+        let mt = 1.0 - t
+        let nx = mt * mt * x0 + 2.0 * mt * t * cx + t * t * x1
+        let ny = mt * mt * y0 + 2.0 * mt * t * cy + t * t * y1
+        if ny != py_prev {
+            edges.push(OutlineEdge { x0: px_prev, y0: py_prev, x1: nx, y1: ny })
+        }
+        px_prev = nx
+        py_prev = ny
+    }
+}
+
+priv fn emit_contour_edges(points: Vec<GlyphPoint>, start: u64, end_incl: u64, mut edges: Vec<OutlineEdge>) {
+    if end_incl < start || end_incl >= points.len() { return }
+    let count = end_incl - start + 1
+    if count < 2 { return }
+    let first = points[start]
+    let last = points[end_incl]
+    let start_x: f32 = 0.0
+    let start_y: f32 = 0.0
+    let idx: u64 = 0
+    if first.on_curve {
+        start_x = first.x
+        start_y = first.y
+        idx = 1
+    } else if last.on_curve {
+        start_x = last.x
+        start_y = last.y
+        idx = 0
+    } else {
+        start_x = (first.x + last.x) * 0.5
+        start_y = (first.y + last.y) * 0.5
+        idx = 0
+    }
+    let cur_x = start_x
+    let cur_y = start_y
+    let has_ctrl = false
+    let ctrl_x: f32 = 0.0
+    let ctrl_y: f32 = 0.0
+    while idx < count {
+        let pt = points[start + idx]
+        if pt.on_curve {
+            if has_ctrl {
+                push_quad_bezier(mut edges, cur_x, cur_y, ctrl_x, ctrl_y, pt.x, pt.y)
+                has_ctrl = false
+            } else if pt.y != cur_y {
+                edges.push(OutlineEdge { x0: cur_x, y0: cur_y, x1: pt.x, y1: pt.y })
+            }
+            cur_x = pt.x
+            cur_y = pt.y
+        } else {
+            if has_ctrl {
+                let mx = (ctrl_x + pt.x) * 0.5
+                let my = (ctrl_y + pt.y) * 0.5
+                push_quad_bezier(mut edges, cur_x, cur_y, ctrl_x, ctrl_y, mx, my)
+                cur_x = mx
+                cur_y = my
+            }
+            ctrl_x = pt.x
+            ctrl_y = pt.y
+            has_ctrl = true
+        }
+        idx += 1
+    }
+    if has_ctrl {
+        push_quad_bezier(mut edges, cur_x, cur_y, ctrl_x, ctrl_y, start_x, start_y)
+    } else if start_y != cur_y {
+        edges.push(OutlineEdge { x0: cur_x, y0: cur_y, x1: start_x, y1: start_y })
+    }
+}
+
+priv fn collect_glyph_edges(
+    face: FontFace, glyph: GlyphId, scale: f32, tx: f32, ty: f32,
+    m00: f32, m01: f32, m10: f32, m11: f32, depth: u64, mut edges: Vec<OutlineEdge>
+) {
+    if depth > 8 { return }
+    let .Some((g_start, g_end)) = glyph_data_range(face, glyph) else { return }
+    if g_start + 10 > g_end { return }
+    let num_contours = read_i16_be(face.data, g_start)
+    if num_contours > 0 {
+        let nc = num_contours.to_u64()
+        let end_pts_off = g_start + 10
+        if end_pts_off + nc * 2 + 2 > g_end { return }
+        let end_pts: Vec<u64> = Vec.with_capacity<u64>(nc)
+        for i in 0..nc { end_pts.push(read_u16_be(face.data, end_pts_off + i * 2).to_u64()) }
+        let num_points = end_pts[nc - 1] + 1
+        let inst_len = read_u16_be(face.data, end_pts_off + nc * 2).to_u64()
+        let cursor = end_pts_off + nc * 2 + 2 + inst_len
+        if cursor > g_end { return }
+
+        let flags: Vec<u8> = Vec.with_capacity<u8>(num_points)
+        while flags.len() < num_points {
+            if cursor >= g_end { return }
+            let flag = face.data[cursor]
+            cursor += 1
+            flags.push(flag)
+            if (flag & 8) != 0 {
+                if cursor >= g_end { return }
+                let repeat = face.data[cursor].to_u64()
+                cursor += 1
+                for _ in 0..repeat {
+                    if flags.len() < num_points { flags.push(flag) }
+                }
+            }
+        }
+
+        let xs: Vec<i32> = Vec.with_capacity<i32>(num_points)
+        let cur_x: i32 = 0
+        for i in 0..num_points {
+            let f = flags[i]
+            let x_short = (f & 2) != 0
+            let x_same = (f & 16) != 0
+            if x_short {
+                if cursor >= g_end { return }
+                let dx = face.data[cursor].to_i32()
+                cursor += 1
+                cur_x += if x_same { dx } else { -dx }
+            } else if !x_same {
+                if cursor + 2 > g_end { return }
+                cur_x += read_i16_be(face.data, cursor).to_i32()
+                cursor += 2
+            }
+            xs.push(cur_x)
+        }
+
+        let points: Vec<GlyphPoint> = Vec.with_capacity<GlyphPoint>(num_points)
+        let cur_y: i32 = 0
+        for i in 0..num_points {
+            let f = flags[i]
+            let y_short = (f & 4) != 0
+            let y_same = (f & 32) != 0
+            if y_short {
+                if cursor >= g_end { return }
+                let dy = face.data[cursor].to_i32()
+                cursor += 1
+                cur_y += if y_same { dy } else { -dy }
+            } else if !y_same {
+                if cursor + 2 > g_end { return }
+                cur_y += read_i16_be(face.data, cursor).to_i32()
+                cursor += 2
+            }
+            let fx = xs[i].to_f32()
+            let fy = cur_y.to_f32()
+            let px_x = (m00 * fx + m01 * fy) * scale + tx
+            let px_y = -((m10 * fx + m11 * fy) * scale + ty)
+            points.push(GlyphPoint { x: px_x, y: px_y, on_curve: (f & 1) != 0 })
+        }
+
+        let contour_start: u64 = 0
+        for c in 0..nc {
+            let contour_end = end_pts[c]
+            emit_contour_edges(points, contour_start, contour_end, mut edges)
+            contour_start = contour_end + 1
+        }
+        return
+    }
+
+    if num_contours < 0 {
+        let cursor = g_start + 10
+        loop {
+            if cursor + 4 > g_end { break }
+            let comp_flags = read_u16_be(face.data, cursor)
+            let comp_gid = read_u16_be(face.data, cursor + 2)
+            cursor += 4
+            let arg1: f32 = 0.0
+            let arg2: f32 = 0.0
+            if (comp_flags & 1) != 0 {
+                if cursor + 4 > g_end { break }
+                arg1 = read_i16_be(face.data, cursor).to_f32()
+                arg2 = read_i16_be(face.data, cursor + 2).to_f32()
+                cursor += 4
+            } else {
+                if cursor + 2 > g_end { break }
+                let b1 = face.data[cursor].to_i32()
+                let b2 = face.data[cursor + 1].to_i32()
+                arg1 = (if b1 >= 128 { b1 - 256 } else { b1 }).to_f32()
+                arg2 = (if b2 >= 128 { b2 - 256 } else { b2 }).to_f32()
+                cursor += 2
+            }
+            let c00: f32 = 1.0
+            let c01: f32 = 0.0
+            let c10: f32 = 0.0
+            let c11: f32 = 1.0
+            if (comp_flags & 8) != 0 {
+                if cursor + 2 > g_end { break }
+                let s = read_i16_be(face.data, cursor).to_f32() / 16384.0
+                c00 = s
+                c11 = s
+                cursor += 2
+            } else if (comp_flags & 64) != 0 {
+                if cursor + 4 > g_end { break }
+                c00 = read_i16_be(face.data, cursor).to_f32() / 16384.0
+                c11 = read_i16_be(face.data, cursor + 2).to_f32() / 16384.0
+                cursor += 4
+            } else if (comp_flags & 128) != 0 {
+                if cursor + 8 > g_end { break }
+                c00 = read_i16_be(face.data, cursor).to_f32() / 16384.0
+                c01 = read_i16_be(face.data, cursor + 2).to_f32() / 16384.0
+                c10 = read_i16_be(face.data, cursor + 4).to_f32() / 16384.0
+                c11 = read_i16_be(face.data, cursor + 6).to_f32() / 16384.0
+                cursor += 8
+            }
+            let dx = if (comp_flags & 2) != 0 { arg1 * scale } else { 0.0 }
+            let dy = if (comp_flags & 2) != 0 { arg2 * scale } else { 0.0 }
+            collect_glyph_edges(
+                face, GlyphId { value: comp_gid.to_u32() }, scale,
+                tx + dx, ty + dy,
+                m00 * c00 + m01 * c10, m00 * c01 + m01 * c11,
+                m10 * c00 + m11 * c10, m10 * c01 + m11 * c11,
+                depth + 1, mut edges
+            )
+            if (comp_flags & 32) == 0 { break }
+        }
+    }
+}
+
+pub fn FontFace.rasterize_glyph(face: FontFace, glyph: GlyphId, font_size: f32) -> RasterizedGlyph {
+    if !font_size.is_finite() || font_size <= 0.0 {
+        return RasterizedGlyph { width: 0, height: 0, offset_x: 0, offset_y: 0, pixels: [] }
+    }
+    let scale = font_size / face.units_per_em.to_f32()
+    let edges: Vec<OutlineEdge> = []
+    collect_glyph_edges(face, glyph, scale, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0, mut edges)
+    if edges.is_empty() {
+        return RasterizedGlyph { width: 0, height: 0, offset_x: 0, offset_y: 0, pixels: [] }
+    }
+    let min_x = edges[0].x0
+    let max_x = edges[0].x0
+    let min_y = edges[0].y0
+    let max_y = edges[0].y0
+    for edge in edges {
+        min_x = std.num.min(min_x, std.num.min(edge.x0, edge.x1))
+        max_x = std.num.max(max_x, std.num.max(edge.x0, edge.x1))
+        min_y = std.num.min(min_y, std.num.min(edge.y0, edge.y1))
+        max_y = std.num.max(max_y, std.num.max(edge.y0, edge.y1))
+    }
+    let ix0 = min_x.floor().to_i32()
+    let iy0 = min_y.floor().to_i32()
+    let ix1 = max_x.ceil().to_i32()
+    let iy1 = max_y.ceil().to_i32()
+    let w_i = ix1 - ix0
+    let h_i = iy1 - iy0
+    if w_i <= 0 || h_i <= 0 || w_i > 512 || h_i > 512 {
+        return RasterizedGlyph { width: 0, height: 0, offset_x: ix0, offset_y: iy0, pixels: [] }
+    }
+    let width = w_i.to_u64()
+    let height = h_i.to_u64()
+    let pixels = Vec.filled<u8>(width * height, 0u8)
+    let accum = Vec.filled<f32>(width, 0.0)
+    let xs: Vec<f32> = []
+    let dirs: Vec<i32> = []
+    let sub_offsets: [f32; 4] = [0.125, 0.375, 0.625, 0.875]
+
+    for row in 0..height {
+        for x in 0..width { accum[x] = 0.0 }
+        let base_y = (iy0 + row.to_i32()).to_f32()
+        for s in 0..4u64 {
+            let sy = base_y + sub_offsets[s]
+            xs.clear()
+            dirs.clear()
+            for edge in edges {
+                let y0 = edge.y0
+                let y1 = edge.y1
+                if (y0 <= sy && y1 > sy) || (y1 <= sy && y0 > sy) {
+                    let t = (sy - y0) / (y1 - y0)
+                    let ix = edge.x0 + t * (edge.x1 - edge.x0) - ix0.to_f32()
+                    let dir = if y1 > y0 { 1i32 } else { -1i32 }
+                    xs.push(ix)
+                    dirs.push(dir)
+                }
+            }
+            let n = xs.len()
+            for i in 1..n {
+                let key_x = xs[i]
+                let key_d = dirs[i]
+                let j = i
+                while j > 0 && xs[j - 1] > key_x {
+                    xs[j] = xs[j - 1]
+                    dirs[j] = dirs[j - 1]
+                    j -= 1
+                }
+                xs[j] = key_x
+                dirs[j] = key_d
+            }
+            let winding: i32 = 0
+            let k: u64 = 0
+            while k + 1 < n {
+                winding += dirs[k]
+                if winding != 0 {
+                    let span_start = std.num.clamp(xs[k], 0.0, width.to_f32())
+                    let span_end = std.num.clamp(xs[k + 1], 0.0, width.to_f32())
+                    if span_end > span_start {
+                        let px_start = span_start.floor().to_u64()
+                        let px_end = std.num.min(span_end.ceil().to_u64(), width)
+                        for col in px_start..px_end {
+                            let c0 = col.to_f32()
+                            let c1 = c0 + 1.0
+                            let cov = std.num.min(span_end, c1) - std.num.max(span_start, c0)
+                            if cov > 0.0 { accum[col] += cov * 0.25 }
+                        }
+                    }
+                }
+                k += 1
+            }
+        }
+        let row_off = row * width
+        for col in 0..width {
+            let v = std.num.clamp(accum[col], 0.0, 1.0)
+            pixels[row_off + col] = (v * 255.0 + 0.5).to_u8()
+        }
+    }
+    RasterizedGlyph { width: width.to_u32(), height: height.to_u32(), offset_x: ix0, offset_y: iy0, pixels }
+}
