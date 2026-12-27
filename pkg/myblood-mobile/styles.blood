@@ -188,3 +188,84 @@ pub fn divider_style(dt: MobileTokens) -> native.Style {
         background: dt.border
     }
 }
+
+/// Interactive chip button style (`selected` highlights with accent fill).
+pub fn chip_style(dt: MobileTokens, selected: bool) -> native.Style {
+    let has_border = dt.style == .Brutalist || !selected
+    let bw = if dt.style == .Brutalist { dt.border_w } else if !selected { 1.0 } else { 0.0 }
+    native.Style {
+        padding_x: 12.0
+        padding_y: 7.0
+        radius: if dt.pill_buttons { 999.0 } else { dt.radius_sm }
+        background: if selected { dt.accent } else { dt.surface_elevated }
+        press_background: if selected { dt.accent.fade(0.84) } else { dt.surface }
+        color: if selected { dt.on_accent } else { dt.text }
+        border_color: if has_border { dt.border } else { native.CLEAR }
+        border_width: bw
+        font_size: 13.0
+        weight: .Semibold
+        press_scale: 0.96
+    }
+}
+
+/// Progress bar outer track style.
+pub fn progress_track_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        height: if dt.style == .Brutalist { 10.0 } else { 8.0 }
+        background: dt.surface_elevated
+        border_color: if dt.style == .Brutalist { dt.border } else { native.CLEAR }
+        border_width: if dt.style == .Brutalist { 2.0 } else { 0.0 }
+        radius: if dt.style == .Brutalist { 0.0 } else { 999.0 }
+        overflow: .Hidden
+    }
+}
+
+/// Progress bar inner fill style for normalized `fraction` in `[0.0, 1.0]`.
+pub fn progress_fill_style(dt: MobileTokens, fraction: f32) -> native.Style {
+    let clamped = if fraction < 0.0 { 0.0 } else if fraction > 1.0 { 1.0 } else { fraction }
+    native.Style {
+        width_pct: clamped * 100.0
+        height_pct: 100.0
+        background: dt.accent
+        radius: if dt.style == .Brutalist { 0.0 } else { 999.0 }
+    }
+}
+
+/// Callout/alert banner container style.
+pub fn alert_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        background: if dt.style == .Brutalist { dt.surface_elevated } else { dt.accent.fade(0.12) }
+        border_color: if dt.style == .Brutalist { dt.border } else { dt.accent.fade(0.45) }
+        border_width: if dt.style == .Brutalist { dt.border_w } else { 1.0 }
+        radius: dt.radius_md
+        padding_x: 14.0
+        padding_y: 12.0
+        gap: 4.0
+    }
+}
+
+/// Circular (or sharp square in Brutalist) initials avatar style.
+pub fn avatar_style(dt: MobileTokens, size: f32) -> native.Style {
+    let dim = if size < 24.0 { 24.0 } else { size }
+    native.Style {
+        width: dim
+        height: dim
+        radius: if dt.style == .Brutalist { 0.0 } else { 999.0 }
+        background: dt.accent
+        border_color: if dt.style == .Brutalist { dt.border } else { native.CLEAR }
+        border_width: if dt.style == .Brutalist { 2.0 } else { 0.0 }
+        align: .Center
+        justify: .Center
+    }
+}
+
+/// Tabular KPI stat value text style.
+pub fn stat_value_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        font_size: 26.0
+        line_height: 30.0
+        weight: .Bold
+        tabular: true
+        color: dt.accent
+    }
+}

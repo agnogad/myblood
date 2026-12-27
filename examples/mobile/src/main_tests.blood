@@ -66,3 +66,19 @@ test "cycling design systems and dark/light updates styles and labels" {
     assert t.text("page/content/theme_card/theme_actions/toggle_dark") == "Dark"
     assert t.prop("page/content", "backgroundColor") != dark_bg
 }
+
+test "direct style chips and goal progress bar react live" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    assert t.prop("page/content/counter_card/goal_progress/fill", "width") == "0.0%"
+    t.tap("page/content/counter_card/counter_actions/tap")
+    t.tap("page/content/counter_card/counter_actions/tap")
+    t.tap("page/content/counter_card/counter_actions/tap")
+    t.tap("page/content/counter_card/counter_actions/tap")
+    t.tap("page/content/counter_card/counter_actions/tap")
+    assert t.prop("page/content/counter_card/goal_progress/fill", "width") == "50.0%"
+
+    t.tap("page/content/theme_card/style_chips/chip_brutal")
+    assert t.text("page/content/header/style_badge") == "Brutalist"
+    t.tap("page/content/theme_card/style_chips/chip_fluent")
+    assert t.text("page/content/header/style_badge") == "Fluent"
+}

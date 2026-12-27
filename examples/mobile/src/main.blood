@@ -14,6 +14,7 @@ pub enum Msg {
     Tap
     Reset
     NextStyle
+    PickStyle(str)
     ToggleDark
     SetName(str)
     ToggleHaptics(bool)
@@ -32,6 +33,10 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
         .NextStyle => {
             let cur = app.mobile.DesignStyle.from_id(s.style)
             s.style = cur.next().to_id()
+            if s.haptics { cmds.haptic(.Select) }
+        }
+        .PickStyle(id) => {
+            s.style = app.mobile.DesignStyle.from_id(id).to_id()
             if s.haptics { cmds.haptic(.Select) }
         }
         .ToggleDark => {
@@ -101,6 +106,8 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
                     },
                 )
                 app.mobile.ds_muted(mut v, "counter_hint", "Spring-driven count with optional haptics.", dt)
+                let goal = if s.taps >= 10u64 { 1.0 } else { s.taps.to_f32() / 10.0 }
+                app.mobile.ds_progress(mut v, "goal_progress", goal, dt)
                 v.row("counter_actions", native.Style { gap: 10.0 }) { v =>
                     app.mobile.ds_button(mut v, "tap", "Pulse +1", true, dt, .Tap)
                     app.mobile.ds_button(mut v, "reset", "Reset", false, dt, .Reset)
@@ -138,6 +145,13 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
                     v.space("sw_fluent", swatch_style(fl.accent, ds == .Fluent, dt.text))
                     v.space("sw_mono", swatch_style(mn.accent, ds == .Monochrome, dt.text))
                     v.space("sw_brutal", swatch_style(br.accent, ds == .Brutalist, dt.text))
+                }
+                v.row("style_chips", native.Style { gap: 8.0, wrap: true }) { v =>
+                    app.mobile.ds_chip(mut v, "chip_m3", "M3", ds == .Material3, dt, .PickStyle("material3"))
+                    app.mobile.ds_chip(mut v, "chip_glass", "Glass", ds == .Glass, dt, .PickStyle("glass"))
+                    app.mobile.ds_chip(mut v, "chip_fluent", "Fluent", ds == .Fluent, dt, .PickStyle("fluent"))
+                    app.mobile.ds_chip(mut v, "chip_mono", "Mono", ds == .Monochrome, dt, .PickStyle("monochrome"))
+                    app.mobile.ds_chip(mut v, "chip_brutal", "Brutal", ds == .Brutalist, dt, .PickStyle("brutalist"))
                 }
                 v.row("theme_actions", native.Style { gap: 10.0 }) { v =>
                     app.mobile.ds_button(mut v, "next_style", "Next Style", true, dt, .NextStyle)

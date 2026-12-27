@@ -118,3 +118,25 @@ test "Mobile styles adapt geometry, borders, and shadows per design system" {
     assert title_style(m3).font_size == 28.0
     assert mono_style(m3).font == .Mono
 }
+
+test "Mobile extended kit styles clamp progress, chips, alerts, and avatars" {
+    let m3 = MobileTokens.for_style(.Material3)
+    let brutal = MobileTokens.for_style_mode(.Brutalist, false)
+
+    let chip_on = chip_style(m3, true)
+    let chip_off = chip_style(m3, false)
+    assert chip_on.background == m3.accent && chip_on.color == m3.on_accent && chip_on.radius == 999.0
+    assert chip_off.background == m3.surface_elevated && chip_off.border_width == 1.0
+    assert chip_style(brutal, true).radius == 0.0 && chip_style(brutal, true).border_width == 2.5
+
+    assert progress_fill_style(m3, -0.5).width_pct == 0.0
+    assert progress_fill_style(m3, 0.45).width_pct == 45.0
+    assert progress_fill_style(m3, 2.0).width_pct == 100.0
+    assert progress_track_style(brutal).radius == 0.0 && progress_track_style(brutal).border_width == 2.0
+
+    assert alert_style(brutal).border_width == 2.5
+    assert avatar_style(m3, 12.0).width == 24.0
+    assert avatar_style(m3, 40.0).radius == 999.0
+    assert avatar_style(brutal, 40.0).radius == 0.0
+    assert stat_value_style(m3).tabular
+}

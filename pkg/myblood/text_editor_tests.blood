@@ -1,0 +1,99 @@
+namespace myblood
+
+test "TextEditorState UTF-8 safe insert, delete, and boundary snapping" {
+    let ed = TextEditorState.from_text("çığ")
+    assert ed.len() == 6u64
+    assert ed.cursor() == 6u64
+    assert snap_utf8_boundary("çığ", 1u64) == 0u64
+    assert snap_utf8_boundary("çığ", 3u64) == 2u64
+
+    ed.move_left(false)
+    assert ed.cursor() == 4u64
+    ed.insert("Ö")
+    assert ed.text() == "çıÖğ"
+    ed.delete_backward()
+    assert ed.text() == "çığ"
+    ed.delete_forward()
+    assert ed.text() == "çı"
+}
+
+test "TextEditorState multi-line navigation preserves sticky column" {
+    let ed = TextEditorState.from_text("abcdefgh\nxy\n0123456789")
+    assert ed.line_count() == 3u64
+    assert ed.line_text(1u64) == "xy"
+    ed.set_cursor(6u64)
+    assert ed.line_col(ed.cursor()) == LineCol { line: 0u64, col: 6u64 }
+
+    ed.move_down(false)
+    assert ed.line_col(ed.cursor()) == LineCol { line: 1u64, col: 2u64 }
+    ed.move_down(false)
+    assert ed.line_col(ed.cursor()) == LineCol { line: 2u64, col: 6u64 }
+    ed.move_up(false)
+    assert ed.line_col(ed.cursor()) == LineCol { line: 1u64, col: 2u64 }
+    ed.move_up(false)
+    assert ed.line_col(ed.cursor()) == LineCol { line: 0u64, col: 6u64 }
+}
+
+test "TextEditorState soft-wrap visual row navigation" {
+    let ed = TextEditorState.from_text("abcdefghijkl\n012345")
+    ed.set_cursor(2u64)
+    ed.move_visual_down(5u64, false)
+    assert ed.cursor() == 7u64
+    ed.move_visual_down(5u64, false)
+    assert ed.cursor() == 12u64
+    ed.move_visual_down(5u64, false)
+    assert ed.line_col(ed.cursor()) == LineCol { line: 1u64, col: 2u64 }
+    ed.move_visual_up(5u64, false)
+    assert ed.line_col(ed.cursor()) == LineCol { line: 0u64, col: 12u64 }
+    ed.move_visual_up(5u64, false)
+    assert ed.cursor() == 7u64
+}
+
+test "TextEditorState word boundaries, selection, auto-indent, duplicate, find/replace, and undo/redo" {
+    let ed = TextEditorState.from_text("  hello_world(foo, bar)")
+    ed.set_cursor(5u64)
+    ed.select_word_at_cursor()
+    assert ed.selected_text() == "hello_world"
+
+    ed.move_line_end(false)
+    ed.insert_newline(true)
+    ed.insert("baz")
+    assert ed.line_count() == 2u64
+    assert ed.line_text(1u64) == "  baz"
+
+    ed.duplicate_line()
+    assert ed.line_count() == 3u64
+    assert ed.line_text(2u64) == "  baz"
+
+    let found = ed.find_next("baz")
+    assert found.is_some()
+    let replaced = ed.replace_all("baz", "qux")
+    assert replaced == 2u64
+    assert ed.line_text(1u64) == "  qux"
+    assert ed.line_text(2u64) == "  qux"
+
+    assert ed.can_undo()
+    assert ed.undo()
+    assert ed.line_text(1u64) == "  baz"
+    assert ed.can_redo()
+    assert ed.redo()
+    assert ed.line_text(1u64) == "  qux"
+
+    let ime = ImeState.new("")
+    try { ime.mark("ş", TextRange { start: 0u64, end: 2u64 })? } catch { _ => assert false }
+    assert ed.commit_ime(mut ime)
+    assert ime.marked_range().is_none()
+    assert ed.line_text(2u64) == "  quxş"
+}
+
+test "TextEditorState word deletion and bounded undo cap" {
+    let ed = TextEditorState.from_text("alpha beta gamma").with_max_undo(2u64)
+    ed.delete_word_backward()
+    assert ed.text() == "alpha beta "
+    ed.insert("delta")
+    ed.insert("!")
+    assert ed.text() == "alpha beta delta!"
+    assert ed.undo()
+    assert ed.undo()
+    assert !ed.undo()
+}

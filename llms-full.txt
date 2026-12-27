@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-80 modules · 1079 public functions · 336 tests.
+84 modules · 1205 public functions · 347 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -632,6 +632,35 @@ Structs: `Roving`, `Debouncer`, `ZoomPanState`, `TreeState`
 - `pub fn TreeState.close_all(mut ts: myblood.TreeState)`
 - `pub fn TreeState.toggle(mut ts: myblood.TreeState, id: str)`
 
+### `pkg/myblood/hit_test.blood` (25 functions)
+Structs: `HitNode`, `HitTree`, `ViewCacheEntry`, `ViewCache`
+Enums: `HitBehavior`, `CacheDecision`
+- `pub fn HitTree.new() -> HitTree`
+- `pub fn HitTree.clear(mut tree: HitTree)`
+- `pub fn HitTree.len(tree: HitTree) -> u64`
+- `pub fn HitTree.is_empty(tree: HitTree) -> bool`
+- `pub fn HitTree.push_clip(mut tree: HitTree, mask: ContentMask)`
+- `pub fn HitTree.pop_clip(mut tree: HitTree)`
+- `pub fn HitTree.push( mut tree: HitTree, id: HitboxId, element: Option<ElementId>, bounds: Bounds<Pixels>, z_index: i32, behavior: HitBehavior, cursor: CursorStyle, )`
+- `pub fn HitTree.hit_point(tree: HitTree, pos: Point<Pixels>) -> Option<HitNode>`
+- `pub fn HitTree.hit_all(tree: HitTree, pos: Point<Pixels>) -> Vec<HitNode>`
+- `pub fn HitTree.hit_rect(tree: HitTree, rect: Bounds<Pixels>) -> Vec<HitNode>`
+- `pub fn HitTree.cursor_at(tree: HitTree, pos: Point<Pixels>) -> CursorStyle`
+- `pub fn ViewCache.new() -> ViewCache`
+- `pub fn ViewCache.len(cache: ViewCache) -> u64`
+- `pub fn ViewCache.frame(cache: ViewCache) -> u64`
+- `pub fn ViewCache.hit_count(cache: ViewCache) -> u64`
+- `pub fn ViewCache.translate_count(cache: ViewCache) -> u64`
+- `pub fn ViewCache.miss_count(cache: ViewCache) -> u64`
+- `pub fn ViewCache.hit_rate(cache: ViewCache) -> f32`
+- `pub fn ViewCache.begin_frame(mut cache: ViewCache)`
+- `pub fn ViewCache.end_frame(mut cache: ViewCache) -> u64`
+- `pub fn ViewCache.probe( mut cache: ViewCache, key: u64, content_hash: u64, bounds: Bounds<Pixels>, ) -> CacheDecision`
+- `pub fn ViewCache.store( mut cache: ViewCache, key: u64, content_hash: u64, bounds: Bounds<Pixels>, scene_checksum: u64, )`
+- `pub fn ViewCache.get(cache: ViewCache, key: u64) -> Option<ViewCacheEntry>`
+- `pub fn ViewCache.invalidate(mut cache: ViewCache, key: u64) -> bool`
+- `pub fn ViewCache.invalidate_all(mut cache: ViewCache)`
+
 ### `pkg/myblood/hotkeys.blood` (10 functions)
 Structs: `HotkeyEntry`, `HotkeyMap`
 - `pub fn HotkeyMap.new() -> myblood.HotkeyMap`
@@ -974,6 +1003,30 @@ Enums: `PickerMode`, `PickerEvent`
 - `pub fn scheme_from_id(id: str) -> myblood.M3Scheme`
 - `pub fn scheme_id_list() -> Vec<str>`
 
+### `pkg/myblood/reactive.blood` (21 functions)
+Structs: `EntityHandle`, `EntityNotification`, `EntityPool`, `SignalId`, `SignalGraph`
+- `pub fn EntityPool.new() -> EntityPool`
+- `pub fn EntityPool.alive_count(pool: EntityPool) -> u64`
+- `pub fn EntityPool.pending_count(pool: EntityPool) -> u64`
+- `pub fn EntityPool.spawn(mut pool: EntityPool, tag: str) -> EntityHandle`
+- `pub fn EntityPool.is_alive(pool: EntityPool, handle: EntityHandle) -> bool`
+- `pub fn EntityPool.tag(pool: EntityPool, handle: EntityHandle) -> Option<str>`
+- `pub fn EntityPool.version(pool: EntityPool, handle: EntityHandle) -> u64`
+- `pub fn EntityPool.release(mut pool: EntityPool, handle: EntityHandle) -> bool`
+- `pub fn EntityPool.subscribe(mut pool: EntityPool, handle: EntityHandle, subscriber_id: u64) -> bool`
+- `pub fn EntityPool.unsubscribe(mut pool: EntityPool, handle: EntityHandle, subscriber_id: u64) -> bool`
+- `pub fn EntityPool.notify(mut pool: EntityPool, handle: EntityHandle) -> bool`
+- `pub fn EntityPool.drain_notifications(mut pool: EntityPool) -> Vec<EntityNotification>`
+- `pub fn SignalGraph.new() -> SignalGraph`
+- `pub fn SignalGraph.len(g: SignalGraph) -> u64`
+- `pub fn SignalGraph.add_node(mut g: SignalGraph, name: str) -> SignalId`
+- `pub fn SignalGraph.name(g: SignalGraph, id: SignalId) -> str`
+- `pub fn SignalGraph.is_dirty(g: SignalGraph, id: SignalId) -> bool`
+- `pub fn SignalGraph.revision(g: SignalGraph, id: SignalId) -> u64`
+- `pub fn SignalGraph.add_edge(mut g: SignalGraph, src: SignalId, dst: SignalId) -> bool`
+- `pub fn SignalGraph.mark_dirty(mut g: SignalGraph, id: SignalId)`
+- `pub fn SignalGraph.flush_dirty(mut g: SignalGraph) -> Vec<SignalId>`
+
 ### `pkg/myblood/render_target.blood` (11 functions)
 Structs: `TargetConfig`
 Enums: `RenderBackend`
@@ -1085,6 +1138,34 @@ Structs: `SharedString`
 - `pub fn SharedString.hash_value(s: SharedString) -> u64`
 - `pub fn SharedString.to_owned_str(s: SharedString) -> str`
 
+### `pkg/myblood/split_pane.blood` (24 functions)
+Structs: `SpringPhysics`, `Spring2D`, `SplitPane`, `SplitPaneState`
+Enums: `SpringPreset`, `SplitAxis`
+- `pub fn SpringPhysics.new(initial: f32, stiffness: f32, damping: f32, mass: f32) -> SpringPhysics`
+- `pub fn SpringPhysics.from_preset(initial: f32, preset: SpringPreset) -> SpringPhysics`
+- `pub fn SpringPhysics.set_target(mut s: SpringPhysics, target: f32)`
+- `pub fn SpringPhysics.impulse(mut s: SpringPhysics, dv: f32)`
+- `pub fn SpringPhysics.snap(mut s: SpringPhysics, value: f32)`
+- `pub fn SpringPhysics.is_settled(s: SpringPhysics) -> bool`
+- `pub fn SpringPhysics.step(mut s: SpringPhysics, dt: f32)`
+- `pub fn SpringPhysics.settle_steps(mut s: SpringPhysics, dt: f32, max_steps: u64) -> u64`
+- `pub fn Spring2D.from_preset(x: f32, y: f32, preset: SpringPreset) -> Spring2D`
+- `pub fn Spring2D.set_target(mut s: Spring2D, tx: f32, ty: f32)`
+- `pub fn Spring2D.step(mut s: Spring2D, dt: f32)`
+- `pub fn Spring2D.is_settled(s: Spring2D) -> bool`
+- `pub fn SplitPaneState.new(axis: SplitAxis) -> SplitPaneState`
+- `pub fn SplitPaneState.with_divider_px(move sp: SplitPaneState, divider_px: f32) -> SplitPaneState`
+- `pub fn SplitPaneState.pane_count(sp: SplitPaneState) -> u64`
+- `pub fn SplitPaneState.add_pane( mut sp: SplitPaneState, id: str, weight: f32, min_px: f32, max_px: f32, collapsible: bool, )`
+- `pub fn SplitPaneState.weight(sp: SplitPaneState, idx: u64) -> f32`
+- `pub fn SplitPaneState.is_collapsed(sp: SplitPaneState, idx: u64) -> bool`
+- `pub fn SplitPaneState.toggle_collapse(mut sp: SplitPaneState, idx: u64) -> bool`
+- `pub fn SplitPaneState.step_animations(mut sp: SplitPaneState, dt: f32) -> bool`
+- `pub fn SplitPaneState.reset_equal(mut sp: SplitPaneState)`
+- `pub fn SplitPaneState.drag_divider(mut sp: SplitPaneState, divider_idx: u64, delta_px: f32, total_px: f32) -> bool`
+- `pub fn SplitPaneState.compute_rects(sp: SplitPaneState, bounds: Bounds<Pixels>) -> Vec<Bounds<Pixels>>`
+- `pub fn SplitPaneState.divider_rects(sp: SplitPaneState, bounds: Bounds<Pixels>) -> Vec<Bounds<Pixels>>`
+
 ### `pkg/myblood/storage.blood` (8 functions)
 - `pub fn load_prefs_file(path: str) -> myblood.AppPrefs needs`
 - `pub fn save_prefs_file(path: str, prefs: myblood.AppPrefs) -> bool needs`
@@ -1148,6 +1229,65 @@ Enums: `SortDir`
 - `pub fn TableState.select_row(mut ts: myblood.TableState, row_idx: u64)`
 - `pub fn TableState.clear_selection(mut ts: myblood.TableState)`
 - `pub fn TableState.reset(mut ts: myblood.TableState)`
+
+### `pkg/myblood/text_editor.blood` (56 functions)
+Structs: `LineCol`, `EditorSelection`, `TextEditorState`
+- `pub fn EditorSelection.collapsed(offset: u64) -> EditorSelection`
+- `pub fn EditorSelection.start(sel: EditorSelection) -> u64`
+- `pub fn EditorSelection.end(sel: EditorSelection) -> u64`
+- `pub fn EditorSelection.is_collapsed(sel: EditorSelection) -> bool`
+- `pub fn EditorSelection.len(sel: EditorSelection) -> u64`
+- `pub fn EditorSelection.to_range(sel: EditorSelection) -> TextRange`
+- `pub fn snap_utf8_boundary(text: str, offset: u64) -> u64`
+- `pub fn prev_utf8_boundary(text: str, offset: u64) -> u64`
+- `pub fn next_utf8_boundary(text: str, offset: u64) -> u64`
+- `pub fn TextEditorState.new() -> TextEditorState`
+- `pub fn TextEditorState.from_text(text: str) -> TextEditorState`
+- `pub fn TextEditorState.with_max_undo(move ed: TextEditorState, cap: u64) -> TextEditorState`
+- `pub fn TextEditorState.text(ed: TextEditorState) -> str`
+- `pub fn TextEditorState.len(ed: TextEditorState) -> u64`
+- `pub fn TextEditorState.is_empty(ed: TextEditorState) -> bool`
+- `pub fn TextEditorState.selection(ed: TextEditorState) -> EditorSelection`
+- `pub fn TextEditorState.cursor(ed: TextEditorState) -> u64`
+- `pub fn TextEditorState.can_undo(ed: TextEditorState) -> bool`
+- `pub fn TextEditorState.can_redo(ed: TextEditorState) -> bool`
+- `pub fn TextEditorState.selected_text(ed: TextEditorState) -> str`
+- `pub fn TextEditorState.line_count(ed: TextEditorState) -> u64`
+- `pub fn TextEditorState.line_range(ed: TextEditorState, line_idx: u64) -> TextRange`
+- `pub fn TextEditorState.line_text(ed: TextEditorState, line_idx: u64) -> str`
+- `pub fn TextEditorState.line_col(ed: TextEditorState, offset: u64) -> LineCol`
+- `pub fn TextEditorState.offset_for_line_col(ed: TextEditorState, line: u64, col: u64) -> u64`
+- `pub fn TextEditorState.set_cursor(mut ed: TextEditorState, offset: u64)`
+- `pub fn TextEditorState.set_selection(mut ed: TextEditorState, anchor: u64, head: u64)`
+- `pub fn TextEditorState.select_all(mut ed: TextEditorState)`
+- `pub fn TextEditorState.select_line(mut ed: TextEditorState)`
+- `pub fn TextEditorState.move_left(mut ed: TextEditorState, extend: bool)`
+- `pub fn TextEditorState.move_right(mut ed: TextEditorState, extend: bool)`
+- `pub fn TextEditorState.prev_word_boundary(ed: TextEditorState, offset: u64) -> u64`
+- `pub fn TextEditorState.next_word_boundary(ed: TextEditorState, offset: u64) -> u64`
+- `pub fn TextEditorState.move_word_left(mut ed: TextEditorState, extend: bool)`
+- `pub fn TextEditorState.move_word_right(mut ed: TextEditorState, extend: bool)`
+- `pub fn TextEditorState.select_word_at_cursor(mut ed: TextEditorState)`
+- `pub fn TextEditorState.move_line_start(mut ed: TextEditorState, extend: bool)`
+- `pub fn TextEditorState.move_line_end(mut ed: TextEditorState, extend: bool)`
+- `pub fn TextEditorState.move_doc_start(mut ed: TextEditorState, extend: bool)`
+- `pub fn TextEditorState.move_doc_end(mut ed: TextEditorState, extend: bool)`
+- `pub fn TextEditorState.move_up(mut ed: TextEditorState, extend: bool)`
+- `pub fn TextEditorState.move_down(mut ed: TextEditorState, extend: bool)`
+- `pub fn TextEditorState.move_visual_up(mut ed: TextEditorState, max_cols: u64, extend: bool)`
+- `pub fn TextEditorState.move_visual_down(mut ed: TextEditorState, max_cols: u64, extend: bool)`
+- `pub fn TextEditorState.insert(mut ed: TextEditorState, text: str)`
+- `pub fn TextEditorState.insert_newline(mut ed: TextEditorState, auto_indent: bool)`
+- `pub fn TextEditorState.delete_backward(mut ed: TextEditorState)`
+- `pub fn TextEditorState.delete_forward(mut ed: TextEditorState)`
+- `pub fn TextEditorState.delete_word_backward(mut ed: TextEditorState)`
+- `pub fn TextEditorState.delete_word_forward(mut ed: TextEditorState)`
+- `pub fn TextEditorState.duplicate_line(mut ed: TextEditorState)`
+- `pub fn TextEditorState.commit_ime(mut ed: TextEditorState, mut ime: ImeState) -> bool`
+- `pub fn TextEditorState.find_next(ed: TextEditorState, needle: str) -> Option<TextRange>`
+- `pub fn TextEditorState.replace_all(mut ed: TextEditorState, needle: str, replacement: str) -> u64`
+- `pub fn TextEditorState.undo(mut ed: TextEditorState) -> bool`
+- `pub fn TextEditorState.redo(mut ed: TextEditorState) -> bool`
 
 ### `pkg/myblood/text_system.blood` (18 functions)
 Structs: `Font`, `FontRun`, `TextHighlight`, `GlyphId`, `ShapedGlyph`, `ShapedRun`, `ShapedLine`, `WrappedLine`, `TextMetrics`, `TextSystem`

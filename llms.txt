@@ -2,7 +2,7 @@
 
 > MyBlood is a multi-design-system desktop & WebGPU UI framework written in pure Blood (0.0.20). Write a view once, then switch the whole app live across Material 3, Liquid Glass, Fluent, Monochrome and Brutalist in dark and light mode — with headless state machines, canvas charts, typed IPC bridges and a browser showcase.
 
-Version 2.3.0 · 80 modules · 1079 public functions · 336 tests · 148 structs · 50 enums
+Version 2.3.0 · 84 modules · 1205 public functions · 347 tests · 164 structs · 54 enums
 
 ## Links
 
@@ -286,6 +286,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `geometry` — 26 fns, 10 structs — `pkg/myblood/geometry.blood`
 - `glyph_atlas` — 12 fns, 4 structs — `pkg/myblood/glyph_atlas.blood`
 - `headless` — 23 fns, 4 structs — `pkg/myblood/headless.blood`
+- `hit_test` — 25 fns, 4 structs — `pkg/myblood/hit_test.blood`
 - `hotkeys` — 10 fns, 2 structs — `pkg/myblood/hotkeys.blood`
 - `i18n` — 11 fns, 2 structs — `pkg/myblood/i18n.blood`
 - `input` — 8 fns, 12 structs — `pkg/myblood/input.blood`
@@ -310,6 +311,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `package` — 0 fns — `pkg/myblood/package.blood`
 - `picker` — 37 fns, 2 structs — `pkg/myblood/picker.blood`
 - `presets` — 5 fns — `pkg/myblood/presets.blood`
+- `reactive` — 21 fns, 5 structs — `pkg/myblood/reactive.blood`
 - `render_target` — 11 fns, 1 struct — `pkg/myblood/render_target.blood`
 - `router` — 11 fns, 1 struct — `pkg/myblood/router.blood`
 - `scaffold` — 4 fns — `pkg/myblood/scaffold.blood`
@@ -317,10 +319,12 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `scroll` — 27 fns, 4 structs — `pkg/myblood/scroll.blood`
 - `selection` — 12 fns, 1 struct — `pkg/myblood/selection.blood`
 - `shared_string` — 9 fns, 1 struct — `pkg/myblood/shared_string.blood`
+- `split_pane` — 24 fns, 4 structs — `pkg/myblood/split_pane.blood`
 - `storage` — 8 fns — `pkg/myblood/storage.blood`
 - `store` — 27 fns, 3 structs — `pkg/myblood/store.blood`
 - `style` — 1 fn, 2 structs — `pkg/myblood/style.blood`
 - `table` — 14 fns, 1 struct — `pkg/myblood/table.blood`
+- `text_editor` — 56 fns, 3 structs — `pkg/myblood/text_editor.blood`
 - `text_system` — 18 fns, 10 structs — `pkg/myblood/text_system.blood`
 - `text_utils` — 7 fns — `pkg/myblood/text_utils.blood`
 - `theme` — 9 fns, 1 struct — `pkg/myblood/theme.blood`

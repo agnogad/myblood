@@ -1,0 +1,294 @@
+namespace myblood
+
+/// Generational entity handle immune to ABA / stale-slot aliasing after release.
+@derive(Copy, Eq, Hash)
+pub struct EntityHandle {
+    pub slot: u32
+    pub generation: u32
+}
+
+/// Event emitted when an observed entity is notified.
+@derive(Copy, Eq)
+pub struct EntityNotification {
+    pub entity: EntityHandle
+    pub subscriber: u64
+    pub version: u64
+}
+
+priv struct EntitySlot {
+    priv alive: bool
+    priv generation: u32
+    priv version: u64
+    priv tag: str
+    priv subscribers: Vec<u64>
+}
+
+/// GPUI-inspired generational entity registry with deduplicating subscriptions
+/// and transactional batched notification flushing (closure-free, VM & native safe).
+pub struct EntityPool {
+    priv slots: Vec<EntitySlot> = []
+    priv free_slots: Vec<u32> = []
+    priv alive: u64 = 0u64
+    priv pending: Vec<EntityNotification> = []
+}
+
+pub fn EntityPool.new() -> EntityPool { EntityPool {} }
+pub fn EntityPool.alive_count(pool: EntityPool) -> u64 { pool.alive }
+pub fn EntityPool.pending_count(pool: EntityPool) -> u64 { pool.pending.len() }
+
+/// Spawn a new generational entity with a diagnostic `tag`.
+pub fn EntityPool.spawn(mut pool: EntityPool, tag: str) -> EntityHandle {
+    let free_n = pool.free_slots.len()
+    if free_n > 0u64 {
+        let slot = pool.free_slots[free_n - 1u64]
+        try { let _ = pool.free_slots.remove(free_n - 1u64)? } catch { std.NotFound { .. } => {} }
+        let idx = slot.to_u64()
+        pool.slots[idx].alive = true
+        pool.slots[idx].version = 1u64
+        pool.slots[idx].tag = tag.clone()
+        pool.slots[idx].subscribers.clear()
+        pool.alive += 1u64
+        return EntityHandle { slot, generation: pool.slots[idx].generation }
+    }
+    let slot = pool.slots.len().to_u32()
+    pool.slots.push(EntitySlot {
+        alive: true
+        generation: 1u32
+        version: 1u64
+        tag: tag.clone()
+        subscribers: []
+    })
+    pool.alive += 1u64
+    EntityHandle { slot, generation: 1u32 }
+}
+
+pub fn EntityPool.is_alive(pool: EntityPool, handle: EntityHandle) -> bool {
+    let idx = handle.slot.to_u64()
+    if idx >= pool.slots.len() { return false }
+    pool.slots[idx].alive && pool.slots[idx].generation == handle.generation
+}
+
+pub fn EntityPool.tag(pool: EntityPool, handle: EntityHandle) -> Option<str> {
+    if !pool.is_alive(handle) { return .None }
+    .Some(pool.slots[handle.slot.to_u64()].tag.clone())
+}
+
+pub fn EntityPool.version(pool: EntityPool, handle: EntityHandle) -> u64 {
+    if !pool.is_alive(handle) { return 0u64 }
+    pool.slots[handle.slot.to_u64()].version
+}
+
+/// Release an entity, bumping its slot generation so stale handles can never alias it.
+pub fn EntityPool.release(mut pool: EntityPool, handle: EntityHandle) -> bool {
+    if !pool.is_alive(handle) { return false }
+    let idx = handle.slot.to_u64()
+    pool.slots[idx].alive = false
+    pool.slots[idx].generation += 1u32
+    pool.slots[idx].tag = ""
+    pool.slots[idx].subscribers.clear()
+    pool.free_slots.push(handle.slot)
+    if pool.alive > 0u64 { pool.alive -= 1u64 }
+    true
+}
+
+/// Subscribe `subscriber_id` to notifications from `handle` (deduplicated).
+pub fn EntityPool.subscribe(mut pool: EntityPool, handle: EntityHandle, subscriber_id: u64) -> bool {
+    if !pool.is_alive(handle) { return false }
+    let idx = handle.slot.to_u64()
+    for sub in pool.slots[idx].subscribers {
+        if sub == subscriber_id { return true }
+    }
+    pool.slots[idx].subscribers.push(subscriber_id)
+    true
+}
+
+/// Remove `subscriber_id` from `handle`'s observer list.
+pub fn EntityPool.unsubscribe(mut pool: EntityPool, handle: EntityHandle, subscriber_id: u64) -> bool {
+    if !pool.is_alive(handle) { return false }
+    let idx = handle.slot.to_u64()
+    let subs = pool.slots[idx].subscribers
+    for i in 0..subs.len() {
+        if subs[i] == subscriber_id {
+            try { let _ = pool.slots[idx].subscribers.remove(i)? } catch { std.NotFound { .. } => return false }
+            return true
+        }
+    }
+    false
+}
+
+/// Bump an entity's version and enqueue deduplicated notifications for its observers.
+pub fn EntityPool.notify(mut pool: EntityPool, handle: EntityHandle) -> bool {
+    if !pool.is_alive(handle) { return false }
+    let idx = handle.slot.to_u64()
+    pool.slots[idx].version += 1u64
+    let ver = pool.slots[idx].version
+    let subs = pool.slots[idx].subscribers
+    for sub in subs {
+        let updated = false
+        for i in 0..pool.pending.len() {
+            if pool.pending[i].entity == handle && pool.pending[i].subscriber == sub {
+                pool.pending[i].version = ver
+                updated = true
+                break
+            }
+        }
+        if !updated {
+            pool.pending.push(EntityNotification { entity: handle, subscriber: sub, version: ver })
+        }
+    }
+    true
+}
+
+/// Drain all queued observer notifications for entities that are still alive.
+pub fn EntityPool.drain_notifications(mut pool: EntityPool) -> Vec<EntityNotification> {
+    let out: Vec<EntityNotification> = []
+    for n in pool.pending {
+        if pool.is_alive(n.entity) {
+            out.push(n)
+        }
+    }
+    pool.pending.clear()
+    out
+}
+
+/// Identifier of a reactive signal node inside a `SignalGraph`.
+@derive(Copy, Eq, Hash)
+pub struct SignalId { pub value: u64 }
+
+priv struct SignalNode {
+    priv name: str
+    priv dirty: bool
+    priv revision: u64
+    priv dependents: Vec<u64>
+    priv dependencies: Vec<u64>
+}
+
+/// Acyclic reactive dependency graph that propagates invalidation downstream
+/// and flushes dirty signals in strict topological order (upstream before downstream).
+pub struct SignalGraph {
+    priv nodes: Vec<SignalNode> = []
+}
+
+pub fn SignalGraph.new() -> SignalGraph { SignalGraph {} }
+pub fn SignalGraph.len(g: SignalGraph) -> u64 { g.nodes.len() }
+
+/// Add a signal node and return its `SignalId`.
+pub fn SignalGraph.add_node(mut g: SignalGraph, name: str) -> SignalId {
+    let id = g.nodes.len()
+    g.nodes.push(SignalNode {
+        name: name.clone()
+        dirty: false
+        revision: 0u64
+        dependents: []
+        dependencies: []
+    })
+    SignalId { value: id }
+}
+
+pub fn SignalGraph.name(g: SignalGraph, id: SignalId) -> str {
+    if id.value >= g.nodes.len() { return "" }
+    g.nodes[id.value].name.clone()
+}
+
+pub fn SignalGraph.is_dirty(g: SignalGraph, id: SignalId) -> bool {
+    if id.value >= g.nodes.len() { return false }
+    g.nodes[id.value].dirty
+}
+
+pub fn SignalGraph.revision(g: SignalGraph, id: SignalId) -> u64 {
+    if id.value >= g.nodes.len() { return 0u64 }
+    g.nodes[id.value].revision
+}
+
+priv fn SignalGraph.reaches(g: SignalGraph, from: u64, target: u64) -> bool {
+    let n = g.nodes.len()
+    if from >= n || target >= n { return false }
+    let visited: Vec<bool> = []
+    for _ in 0..n { visited.push(false) }
+    let stack: Vec<u64> = []
+    stack.push(from)
+    while stack.len() > 0u64 {
+        let last = stack.len() - 1u64
+        let cur = stack[last]
+        try { let _ = stack.remove(last)? } catch { std.NotFound { .. } => break }
+        if cur == target { return true }
+        if visited[cur] { continue }
+        visited[cur] = true
+        for dep in g.nodes[cur].dependents {
+            if !visited[dep] { stack.push(dep) }
+        }
+    }
+    false
+}
+
+/// Connect upstream `src` -> downstream `dst`. Rejects self-loops, missing nodes, and cycles.
+pub fn SignalGraph.add_edge(mut g: SignalGraph, src: SignalId, dst: SignalId) -> bool {
+    let n = g.nodes.len()
+    if src.value >= n || dst.value >= n || src.value == dst.value { return false }
+    for existing in g.nodes[src.value].dependents {
+        if existing == dst.value { return true }
+    }
+    // Reject if dst already reaches src (would introduce a cycle).
+    if g.reaches(dst.value, src.value) { return false }
+    g.nodes[src.value].dependents.push(dst.value)
+    g.nodes[dst.value].dependencies.push(src.value)
+    true
+}
+
+/// Mark `id` and all transitive downstream dependents dirty.
+pub fn SignalGraph.mark_dirty(mut g: SignalGraph, id: SignalId) {
+    let n = g.nodes.len()
+    if id.value >= n { return }
+    let stack: Vec<u64> = []
+    stack.push(id.value)
+    while stack.len() > 0u64 {
+        let last = stack.len() - 1u64
+        let cur = stack[last]
+        try { let _ = stack.remove(last)? } catch { std.NotFound { .. } => break }
+        if g.nodes[cur].dirty { continue }
+        g.nodes[cur].dirty = true
+        for dep in g.nodes[cur].dependents {
+            if !g.nodes[dep].dirty { stack.push(dep) }
+        }
+    }
+}
+
+/// Flush all dirty signals in strict topological order (upstream before downstream),
+/// incrementing each flushed node's revision and clearing its dirty flag.
+pub fn SignalGraph.flush_dirty(mut g: SignalGraph) -> Vec<SignalId> {
+    let n = g.nodes.len()
+    let indeg: Vec<u64> = []
+    for i in 0..n {
+        let d: u64 = 0u64
+        if g.nodes[i].dirty {
+            for dep in g.nodes[i].dependencies {
+                if g.nodes[dep].dirty { d += 1u64 }
+            }
+        }
+        indeg.push(d)
+    }
+    let queue: Vec<u64> = []
+    for i in 0..n {
+        if g.nodes[i].dirty && indeg[i] == 0u64 {
+            queue.push(i)
+        }
+    }
+    let order: Vec<SignalId> = []
+    let head: u64 = 0u64
+    while head < queue.len() {
+        let cur = queue[head]
+        head += 1u64
+        g.nodes[cur].dirty = false
+        g.nodes[cur].revision += 1u64
+        order.push(SignalId { value: cur })
+        for next in g.nodes[cur].dependents {
+            if g.nodes[next].dirty && indeg[next] > 0u64 {
+                indeg[next] -= 1u64
+                if indeg[next] == 0u64 {
+                    queue.push(next)
+                }
+            }
+        }
+    }
+    order
+}

@@ -244,8 +244,8 @@
 
         <dl class="stat-row">
           <div data-reveal><dt><span data-count="5">5</span><i>×</i><span data-count="2">2</span></dt><dd>Design systems<br />&amp; polarities</dd></div>
-          <div data-reveal><dt><span data-count="64">64</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
-          <div data-reveal><dt><span data-count="336">336</span><i>/</i><span data-count="336">336</span></dt><dd>Unit tests passing<br />on the VM engine</dd></div>
+          <div data-reveal><dt><span data-count="84">84</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
+          <div data-reveal><dt><span data-count="347">347</span><i>/</i><span data-count="347">347</span></dt><dd>Unit tests passing<br />on the VM engine</dd></div>
           <div data-reveal><dt><span data-count="10">10</span></dt><dd>Built-in token presets<br />plus JSON skins</dd></div>
         </dl>
       </div>
@@ -863,7 +863,7 @@
         </header>
         <div class="vitals-head">
           <h2 class="display" data-reveal>Tested like<br /><em>life support.</em></h2>
-          <p class="lede" data-reveal>A UI framework is infrastructure. These invariants are checked on every run — 336 tests across 80 modules — including a WCAG contrast matrix for every built-in skin in both polarities. The matrix below is computed live in your browser from the same token values.</p>
+          <p class="lede" data-reveal>A UI framework is infrastructure. These invariants are checked on every run — 347 tests across 84 modules — including a WCAG contrast matrix for every built-in skin in both polarities. The matrix below is computed live in your browser from the same token values.</p>
         </div>
 
         <div class="vitals-grid">
@@ -873,7 +873,7 @@
               <pre><code><span class="t-p">$</span> blood check
 <span class="t-ok">ok: check</span>
 <span class="t-p">$</span> blood test pkg/myblood --engine vm
-<span class="t-ok">ok</span> listed=0 picked=336 executed=336 <span class="t-ok">passed=336</span> failed=0
+<span class="t-ok">ok</span> listed=0 picked=347 executed=347 <span class="t-ok">passed=347</span> failed=0
 <span class="t-p">$</span> nix-shell --run <span class="t-s">"./scripts/build-nixos.sh demo_studio.main"</span>
 <span class="t-ok">ok: built</span> ./bin/demo-studio-app</code></pre>
             </div>

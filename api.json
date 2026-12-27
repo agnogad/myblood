@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 80,
-    "sourceFiles": 101,
-    "testFiles": 21,
-    "publicFunctions": 1079,
-    "structs": 148,
-    "enums": 50,
+    "modules": 84,
+    "sourceFiles": 109,
+    "testFiles": 25,
+    "publicFunctions": 1205,
+    "structs": 164,
+    "enums": 54,
     "constants": 11,
-    "tests": 336
+    "tests": 347
   },
   "featured": [
     "date",
@@ -3322,6 +3322,166 @@
       "constants": []
     },
     {
+      "name": "hit_test",
+      "path": "pkg/myblood/hit_test.blood",
+      "functions": [
+        {
+          "name": "HitTree.new",
+          "signature": "pub fn HitTree.new() -> HitTree",
+          "line": 32
+        },
+        {
+          "name": "HitTree.clear",
+          "signature": "pub fn HitTree.clear(mut tree: HitTree)",
+          "line": 36
+        },
+        {
+          "name": "HitTree.len",
+          "signature": "pub fn HitTree.len(tree: HitTree) -> u64",
+          "line": 42
+        },
+        {
+          "name": "HitTree.is_empty",
+          "signature": "pub fn HitTree.is_empty(tree: HitTree) -> bool",
+          "line": 43
+        },
+        {
+          "name": "HitTree.push_clip",
+          "signature": "pub fn HitTree.push_clip(mut tree: HitTree, mask: ContentMask)",
+          "line": 46
+        },
+        {
+          "name": "HitTree.pop_clip",
+          "signature": "pub fn HitTree.pop_clip(mut tree: HitTree)",
+          "line": 61
+        },
+        {
+          "name": "HitTree.push",
+          "signature": "pub fn HitTree.push( mut tree: HitTree, id: HitboxId, element: Option<ElementId>, bounds: Bounds<Pixels>, z_index: i32, behavior: HitBehavior, cursor: CursorStyle, )",
+          "line": 69
+        },
+        {
+          "name": "HitTree.hit_point",
+          "signature": "pub fn HitTree.hit_point(tree: HitTree, pos: Point<Pixels>) -> Option<HitNode>",
+          "line": 110
+        },
+        {
+          "name": "HitTree.hit_all",
+          "signature": "pub fn HitTree.hit_all(tree: HitTree, pos: Point<Pixels>) -> Vec<HitNode>",
+          "line": 127
+        },
+        {
+          "name": "HitTree.hit_rect",
+          "signature": "pub fn HitTree.hit_rect(tree: HitTree, rect: Bounds<Pixels>) -> Vec<HitNode>",
+          "line": 155
+        },
+        {
+          "name": "HitTree.cursor_at",
+          "signature": "pub fn HitTree.cursor_at(tree: HitTree, pos: Point<Pixels>) -> CursorStyle",
+          "line": 178
+        },
+        {
+          "name": "ViewCache.new",
+          "signature": "pub fn ViewCache.new() -> ViewCache",
+          "line": 214
+        },
+        {
+          "name": "ViewCache.len",
+          "signature": "pub fn ViewCache.len(cache: ViewCache) -> u64",
+          "line": 215
+        },
+        {
+          "name": "ViewCache.frame",
+          "signature": "pub fn ViewCache.frame(cache: ViewCache) -> u64",
+          "line": 216
+        },
+        {
+          "name": "ViewCache.hit_count",
+          "signature": "pub fn ViewCache.hit_count(cache: ViewCache) -> u64",
+          "line": 217
+        },
+        {
+          "name": "ViewCache.translate_count",
+          "signature": "pub fn ViewCache.translate_count(cache: ViewCache) -> u64",
+          "line": 218
+        },
+        {
+          "name": "ViewCache.miss_count",
+          "signature": "pub fn ViewCache.miss_count(cache: ViewCache) -> u64",
+          "line": 219
+        },
+        {
+          "name": "ViewCache.hit_rate",
+          "signature": "pub fn ViewCache.hit_rate(cache: ViewCache) -> f32",
+          "line": 222
+        },
+        {
+          "name": "ViewCache.begin_frame",
+          "signature": "pub fn ViewCache.begin_frame(mut cache: ViewCache)",
+          "line": 228
+        },
+        {
+          "name": "ViewCache.end_frame",
+          "signature": "pub fn ViewCache.end_frame(mut cache: ViewCache) -> u64",
+          "line": 233
+        },
+        {
+          "name": "ViewCache.probe",
+          "signature": "pub fn ViewCache.probe( mut cache: ViewCache, key: u64, content_hash: u64, bounds: Bounds<Pixels>, ) -> CacheDecision",
+          "line": 255
+        },
+        {
+          "name": "ViewCache.store",
+          "signature": "pub fn ViewCache.store( mut cache: ViewCache, key: u64, content_hash: u64, bounds: Bounds<Pixels>, scene_checksum: u64, )",
+          "line": 292
+        },
+        {
+          "name": "ViewCache.get",
+          "signature": "pub fn ViewCache.get(cache: ViewCache, key: u64) -> Option<ViewCacheEntry>",
+          "line": 313
+        },
+        {
+          "name": "ViewCache.invalidate",
+          "signature": "pub fn ViewCache.invalidate(mut cache: ViewCache, key: u64) -> bool",
+          "line": 318
+        },
+        {
+          "name": "ViewCache.invalidate_all",
+          "signature": "pub fn ViewCache.invalidate_all(mut cache: ViewCache)",
+          "line": 324
+        }
+      ],
+      "structs": [
+        {
+          "name": "HitNode",
+          "line": 13
+        },
+        {
+          "name": "HitTree",
+          "line": 26
+        },
+        {
+          "name": "ViewCacheEntry",
+          "line": 196
+        },
+        {
+          "name": "ViewCache",
+          "line": 206
+        }
+      ],
+      "enums": [
+        {
+          "name": "HitBehavior",
+          "line": 5
+        },
+        {
+          "name": "CacheDecision",
+          "line": 188
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "hotkeys",
       "path": "pkg/myblood/hotkeys.blood",
       "functions": [
@@ -5207,6 +5367,141 @@
       "constants": []
     },
     {
+      "name": "reactive",
+      "path": "pkg/myblood/reactive.blood",
+      "functions": [
+        {
+          "name": "EntityPool.new",
+          "signature": "pub fn EntityPool.new() -> EntityPool",
+          "line": 35
+        },
+        {
+          "name": "EntityPool.alive_count",
+          "signature": "pub fn EntityPool.alive_count(pool: EntityPool) -> u64",
+          "line": 36
+        },
+        {
+          "name": "EntityPool.pending_count",
+          "signature": "pub fn EntityPool.pending_count(pool: EntityPool) -> u64",
+          "line": 37
+        },
+        {
+          "name": "EntityPool.spawn",
+          "signature": "pub fn EntityPool.spawn(mut pool: EntityPool, tag: str) -> EntityHandle",
+          "line": 40
+        },
+        {
+          "name": "EntityPool.is_alive",
+          "signature": "pub fn EntityPool.is_alive(pool: EntityPool, handle: EntityHandle) -> bool",
+          "line": 65
+        },
+        {
+          "name": "EntityPool.tag",
+          "signature": "pub fn EntityPool.tag(pool: EntityPool, handle: EntityHandle) -> Option<str>",
+          "line": 71
+        },
+        {
+          "name": "EntityPool.version",
+          "signature": "pub fn EntityPool.version(pool: EntityPool, handle: EntityHandle) -> u64",
+          "line": 76
+        },
+        {
+          "name": "EntityPool.release",
+          "signature": "pub fn EntityPool.release(mut pool: EntityPool, handle: EntityHandle) -> bool",
+          "line": 82
+        },
+        {
+          "name": "EntityPool.subscribe",
+          "signature": "pub fn EntityPool.subscribe(mut pool: EntityPool, handle: EntityHandle, subscriber_id: u64) -> bool",
+          "line": 95
+        },
+        {
+          "name": "EntityPool.unsubscribe",
+          "signature": "pub fn EntityPool.unsubscribe(mut pool: EntityPool, handle: EntityHandle, subscriber_id: u64) -> bool",
+          "line": 106
+        },
+        {
+          "name": "EntityPool.notify",
+          "signature": "pub fn EntityPool.notify(mut pool: EntityPool, handle: EntityHandle) -> bool",
+          "line": 120
+        },
+        {
+          "name": "EntityPool.drain_notifications",
+          "signature": "pub fn EntityPool.drain_notifications(mut pool: EntityPool) -> Vec<EntityNotification>",
+          "line": 143
+        },
+        {
+          "name": "SignalGraph.new",
+          "signature": "pub fn SignalGraph.new() -> SignalGraph",
+          "line": 172
+        },
+        {
+          "name": "SignalGraph.len",
+          "signature": "pub fn SignalGraph.len(g: SignalGraph) -> u64",
+          "line": 173
+        },
+        {
+          "name": "SignalGraph.add_node",
+          "signature": "pub fn SignalGraph.add_node(mut g: SignalGraph, name: str) -> SignalId",
+          "line": 176
+        },
+        {
+          "name": "SignalGraph.name",
+          "signature": "pub fn SignalGraph.name(g: SignalGraph, id: SignalId) -> str",
+          "line": 188
+        },
+        {
+          "name": "SignalGraph.is_dirty",
+          "signature": "pub fn SignalGraph.is_dirty(g: SignalGraph, id: SignalId) -> bool",
+          "line": 193
+        },
+        {
+          "name": "SignalGraph.revision",
+          "signature": "pub fn SignalGraph.revision(g: SignalGraph, id: SignalId) -> u64",
+          "line": 198
+        },
+        {
+          "name": "SignalGraph.add_edge",
+          "signature": "pub fn SignalGraph.add_edge(mut g: SignalGraph, src: SignalId, dst: SignalId) -> bool",
+          "line": 225
+        },
+        {
+          "name": "SignalGraph.mark_dirty",
+          "signature": "pub fn SignalGraph.mark_dirty(mut g: SignalGraph, id: SignalId)",
+          "line": 239
+        },
+        {
+          "name": "SignalGraph.flush_dirty",
+          "signature": "pub fn SignalGraph.flush_dirty(mut g: SignalGraph) -> Vec<SignalId>",
+          "line": 258
+        }
+      ],
+      "structs": [
+        {
+          "name": "EntityHandle",
+          "line": 5
+        },
+        {
+          "name": "EntityNotification",
+          "line": 12
+        },
+        {
+          "name": "EntityPool",
+          "line": 28
+        },
+        {
+          "name": "SignalId",
+          "line": 156
+        },
+        {
+          "name": "SignalGraph",
+          "line": 168
+        }
+      ],
+      "enums": [],
+      "constants": []
+    },
+    {
       "name": "render_target",
       "path": "pkg/myblood/render_target.blood",
       "functions": [
@@ -5807,6 +6102,161 @@
       "constants": []
     },
     {
+      "name": "split_pane",
+      "path": "pkg/myblood/split_pane.blood",
+      "functions": [
+        {
+          "name": "SpringPhysics.new",
+          "signature": "pub fn SpringPhysics.new(initial: f32, stiffness: f32, damping: f32, mass: f32) -> SpringPhysics",
+          "line": 25
+        },
+        {
+          "name": "SpringPhysics.from_preset",
+          "signature": "pub fn SpringPhysics.from_preset(initial: f32, preset: SpringPreset) -> SpringPhysics",
+          "line": 32
+        },
+        {
+          "name": "SpringPhysics.set_target",
+          "signature": "pub fn SpringPhysics.set_target(mut s: SpringPhysics, target: f32)",
+          "line": 42
+        },
+        {
+          "name": "SpringPhysics.impulse",
+          "signature": "pub fn SpringPhysics.impulse(mut s: SpringPhysics, dv: f32)",
+          "line": 43
+        },
+        {
+          "name": "SpringPhysics.snap",
+          "signature": "pub fn SpringPhysics.snap(mut s: SpringPhysics, value: f32)",
+          "line": 45
+        },
+        {
+          "name": "SpringPhysics.is_settled",
+          "signature": "pub fn SpringPhysics.is_settled(s: SpringPhysics) -> bool",
+          "line": 51
+        },
+        {
+          "name": "SpringPhysics.step",
+          "signature": "pub fn SpringPhysics.step(mut s: SpringPhysics, dt: f32)",
+          "line": 60
+        },
+        {
+          "name": "SpringPhysics.settle_steps",
+          "signature": "pub fn SpringPhysics.settle_steps(mut s: SpringPhysics, dt: f32, max_steps: u64) -> u64",
+          "line": 94
+        },
+        {
+          "name": "Spring2D.from_preset",
+          "signature": "pub fn Spring2D.from_preset(x: f32, y: f32, preset: SpringPreset) -> Spring2D",
+          "line": 110
+        },
+        {
+          "name": "Spring2D.set_target",
+          "signature": "pub fn Spring2D.set_target(mut s: Spring2D, tx: f32, ty: f32)",
+          "line": 117
+        },
+        {
+          "name": "Spring2D.step",
+          "signature": "pub fn Spring2D.step(mut s: Spring2D, dt: f32)",
+          "line": 122
+        },
+        {
+          "name": "Spring2D.is_settled",
+          "signature": "pub fn Spring2D.is_settled(s: Spring2D) -> bool",
+          "line": 127
+        },
+        {
+          "name": "SplitPaneState.new",
+          "signature": "pub fn SplitPaneState.new(axis: SplitAxis) -> SplitPaneState",
+          "line": 158
+        },
+        {
+          "name": "SplitPaneState.with_divider_px",
+          "signature": "pub fn SplitPaneState.with_divider_px(move sp: SplitPaneState, divider_px: f32) -> SplitPaneState",
+          "line": 162
+        },
+        {
+          "name": "SplitPaneState.pane_count",
+          "signature": "pub fn SplitPaneState.pane_count(sp: SplitPaneState) -> u64",
+          "line": 167
+        },
+        {
+          "name": "SplitPaneState.add_pane",
+          "signature": "pub fn SplitPaneState.add_pane( mut sp: SplitPaneState, id: str, weight: f32, min_px: f32, max_px: f32, collapsible: bool, )",
+          "line": 169
+        },
+        {
+          "name": "SplitPaneState.weight",
+          "signature": "pub fn SplitPaneState.weight(sp: SplitPaneState, idx: u64) -> f32",
+          "line": 192
+        },
+        {
+          "name": "SplitPaneState.is_collapsed",
+          "signature": "pub fn SplitPaneState.is_collapsed(sp: SplitPaneState, idx: u64) -> bool",
+          "line": 197
+        },
+        {
+          "name": "SplitPaneState.toggle_collapse",
+          "signature": "pub fn SplitPaneState.toggle_collapse(mut sp: SplitPaneState, idx: u64) -> bool",
+          "line": 203
+        },
+        {
+          "name": "SplitPaneState.step_animations",
+          "signature": "pub fn SplitPaneState.step_animations(mut sp: SplitPaneState, dt: f32) -> bool",
+          "line": 219
+        },
+        {
+          "name": "SplitPaneState.reset_equal",
+          "signature": "pub fn SplitPaneState.reset_equal(mut sp: SplitPaneState)",
+          "line": 235
+        },
+        {
+          "name": "SplitPaneState.drag_divider",
+          "signature": "pub fn SplitPaneState.drag_divider(mut sp: SplitPaneState, divider_idx: u64, delta_px: f32, total_px: f32) -> bool",
+          "line": 260
+        },
+        {
+          "name": "SplitPaneState.compute_rects",
+          "signature": "pub fn SplitPaneState.compute_rects(sp: SplitPaneState, bounds: Bounds<Pixels>) -> Vec<Bounds<Pixels>>",
+          "line": 301
+        },
+        {
+          "name": "SplitPaneState.divider_rects",
+          "signature": "pub fn SplitPaneState.divider_rects(sp: SplitPaneState, bounds: Bounds<Pixels>) -> Vec<Bounds<Pixels>>",
+          "line": 327
+        }
+      ],
+      "structs": [
+        {
+          "name": "SpringPhysics",
+          "line": 15
+        },
+        {
+          "name": "Spring2D",
+          "line": 105
+        },
+        {
+          "name": "SplitPane",
+          "line": 139
+        },
+        {
+          "name": "SplitPaneState",
+          "line": 152
+        }
+      ],
+      "enums": [
+        {
+          "name": "SpringPreset",
+          "line": 5
+        },
+        {
+          "name": "SplitAxis",
+          "line": 133
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "storage",
       "path": "pkg/myblood/storage.blood",
       "functions": [
@@ -6136,6 +6586,308 @@
           "line": 5
         }
       ],
+      "constants": []
+    },
+    {
+      "name": "text_editor",
+      "path": "pkg/myblood/text_editor.blood",
+      "functions": [
+        {
+          "name": "EditorSelection.collapsed",
+          "signature": "pub fn EditorSelection.collapsed(offset: u64) -> EditorSelection",
+          "line": 17
+        },
+        {
+          "name": "EditorSelection.start",
+          "signature": "pub fn EditorSelection.start(sel: EditorSelection) -> u64",
+          "line": 21
+        },
+        {
+          "name": "EditorSelection.end",
+          "signature": "pub fn EditorSelection.end(sel: EditorSelection) -> u64",
+          "line": 25
+        },
+        {
+          "name": "EditorSelection.is_collapsed",
+          "signature": "pub fn EditorSelection.is_collapsed(sel: EditorSelection) -> bool",
+          "line": 29
+        },
+        {
+          "name": "EditorSelection.len",
+          "signature": "pub fn EditorSelection.len(sel: EditorSelection) -> u64",
+          "line": 33
+        },
+        {
+          "name": "EditorSelection.to_range",
+          "signature": "pub fn EditorSelection.to_range(sel: EditorSelection) -> TextRange",
+          "line": 37
+        },
+        {
+          "name": "snap_utf8_boundary",
+          "signature": "pub fn snap_utf8_boundary(text: str, offset: u64) -> u64",
+          "line": 106
+        },
+        {
+          "name": "prev_utf8_boundary",
+          "signature": "pub fn prev_utf8_boundary(text: str, offset: u64) -> u64",
+          "line": 116
+        },
+        {
+          "name": "next_utf8_boundary",
+          "signature": "pub fn next_utf8_boundary(text: str, offset: u64) -> u64",
+          "line": 128
+        },
+        {
+          "name": "TextEditorState.new",
+          "signature": "pub fn TextEditorState.new() -> TextEditorState",
+          "line": 150
+        },
+        {
+          "name": "TextEditorState.from_text",
+          "signature": "pub fn TextEditorState.from_text(text: str) -> TextEditorState",
+          "line": 154
+        },
+        {
+          "name": "TextEditorState.with_max_undo",
+          "signature": "pub fn TextEditorState.with_max_undo(move ed: TextEditorState, cap: u64) -> TextEditorState",
+          "line": 162
+        },
+        {
+          "name": "TextEditorState.text",
+          "signature": "pub fn TextEditorState.text(ed: TextEditorState) -> str",
+          "line": 178
+        },
+        {
+          "name": "TextEditorState.len",
+          "signature": "pub fn TextEditorState.len(ed: TextEditorState) -> u64",
+          "line": 179
+        },
+        {
+          "name": "TextEditorState.is_empty",
+          "signature": "pub fn TextEditorState.is_empty(ed: TextEditorState) -> bool",
+          "line": 180
+        },
+        {
+          "name": "TextEditorState.selection",
+          "signature": "pub fn TextEditorState.selection(ed: TextEditorState) -> EditorSelection",
+          "line": 181
+        },
+        {
+          "name": "TextEditorState.cursor",
+          "signature": "pub fn TextEditorState.cursor(ed: TextEditorState) -> u64",
+          "line": 182
+        },
+        {
+          "name": "TextEditorState.can_undo",
+          "signature": "pub fn TextEditorState.can_undo(ed: TextEditorState) -> bool",
+          "line": 183
+        },
+        {
+          "name": "TextEditorState.can_redo",
+          "signature": "pub fn TextEditorState.can_redo(ed: TextEditorState) -> bool",
+          "line": 184
+        },
+        {
+          "name": "TextEditorState.selected_text",
+          "signature": "pub fn TextEditorState.selected_text(ed: TextEditorState) -> str",
+          "line": 186
+        },
+        {
+          "name": "TextEditorState.line_count",
+          "signature": "pub fn TextEditorState.line_count(ed: TextEditorState) -> u64",
+          "line": 192
+        },
+        {
+          "name": "TextEditorState.line_range",
+          "signature": "pub fn TextEditorState.line_range(ed: TextEditorState, line_idx: u64) -> TextRange",
+          "line": 202
+        },
+        {
+          "name": "TextEditorState.line_text",
+          "signature": "pub fn TextEditorState.line_text(ed: TextEditorState, line_idx: u64) -> str",
+          "line": 225
+        },
+        {
+          "name": "TextEditorState.line_col",
+          "signature": "pub fn TextEditorState.line_col(ed: TextEditorState, offset: u64) -> LineCol",
+          "line": 232
+        },
+        {
+          "name": "TextEditorState.offset_for_line_col",
+          "signature": "pub fn TextEditorState.offset_for_line_col(ed: TextEditorState, line: u64, col: u64) -> u64",
+          "line": 248
+        },
+        {
+          "name": "TextEditorState.set_cursor",
+          "signature": "pub fn TextEditorState.set_cursor(mut ed: TextEditorState, offset: u64)",
+          "line": 273
+        },
+        {
+          "name": "TextEditorState.set_selection",
+          "signature": "pub fn TextEditorState.set_selection(mut ed: TextEditorState, anchor: u64, head: u64)",
+          "line": 278
+        },
+        {
+          "name": "TextEditorState.select_all",
+          "signature": "pub fn TextEditorState.select_all(mut ed: TextEditorState)",
+          "line": 286
+        },
+        {
+          "name": "TextEditorState.select_line",
+          "signature": "pub fn TextEditorState.select_line(mut ed: TextEditorState)",
+          "line": 291
+        },
+        {
+          "name": "TextEditorState.move_left",
+          "signature": "pub fn TextEditorState.move_left(mut ed: TextEditorState, extend: bool)",
+          "line": 298
+        },
+        {
+          "name": "TextEditorState.move_right",
+          "signature": "pub fn TextEditorState.move_right(mut ed: TextEditorState, extend: bool)",
+          "line": 308
+        },
+        {
+          "name": "TextEditorState.prev_word_boundary",
+          "signature": "pub fn TextEditorState.prev_word_boundary(ed: TextEditorState, offset: u64) -> u64",
+          "line": 318
+        },
+        {
+          "name": "TextEditorState.next_word_boundary",
+          "signature": "pub fn TextEditorState.next_word_boundary(ed: TextEditorState, offset: u64) -> u64",
+          "line": 336
+        },
+        {
+          "name": "TextEditorState.move_word_left",
+          "signature": "pub fn TextEditorState.move_word_left(mut ed: TextEditorState, extend: bool)",
+          "line": 352
+        },
+        {
+          "name": "TextEditorState.move_word_right",
+          "signature": "pub fn TextEditorState.move_word_right(mut ed: TextEditorState, extend: bool)",
+          "line": 358
+        },
+        {
+          "name": "TextEditorState.select_word_at_cursor",
+          "signature": "pub fn TextEditorState.select_word_at_cursor(mut ed: TextEditorState)",
+          "line": 364
+        },
+        {
+          "name": "TextEditorState.move_line_start",
+          "signature": "pub fn TextEditorState.move_line_start(mut ed: TextEditorState, extend: bool)",
+          "line": 385
+        },
+        {
+          "name": "TextEditorState.move_line_end",
+          "signature": "pub fn TextEditorState.move_line_end(mut ed: TextEditorState, extend: bool)",
+          "line": 392
+        },
+        {
+          "name": "TextEditorState.move_doc_start",
+          "signature": "pub fn TextEditorState.move_doc_start(mut ed: TextEditorState, extend: bool)",
+          "line": 399
+        },
+        {
+          "name": "TextEditorState.move_doc_end",
+          "signature": "pub fn TextEditorState.move_doc_end(mut ed: TextEditorState, extend: bool)",
+          "line": 404
+        },
+        {
+          "name": "TextEditorState.move_up",
+          "signature": "pub fn TextEditorState.move_up(mut ed: TextEditorState, extend: bool)",
+          "line": 410
+        },
+        {
+          "name": "TextEditorState.move_down",
+          "signature": "pub fn TextEditorState.move_down(mut ed: TextEditorState, extend: bool)",
+          "line": 423
+        },
+        {
+          "name": "TextEditorState.move_visual_up",
+          "signature": "pub fn TextEditorState.move_visual_up(mut ed: TextEditorState, max_cols: u64, extend: bool)",
+          "line": 437
+        },
+        {
+          "name": "TextEditorState.move_visual_down",
+          "signature": "pub fn TextEditorState.move_visual_down(mut ed: TextEditorState, max_cols: u64, extend: bool)",
+          "line": 464
+        },
+        {
+          "name": "TextEditorState.insert",
+          "signature": "pub fn TextEditorState.insert(mut ed: TextEditorState, text: str)",
+          "line": 506
+        },
+        {
+          "name": "TextEditorState.insert_newline",
+          "signature": "pub fn TextEditorState.insert_newline(mut ed: TextEditorState, auto_indent: bool)",
+          "line": 512
+        },
+        {
+          "name": "TextEditorState.delete_backward",
+          "signature": "pub fn TextEditorState.delete_backward(mut ed: TextEditorState)",
+          "line": 531
+        },
+        {
+          "name": "TextEditorState.delete_forward",
+          "signature": "pub fn TextEditorState.delete_forward(mut ed: TextEditorState)",
+          "line": 544
+        },
+        {
+          "name": "TextEditorState.delete_word_backward",
+          "signature": "pub fn TextEditorState.delete_word_backward(mut ed: TextEditorState)",
+          "line": 557
+        },
+        {
+          "name": "TextEditorState.delete_word_forward",
+          "signature": "pub fn TextEditorState.delete_word_forward(mut ed: TextEditorState)",
+          "line": 569
+        },
+        {
+          "name": "TextEditorState.duplicate_line",
+          "signature": "pub fn TextEditorState.duplicate_line(mut ed: TextEditorState)",
+          "line": 581
+        },
+        {
+          "name": "TextEditorState.commit_ime",
+          "signature": "pub fn TextEditorState.commit_ime(mut ed: TextEditorState, mut ime: ImeState) -> bool",
+          "line": 593
+        },
+        {
+          "name": "TextEditorState.find_next",
+          "signature": "pub fn TextEditorState.find_next(ed: TextEditorState, needle: str) -> Option<TextRange>",
+          "line": 602
+        },
+        {
+          "name": "TextEditorState.replace_all",
+          "signature": "pub fn TextEditorState.replace_all(mut ed: TextEditorState, needle: str, replacement: str) -> u64",
+          "line": 630
+        },
+        {
+          "name": "TextEditorState.undo",
+          "signature": "pub fn TextEditorState.undo(mut ed: TextEditorState) -> bool",
+          "line": 667
+        },
+        {
+          "name": "TextEditorState.redo",
+          "signature": "pub fn TextEditorState.redo(mut ed: TextEditorState) -> bool",
+          "line": 682
+        }
+      ],
+      "structs": [
+        {
+          "name": "LineCol",
+          "line": 5
+        },
+        {
+          "name": "EditorSelection",
+          "line": 12
+        },
+        {
+          "name": "TextEditorState",
+          "line": 141
+        }
+      ],
+      "enums": [],
       "constants": []
     },
     {
@@ -7060,15 +7812,19 @@
     "extra_tests.blood": 49,
     "focus_keymap_tests.blood": 3,
     "geometry_tests.blood": 4,
+    "hit_test_tests.blood": 2,
     "layout_engine_tests.blood": 11,
     "myblood_tests.blood": 33,
     "number_field_tests.blood": 3,
     "os_integration_tests.blood": 4,
     "picker_tests.blood": 5,
+    "reactive_tests.blood": 2,
     "scene_tests.blood": 2,
     "scroll_tests.blood": 4,
+    "split_pane_tests.blood": 2,
     "studio_tests.blood": 45,
     "taffy_conformance_tests.blood": 9,
+    "text_editor_tests.blood": 5,
     "text_system_tests.blood": 8,
     "webview_tests.blood": 20,
     "workspace_tests.blood": 55

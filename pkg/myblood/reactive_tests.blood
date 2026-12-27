@@ -1,0 +1,73 @@
+namespace myblood
+
+test "EntityPool generational handles prevent ABA and coalesce notifications" {
+    let pool = EntityPool.new()
+    let a = pool.spawn("editor")
+    let b = pool.spawn("sidebar")
+    assert pool.alive_count() == 2u64
+    assert pool.is_alive(a) && pool.is_alive(b)
+    assert pool.version(a) == 1u64
+
+    assert pool.subscribe(a, 100u64)
+    assert pool.subscribe(a, 100u64)
+    assert pool.subscribe(a, 200u64)
+
+    // Multiple notifies before drain coalesce per (entity, subscriber) to latest version.
+    assert pool.notify(a)
+    assert pool.notify(a)
+    assert pool.version(a) == 3u64
+    let notes = pool.drain_notifications()
+    assert notes.len() == 2u64
+    assert notes[0].subscriber == 100u64 && notes[0].version == 3u64
+    assert notes[1].subscriber == 200u64 && notes[1].version == 3u64
+    assert pool.pending_count() == 0u64
+
+    // Release `a` and spawn `c`: slot reused with bumped generation; stale `a` rejected.
+    assert pool.release(a)
+    assert !pool.is_alive(a)
+    assert !pool.release(a)
+    assert !pool.notify(a)
+
+    let c = pool.spawn("terminal")
+    assert c.slot == a.slot
+    assert c.generation == a.generation + 1u32
+    assert pool.is_alive(c)
+    assert !pool.is_alive(a)
+    assert pool.tag(c) == .Some("terminal")
+    assert pool.tag(a) == .None
+}
+
+test "SignalGraph rejects cycles and flushes dirty diamond graphs in topological order" {
+    let g = SignalGraph.new()
+    let theme = g.add_node("theme")
+    let tokens = g.add_node("tokens")
+    let sidebar = g.add_node("sidebar")
+    let editor = g.add_node("editor")
+    let frame = g.add_node("frame")
+    let unrelated = g.add_node("clock")
+
+    assert g.add_edge(theme, tokens)
+    assert g.add_edge(tokens, sidebar)
+    assert g.add_edge(tokens, editor)
+    assert g.add_edge(sidebar, frame)
+    assert g.add_edge(editor, frame)
+    // Self-loop and back-edge cycle rejected.
+    assert !g.add_edge(theme, theme)
+    assert !g.add_edge(frame, theme)
+
+    g.mark_dirty(theme)
+    assert g.is_dirty(theme) && g.is_dirty(tokens) && g.is_dirty(frame)
+    assert !g.is_dirty(unrelated)
+
+    let order = g.flush_dirty()
+    assert order.len() == 5u64
+    assert order[0] == theme
+    assert order[1] == tokens
+    assert order[4] == frame
+    assert !g.is_dirty(frame)
+    assert g.revision(frame) == 1u64
+    assert g.revision(unrelated) == 0u64
+
+    // Second flush is empty until another signal changes.
+    assert g.flush_dirty().len() == 0u64
+}

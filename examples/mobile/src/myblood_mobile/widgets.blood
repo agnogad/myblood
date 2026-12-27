@@ -157,3 +157,68 @@ pub fn ds_divider<Msg>(mut v: native.View<Msg>, key: str, dt: MobileTokens) {
 pub fn ds_spacer<Msg>(mut v: native.View<Msg>, key: str) {
     v.space(key, native.Style { flex: 1.0 })
 }
+
+/// Render a selectable design-system-agnostic filter/action chip.
+pub fn ds_chip<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    label: str,
+    selected: bool,
+    dt: MobileTokens,
+    move msg: Msg,
+) {
+    v.button(key, label, move msg, chip_style(dt, selected))
+}
+
+/// Render a linear progress bar for normalized `fraction` in `[0.0, 1.0]`.
+pub fn ds_progress<Msg>(mut v: native.View<Msg>, key: str, fraction: f32, dt: MobileTokens) {
+    let _ = v.begin(key, native.V_VIEW, progress_track_style(dt))
+    defer v.close()
+    if !v.skips() {
+        v.space("fill", progress_fill_style(dt, fraction))
+    }
+}
+
+/// Render a compact KPI stat card with label, tabular value, and caption.
+pub fn ds_stat_card<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    label: str,
+    value: str,
+    caption: str,
+    dt: MobileTokens,
+) {
+    let s = card_style(dt)
+    let _ = v.begin(key, native.V_VIEW, native.Style { flex: 1.0, gap: 4.0, ..s })
+    defer v.close()
+    if !v.skips() {
+        v.text("label", label, mono_style(dt))
+        v.text("value", value, stat_value_style(dt))
+        v.text("caption", caption, muted_style(dt))
+    }
+}
+
+/// Render an accent-tinted alert/callout banner.
+pub fn ds_alert<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    title: str,
+    body: str,
+    dt: MobileTokens,
+) {
+    let _ = v.begin(key, native.V_VIEW, alert_style(dt))
+    defer v.close()
+    if !v.skips() {
+        v.text("title", title, native.Style { font_size: 14.0, weight: .Semibold, color: dt.text })
+        v.text("body", body, muted_style(dt))
+    }
+}
+
+/// Render an initials avatar badge (circular, or sharp square in Brutalist).
+pub fn ds_avatar<Msg>(mut v: native.View<Msg>, key: str, initials: str, size: f32, dt: MobileTokens) {
+    let _ = v.begin(key, native.V_VIEW, avatar_style(dt, size))
+    defer v.close()
+    if !v.skips() {
+        v.text("initials", initials, native.Style { font_size: 14.0, weight: .Bold, color: dt.on_accent })
+    }
+}

@@ -1,0 +1,694 @@
+namespace myblood
+
+/// Zero-based line and UTF-8 character column inside a `TextEditorState`.
+@derive(Copy, Eq)
+pub struct LineCol {
+    pub line: u64
+    pub col: u64
+}
+
+/// Caret and selection range in byte offsets (always guaranteed on UTF-8 character boundaries).
+@derive(Copy, Eq)
+pub struct EditorSelection {
+    pub anchor: u64
+    pub head: u64
+}
+
+pub fn EditorSelection.collapsed(offset: u64) -> EditorSelection {
+    EditorSelection { anchor: offset, head: offset }
+}
+
+pub fn EditorSelection.start(sel: EditorSelection) -> u64 {
+    if sel.anchor <= sel.head { sel.anchor } else { sel.head }
+}
+
+pub fn EditorSelection.end(sel: EditorSelection) -> u64 {
+    if sel.anchor >= sel.head { sel.anchor } else { sel.head }
+}
+
+pub fn EditorSelection.is_collapsed(sel: EditorSelection) -> bool {
+    sel.anchor == sel.head
+}
+
+pub fn EditorSelection.len(sel: EditorSelection) -> u64 {
+    sel.end() - sel.start()
+}
+
+pub fn EditorSelection.to_range(sel: EditorSelection) -> TextRange {
+    TextRange { start: sel.start(), end: sel.end() }
+}
+
+priv struct EditorSnapshot {
+    priv text: str
+    priv selection: EditorSelection
+}
+
+priv fn is_utf8_cont(b: u8) -> bool {
+    (b & 0xC0u8) == 0x80u8
+}
+
+priv fn is_word_byte(b: u8) -> bool {
+    (b >= 48u8 && b <= 57u8) ||
+    (b >= 65u8 && b <= 90u8) ||
+    (b >= 97u8 && b <= 122u8) ||
+    b == 95u8 ||
+    b >= 128u8
+}
+
+priv fn char_class(b: u8) -> u8 {
+    if b == 10u8 || b == 13u8 {
+        0u8
+    } else if b == 32u8 || b == 9u8 {
+        1u8
+    } else if is_word_byte(b) {
+        2u8
+    } else {
+        3u8
+    }
+}
+
+priv fn editor_slice_bytes(raw: Vec<u8>, start: u64, end: u64) -> str {
+    let lo = if start > raw.len() { raw.len() } else { start }
+    let hi = if end > raw.len() { raw.len() } else if end < lo { lo } else { end }
+    let out: Vec<u8> = Vec.with_capacity(hi - lo)
+    for i in lo..hi {
+        out.push(raw[i])
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn count_chars_in_slice(raw: Vec<u8>, start: u64, end: u64) -> u64 {
+    let lo = if start > raw.len() { raw.len() } else { start }
+    let hi = if end > raw.len() { raw.len() } else if end < lo { lo } else { end }
+    let count: u64 = 0u64
+    for i in lo..hi {
+        if !is_utf8_cont(raw[i]) {
+            count += 1u64
+        }
+    }
+    count
+}
+
+priv fn byte_at_char_col(raw: Vec<u8>, line_start: u64, line_end: u64, target_col: u64) -> u64 {
+    let i = line_start
+    let col: u64 = 0u64
+    while i < line_end && col < target_col {
+        i += 1u64
+        while i < line_end && is_utf8_cont(raw[i]) {
+            i += 1u64
+        }
+        col += 1u64
+    }
+    i
+}
+
+/// Snap a byte offset backward to the nearest valid UTF-8 character boundary.
+pub fn snap_utf8_boundary(text: str, offset: u64) -> u64 {
+    let raw = std.bytes.of_str(text)
+    let pos = if offset > raw.len() { raw.len() } else { offset }
+    while pos > 0u64 && pos < raw.len() && is_utf8_cont(raw[pos]) {
+        pos -= 1u64
+    }
+    pos
+}
+
+/// Step one UTF-8 codepoint left from `offset`.
+pub fn prev_utf8_boundary(text: str, offset: u64) -> u64 {
+    let raw = std.bytes.of_str(text)
+    let pos = if offset > raw.len() { raw.len() } else { offset }
+    if pos == 0u64 { return 0u64 }
+    pos -= 1u64
+    while pos > 0u64 && is_utf8_cont(raw[pos]) {
+        pos -= 1u64
+    }
+    pos
+}
+
+/// Step one UTF-8 codepoint right from `offset`.
+pub fn next_utf8_boundary(text: str, offset: u64) -> u64 {
+    let raw = std.bytes.of_str(text)
+    let n = raw.len()
+    let pos = if offset >= n { return n } else { offset }
+    pos += 1u64
+    while pos < n && is_utf8_cont(raw[pos]) {
+        pos += 1u64
+    }
+    pos
+}
+
+/// Multi-line, UTF-8-safe text editor state machine with selection, word/line/soft-wrap
+/// caret navigation, sticky column tracking, find/replace, IME commit, and bounded undo/redo.
+pub struct TextEditorState {
+    priv buf: str = ""
+    priv sel: EditorSelection = EditorSelection { anchor: 0u64, head: 0u64 }
+    priv sticky_col: Option<u64> = .None
+    priv undo_stack: Vec<EditorSnapshot> = []
+    priv redo_stack: Vec<EditorSnapshot> = []
+    priv max_undo: u64 = 128u64
+}
+
+pub fn TextEditorState.new() -> TextEditorState {
+    TextEditorState {}
+}
+
+pub fn TextEditorState.from_text(text: str) -> TextEditorState {
+    let end = text.len()
+    TextEditorState {
+        buf: text.clone()
+        sel: EditorSelection.collapsed(end)
+    }
+}
+
+pub fn TextEditorState.with_max_undo(move ed: TextEditorState, cap: u64) -> TextEditorState {
+    let limit = if cap < 1u64 { 1u64 } else { cap }
+    let undo_stack = ed.undo_stack
+    while undo_stack.len() > limit {
+        try { let _ = undo_stack.remove(0u64)? } catch { std.NotFound { .. } => break }
+    }
+    TextEditorState {
+        buf: ed.buf
+        sel: ed.sel
+        sticky_col: ed.sticky_col
+        undo_stack
+        redo_stack: ed.redo_stack
+        max_undo: limit
+    }
+}
+
+pub fn TextEditorState.text(ed: TextEditorState) -> str { ed.buf.clone() }
+pub fn TextEditorState.len(ed: TextEditorState) -> u64 { ed.buf.len() }
+pub fn TextEditorState.is_empty(ed: TextEditorState) -> bool { ed.buf.len() == 0u64 }
+pub fn TextEditorState.selection(ed: TextEditorState) -> EditorSelection { ed.sel }
+pub fn TextEditorState.cursor(ed: TextEditorState) -> u64 { ed.sel.head }
+pub fn TextEditorState.can_undo(ed: TextEditorState) -> bool { ed.undo_stack.len() > 0u64 }
+pub fn TextEditorState.can_redo(ed: TextEditorState) -> bool { ed.redo_stack.len() > 0u64 }
+
+pub fn TextEditorState.selected_text(ed: TextEditorState) -> str {
+    if ed.sel.is_collapsed() { return "" }
+    let raw = std.bytes.of_str(ed.buf)
+    editor_slice_bytes(raw, ed.sel.start(), ed.sel.end())
+}
+
+pub fn TextEditorState.line_count(ed: TextEditorState) -> u64 {
+    let raw = std.bytes.of_str(ed.buf)
+    let count: u64 = 1u64
+    for i in 0..raw.len() {
+        if raw[i] == 10u8 { count += 1u64 }
+    }
+    count
+}
+
+/// Byte range `[start, end)` of line `line_idx` (excluding trailing `\n`).
+pub fn TextEditorState.line_range(ed: TextEditorState, line_idx: u64) -> TextRange {
+    let raw = std.bytes.of_str(ed.buf)
+    let n = raw.len()
+    let cur: u64 = 0u64
+    let start: u64 = 0u64
+    let i: u64 = 0u64
+    while i < n {
+        if raw[i] == 10u8 {
+            if cur == line_idx {
+                return TextRange { start, end: i }
+            }
+            cur += 1u64
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    if cur == line_idx {
+        TextRange { start, end: n }
+    } else {
+        TextRange { start: n, end: n }
+    }
+}
+
+pub fn TextEditorState.line_text(ed: TextEditorState, line_idx: u64) -> str {
+    let r = ed.line_range(line_idx)
+    let raw = std.bytes.of_str(ed.buf)
+    editor_slice_bytes(raw, r.start, r.end)
+}
+
+/// Convert a byte offset to zero-based `(line, char_col)`.
+pub fn TextEditorState.line_col(ed: TextEditorState, offset: u64) -> LineCol {
+    let raw = std.bytes.of_str(ed.buf)
+    let pos = snap_utf8_boundary(ed.buf, offset)
+    let line: u64 = 0u64
+    let line_start: u64 = 0u64
+    for i in 0..pos {
+        if raw[i] == 10u8 {
+            line += 1u64
+            line_start = i + 1u64
+        }
+    }
+    let col = count_chars_in_slice(raw, line_start, pos)
+    LineCol { line, col }
+}
+
+/// Convert `(line, char_col)` into a valid UTF-8 byte offset clamped to line bounds.
+pub fn TextEditorState.offset_for_line_col(ed: TextEditorState, line: u64, col: u64) -> u64 {
+    let total = ed.line_count()
+    let target_line = if line >= total { total - 1u64 } else { line }
+    let r = ed.line_range(target_line)
+    let raw = std.bytes.of_str(ed.buf)
+    byte_at_char_col(raw, r.start, r.end, col)
+}
+
+priv fn TextEditorState.record_undo(mut ed: TextEditorState) {
+    if ed.undo_stack.len() >= ed.max_undo {
+        try { let _ = ed.undo_stack.remove(0u64)? } catch { std.NotFound { .. } => {} }
+    }
+    ed.undo_stack.push(EditorSnapshot { text: ed.buf.clone(), selection: ed.sel })
+    ed.redo_stack.clear()
+}
+
+priv fn TextEditorState.set_head(mut ed: TextEditorState, head: u64, extend: bool) {
+    let clamped = snap_utf8_boundary(ed.buf, head)
+    if extend {
+        ed.sel.head = clamped
+    } else {
+        ed.sel = EditorSelection.collapsed(clamped)
+    }
+}
+
+pub fn TextEditorState.set_cursor(mut ed: TextEditorState, offset: u64) {
+    ed.sticky_col = .None
+    ed.set_head(offset, false)
+}
+
+pub fn TextEditorState.set_selection(mut ed: TextEditorState, anchor: u64, head: u64) {
+    ed.sticky_col = .None
+    ed.sel = EditorSelection {
+        anchor: snap_utf8_boundary(ed.buf, anchor)
+        head: snap_utf8_boundary(ed.buf, head)
+    }
+}
+
+pub fn TextEditorState.select_all(mut ed: TextEditorState) {
+    ed.sticky_col = .None
+    ed.sel = EditorSelection { anchor: 0u64, head: ed.buf.len() }
+}
+
+pub fn TextEditorState.select_line(mut ed: TextEditorState) {
+    ed.sticky_col = .None
+    let lc = ed.line_col(ed.sel.head)
+    let r = ed.line_range(lc.line)
+    ed.sel = EditorSelection { anchor: r.start, head: r.end }
+}
+
+pub fn TextEditorState.move_left(mut ed: TextEditorState, extend: bool) {
+    ed.sticky_col = .None
+    if !extend && !ed.sel.is_collapsed() {
+        ed.sel = EditorSelection.collapsed(ed.sel.start())
+        return
+    }
+    let next = prev_utf8_boundary(ed.buf, ed.sel.head)
+    ed.set_head(next, extend)
+}
+
+pub fn TextEditorState.move_right(mut ed: TextEditorState, extend: bool) {
+    ed.sticky_col = .None
+    if !extend && !ed.sel.is_collapsed() {
+        ed.sel = EditorSelection.collapsed(ed.sel.end())
+        return
+    }
+    let next = next_utf8_boundary(ed.buf, ed.sel.head)
+    ed.set_head(next, extend)
+}
+
+pub fn TextEditorState.prev_word_boundary(ed: TextEditorState, offset: u64) -> u64 {
+    let raw = std.bytes.of_str(ed.buf)
+    let pos = snap_utf8_boundary(ed.buf, offset)
+    if pos == 0u64 { return 0u64 }
+    pos = prev_utf8_boundary(ed.buf, pos)
+    while pos > 0u64 && char_class(raw[pos]) == 1u8 {
+        pos = prev_utf8_boundary(ed.buf, pos)
+    }
+    let cls = char_class(raw[pos])
+    if cls == 0u8 { return pos }
+    while pos > 0u64 {
+        let p = prev_utf8_boundary(ed.buf, pos)
+        if char_class(raw[p]) != cls { break }
+        pos = p
+    }
+    pos
+}
+
+pub fn TextEditorState.next_word_boundary(ed: TextEditorState, offset: u64) -> u64 {
+    let raw = std.bytes.of_str(ed.buf)
+    let n = raw.len()
+    let pos = snap_utf8_boundary(ed.buf, offset)
+    if pos >= n { return n }
+    let cls = char_class(raw[pos])
+    if cls == 0u8 { return next_utf8_boundary(ed.buf, pos) }
+    while pos < n && char_class(raw[pos]) == cls {
+        pos = next_utf8_boundary(ed.buf, pos)
+    }
+    while pos < n && char_class(raw[pos]) == 1u8 {
+        pos = next_utf8_boundary(ed.buf, pos)
+    }
+    pos
+}
+
+pub fn TextEditorState.move_word_left(mut ed: TextEditorState, extend: bool) {
+    ed.sticky_col = .None
+    let next = ed.prev_word_boundary(ed.sel.head)
+    ed.set_head(next, extend)
+}
+
+pub fn TextEditorState.move_word_right(mut ed: TextEditorState, extend: bool) {
+    ed.sticky_col = .None
+    let next = ed.next_word_boundary(ed.sel.head)
+    ed.set_head(next, extend)
+}
+
+pub fn TextEditorState.select_word_at_cursor(mut ed: TextEditorState) {
+    ed.sticky_col = .None
+    let raw = std.bytes.of_str(ed.buf)
+    let n = raw.len()
+    if n == 0u64 { return }
+    let pos = snap_utf8_boundary(ed.buf, ed.sel.head)
+    if pos == n { pos = prev_utf8_boundary(ed.buf, pos) }
+    let cls = char_class(raw[pos])
+    let start = pos
+    while start > 0u64 {
+        let p = prev_utf8_boundary(ed.buf, start)
+        if char_class(raw[p]) != cls { break }
+        start = p
+    }
+    let end = next_utf8_boundary(ed.buf, pos)
+    while end < n && char_class(raw[end]) == cls {
+        end = next_utf8_boundary(ed.buf, end)
+    }
+    ed.sel = EditorSelection { anchor: start, head: end }
+}
+
+pub fn TextEditorState.move_line_start(mut ed: TextEditorState, extend: bool) {
+    ed.sticky_col = .None
+    let lc = ed.line_col(ed.sel.head)
+    let r = ed.line_range(lc.line)
+    ed.set_head(r.start, extend)
+}
+
+pub fn TextEditorState.move_line_end(mut ed: TextEditorState, extend: bool) {
+    ed.sticky_col = .None
+    let lc = ed.line_col(ed.sel.head)
+    let r = ed.line_range(lc.line)
+    ed.set_head(r.end, extend)
+}
+
+pub fn TextEditorState.move_doc_start(mut ed: TextEditorState, extend: bool) {
+    ed.sticky_col = .None
+    ed.set_head(0u64, extend)
+}
+
+pub fn TextEditorState.move_doc_end(mut ed: TextEditorState, extend: bool) {
+    ed.sticky_col = .None
+    ed.set_head(ed.buf.len(), extend)
+}
+
+/// Move one logical line up, preserving the sticky column across shorter lines.
+pub fn TextEditorState.move_up(mut ed: TextEditorState, extend: bool) {
+    let lc = ed.line_col(ed.sel.head)
+    let desired = if ed.sticky_col is .Some(c) { c } else { lc.col }
+    ed.sticky_col = .Some(desired)
+    if lc.line == 0u64 {
+        ed.set_head(0u64, extend)
+        return
+    }
+    let next = ed.offset_for_line_col(lc.line - 1u64, desired)
+    ed.set_head(next, extend)
+}
+
+/// Move one logical line down, preserving the sticky column across shorter lines.
+pub fn TextEditorState.move_down(mut ed: TextEditorState, extend: bool) {
+    let lc = ed.line_col(ed.sel.head)
+    let desired = if ed.sticky_col is .Some(c) { c } else { lc.col }
+    ed.sticky_col = .Some(desired)
+    let total = ed.line_count()
+    if lc.line + 1u64 >= total {
+        ed.set_head(ed.buf.len(), extend)
+        return
+    }
+    let next = ed.offset_for_line_col(lc.line + 1u64, desired)
+    ed.set_head(next, extend)
+}
+
+/// Move one soft-wrapped visual row up (assuming fixed `max_cols` characters per visual row).
+pub fn TextEditorState.move_visual_up(mut ed: TextEditorState, max_cols: u64, extend: bool) {
+    let cols = if max_cols < 1u64 { 1u64 } else { max_cols }
+    let lc = ed.line_col(ed.sel.head)
+    let vrow = lc.col / cols
+    let vcol = lc.col % cols
+    let desired = if ed.sticky_col is .Some(c) { c } else { vcol }
+    ed.sticky_col = .Some(desired)
+    if vrow > 0u64 {
+        let target_col = (vrow - 1u64) * cols + desired
+        let next = ed.offset_for_line_col(lc.line, target_col)
+        ed.set_head(next, extend)
+        return
+    }
+    if lc.line == 0u64 {
+        ed.set_head(0u64, extend)
+        return
+    }
+    let prev_r = ed.line_range(lc.line - 1u64)
+    let raw = std.bytes.of_str(ed.buf)
+    let prev_len = count_chars_in_slice(raw, prev_r.start, prev_r.end)
+    let last_vrow = if prev_len == 0u64 { 0u64 } else { (prev_len - 1u64) / cols }
+    let target_col = last_vrow * cols + desired
+    let next = ed.offset_for_line_col(lc.line - 1u64, target_col)
+    ed.set_head(next, extend)
+}
+
+/// Move one soft-wrapped visual row down (assuming fixed `max_cols` characters per visual row).
+pub fn TextEditorState.move_visual_down(mut ed: TextEditorState, max_cols: u64, extend: bool) {
+    let cols = if max_cols < 1u64 { 1u64 } else { max_cols }
+    let lc = ed.line_col(ed.sel.head)
+    let r = ed.line_range(lc.line)
+    let raw = std.bytes.of_str(ed.buf)
+    let line_len = count_chars_in_slice(raw, r.start, r.end)
+    let vrow = lc.col / cols
+    let vcol = lc.col % cols
+    let desired = if ed.sticky_col is .Some(c) { c } else { vcol }
+    ed.sticky_col = .Some(desired)
+    let last_vrow = if line_len == 0u64 { 0u64 } else { (line_len - 1u64) / cols }
+    if vrow < last_vrow {
+        let target_col = (vrow + 1u64) * cols + desired
+        let next = ed.offset_for_line_col(lc.line, target_col)
+        ed.set_head(next, extend)
+        return
+    }
+    let total = ed.line_count()
+    if lc.line + 1u64 >= total {
+        ed.set_head(ed.buf.len(), extend)
+        return
+    }
+    let next = ed.offset_for_line_col(lc.line + 1u64, desired)
+    ed.set_head(next, extend)
+}
+
+priv fn TextEditorState.replace_range_internal(mut ed: TextEditorState, start: u64, end: u64, text: str) {
+    let raw = std.bytes.of_str(ed.buf)
+    let ins = std.bytes.of_str(text)
+    let lo = snap_utf8_boundary(ed.buf, start)
+    let hi = snap_utf8_boundary(ed.buf, end)
+    let hi2 = if hi < lo { lo } else { hi }
+    let out: Vec<u8> = Vec.with_capacity(lo + ins.len() + (raw.len() - hi2))
+    for i in 0..lo { out.push(raw[i]) }
+    for i in 0..ins.len() { out.push(ins[i]) }
+    for i in hi2..raw.len() { out.push(raw[i]) }
+    ed.buf = std.text.from_utf8_lossy(out)
+    ed.sel = EditorSelection.collapsed(lo + ins.len())
+    ed.sticky_col = .None
+}
+
+/// Insert `text` at the cursor, replacing any active selection.
+pub fn TextEditorState.insert(mut ed: TextEditorState, text: str) {
+    ed.record_undo()
+    ed.replace_range_internal(ed.sel.start(), ed.sel.end(), text)
+}
+
+/// Insert a newline, optionally copying leading spaces/tabs from the current line.
+pub fn TextEditorState.insert_newline(mut ed: TextEditorState, auto_indent: bool) {
+    if !auto_indent {
+        ed.insert("\n")
+        return
+    }
+    let lc = ed.line_col(ed.sel.start())
+    let r = ed.line_range(lc.line)
+    let raw = std.bytes.of_str(ed.buf)
+    let indent_end = r.start
+    while indent_end < r.end && indent_end < ed.sel.start() && (raw[indent_end] == 32u8 || raw[indent_end] == 9u8) {
+        indent_end += 1u64
+    }
+    let out: Vec<u8> = Vec.with_capacity(1u64 + (indent_end - r.start))
+    out.push(10u8)
+    for i in r.start..indent_end { out.push(raw[i]) }
+    ed.insert(std.text.from_utf8_lossy(out))
+}
+
+/// Delete selection or one UTF-8 character backward.
+pub fn TextEditorState.delete_backward(mut ed: TextEditorState) {
+    if !ed.sel.is_collapsed() {
+        ed.record_undo()
+        ed.replace_range_internal(ed.sel.start(), ed.sel.end(), "")
+        return
+    }
+    if ed.sel.head == 0u64 { return }
+    let prev = prev_utf8_boundary(ed.buf, ed.sel.head)
+    ed.record_undo()
+    ed.replace_range_internal(prev, ed.sel.head, "")
+}
+
+/// Delete selection or one UTF-8 character forward.
+pub fn TextEditorState.delete_forward(mut ed: TextEditorState) {
+    if !ed.sel.is_collapsed() {
+        ed.record_undo()
+        ed.replace_range_internal(ed.sel.start(), ed.sel.end(), "")
+        return
+    }
+    if ed.sel.head >= ed.buf.len() { return }
+    let next = next_utf8_boundary(ed.buf, ed.sel.head)
+    ed.record_undo()
+    ed.replace_range_internal(ed.sel.head, next, "")
+}
+
+/// Delete selection or one word backward.
+pub fn TextEditorState.delete_word_backward(mut ed: TextEditorState) {
+    if !ed.sel.is_collapsed() {
+        ed.delete_backward()
+        return
+    }
+    let prev = ed.prev_word_boundary(ed.sel.head)
+    if prev == ed.sel.head { return }
+    ed.record_undo()
+    ed.replace_range_internal(prev, ed.sel.head, "")
+}
+
+/// Delete selection or one word forward.
+pub fn TextEditorState.delete_word_forward(mut ed: TextEditorState) {
+    if !ed.sel.is_collapsed() {
+        ed.delete_forward()
+        return
+    }
+    let next = ed.next_word_boundary(ed.sel.head)
+    if next == ed.sel.head { return }
+    ed.record_undo()
+    ed.replace_range_internal(ed.sel.head, next, "")
+}
+
+/// Duplicate the current logical line directly below itself and move caret onto the copy.
+pub fn TextEditorState.duplicate_line(mut ed: TextEditorState) {
+    let lc = ed.line_col(ed.sel.head)
+    let r = ed.line_range(lc.line)
+    let text = ed.line_text(lc.line)
+    let ins = "\n$text"
+    ed.record_undo()
+    ed.replace_range_internal(r.end, r.end, ins)
+    let new_offset = ed.offset_for_line_col(lc.line + 1u64, lc.col)
+    ed.sel = EditorSelection.collapsed(new_offset)
+}
+
+/// Commit any composed preedit text from `ImeState` directly into the editor and clear the mark.
+pub fn TextEditorState.commit_ime(mut ed: TextEditorState, mut ime: ImeState) -> bool {
+    let .Some(text) = ime.marked_text() else { return false }
+    ime.unmark()
+    if text.len() == 0u64 { return false }
+    ed.insert(text)
+    true
+}
+
+/// Find the next occurrence of `needle` at or after the current cursor (wrapping around once).
+pub fn TextEditorState.find_next(ed: TextEditorState, needle: str) -> Option<TextRange> {
+    let hay = std.bytes.of_str(ed.buf)
+    let pat = std.bytes.of_str(needle)
+    let m = pat.len()
+    let n = hay.len()
+    if m == 0u64 || m > n { return .None }
+    let start = ed.sel.end()
+    if start + m <= n {
+        for i in start..(n - m + 1u64) {
+            let matched = true
+            for j in 0..m {
+                if hay[i + j] != pat[j] { matched = false; break }
+            }
+            if matched { return .Some(TextRange { start: i, end: i + m }) }
+        }
+    }
+    let wrap_limit = if start > n - m + 1u64 { n - m + 1u64 } else { start }
+    for i in 0..wrap_limit {
+        let matched = true
+        for j in 0..m {
+            if hay[i + j] != pat[j] { matched = false; break }
+        }
+        if matched { return .Some(TextRange { start: i, end: i + m }) }
+    }
+    .None
+}
+
+/// Replace all non-overlapping occurrences of `needle` with `replacement`; returns replacement count.
+pub fn TextEditorState.replace_all(mut ed: TextEditorState, needle: str, replacement: str) -> u64 {
+    let hay = std.bytes.of_str(ed.buf)
+    let pat = std.bytes.of_str(needle)
+    let rep = std.bytes.of_str(replacement)
+    let m = pat.len()
+    let n = hay.len()
+    if m == 0u64 || m > n { return 0u64 }
+    let out: Vec<u8> = Vec.with_capacity(n)
+    let count: u64 = 0u64
+    let i: u64 = 0u64
+    while i < n {
+        let matched = false
+        if i + m <= n {
+            matched = true
+            for j in 0..m {
+                if hay[i + j] != pat[j] { matched = false; break }
+            }
+        }
+        if matched {
+            for k in 0..rep.len() { out.push(rep[k]) }
+            i += m
+            count += 1u64
+        } else {
+            out.push(hay[i])
+            i += 1u64
+        }
+    }
+    if count > 0u64 {
+        ed.record_undo()
+        ed.buf = std.text.from_utf8_lossy(out)
+        ed.sel = EditorSelection.collapsed(ed.buf.len())
+        ed.sticky_col = .None
+    }
+    count
+}
+
+/// Restore the previous editor state from the undo stack.
+pub fn TextEditorState.undo(mut ed: TextEditorState) -> bool {
+    let n = ed.undo_stack.len()
+    if n == 0u64 { return false }
+    ed.redo_stack.push(EditorSnapshot { text: ed.buf.clone(), selection: ed.sel })
+    let last = ed.undo_stack[n - 1u64]
+    let next_buf = last.text.clone()
+    let next_sel = last.selection
+    try { let _ = ed.undo_stack.remove(n - 1u64)? } catch { std.NotFound { .. } => return false }
+    ed.buf = next_buf
+    ed.sel = next_sel
+    ed.sticky_col = .None
+    true
+}
+
+/// Re-apply an undone editor state from the redo stack.
+pub fn TextEditorState.redo(mut ed: TextEditorState) -> bool {
+    let n = ed.redo_stack.len()
+    if n == 0u64 { return false }
+    ed.undo_stack.push(EditorSnapshot { text: ed.buf.clone(), selection: ed.sel })
+    let last = ed.redo_stack[n - 1u64]
+    let next_buf = last.text.clone()
+    let next_sel = last.selection
+    try { let _ = ed.redo_stack.remove(n - 1u64)? } catch { std.NotFound { .. } => return false }
+    ed.buf = next_buf
+    ed.sel = next_sel
+    ed.sticky_col = .None
+    true
+}

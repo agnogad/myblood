@@ -1,0 +1,68 @@
+namespace myblood
+
+test "SpringPhysics RK4 presets converge smoothly and Spring2D settles" {
+    let snappy = SpringPhysics.from_preset(0.0, .Snappy)
+    snappy.set_target(1.0)
+    let steps = snappy.settle_steps(0.016, 500u64)
+    assert steps > 5u64 && steps < 180u64
+    assert snappy.is_settled()
+    assert snappy.position == 1.0
+
+    let bouncy = SpringPhysics.from_preset(0.0, .Bouncy)
+    bouncy.set_target(1.0)
+    let max_pos: f32 = 0.0
+    for _ in 0..80 {
+        bouncy.step(0.016)
+        if bouncy.position > max_pos { max_pos = bouncy.position }
+    }
+    assert max_pos > 1.05
+
+    let s2 = Spring2D.from_preset(0.0, 0.0, .Critical)
+    s2.set_target(100.0, -50.0)
+    for _ in 0..150 { s2.step(0.016) }
+    assert s2.is_settled()
+    assert s2.x.position == 100.0 && s2.y.position == -50.0
+}
+
+test "SplitPaneState computes rects, respects min/max drag bounds, and animates collapse" {
+    let sp = SplitPaneState.new(.Horizontal).with_divider_px(4.0)
+    sp.add_pane("sidebar", 0.25, 160.0, 360.0, true)
+    sp.add_pane("editor", 0.50, 240.0, 0.0, false)
+    sp.add_pane("inspector", 0.25, 180.0, 400.0, true)
+
+    let vp = Bounds.new(point(px(0.0), px(0.0)), size(px(1008.0), px(600.0)))
+    let rects = sp.compute_rects(vp)
+    assert rects.len() == 3u64
+    assert (rects[0].size().width.value - 250.0).abs() < 0.5
+    assert (rects[1].size().width.value - 500.0).abs() < 0.5
+    assert (rects[2].size().width.value - 250.0).abs() < 0.5
+
+    let divs = sp.divider_rects(vp)
+    assert divs.len() == 2u64
+    assert divs[0].size().width.value == 4.0
+
+    // Drag sidebar divider right past max_px (360) -> clamped at 360.
+    assert sp.drag_divider(0u64, 500.0, 1008.0)
+    let after_max = sp.compute_rects(vp)
+    assert (after_max[0].size().width.value - 360.0).abs() < 0.5
+    assert (after_max[1].size().width.value - 390.0).abs() < 0.5
+
+    // Drag sidebar divider left past min_px (160) -> clamped at 160.
+    assert sp.drag_divider(0u64, -500.0, 1008.0)
+    let after_min = sp.compute_rects(vp)
+    assert (after_min[0].size().width.value - 160.0).abs() < 0.5
+
+    // Collapse sidebar smoothly via spring animation, then reopen.
+    assert !sp.toggle_collapse(1u64)
+    assert sp.toggle_collapse(0u64)
+    assert sp.is_collapsed(0u64)
+    let ticks: u64 = 0u64
+    while sp.step_animations(0.016) && ticks < 240u64 { ticks += 1u64 }
+    assert ticks > 5u64
+    assert sp.weight(0u64) < 0.002
+
+    assert sp.toggle_collapse(0u64)
+    assert !sp.is_collapsed(0u64)
+    for _ in 0..240 { let _ = sp.step_animations(0.016) }
+    assert sp.weight(0u64) > 0.14
+}

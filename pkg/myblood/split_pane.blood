@@ -1,0 +1,342 @@
+namespace myblood
+
+/// Named spring dynamics presets tuned for responsive desktop and mobile UI motion.
+@derive(Copy, Eq)
+pub enum SpringPreset {
+    Snappy
+    Bouncy
+    Gentle
+    Stiff
+    Critical
+}
+
+/// Sub-stepped RK4 spring solver for smooth, overshoot-capable, frame-rate-independent UI physics.
+@derive(Copy)
+pub struct SpringPhysics {
+    pub position: f32 = 0.0
+    pub target: f32 = 0.0
+    pub velocity: f32 = 0.0
+    pub stiffness: f32 = 300.0
+    pub damping: f32 = 28.0
+    pub mass: f32 = 1.0
+    pub rest_epsilon: f32 = 0.001
+}
+
+pub fn SpringPhysics.new(initial: f32, stiffness: f32, damping: f32, mass: f32) -> SpringPhysics {
+    let k = if stiffness < 1.0 { 1.0 } else { stiffness }
+    let d = if damping < 0.0 { 0.0 } else { damping }
+    let m = if mass < 0.05 { 0.05 } else { mass }
+    SpringPhysics { position: initial, target: initial, velocity: 0.0, stiffness: k, damping: d, mass: m }
+}
+
+pub fn SpringPhysics.from_preset(initial: f32, preset: SpringPreset) -> SpringPhysics {
+    match preset {
+        .Snappy => SpringPhysics.new(initial, 420.0, 34.0, 1.0)
+        .Bouncy => SpringPhysics.new(initial, 280.0, 14.0, 1.0)
+        .Gentle => SpringPhysics.new(initial, 160.0, 22.0, 1.0)
+        .Stiff => SpringPhysics.new(initial, 640.0, 46.0, 1.0)
+        .Critical => SpringPhysics.new(initial, 324.0, 36.0, 1.0)
+    }
+}
+
+pub fn SpringPhysics.set_target(mut s: SpringPhysics, target: f32) { s.target = target }
+pub fn SpringPhysics.impulse(mut s: SpringPhysics, dv: f32) { s.velocity += dv }
+
+pub fn SpringPhysics.snap(mut s: SpringPhysics, value: f32) {
+    s.position = value
+    s.target = value
+    s.velocity = 0.0
+}
+
+pub fn SpringPhysics.is_settled(s: SpringPhysics) -> bool {
+    (s.target - s.position).abs() <= s.rest_epsilon && s.velocity.abs() <= s.rest_epsilon * 4.0
+}
+
+priv fn spring_accel(pos: f32, vel: f32, target: f32, k: f32, d: f32, m: f32) -> f32 {
+    ((target - pos) * k - vel * d) / m
+}
+
+/// Advance the spring by `dt` seconds using RK4 integration with automatic sub-stepping.
+pub fn SpringPhysics.step(mut s: SpringPhysics, dt: f32) {
+    if dt <= 0.0 { return }
+    let remaining = if dt > 0.25 { 0.25 } else { dt }
+    let max_step: f32 = 0.008
+    while remaining > 0.0 {
+        let h = if remaining > max_step { max_step } else { remaining }
+        let x0 = s.position
+        let v0 = s.velocity
+
+        let a1 = spring_accel(x0, v0, s.target, s.stiffness, s.damping, s.mass)
+        let x1 = x0 + 0.5 * h * v0
+        let v1 = v0 + 0.5 * h * a1
+
+        let a2 = spring_accel(x1, v1, s.target, s.stiffness, s.damping, s.mass)
+        let x2 = x0 + 0.5 * h * v1
+        let v2 = v0 + 0.5 * h * a2
+
+        let a3 = spring_accel(x2, v2, s.target, s.stiffness, s.damping, s.mass)
+        let x3 = x0 + h * v2
+        let v3 = v0 + h * a3
+
+        let a4 = spring_accel(x3, v3, s.target, s.stiffness, s.damping, s.mass)
+
+        s.position = x0 + (h / 6.0) * (v0 + 2.0 * v1 + 2.0 * v2 + v3)
+        s.velocity = v0 + (h / 6.0) * (a1 + 2.0 * a2 + 2.0 * a3 + a4)
+        remaining -= h
+    }
+    if s.is_settled() {
+        s.position = s.target
+        s.velocity = 0.0
+    }
+}
+
+/// Simulate until settled (or `max_steps` reached) and return how many steps were taken.
+pub fn SpringPhysics.settle_steps(mut s: SpringPhysics, dt: f32, max_steps: u64) -> u64 {
+    let steps: u64 = 0u64
+    while steps < max_steps && !s.is_settled() {
+        s.step(dt)
+        steps += 1u64
+    }
+    steps
+}
+
+/// Paired 2D spring solver for smooth floating sheets, drag-and-drop inertia, and camera pan.
+@derive(Copy)
+pub struct Spring2D {
+    pub x: SpringPhysics
+    pub y: SpringPhysics
+}
+
+pub fn Spring2D.from_preset(x: f32, y: f32, preset: SpringPreset) -> Spring2D {
+    Spring2D {
+        x: SpringPhysics.from_preset(x, preset)
+        y: SpringPhysics.from_preset(y, preset)
+    }
+}
+
+pub fn Spring2D.set_target(mut s: Spring2D, tx: f32, ty: f32) {
+    s.x.set_target(tx)
+    s.y.set_target(ty)
+}
+
+pub fn Spring2D.step(mut s: Spring2D, dt: f32) {
+    s.x.step(dt)
+    s.y.step(dt)
+}
+
+pub fn Spring2D.is_settled(s: Spring2D) -> bool {
+    s.x.is_settled() && s.y.is_settled()
+}
+
+/// Orientation of a resizable split-pane container.
+@derive(Copy, Eq)
+pub enum SplitAxis {
+    Horizontal
+    Vertical
+}
+
+/// Configuration and live spring state for a single pane inside `SplitPaneState`.
+pub struct SplitPane {
+    pub id: str
+    pub weight: f32
+    pub min_px: f32 = 80.0
+    pub max_px: f32 = 0.0
+    pub collapsible: bool = false
+    pub collapsed: bool = false
+    priv saved_weight: f32
+    priv spring: SpringPhysics
+}
+
+/// Multi-pane resizable split container with min/max pixel clamping, spring-animated
+/// sidebar collapse/expand, and divider hit-rect generation.
+pub struct SplitPaneState {
+    pub axis: SplitAxis
+    pub divider_px: f32 = 4.0
+    priv panes: Vec<SplitPane> = []
+}
+
+pub fn SplitPaneState.new(axis: SplitAxis) -> SplitPaneState {
+    SplitPaneState { axis }
+}
+
+pub fn SplitPaneState.with_divider_px(move sp: SplitPaneState, divider_px: f32) -> SplitPaneState {
+    let d = if divider_px < 0.0 { 0.0 } else { divider_px }
+    SplitPaneState { axis: sp.axis, divider_px: d, panes: sp.panes }
+}
+
+pub fn SplitPaneState.pane_count(sp: SplitPaneState) -> u64 { sp.panes.len() }
+
+pub fn SplitPaneState.add_pane(
+    mut sp: SplitPaneState,
+    id: str,
+    weight: f32,
+    min_px: f32,
+    max_px: f32,
+    collapsible: bool,
+) {
+    let w = if weight <= 0.01 { 0.01 } else { weight }
+    let lo = if min_px < 0.0 { 0.0 } else { min_px }
+    let hi = if max_px > 0.0 && max_px < lo { lo } else if max_px < 0.0 { 0.0 } else { max_px }
+    sp.panes.push(SplitPane {
+        id: id.clone()
+        weight: w
+        min_px: lo
+        max_px: hi
+        collapsible
+        collapsed: false
+        saved_weight: w
+        spring: SpringPhysics.from_preset(w, .Snappy)
+    })
+}
+
+pub fn SplitPaneState.weight(sp: SplitPaneState, idx: u64) -> f32 {
+    if idx >= sp.panes.len() { return 0.0 }
+    sp.panes[idx].weight
+}
+
+pub fn SplitPaneState.is_collapsed(sp: SplitPaneState, idx: u64) -> bool {
+    if idx >= sp.panes.len() { return false }
+    sp.panes[idx].collapsed
+}
+
+/// Toggle a collapsible pane open/closed with a spring transition.
+pub fn SplitPaneState.toggle_collapse(mut sp: SplitPaneState, idx: u64) -> bool {
+    if idx >= sp.panes.len() { return false }
+    if !sp.panes[idx].collapsible { return false }
+    if sp.panes[idx].collapsed {
+        sp.panes[idx].collapsed = false
+        let restore = if sp.panes[idx].saved_weight <= 0.01 { 0.25 } else { sp.panes[idx].saved_weight }
+        sp.panes[idx].spring.set_target(restore)
+    } else {
+        sp.panes[idx].saved_weight = if sp.panes[idx].weight > 0.01 { sp.panes[idx].weight } else { sp.panes[idx].saved_weight }
+        sp.panes[idx].collapsed = true
+        sp.panes[idx].spring.set_target(0.0)
+    }
+    true
+}
+
+/// Advance all pane spring animations by `dt` seconds; returns `true` while still animating.
+pub fn SplitPaneState.step_animations(mut sp: SplitPaneState, dt: f32) -> bool {
+    let moving = false
+    for i in 0..sp.panes.len() {
+        if !sp.panes[i].spring.is_settled() {
+            sp.panes[i].spring.step(dt)
+            let p = sp.panes[i].spring.position
+            sp.panes[i].weight = if p < 0.0 { 0.0 } else { p }
+            if !sp.panes[i].spring.is_settled() {
+                moving = true
+            }
+        }
+    }
+    moving
+}
+
+/// Reset all non-collapsed panes to equal proportional weights (animated smoothly via springs).
+pub fn SplitPaneState.reset_equal(mut sp: SplitPaneState) {
+    let open: u64 = 0u64
+    for p in sp.panes {
+        if !p.collapsed { open += 1u64 }
+    }
+    if open == 0u64 { return }
+    let eq = 1.0 / open.to_f32()
+    for i in 0..sp.panes.len() {
+        if !sp.panes[i].collapsed {
+            sp.panes[i].weight = eq
+            sp.panes[i].saved_weight = eq
+            sp.panes[i].spring.snap(eq)
+        }
+    }
+}
+
+priv fn SplitPaneState.total_weight(sp: SplitPaneState) -> f32 {
+    let sum: f32 = 0.0
+    for p in sp.panes {
+        sum += if p.weight < 0.0 { 0.0 } else { p.weight }
+    }
+    sum
+}
+
+/// Drag divider `divider_idx` (between pane `divider_idx` and `divider_idx + 1`) by `delta_px`.
+pub fn SplitPaneState.drag_divider(mut sp: SplitPaneState, divider_idx: u64, delta_px: f32, total_px: f32) -> bool {
+    let n = sp.panes.len()
+    if n < 2u64 || divider_idx + 1u64 >= n { return false }
+    let usable = total_px - sp.divider_px * (n - 1u64).to_f32()
+    if usable <= 1.0 { return false }
+    let left_i = divider_idx
+    let right_i = divider_idx + 1u64
+    if sp.panes[left_i].collapsed || sp.panes[right_i].collapsed { return false }
+
+    let sum_w = sp.total_weight()
+    if sum_w <= 0.0 { return false }
+    let left_px = (sp.panes[left_i].weight / sum_w) * usable
+    let right_px = (sp.panes[right_i].weight / sum_w) * usable
+    let pair_px = left_px + right_px
+
+    let next_left = left_px + delta_px
+    let min_l = sp.panes[left_i].min_px
+    let max_l = if sp.panes[left_i].max_px > 0.0 { sp.panes[left_i].max_px } else { pair_px }
+    let min_r = sp.panes[right_i].min_px
+    let max_r = if sp.panes[right_i].max_px > 0.0 { sp.panes[right_i].max_px } else { pair_px }
+
+    let lo = if min_l > pair_px - max_r { min_l } else { pair_px - max_r }
+    let hi = if max_l < pair_px - min_r { max_l } else { pair_px - min_r }
+    let clamped_left = if hi < lo { lo } else if next_left < lo { lo } else if next_left > hi { hi } else { next_left }
+    let clamped_right = pair_px - clamped_left
+
+    let pair_w = sp.panes[left_i].weight + sp.panes[right_i].weight
+    if pair_px <= 0.0 { return false }
+    let new_lw = pair_w * (clamped_left / pair_px)
+    let new_rw = pair_w * (clamped_right / pair_px)
+
+    sp.panes[left_i].weight = new_lw
+    sp.panes[left_i].saved_weight = new_lw
+    sp.panes[left_i].spring.snap(new_lw)
+    sp.panes[right_i].weight = new_rw
+    sp.panes[right_i].saved_weight = new_rw
+    sp.panes[right_i].spring.snap(new_rw)
+    true
+}
+
+/// Compute exact pixel bounds for each pane inside `bounds`.
+pub fn SplitPaneState.compute_rects(sp: SplitPaneState, bounds: Bounds<Pixels>) -> Vec<Bounds<Pixels>> {
+    let out: Vec<Bounds<Pixels>> = []
+    let n = sp.panes.len()
+    if n == 0u64 { return out }
+    let org = bounds.origin()
+    let sz = bounds.size()
+    let total_main = if sp.axis == .Horizontal { sz.width.value } else { sz.height.value }
+    let div_total = sp.divider_px * (n - 1u64).to_f32()
+    let usable = if total_main > div_total { total_main - div_total } else { 0.0 }
+    let sum_w = sp.total_weight()
+
+    let cursor: f32 = 0.0
+    for i in 0..n {
+        let frac = if sum_w > 0.0 { sp.panes[i].weight / sum_w } else { 1.0 / n.to_f32() }
+        let span = usable * frac
+        if sp.axis == .Horizontal {
+            out.push(Bounds.new(point(px(org.x.value + cursor), org.y), size(px(span), sz.height)))
+        } else {
+            out.push(Bounds.new(point(org.x, px(org.y.value + cursor)), size(sz.width, px(span))))
+        }
+        cursor += span + sp.divider_px
+    }
+    out
+}
+
+/// Compute exact pixel bounds for every resize divider between adjacent panes.
+pub fn SplitPaneState.divider_rects(sp: SplitPaneState, bounds: Bounds<Pixels>) -> Vec<Bounds<Pixels>> {
+    let rects = sp.compute_rects(bounds)
+    let divs: Vec<Bounds<Pixels>> = []
+    if rects.len() < 2u64 { return divs }
+    let sz = bounds.size()
+    for i in 0..(rects.len() - 1u64) {
+        let br = rects[i].bottom_right()
+        let org = rects[i].origin()
+        if sp.axis == .Horizontal {
+            divs.push(Bounds.new(point(br.x, org.y), size(px(sp.divider_px), sz.height)))
+        } else {
+            divs.push(Bounds.new(point(org.x, br.y), size(sz.width, px(sp.divider_px))))
+        }
+    }
+    divs
+}
