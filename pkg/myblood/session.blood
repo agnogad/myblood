@@ -69,7 +69,7 @@ pub fn WorkspaceSession.sanitized(s: WorkspaceSession) -> WorkspaceSession {
     }
 }
 
-/// Resolve `DesignTokens` directly from the persisted session's design style and polarity.
+/// Resolve `DesignTokens` directly from the persisted session's design style and light/dark mode.
 pub fn WorkspaceSession.to_tokens(s: WorkspaceSession) -> DesignTokens {
     let ds = DesignStyle.from_id(s.style_id)
     DesignTokens.for_style_mode(ds, s.dark)

@@ -76,7 +76,7 @@ pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Co
 }
 
 /// Synthesize a complete, WCAG AA-verified `DesignTokens` preset for any of the 5 design systems
-/// directly from a single brand `seed` color and `is_dark` polarity.
+/// directly from a single brand `seed` color and `is_dark` flag.
 pub fn generate_tokens_from_seed(
     style: DesignStyle,
     seed: ui.Color,

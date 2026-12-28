@@ -215,7 +215,7 @@
       card.hidden = !visible;
       if (visible) shown += 1;
     });
-    if (atlasCount) atlasCount.textContent = `Showing ${shown} of ${cards.length} specimens`;
+    if (atlasCount) atlasCount.textContent = `Showing ${shown} of ${cards.length} components`;
     if (atlasEmpty) atlasEmpty.hidden = shown !== 0;
     if (atlasClear) atlasClear.hidden = galleryState.query.length === 0;
     $$('.at-cat').forEach((b) => {
@@ -414,7 +414,7 @@
     const stage = sampleSearch.closest('.at-stage');
     const status = stage && $('.at-inline-status', stage);
     const q = sampleSearch.value.trim();
-    if (status) status.textContent = q ? `Searching archive for “${q}”` : 'Type to edit — values stay local to this specimen';
+    if (status) status.textContent = q ? `Searching archive for “${q}”` : 'Type to edit — values stay local to this demo';
   });
 
   /* Rating */
@@ -2418,7 +2418,7 @@
   const pgPreviewEl = $('#pg-preview');
   const pgCardEl = $('#pg-card');
   const pgPresetsEl = $('#pg-presets');
-  const pgPolarityEl = $('#pg-polarity');
+  const pgModeEl = $('#pg-mode');
   if (pgColorEl && pgRampEl && pgPreviewEl && pgCardEl) {
     let pgDark = true;
     const pgStops = [
@@ -2505,11 +2505,11 @@
       const btn = event.target.closest('button[data-pg-seed]');
       if (btn) renderPaletteGen(btn.dataset.pgSeed);
     });
-    if (pgPolarityEl) pgPolarityEl.addEventListener('click', (event) => {
+    if (pgModeEl) pgModeEl.addEventListener('click', (event) => {
       const btn = event.target.closest('button[data-pg-dark]');
       if (!btn) return;
       pgDark = btn.dataset.pgDark === 'true';
-      $$('button[data-pg-dark]', pgPolarityEl).forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      $$('button[data-pg-dark]', pgModeEl).forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
       renderPaletteGen(pgColorEl.value);
     });
     renderPaletteGen('#2563EB');

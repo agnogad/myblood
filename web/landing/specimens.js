@@ -1,4 +1,4 @@
-/* MyBlood — live specimens + design-system theatre
+/* MyBlood — live specimens + design-system preview
    Depends on: artery.js (not required), app.js (toast). No frameworks. */
 (function () {
   'use strict';
@@ -58,12 +58,12 @@
   }
 
   /* ==========================================================================
-     02 — THEATRE
+     02 — PREVIEW
      ========================================================================== */
-  (function theatre() {
+  (function preview() {
     var stage = $('#stage'); if (!stage) return;
     var tablist = $('.ds-list'), tabs = $$('.ds-item', tablist || document);
-    var modeBtns = $$('.polarity .seg button');
+    var modeBtns = $$('.mode-switch .seg button');
     var STYLES = {
       material3: {
         name: 'Material 3', note: 'Tonal surfaces · pill actions', cap: 'Tonal surfaces · pill actions · 16 px radii',
@@ -179,7 +179,7 @@
       stage.setAttribute('data-mode', mode);
       modeBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.id === 'pol-' + mode)); });
       updateReadout(true);
-      if (!silent) stageToast(STYLES[state.ds].name + (mode === 'dark' ? ' · Dark polarity' : ' · Light polarity'));
+      if (!silent) stageToast(STYLES[state.ds].name + (mode === 'dark' ? ' · Dark mode' : ' · Light mode'));
     }
 
     tabs.forEach(function (t, i) {
@@ -336,7 +336,7 @@
     }
     function setMode(mode, silent) {
       state.mode = mode; stage.setAttribute('data-mode', mode); drawChart(tCur);
-      if (!silent) toast((mode === 'dark' ? 'Dark' : 'Light') + ' polarity · tokens retuned');
+      if (!silent) toast((mode === 'dark' ? 'Dark' : 'Light') + ' mode · theme updated');
     }
     styleBtns.forEach(function (b) { b.addEventListener('click', function () { setDs(b.getAttribute('data-st-ds')); }); });
 
@@ -440,7 +440,7 @@
       { ic: 'FL', label: 'Switch to Fluent', hint: 'neutral · azure', run: function () { setDs('fluent'); } },
       { ic: 'MN', label: 'Switch to Monochrome', hint: 'hairline · ink', run: function () { setDs('monochrome'); } },
       { ic: 'BR', label: 'Switch to Brutalist', hint: '2.5 ink · acid', run: function () { setDs('brutalist'); } },
-      { ic: 'PL', label: 'Flip polarity', hint: 'dark / light', run: function () { setMode(state.mode === 'dark' ? 'light' : 'dark'); } },
+      { ic: 'PL', label: 'Switch dark/light mode', hint: 'dark / light', run: function () { setMode(state.mode === 'dark' ? 'light' : 'dark'); } },
       { ic: 'GD', label: 'Toggle chart grid', hint: 'canvas', run: toggleGrid },
       { ic: 'TB', label: 'Send a toast', hint: 'ToastQueue', run: function () { toast('Toast queued — one at a time, newest wins'); } },
       { ic: 'BS', label: 'Reshuffle frame budget', hint: 'bars', run: function () { shuffleBars(true); } },

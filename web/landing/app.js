@@ -453,7 +453,7 @@
       }
       return '<div class="mx-row"><div class="mx-name"><b>' + d.name + '</b><small>' + d.note + '</small></div>' + cell(dark, 'Dark') + cell(light, 'Light') + '</div>';
     }).join('');
-    host.innerHTML = '<div class="mx-head" aria-hidden="true"><span>Direction</span><span>Dark polarity</span><span>Light polarity</span></div>' + rows;
+    host.innerHTML = '<div class="mx-head" aria-hidden="true"><span>Direction</span><span>Dark mode</span><span>Light mode</span></div>' + rows;
     probe.remove();
   })();
 })();

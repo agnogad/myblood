@@ -2,7 +2,7 @@
 
 An Expo + [Blood Native](https://github.com/erkamyaman/blood-native) starter app powered by
 `myblood.mobile`, bringing MyBlood's 5 design systems (`Material 3`, `Liquid Glass`, `Fluent`,
-`Monochrome`, `Brutalist`) in dark and light polarity to native iOS and Android views.
+`Monochrome`, `Brutalist`) in dark and light modes to native iOS and Android views.
 
 Synchronized with **Blood Native 0.2.2** (`vendor/blood-native` snapshot `d59710d`): the adapter
 uses `selected` / `disabled` accessibility states, custom accessibility actions (`v.action` and

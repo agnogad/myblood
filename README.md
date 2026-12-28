@@ -7,7 +7,7 @@
 <p align="center">
   <strong>A multi-design-system desktop &amp; WebGPU UI framework written in pure <a href="https://github.com/anomalyco/blood">Blood</a>.</strong><br />
   Write your view once — switch the entire window live across 5 design systems in Dark &amp; Light mode.<br />
-  <a href="https://agnogad.github.io/myblood/"><strong>Manifesto →</strong></a> ·
+  <a href="https://agnogad.github.io/myblood/"><strong>Overview →</strong></a> ·
   <a href="https://agnogad.github.io/myblood/demo/"><strong>Live Lab →</strong></a> ·
   <a href="https://agnogad.github.io/myblood/atlas/"><strong>Component Atlas →</strong></a> ·
   <a href="#quick-start"><strong>Quick Start</strong></a> ·
@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <a href="https://agnogad.github.io/myblood/"><strong>Open the Manifesto →</strong></a>
+  <a href="https://agnogad.github.io/myblood/"><strong>Open the Overview →</strong></a>
   &nbsp;·&nbsp;
   <a href="https://agnogad.github.io/myblood/demo/"><strong>Open the Live Lab →</strong></a>
   &nbsp;·&nbsp;
@@ -72,15 +72,15 @@ Inspired by **[mygo.run](https://mygo.run)**, MyBlood keeps getting started effo
 
 ---
 
-## Web Showcase — *Circulation*
+## Web Showcase
 
-The public face of MyBlood is a hand-built static site with no web framework and no bundler: **Circulation**, a dark cinematic editorial identity in ink, bone and arterial crimson.
+The project site is hand-built static HTML, CSS, and JavaScript with no framework or bundler. It uses a dark, blood-red visual identity and includes live demos, a component atlas, and generated docs.
 
 | Route | What lives there |
 |---|---|
-| [`/`](https://agnogad.github.io/myblood/) | **Manifesto** — WebGL arterial-flow hero with a live ECG HUD, scroll-driven chapters, a five-skin token theatre, four interactive browser specimens, live code tabs, and a WCAG contrast matrix computed in the browser from the same tokens. |
+| [`/`](https://agnogad.github.io/myblood/) | **Landing page** — WebGL background with a live ECG readout, a live theme preview across five design systems, four interactive browser demos, live code tabs, and a WCAG contrast matrix computed in the browser from the same tokens. |
 | [`/demo/`](https://agnogad.github.io/myblood/demo/) | **Live Lab** — a domain-warped fluid rendered with WGSL on WebGPU and an adaptive low-resolution Canvas 2D fallback. Four Material 3 tonal schemes (Crimson, Venous, Plasma, Rose), pointer stirring, pulse on click or `Space`, `P` to pause, `T` to cycle, `1`–`4` to pick a scheme, `I` for the token sheet. |
-| [`/atlas/`](https://agnogad.github.io/myblood/atlas/) | **Component Atlas** — interactive specimens of every `ds_*` primitive across five design systems and two polarities, plus 16 live workbenches (Calendar, Picker, Color Studio, Number Field, BM25/VDOM, JSON Pointer & Regex, JSON Schema / SemVer / Cron, and CSV / TOML / Template Studio) whose transitions mirror the Blood state machines, a measured 10-skin WCAG contrast matrix and AA/AAA table, and an API explorer reading `api.json`. |
+| [`/atlas/`](https://agnogad.github.io/myblood/atlas/) | **Component Atlas** — interactive examples of every `ds_*` primitive across five design systems in dark and light mode, plus 16 live workbenches (Calendar, Picker, Color Studio, Number Field, BM25/VDOM, JSON Pointer & Regex, JSON Schema / SemVer / Cron, and CSV / TOML / Template Studio) whose transitions match the Blood state machines, a measured 10-skin WCAG contrast matrix and AA/AAA table, and an API explorer reading `api.json`. |
 | [`/launcher/`](https://agnogad.github.io/myblood/launcher/) | **Crimson Launcher Specimen** — interactive Minecraft launcher UI rebuilt in MyBlood's Arterial Crimson & Venous Glass aesthetic with live `BloodPool` droplet physics, collapsible instance groups, frosted inspector, and matching native Blood app (`examples/blood_launcher/`). |
 | [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 142 modules, 1929 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
 | [`/llms.txt`](https://agnogad.github.io/myblood/llms.txt) · [`/llms-full.txt`](https://agnogad.github.io/myblood/llms-full.txt) | **Agent docs** — compact usage guide and full signature reference for coding agents, generated from the same source of truth. |
@@ -99,9 +99,9 @@ The [Deploy GitHub Pages](.github/workflows/pages.yml) workflow runs the same sc
 ## Design Systems
 
 <p align="center">
-  <img src="assets/systems.jpg" alt="One tree. Five bodies. — the live token theatre switching five design systems" width="920" />
+  <img src="assets/systems.jpg" alt="One widget tree re-styled across five design systems" width="920" />
 </p>
-<p align="center"><em>The live token theatre from the landing page: one widget tree re-skinned across <strong>Material 3</strong>, <strong>Liquid Glass</strong>, <strong>Fluent</strong>, <strong>Monochrome</strong>, and <strong>Brutalist</strong>, with dark/light polarity and contrast readout.</em></p>
+<p align="center"><em>The live theme preview from the landing page: one widget tree re-styled across <strong>Material 3</strong>, <strong>Liquid Glass</strong>, <strong>Fluent</strong>, <strong>Monochrome</strong>, and <strong>Brutalist</strong>, with dark/light mode and contrast readout.</em></p>
 
 MyBlood gives you **two ways to build UI** sharing the exact same app shell, router, store, and IPC bridge:
 
@@ -334,7 +334,7 @@ nix-shell --run "./bin/demo-gui-app"
     </td>
     <td align="center" width="50%">
       <img src="assets/specimen-mobile-modes.jpg" alt="MyBlood Mobile tokens in Fluent Light, Monochrome Dark, and Material 3 Rose Light" width="100%" /><br />
-      <strong>Mobile Polarity &amp; Tokens</strong> (<code>pkg/myblood-mobile/</code>) — 5 systems × Dark/Light
+      <strong>Mobile Themes &amp; Tokens</strong> (<code>pkg/myblood-mobile/</code>) — 5 systems × Dark/Light
     </td>
   </tr>
 </table>
@@ -351,7 +351,7 @@ nix-shell --run "./bin/demo-gui-app"
 | [`examples/mobile/`](examples/mobile/) | **MyBlood Mobile** | Expo + Blood Native 0.2.2 iOS/Android starter with `myblood.mobile` tokens, spring-animated pulse counter, native input/switch controls, accessibility states/actions, nonmodal sheets and live 5-system × Dark/Light switching. |
 | [`examples/bench/`](examples/bench/) | **Engine Benchmark CLI** | Zero-C native runner (`blood run demo_bench.main`) executing all 56 self-verifying engine workloads. |
 | [`examples/cli/`](examples/cli/) | **Terminal Demo** | Pure Blood zero-C native binary example. |
-| [`web/landing/`](web/landing/) | **Manifesto** | Circulation showcase: WebGL hero, token theatre, four interactive specimens, WCAG matrix, static and framework-free. |
+| [`web/landing/`](web/landing/) | **Landing page** | Static overview: WebGL background, live theme preview, four interactive demos, WCAG matrix, no framework or bundler. |
 | [`web/demo/`](web/demo/) | **Live Lab** | WebGPU/WGSL fluid with adaptive Canvas 2D fallback, four tonal schemes, pulse, pause, keyboard shortcuts, and a Material 3 role sheet. |
 
 ---
@@ -552,7 +552,7 @@ MyBlood ships **142 framework modules** (225 `.blood` files including 83 test su
 
 ## Hard Invariants
 
-1. **WCAG AA verified across all presets:** All 5 `DesignStyle` values in both dark and light polarities and all Material 3 schemes are tested against contrast thresholds.
+1. **WCAG AA verified across all presets:** All 5 `DesignStyle` values in both dark and light mode and all Material 3 schemes are tested against contrast thresholds.
 2. **Bounded, zero-cap-safe containers:** `Router`, `History`, `ToastQueue`, `EventLog`, `SeriesBuffer`, and `RecentFiles` enforce capacity limits and handle zero capacity safely.
 3. **Deduplicating registries:** `AppBuilder` menus/shortcuts, `CommandRegistry`, `KnobRegistry`, and `Bridge` RPC methods/events never accumulate duplicate entries.
 4. **UTF-8 & escaping safety:** `truncate_text`, `initials_from_name`, and `generate_web_html()` operate safely on UTF-8 text and escape HTML output.
@@ -570,7 +570,7 @@ Run the full suite with `blood test pkg/myblood --engine vm` (**481 / 481 passin
 | Test File | Coverage |
 |---|---|
 | `myblood_tests.blood` | Core design systems, M3, CUI kit, overlays, clipboard, file dialog, theme JSON, metrics, WCAG, kanban, i18n, headless, devtools, scaffold, forms, color, motion, easing, router, store, config, manifest, bridge, and `AppBuilder` |
-| `extra_tests.blood` | AAA contrast, preset parity & polarity, bridge TS forwarding/dedup, knob/perf reset, validator edge cases, queue/history/router eviction, UTF-8 safety, and zero-capacity guards |
+| `extra_tests.blood` | AAA contrast, preset parity and light/dark modes, bridge TS forwarding/dedup, knob/perf reset, validator edge cases, queue/history/router eviction, UTF-8 safety, and zero-capacity guards |
 | `ds_tests.blood` | Menu/shortcut dedup, DS `ComponentSpec`, enum ID round-trips, `alpha_composite`, path utilities, `RecentFiles`, `MessageCatalog`, `ZoomPanState`, `TreeState`, `Rng`, `BloodPool`, and `wcag_grade` |
 | `app_utils_tests.blood` | `TableState`, `HotkeyMap`, `SelectionSet`, `format.blood`, `text_utils`, `Breakpoint`, `aspect_fit`, `Rect`, `ToastQueue`, and `list_ops` |
 | `workspace_tests.blood` | `TabBarState`, `ModalStack`, `StepFlow`, `AccordionState`, `FilterBarState`, fuzzy matching, ranked command search, and geometry/metric edge cases |
@@ -682,7 +682,7 @@ myblood/
 ├── vendor/
 │   └── blood-native/     # Vendored MIT Blood Native `native` runtime for offline workspace checks
 ├── web/                  # Static browser showcase (no bundler)
-│   ├── landing/          # Circulation manifesto, specimens, shared web tokens & fonts
+│   ├── landing/          # Landing page, interactive demos, shared web tokens & fonts
 │   ├── demo/             # Live Lab — WebGPU/Canvas 2D fluid study
 │   ├── launcher/         # Crimson Launcher — interactive bloody launcher showcase + BloodPool FX
 │   └── atlas/            # Component Atlas — specimens, live workbenches, contrast & API explorer

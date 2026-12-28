@@ -1,6 +1,6 @@
 namespace myblood
 
-test "generate_tokens_from_seed guarantees WCAG AA across all 5 design systems and both polarities" {
+test "generate_tokens_from_seed guarantees WCAG AA across all 5 design systems and both modes" {
     let seed = ui.Color { r: 0.16, g: 0.52, b: 0.96, a: 1.0 }
     let ramp = generate_tonal_ramp(seed)
     assert myblood.color_luminance(ramp.t50) > myblood.color_luminance(ramp.t500)

@@ -4,7 +4,7 @@ set -euo pipefail
 # Assemble the static GitHub Pages site into ./_site (or a custom output dir).
 #
 # Layout:
-#   _site/            -> web/landing/  (manifesto)
+#   _site/            -> web/landing/  (landing page)
 #   _site/demo/       -> web/demo/     (Live Lab; links back via ../)
 #   _site/atlas/      -> web/atlas/    (Component Atlas; links back via ../)
 #   _site/assets/     -> assets/       (README visuals)

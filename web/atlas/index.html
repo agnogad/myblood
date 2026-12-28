@@ -4,10 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Component Atlas — MyBlood</title>
-  <meta name="description" content="The MyBlood Component Atlas: every primitive across five design systems and two polarities, plus sixteen live workbenches spanning calendar, picker, editors, search, JSON, regex, schemas, SemVer, cron, CSV, TOML and templates, a WCAG readout and the full API catalog." />
+  <meta name="description" content="The MyBlood Component Atlas: every component across five design systems in dark and light mode, plus live workbenches for calendar, picker, editors, search, JSON, regex, schemas, SemVer, cron, CSV, TOML and templates, a WCAG contrast readout, and the full API catalog." />
   <meta name="theme-color" content="#070203" />
   <meta property="og:title" content="Component Atlas — MyBlood" />
-  <meta property="og:description" content="Every primitive under glass: 5 design systems × 2 polarities, sixteen live workbenches, WCAG readouts and the full public API." />
+  <meta property="og:description" content="Every component across five design systems in dark and light mode, live workbenches, WCAG contrast readouts, and the full public API." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://agnogad.github.io/myblood/atlas/" />
   <meta property="og:image" content="https://agnogad.github.io/myblood/assets/banner.jpg" />
@@ -15,7 +15,7 @@
   <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
   <link rel="stylesheet" href="../fonts.css" />
   <link rel="stylesheet" href="../styles.css" />
-  <link rel="stylesheet" href="../theatre.css" />
+  <link rel="stylesheet" href="../preview.css" />
   <link rel="stylesheet" href="atlas.css" />
 </head>
 <body class="atlas-page">
@@ -51,7 +51,7 @@
   <!-- navigation -->
   <header class="nav" id="nav">
     <div class="nav-in">
-      <a class="brand" href="../" aria-label="MyBlood — back to manifesto">
+      <a class="brand" href="../" aria-label="MyBlood — back to overview">
         <svg class="brand-mark"><use href="#i-mark"/></svg>
         <span class="brand-word">My<em>Blood</em></span>
         <span class="brand-ver">Atlas · v2.3.0</span>
@@ -73,15 +73,15 @@
 
   <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
     <nav class="mm-links" aria-label="Mobile">
-      <a href="#gallery"><span>01</span>Gallery<em>Every primitive under glass</em></a>
+      <a href="#gallery"><span>01</span>Gallery<em>All components and controls</em></a>
       <a href="#workbenches"><span>02</span>Workbenches<em>Sixteen live workbenches</em></a>
-      <a href="#matrix"><span>03</span>Matrix<em>Ten skins, one row</em></a>
+      <a href="#matrix"><span>03</span>Matrix<em>Ten presets side by side</em></a>
       <a href="#a11y"><span>04</span>Accessibility<em>Measured WCAG contrast</em></a>
       <a href="#api"><span>05</span>API<em>Every public signature</em></a>
     </nav>
     <div class="mm-foot">
       <a href="../demo/" class="btn btn-blood">Open the Live Lab <svg><use href="#i-out"/></svg></a>
-      <a href="../" class="btn btn-ghost">Back to Manifesto <svg><use href="#i-out"/></svg></a>
+      <a href="../" class="btn btn-ghost">Back to Overview <svg><use href="#i-out"/></svg></a>
     </div>
   </div>
 
@@ -91,17 +91,17 @@
       <div class="wrap">
         <nav class="at-crumbs at-crumbs--top" aria-label="Breadcrumb">
           <ol>
-            <li><a href="../">Manifesto</a></li>
+            <li><a href="../">Overview</a></li>
             <li aria-current="page">Component Atlas</li>
           </ol>
         </nav>
         <div class="at-hero-grid">
           <div>
-            <span class="at-eyebrow"><i aria-hidden="true"></i>Vol. 02 — Component Atlas</span>
-            <h1 class="at-hero-title" id="atlas-title">Every primitive,<br /><em>under glass.</em></h1>
+            <span class="at-eyebrow"><i aria-hidden="true"></i>Component Atlas</span>
+            <h1 class="at-hero-title" id="atlas-title">All components,<br /><em>one gallery.</em></h1>
           </div>
           <div class="at-hero-copy">
-            <p class="lede">One gallery for the whole MyBlood surface: <strong>18 specimens</strong> that re-skin live across five design languages and two polarities, <strong>sixteen live workbenches</strong> driven by the same logic as the Blood modules, a measured WCAG table, and the complete public API.</p>
+            <p class="lede">Browse <strong>18 component demos</strong> across five design systems in dark and light mode, try <strong>16 interactive workbenches</strong> backed by the same logic as the Blood modules, compare measured WCAG contrast, and inspect the public API.</p>
             <div class="at-hero-actions">
               <a class="btn btn-blood" href="#gallery">Browse gallery <svg><use href="#i-arrow"/></svg></a>
               <a class="btn btn-ghost" href="#workbenches">Try the workbenches <svg><use href="#i-out"/></svg></a>
@@ -112,7 +112,7 @@
           <div><dt><span data-api-count="modules">142</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
           <div><dt><span data-api-count="publicFunctions">1929</span></dt><dd>Public functions<br />documented live</dd></div>
           <div><dt><span data-api-count="tests">481</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
-          <div><dt>5<i>×</i>2</dt><dd>Design systems<br />and polarities</dd></div>
+          <div><dt>5<i>×</i>2</dt><dd>Design systems<br />and modes</dd></div>
         </dl>
       </div>
     </section>
@@ -124,19 +124,19 @@
           <span class="chap-no">01</span>
           <span class="chap-kick">The Gallery</span>
           <span class="chap-rule"></span>
-          <span class="chap-tag">Live specimens</span>
+          <span class="chap-tag">Live components</span>
         </header>
         <div class="at-sec-head">
-          <h2 class="at-display" id="gallery-heading">One control. <em>Five bodies.</em></h2>
-          <p class="lede">Pick a design system and polarity — every stage below re-tunes its tokens on the spot. Filter by keyword or category, then open <code>Code</code> on any card to see the Blood call behind it.</p>
+          <h2 class="at-display" id="gallery-heading">One control. <em>Five styles.</em></h2>
+          <p class="lede">Pick a design system and mode; every demo below updates its tokens immediately. Filter by keyword or category, then open <code>Code</code> on any card to see the Blood call behind it.</p>
         </div>
 
-        <div class="at-controls" role="search" aria-label="Filter specimens">
+        <div class="at-controls" role="search" aria-label="Filter components">
           <div class="at-toolbar">
             <label class="at-search" for="atlas-search">
               <svg aria-hidden="true"><use href="#i-search"/></svg>
-              <span class="sr-only">Filter specimens</span>
-              <input id="atlas-search" type="search" placeholder="Filter specimens — try “toast”, “rating”, “steps”…" autocomplete="off" spellcheck="false" />
+              <span class="sr-only">Filter components</span>
+              <input id="atlas-search" type="search" placeholder="Filter components — try “toast”, “rating”, “steps”…" autocomplete="off" spellcheck="false" />
               <button type="button" class="at-search-clear" id="atlas-search-clear" aria-label="Clear search" hidden><svg aria-hidden="true"><use href="#i-x"/></svg></button>
             </label>
             <div class="at-filtergroup" role="group" aria-label="Design system">
@@ -147,7 +147,7 @@
               <button type="button" class="at-fbtn" data-dsf="monochrome" aria-pressed="false">Monochrome</button>
               <button type="button" class="at-fbtn" data-dsf="brutalist" aria-pressed="false">Brutalist</button>
             </div>
-            <div class="at-filtergroup at-filtergroup--mode" role="group" aria-label="Polarity">
+            <div class="at-filtergroup at-filtergroup--mode" role="group" aria-label="Color mode">
               <span class="at-fgroup-k">Mode</span>
               <button type="button" class="at-fbtn is-on" data-modef="dark" aria-pressed="true">Dark</button>
               <button type="button" class="at-fbtn" data-modef="light" aria-pressed="false">Light</button>
@@ -163,8 +163,8 @@
             <button type="button" class="at-cat" data-catf="navigation" aria-pressed="false">Navigation</button>
           </div>
           <div class="at-count-row">
-            <span id="atlas-count" role="status" aria-live="polite">Showing 18 of 18 specimens</span>
-            <span class="at-hintline">The system selector re-skins every specimen and workbench below. All ten skins appear side by side in the matrix.</span>
+            <span id="atlas-count" role="status" aria-live="polite">Showing 18 of 18 components</span>
+            <span class="at-hintline">The system selector restyles every demo and workbench below. All ten presets appear side by side in the matrix.</span>
           </div>
         </div>
 
@@ -394,7 +394,7 @@ myblood.ds_radio(mut v, "arterial", "Arterial", true, dt, .SetRoute(.Arterial))<
                   </div>
                 </div>
               </div>
-              <p class="at-inline-status" aria-live="polite">Type to edit — values stay local to this specimen</p>
+              <p class="at-inline-status" aria-live="polite">Type to edit — values stay local to this demo</p>
             </div>
             <div class="at-card-foot">
               <h3>Text &amp; search fields</h3>
@@ -736,8 +736,8 @@ myblood.ds_pagination(mut v, "pager", page, 5u64, dt, .PrevPage, .NextPage)</cod
           <span class="chap-tag">State machines, live</span>
         </header>
         <div class="at-sec-head">
-          <h2 class="at-display" id="bench-heading">Fourteen engines, <em>running live.</em></h2>
-          <p class="lede">Each workbench mirrors a headless Blood module — same calendar grid, fuzzy ranking, colour conversion, numeric snapping, BM25 ranking, JSON interop, Pike VM regex, JSON Schema, SemVer, cron planning, CSV tables, TOML configs and template rendering. Every readout panel shows the exact state the module would return, and each bench follows the system and polarity chosen above.</p>
+          <h2 class="at-display" id="bench-heading">Workbenches, <em>running live.</em></h2>
+          <p class="lede">Each workbench uses the same logic as a headless Blood module: calendar grid, fuzzy ranking, colour conversion, numeric snapping, BM25 ranking, JSON interop, Pike VM regex, JSON Schema, SemVer, cron planning, CSV tables, TOML configs, and template rendering. Every readout shows the value the module returns, and each bench follows the system and mode selected above.</p>
         </div>
 
         <div class="at-benches">
@@ -973,7 +973,7 @@ s.apply(.Commit)</code></pre>
                 <li><b>Keyboard included.</b> Comboboxes, the calendar, sliders and numeric fields all expose full keyboard paths and live readouts.</li>
               </ul>
               <div class="at-code-wrap">
-                <pre class="at-code"><code id="snip-wire">let dt = myblood.DesignTokens.for_style_mode(s.ds, true)  // true = dark polarity
+                <pre class="at-code"><code id="snip-wire">let dt = myblood.DesignTokens.for_style_mode(s.ds, true)  // true = dark mode
 myblood.ds_button(mut v, "go", "Continue", true, dt, .Continue)
 myblood.ds_switch(mut v, "notify", "Notifications", s.on, dt, .Toggle)</code></pre>
                 <button type="button" class="at-copy" data-copy-target="snip-wire" aria-label="Copy wiring snippet"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
@@ -1052,7 +1052,7 @@ let unified = wb.active_unified_diff(2u64)</code></pre>
                 <div class="at-pg-pickrow">
                   <input id="pg-color" type="color" value="#2563eb" aria-label="Pick brand seed color" />
                   <input class="at-input" id="pg-hex" type="text" value="#2563EB" maxlength="7" aria-label="Brand seed hex" />
-                  <div class="at-seg" role="group" aria-label="Polarity" id="pg-polarity">
+                  <div class="at-seg" role="group" aria-label="Color mode" id="pg-mode">
                     <button type="button" data-pg-dark="true" aria-pressed="true">Dark</button>
                     <button type="button" data-pg-dark="false" aria-pressed="false">Light</button>
                   </div>
@@ -1490,8 +1490,8 @@ let html = render_template(template, context) // escaped sections + partials</co
           <span class="chap-tag">Ten skins, one row</span>
         </header>
         <div class="at-sec-head">
-          <h2 class="at-display" id="matrix-heading">Same widget tree. <em>Ten finishes.</em></h2>
-          <p class="lede">Every design language in both polarities at once — no toggle required. Each cell renders the same button, chip, switch, slider, field and progress control, and reports its measured body-text contrast.</p>
+          <h2 class="at-display" id="matrix-heading">Same widget tree. <em>Ten presets.</em></h2>
+          <p class="lede">All five design systems in dark and light mode at once, with no toggle. Each cell renders the same button, chip, switch, slider, field, and progress control and reports its measured body-text contrast.</p>
         </div>
 
         <div class="at-matrix" role="list" aria-label="All ten design-system skins">
@@ -1593,7 +1593,7 @@ let html = render_template(template, context) // escaped sections + partials</co
         </div>
         <div class="at-table-wrap">
           <table class="at-a11y-table">
-            <caption class="sr-only">WCAG contrast ratios for every design system and polarity</caption>
+            <caption class="sr-only">WCAG contrast ratios for every design system and mode</caption>
             <thead>
               <tr>
                 <th scope="col">System</th>
@@ -1678,7 +1678,7 @@ let html = render_template(template, context) // escaped sections + partials</co
         </div>
         <div class="at-cta-actions">
           <a class="btn btn-blood" href="../demo/">Open the Live Lab <svg><use href="#i-out"/></svg></a>
-          <a class="btn btn-ghost" href="../">Back to the Manifesto <svg><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-ghost" href="../">Back to Overview <svg><use href="#i-arrow"/></svg></a>
         </div>
       </div>
     </section>
@@ -1688,13 +1688,13 @@ let html = render_template(template, context) // escaped sections + partials</co
     <div class="wrap">
       <div class="foot-top">
         <div class="foot-brand">
-          <a class="brand" href="../" aria-label="MyBlood — back to manifesto"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
+          <a class="brand" href="../" aria-label="MyBlood — back to overview"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
           <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 142 modules · 481 tests</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div><span class="micro">Atlas</span><a href="#gallery">Gallery</a><a href="#workbenches">Workbenches</a><a href="#matrix">Skin matrix</a><a href="#a11y">Accessibility</a><a href="#api">API index</a></div>
-          <div><span class="micro">Explore</span><a href="../">Manifesto</a><a href="../demo/">Live Lab <svg><use href="#i-out"/></svg></a><a href="https://github.com/agnogad/myblood" target="_blank" rel="noreferrer">GitHub repository <svg><use href="#i-out"/></svg></a><a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood language <svg><use href="#i-out"/></svg></a></div>
+          <div><span class="micro">Explore</span><a href="../">Overview</a><a href="../demo/">Live Lab <svg><use href="#i-out"/></svg></a><a href="https://github.com/agnogad/myblood" target="_blank" rel="noreferrer">GitHub repository <svg><use href="#i-out"/></svg></a><a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood language <svg><use href="#i-out"/></svg></a></div>
           <div><span class="micro">Agents</span><a href="../llms.txt" target="_blank" rel="noreferrer">llms.txt <svg><use href="#i-out"/></svg></a><a href="../llms-full.txt" target="_blank" rel="noreferrer">llms-full.txt <svg><use href="#i-out"/></svg></a><a href="../api.json" target="_blank" rel="noreferrer">api.json <svg><use href="#i-out"/></svg></a></div>
         </nav>
       </div>

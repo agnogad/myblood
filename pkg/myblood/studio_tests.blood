@@ -85,7 +85,7 @@ test "Bridge.ok and err construct well-formed RpcResponse envelopes" {
     assert er_r.id == 8u64 && !er_r.ok && er_r.result == "" && er_r.error == "boom"
 }
 
-test "DesignTokens.brutalist_dark has distinct dark polarity from brutalist light" {
+test "DesignTokens.brutalist_dark has distinct dark mode from brutalist light" {
     let dark = myblood.DesignTokens.brutalist_dark()
     let light = myblood.DesignTokens.brutalist()
     assert dark.is_dark && !light.is_dark

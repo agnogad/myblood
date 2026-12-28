@@ -105,7 +105,7 @@ pub fn DesignStyle.id_list() -> Vec<str> {
 }
 
 /// Design-language-agnostic mobile tokens backed by Blood Native `native.Color`.
-/// Mirrors `myblood.DesignTokens` values across all 5 visual systems in dark and light polarity.
+/// Mirrors `myblood.DesignTokens` values across all 5 visual systems in dark and light modes.
 @derive(Copy, Eq)
 pub struct MobileTokens {
     pub style: DesignStyle
@@ -340,7 +340,7 @@ pub fn MobileTokens.for_style(ds: DesignStyle) -> MobileTokens {
     MobileTokens.for_style_mode(ds, true)
 }
 
-/// Resolve `MobileTokens` for any `DesignStyle` in dark (`true`) or light (`false`) polarity.
+/// Resolve `MobileTokens` for any `DesignStyle` in dark (`true`) or light (`false`) mode.
 pub fn MobileTokens.for_style_mode(ds: DesignStyle, dark: bool) -> MobileTokens {
     match ds {
         .Material3 => if dark { MobileTokens.material3_dark() } else { MobileTokens.material3_light() }
@@ -351,7 +351,7 @@ pub fn MobileTokens.for_style_mode(ds: DesignStyle, dark: bool) -> MobileTokens 
     }
 }
 
-/// Status bar appearance matching token polarity.
+/// Status bar appearance matching the token mode.
 pub fn MobileTokens.status_bar(dt: MobileTokens) -> native.StatusBar {
     if dt.is_dark { .Light } else { .Dark }
 }

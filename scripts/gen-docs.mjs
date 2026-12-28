@@ -143,7 +143,7 @@ Version ${VERSION} · ${counts.modules} modules · ${counts.publicFunctions} pub
 
 ## Links
 
-- [Manifesto](${SITE}/): design systems, circulation identity, interactive specimens
+- [Overview](${SITE}/): design systems, live theme preview, interactive demos
 - [Live Lab](${SITE}/demo/): WebGPU/WGSL domain-warped fluid with Canvas 2D fallback
 - [Component Atlas](${SITE}/atlas/): every control across 5 systems × 2 modes, live Calendar, Picker, Color Studio and Number Field workbenches
 - [Full API catalog](${SITE}/api.json): machine-readable list of every module and public signature

@@ -570,7 +570,7 @@ test "all classic Theme palettes meet WCAG AA contrast on text and muted text" {
     }
 }
 
-test "DesignTokens for_style_mode respects dark and light polarity" {
+test "DesignTokens for_style_mode respects dark and light mode" {
     assert myblood.DesignTokens.for_style_mode(.Material3, true).is_dark
     assert !myblood.DesignTokens.for_style_mode(.Material3, false).is_dark
     assert myblood.DesignTokens.for_style_mode(.Glass, true).is_dark

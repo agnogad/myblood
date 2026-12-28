@@ -28,7 +28,7 @@ test "DesignStyle labels, cycling, and ID round-trips" {
     assert DesignStyle.from_id("unknown-style") == .Material3
 }
 
-test "MobileTokens match all 5 design systems in dark and light polarity" {
+test "MobileTokens match all 5 design systems in dark and light modes" {
     let m3d = MobileTokens.for_style_mode(.Material3, true)
     let m3l = MobileTokens.for_style_mode(.Material3, false)
     assert m3d.is_dark

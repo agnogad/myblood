@@ -6,7 +6,7 @@ Version 2.3.0 · 142 modules · 1929 public functions · 481 tests · 359 struct
 
 ## Links
 
-- [Manifesto](https://agnogad.github.io/myblood/): design systems, circulation identity, interactive specimens
+- [Overview](https://agnogad.github.io/myblood/): design systems, live theme preview, interactive demos
 - [Live Lab](https://agnogad.github.io/myblood/demo/): WebGPU/WGSL domain-warped fluid with Canvas 2D fallback
 - [Component Atlas](https://agnogad.github.io/myblood/atlas/): every control across 5 systems × 2 modes, live Calendar, Picker, Color Studio and Number Field workbenches
 - [Full API catalog](https://agnogad.github.io/myblood/api.json): machine-readable list of every module and public signature

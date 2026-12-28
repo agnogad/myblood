@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>MyBlood — Write it once. Watch it circulate.</title>
-  <meta name="description" content="MyBlood is a multi-design-system UI framework written in pure Blood. One widget tree, five design languages, dark and light — native desktop, WebGPU and canvas." />
+  <title>MyBlood — One UI, five design systems</title>
+  <meta name="description" content="MyBlood is a multi-design-system UI framework written in Blood. Build one widget tree with ds_* widgets and switch between five design systems in dark or light mode, for native desktop, WebGPU, and canvas." />
   <meta name="theme-color" content="#070203" />
-  <meta property="og:title" content="MyBlood — Write it once. Watch it circulate." />
-  <meta property="og:description" content="A multi-design-system UI framework for Blood. One widget tree, five design languages, two polarities." />
+  <meta property="og:title" content="MyBlood — One UI, five design systems" />
+  <meta property="og:description" content="A multi-design-system UI framework for Blood. One widget tree, five design systems, dark and light mode." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://agnogad.github.io/myblood/" />
   <meta property="og:image" content="https://agnogad.github.io/myblood/assets/banner.jpg" />
@@ -15,7 +15,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="fonts.css" />
   <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="theatre.css" />
+  <link rel="stylesheet" href="preview.css" />
   <link rel="stylesheet" href="specimens.css" />
 </head>
 <body class="is-loading">
@@ -56,7 +56,7 @@
         <span>M</span><span>Y</span><span>B</span><span>L</span><span>O</span><span>O</span><span>D</span>
       </div>
       <div class="pre-line"><i id="pre-fill"></i></div>
-      <div class="pre-meta"><span>CALIBRATING THE PULSE</span><span id="pre-count">00</span></div>
+      <div class="pre-meta"><span>LOADING</span><span id="pre-count">00</span></div>
     </div>
   </div>
 
@@ -78,12 +78,12 @@
         <span class="brand-ver">v2.3.0</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <a href="#circulation" data-nav>Manifesto</a>
+        <a href="#circulation" data-nav>Overview</a>
         <a href="#systems" data-nav>Systems</a>
-        <a href="#specimens" data-nav>Specimens</a>
+        <a href="#specimens" data-nav>Demos</a>
         <a href="#anatomy" data-nav>Anatomy</a>
         <a href="#code" data-nav>Code</a>
-        <a href="#vitals" data-nav>Vitals</a>
+        <a href="#vitals" data-nav>Tests</a>
         <a href="atlas/">Atlas</a>
       </nav>
       <div class="nav-cta">
@@ -97,12 +97,12 @@
   <!-- mobile menu -->
   <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
     <nav class="mm-links" aria-label="Mobile">
-      <a href="#circulation"><span>01</span>Manifesto<em>Circulation</em></a>
-      <a href="#systems"><span>02</span>Systems<em>One tree, five bodies</em></a>
-      <a href="#specimens"><span>03</span>Specimens<em>Four demos, alive</em></a>
+      <a href="#circulation"><span>01</span>Overview<em>How it works</em></a>
+      <a href="#systems"><span>02</span>Systems<em>One tree, five styles</em></a>
+      <a href="#specimens"><span>03</span>Demos<em>Four interactive demos</em></a>
       <a href="#anatomy"><span>04</span>Anatomy<em>What's inside</em></a>
-      <a href="#code"><span>05</span>Code<em>Speak Blood</em></a>
-      <a href="#vitals"><span>06</span>Vitals<em>Tested guarantees</em></a>
+      <a href="#code"><span>05</span>Code<em>Plain Blood</em></a>
+      <a href="#vitals"><span>06</span>Tests<em>Checked on every run</em></a>
     </nav>
     <div class="mm-foot">
       <a href="demo/" class="btn btn-blood">Enter the Live Lab <svg><use href="#i-out"/></svg></a>
@@ -120,7 +120,7 @@
         <div class="hero-top">
           <span>MyBlood<sup>®</sup> — UI Framework</span>
           <span class="hero-top-mid">Native · WebGPU · Pure Blood</span>
-          <span>Vol. 01 — Circulation</span>
+          <span>UI Framework</span>
         </div>
 
         <div class="hero-core">
@@ -130,7 +130,7 @@
           </h1>
           <div class="hero-aside">
             <div class="hero-lead">
-              <p>MyBlood is a multi-design-system UI framework written in pure Blood. Describe your interface once with <code>ds_*</code> widgets — then switch the whole window live across five design languages and two polarities.</p>
+              <p>MyBlood is a UI framework written in Blood. Build a view once with style-agnostic <code>ds_*</code> widgets, then switch the whole window between five design systems — Material 3, Liquid Glass, Fluent, Monochrome, and Brutalist — in dark or light mode.</p>
               <div class="hero-cta">
                 <a class="btn btn-blood" href="#systems">Explore the systems <svg><use href="#i-arrow"/></svg></a>
                 <a class="btn btn-ghost" href="demo/">Enter the Live Lab <svg><use href="#i-out"/></svg></a>
@@ -165,7 +165,7 @@
             <span class="mono">Fig. 01 — Arterial flow</span>
             <p>Live WebGL fragment study. Move your cursor to steer the current; click the hero to send a ripple through it.</p>
           </div>
-          <a class="hero-scroll" href="#circulation" aria-label="Scroll to manifesto"><span>Scroll</span><i></i></a>
+          <a class="hero-scroll" href="#circulation" aria-label="Scroll to overview"><span>Scroll</span><i></i></a>
         </div>
       </div>
     </section>
@@ -183,21 +183,21 @@
     </div>
 
     <!-- ============ 01 CIRCULATION ============ -->
-    <section class="section circulation" id="circulation" data-chapter="01" data-name="Manifesto">
+    <section class="section circulation" id="circulation" data-chapter="01" data-name="Overview">
       <div class="wrap">
         <header class="chap" data-reveal>
           <span class="chap-no">01</span>
-          <span class="chap-kick">The Circulation</span>
+          <span class="chap-kick">How it works</span>
           <span class="chap-rule"></span>
-          <span class="chap-tag">Manifesto</span>
+          <span class="chap-tag">Overview</span>
         </header>
 
         <div class="circ-grid">
           <div class="circ-copy">
-            <h2 class="display" data-reveal>Stop redesigning.<br /><em>Start circulating.</em></h2>
+            <h2 class="display" data-reveal>One widget tree.<br /><em>Five design systems.</em></h2>
             <div class="circ-cols">
-              <p data-reveal>Most UI kits ask you to pick a look and live with it. MyBlood separates what a widget <em>is</em> from how it looks. Describe the view once with style-agnostic <code>ds_*</code> primitives — tokens decide the rest: colour, radius, border weight, elevation, emphasis.</p>
-              <p data-reveal>Change <code>DesignStyle</code> or <code>PaletteMode</code> and the whole window re-tempers itself, live. The same button, switch, dialog and command palette read as Material 3, Liquid Glass, Fluent, Monochrome or Brutalist without touching a line of view code.</p>
+              <p data-reveal>MyBlood separates widget structure from visual style. You build the interface once with style-agnostic <code>ds_*</code> widgets, and design tokens control colour, radius, border width, elevation, and emphasis.</p>
+              <p data-reveal>Change <code>DesignStyle</code> or <code>PaletteMode</code> at runtime and the whole window updates. The same button, switch, dialog, and command palette render as Material 3, Liquid Glass, Fluent, Monochrome, or Brutalist without changing any view code.</p>
             </div>
           </div>
         </div>
@@ -243,7 +243,7 @@
         </div>
 
         <dl class="stat-row">
-          <div data-reveal><dt><span data-count="5">5</span><i>×</i><span data-count="2">2</span></dt><dd>Design systems<br />&amp; polarities</dd></div>
+          <div data-reveal><dt><span data-count="5">5</span><i>×</i><span data-count="2">2</span></dt><dd>Design systems<br />&amp; modes</dd></div>
           <div data-reveal><dt><span data-count="142">142</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
           <div data-reveal><dt><span data-count="481">481</span><i>/</i><span data-count="481">481</span></dt><dd>Unit tests passing<br />on the VM engine</dd></div>
           <div data-reveal><dt><span data-count="10">10</span></dt><dd>Built-in token presets<br />plus JSON skins</dd></div>
@@ -251,23 +251,23 @@
       </div>
     </section>
 
-    <!-- ============ 02 SYSTEMS THEATRE ============ -->
-    <section class="section theatre" id="systems" data-chapter="02" data-name="Systems">
+    <!-- ============ 02 SYSTEMS PREVIEW ============ -->
+    <section class="section preview" id="systems" data-chapter="02" data-name="Systems">
       <div class="wrap">
         <header class="chap" data-reveal>
           <span class="chap-no">02</span>
-          <span class="chap-kick">The Theatre</span>
+          <span class="chap-kick">Live theme preview</span>
           <span class="chap-rule"></span>
-          <span class="chap-tag">Live token swap</span>
+          <span class="chap-tag">Live theme switch</span>
         </header>
 
-        <div class="theatre-head">
-          <h2 class="display" data-reveal>One tree.<br /><em>Five bodies.</em></h2>
-          <p class="lede" data-reveal>This is not a screenshot. The window below is a live token theatre. Pick a system or flip the polarity and watch every surface, radius, border and accent re-tune at once — the same widget tree, re-skinned on the spot.</p>
+        <div class="preview-head">
+          <h2 class="display" data-reveal>One tree.<br /><em>Five styles.</em></h2>
+          <p class="lede" data-reveal>This is a live preview, not a screenshot. Pick a design system or switch between dark and light mode; every colour, radius, border, and accent updates immediately while the widget tree stays the same.</p>
         </div>
 
-        <div class="theatre-grid">
-          <div class="theatre-side" data-reveal>
+        <div class="preview-grid">
+          <div class="preview-side" data-reveal>
             <div class="ds-list" role="tablist" aria-label="Design system" aria-orientation="vertical">
               <button class="ds-item" role="tab" id="tab-material3" aria-selected="true" aria-controls="stage" data-ds="material3">
                 <span class="ds-no">01</span><span class="ds-name">Material 3</span><span class="ds-note">Tonal surfaces · pill actions</span><span class="ds-dot"></span>
@@ -286,9 +286,9 @@
               </button>
             </div>
 
-            <div class="polarity">
-              <span class="micro">Polarity</span>
-              <div class="seg" role="group" aria-label="Polarity">
+            <div class="mode-switch">
+              <span class="micro">Mode</span>
+              <div class="seg" role="group" aria-label="Color mode">
                 <button type="button" id="pol-dark" aria-pressed="true">Dark</button>
                 <button type="button" id="pol-light" aria-pressed="false">Light</button>
               </div>
@@ -304,7 +304,7 @@
             <p class="micro side-note">Focus a system and press <kbd>←</kbd> <kbd>→</kbd> to cycle. Contrast is measured live from the rendered colours.</p>
           </div>
 
-          <div class="theatre-stage-col" data-reveal>
+          <div class="preview-stage-col" data-reveal>
             <div class="stage ds-scope" id="stage" data-ds="material3" data-mode="dark">
               <div class="stage-decor" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
               <div class="window" id="stage-window" role="tabpanel" aria-labelledby="tab-material3">
@@ -372,17 +372,17 @@
     </section>
 
     <!-- ============ 03 SPECIMENS ============ -->
-    <section class="section specimens" id="specimens" data-chapter="03" data-name="Specimens">
+    <section class="section specimens" id="specimens" data-chapter="03" data-name="Demos">
       <div class="wrap">
         <header class="chap" data-reveal>
           <span class="chap-no">03</span>
-          <span class="chap-kick">Specimens</span>
+          <span class="chap-kick">Interactive demos</span>
           <span class="chap-rule"></span>
-          <span class="chap-tag">Four demos, alive</span>
+          <span class="chap-tag">Four browser demos</span>
         </header>
         <div class="spec-head">
-          <h2 class="display" data-reveal>Four specimens,<br /><em>one bloodstream.</em></h2>
-          <p class="lede" data-reveal>Every example in the workspace is a real Blood app. Here they are rebuilt for the browser as living specimens — not pictures. Touch them: press play, drag the dials, open the palette, switch the skins. Each one is a separate showcase, sharing the same engine.</p>
+          <h2 class="display" data-reveal>Four demos,<br /><em>one engine.</em></h2>
+          <p class="lede" data-reveal>Each demo is a real Blood app from this repository, rebuilt in the browser so you can try it. Press play, drag the sliders, open the command palette, and switch themes. They are separate apps running on the same framework.</p>
         </div>
       </div>
 
@@ -393,12 +393,12 @@
             <div class="plate-id"><span class="plate-no">S.01</span><span class="plate-path">examples/studio/main.blood</span></div>
             <h3 class="plate-title" id="plate-studio-t">MyBlood <em>Studio</em></h3>
             <div class="plate-info">
-              <p>The flagship <code>ds_*</code> workspace. Every surface speaks the same style-agnostic language, so the whole studio re-skins mid-session — charts, tables and the <kbd>⌘K</kbd> command palette included. Cycle the style pills, or press <kbd>⌘K</kbd> / <kbd>Ctrl K</kbd> while the specimen is on screen.</p>
+              <p>The main <code>ds_*</code> workspace. Every widget uses the same style-agnostic API, so charts, tables, and the <kbd>⌘K</kbd> command palette all restyle together at runtime. Pick a style, or press <kbd>⌘K</kbd> / <kbd>Ctrl K</kbd> while the demo is focused.</p>
               <ul class="plate-tags"><li>ds_* engine</li><li>Command palette</li><li>Canvas charts</li><li>Toast queue</li></ul>
             </div>
           </header>
           <div class="specimen specimen-studio" data-reveal>
-            <div class="specimen-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="specimen-url">myblood://studio — live specimen</span><span class="specimen-hint"><i></i>Interactive</span></div>
+            <div class="specimen-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="specimen-url">myblood://studio — live demo</span><span class="specimen-hint"><i></i>Interactive</span></div>
             <div class="specimen-stage ds-scope" id="demo-studio" data-ds="glass" data-mode="dark" tabindex="0" aria-label="Interactive MyBlood Studio recreation">
               <div class="st-shell">
                 <div class="st-top">
@@ -467,12 +467,12 @@
             <div class="plate-id"><span class="plate-no">S.02</span><span class="plate-path">examples/music/main.blood</span></div>
             <h3 class="plate-title" id="plate-pw-t">Pulse<em>Wave</em></h3>
             <div class="plate-info">
-              <p>A Material 3 desktop music player: navigation rail, live search, genre chips, a spinning vinyl, waveform scrubber, peak-hold equaliser and a queue you can actually change. Press play, pick another track, and repaint the room with four tonal schemes.</p>
+              <p>A Material 3 desktop music player: navigation rail, live search, genre chips, a spinning vinyl, waveform scrubber, peak-hold equaliser and a queue you can actually change. Press play, pick another track, and change the theme with four tonal schemes.</p>
               <ul class="plate-tags"><li>Material 3</li><li>4 colour schemes</li><li>Waveform + EQ</li><li>Queue</li></ul>
             </div>
           </header>
           <div class="specimen specimen-pw" data-reveal>
-            <div class="specimen-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="specimen-url">myblood://pulsewave — live specimen</span><span class="specimen-hint"><i></i>Interactive</span></div>
+            <div class="specimen-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="specimen-url">myblood://pulsewave — live demo</span><span class="specimen-hint"><i></i>Interactive</span></div>
             <div class="specimen-stage pw" id="demo-pw" data-pw="crimson" tabindex="0" aria-label="Interactive PulseWave music player">
               <div class="pw-shell">
                 <aside class="pw-rail" aria-label="PulseWave sections">
@@ -542,13 +542,13 @@
             <div class="plate-id"><span class="plate-no">S.03</span><span class="plate-path">examples/gallery/main.blood</span></div>
             <h3 class="plate-title" id="plate-gal-t">M3 <em>Gallery</em></h3>
             <div class="plate-info">
-              <p>A kitchen-sink gallery that doubles as a state-machine playground: <code>Router</code> navigation, undo/redo <code>History</code>, a <code>ToastQueue</code>, canvas icons and a typed TypeScript IPC client generated straight from the Blood bridge. Press <em>Deploy</em>, then undo it.</p>
+              <p>A kitchen-sink gallery that also demonstrates state machines: <code>Router</code> navigation, undo/redo <code>History</code>, a <code>ToastQueue</code>, canvas icons, and a typed TypeScript IPC client generated from the Blood bridge. Press <em>Deploy</em>, then undo it.</p>
               <ul class="plate-tags"><li>Kitchen sink</li><li>Router + History</li><li>Toast queue</li><li>Generated TS client</li></ul>
             </div>
           </header>
           <div class="specimen specimen-gal" data-reveal>
-            <div class="specimen-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="specimen-url">myblood://gallery — live specimen</span><span class="specimen-hint"><i></i>Interactive</span></div>
-            <div class="specimen-stage ds-scope gal" id="demo-gal" data-ds="material3" data-mode="dark" tabindex="0" aria-label="Interactive M3 Gallery specimen">
+            <div class="specimen-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="specimen-url">myblood://gallery — live demo</span><span class="specimen-hint"><i></i>Interactive</span></div>
+            <div class="specimen-stage ds-scope gal" id="demo-gal" data-ds="material3" data-mode="dark" tabindex="0" aria-label="Interactive M3 Gallery demo">
               <div class="gal-shell">
                 <div class="gal-top">
                   <div class="gal-brand">
@@ -626,7 +626,7 @@
             </div>
           </header>
           <div class="specimen specimen-pulse" data-reveal>
-            <div class="specimen-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="specimen-url">myblood://crimson-pulse — live specimen</span><span class="specimen-hint"><i></i>Interactive</span></div>
+            <div class="specimen-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="specimen-url">myblood://crimson-pulse — live demo</span><span class="specimen-hint"><i></i>Interactive</span></div>
             <div class="specimen-stage pulse-stage" id="demo-pulse" tabindex="0" aria-label="Interactive Crimson Pulse ECG monitor">
               <div class="pl-curtain" aria-hidden="true"><svg viewBox="0 0 1440 70" preserveAspectRatio="none"><defs><linearGradient id="pl-curt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4d61"/><stop offset=".5" stop-color="#bf1029"/><stop offset="1" stop-color="#4c0612"/></linearGradient></defs><path d="M0 0h1440v22c-34 0-40 18-66 18s-30-16-62-16-38 30-68 30-36-24-68-24-34 22-64 22-40-26-72-26-40 24-72 24-34-20-66-20-38 26-68 26-36-22-66-22-44 18-80 18-36-16-64-16-40 22-70 22-34-22-66-22-42 20-74 20-30-14-34-24V0Z"/></svg></div>
               <div class="pl-hud">
@@ -651,19 +651,19 @@
       <div class="wrap">
         <header class="chap" data-reveal>
           <span class="chap-no">04</span>
-          <span class="chap-kick">The Craft</span>
+          <span class="chap-kick">What is included</span>
           <span class="chap-rule"></span>
-          <span class="chap-tag">Anatomy</span>
+          <span class="chap-tag">Features</span>
         </header>
         <div class="anat-head">
-          <h2 class="display" data-reveal>A whole anatomy.<br /><em>Not a widget pack.</em></h2>
-          <p class="lede" data-reveal>MyBlood ships the parts most UI kits leave to you — headless state machines, persistence, generated IPC clients, canvas effects and accessibility maths. All in typed Blood, all covered by the suite.</p>
+          <h2 class="display" data-reveal>Everything a real app<br /><em>needs.</em></h2>
+          <p class="lede" data-reveal>MyBlood includes headless state machines, persistence, generated IPC clients, canvas effects, accessibility helpers, and layout tools. Everything is written in typed Blood and covered by tests.</p>
         </div>
         <ol class="anat-list">
           <li data-reveal>
             <span class="anat-no">01</span>
             <h3>Multi-design-system engine</h3>
-            <p>Style-agnostic <code>ds_*</code> widgets across 5 systems × 2 polarities. Ten built-in token presets, custom JSON skins clamped for safety, and primitives from buttons to command palettes.</p>
+            <p>Style-agnostic <code>ds_*</code> widgets across 5 systems × 2 modes. Ten built-in token presets, custom JSON skins clamped for safety, and primitives from buttons to command palettes.</p>
             <span class="anat-tags">design_system · ds_kit · ds_overlays · ds_forms · ds_controls · theme_json</span>
           </li>
           <li data-reveal>
@@ -692,8 +692,8 @@
           </li>
           <li data-reveal>
             <span class="anat-no">06</span>
-            <h3>Motion with intent</h3>
-            <p>Easing curves, tweens, springs, smooth values and staggered entrances built for reduced-motion respect — motion that explains state instead of decorating it.</p>
+            <h3>Animation</h3>
+            <p>Easing curves, tweens, springs, smooth values, and staggered entrances with reduced-motion support.</p>
             <span class="anat-tags">animate · m3_motion · motion</span>
           </li>
           <li data-reveal>
@@ -717,16 +717,16 @@
       <div class="wrap">
         <header class="chap" data-reveal>
           <span class="chap-no">05</span>
-          <span class="chap-kick">The Language</span>
+          <span class="chap-kick">Quick start</span>
           <span class="chap-rule"></span>
-          <span class="chap-tag">Speak Blood</span>
+          <span class="chap-tag">Code</span>
         </header>
         <div class="code-grid">
           <div class="code-copy">
-            <h2 class="display" data-reveal>Speak Blood.<br /><em>Get everything.</em></h2>
-            <p class="lede" data-reveal>No JavaScript runtime, no markup tax. Views are plain Blood functions, state is a struct, messages are an enum. Compile natively, or target WebGPU and canvas for the browser.</p>
+            <h2 class="display" data-reveal>Plain Blood code.<br /><em>No runtime layer.</em></h2>
+            <p class="lede" data-reveal>Views are plain Blood functions, state is a struct, and messages are an enum. Compile a native desktop app, or target WebGPU and canvas for the browser.</p>
             <ul class="code-points" data-reveal>
-              <li><span>01</span>Style-agnostic <code>ds_*</code> widgets — one tree, five skins</li>
+              <li><span>01</span>Style-agnostic <code>ds_*</code> widgets — one tree, five styles</li>
               <li><span>02</span><code>AppBuilder</code> handles windows, menus, shortcuts, bounds and single-instance</li>
               <li><span>03</span><code>Bridge</code> emits JSON-RPC and generates a typed TS client</li>
               <li><span>04</span>No hidden runtime, no CSS files — just typed Blood</li>
@@ -853,17 +853,17 @@
     </section>
 
     <!-- ============ 06 VITALS ============ -->
-    <section class="section vitals" id="vitals" data-chapter="06" data-name="Vitals">
+    <section class="section vitals" id="vitals" data-chapter="06" data-name="Tests">
       <div class="wrap">
         <header class="chap" data-reveal>
           <span class="chap-no">06</span>
-          <span class="chap-kick">The Guarantees</span>
+          <span class="chap-kick">Verification</span>
           <span class="chap-rule"></span>
-          <span class="chap-tag">Tested, not promised</span>
+          <span class="chap-tag">Test results</span>
         </header>
         <div class="vitals-head">
-          <h2 class="display" data-reveal>Tested like<br /><em>life support.</em></h2>
-          <p class="lede" data-reveal>A UI framework is infrastructure. These invariants are checked on every run — 481 tests across 142 modules — including a WCAG contrast matrix for every built-in skin in both polarities. The matrix below is computed live in your browser from the same token values.</p>
+          <h2 class="display" data-reveal>Checked on<br /><em>every run.</em></h2>
+          <p class="lede" data-reveal>The suite runs 481 tests across 142 modules, including WCAG contrast checks for every built-in preset in dark and light mode. The matrix below is computed in your browser from the same token values.</p>
         </div>
 
         <div class="vitals-grid">
@@ -897,9 +897,9 @@
             <div class="matrix-legend">
               <span><i class="lg-aa">AA</i>≥ 4.5 : 1 normal text</span>
               <span><i class="lg-aaa">AAA</i>≥ 7 : 1 enhanced</span>
-              <span><i class="lg-fail">!</i>fails — would never ship</span>
+              <span><i class="lg-fail">!</i>fails — rejected by tests</span>
             </div>
-            <p class="micro matrix-note">Each cell samples the rendered surface and text colours of its preset and computes the WCAG relative-luminance ratio. Accent-on-accent contrast is checked alongside in the test suite.</p>
+            <p class="micro matrix-note">Each cell samples the rendered surface and text colours of its preset and computes the WCAG relative-luminance ratio. Accent-on-accent contrast is checked in the test suite too.</p>
           </div>
         </div>
       </div>
@@ -910,9 +910,9 @@
       <canvas id="artery-cta" aria-hidden="true"></canvas>
       <div class="cta-veil" aria-hidden="true"></div>
       <div class="wrap cta-in">
-        <span class="chap-kick cta-kick" data-reveal>— The next beat</span>
-        <h2 class="display cta-title" id="cta-title" data-reveal>Give your interface<br /><em>a pulse.</em></h2>
-        <p class="cta-lead" data-reveal>Scaffold a fresh multi-design-system Blood app in one command, or read every line of the framework first. Then change the skin — not your code.</p>
+        <span class="chap-kick cta-kick" data-reveal>Get started</span>
+        <h2 class="display cta-title" id="cta-title" data-reveal>Start building<br /><em>with MyBlood.</em></h2>
+        <p class="cta-lead" data-reveal>Create a multi-design-system Blood app with one command, or browse the source first. You can change themes without editing your views.</p>
         <div class="cta-actions" data-reveal>
           <a class="btn btn-blood btn-lg" href="https://github.com/agnogad/myblood" target="_blank" rel="noreferrer">Start on GitHub <svg><use href="#i-out"/></svg></a>
           <a class="btn btn-ghost btn-lg" href="demo/">Open the Live Lab <svg><use href="#i-out"/></svg></a>
@@ -923,7 +923,7 @@
           <span class="cmd-copy"><svg class="ic-copy"><use href="#i-copy"/></svg><svg class="ic-check"><use href="#i-check"/></svg><span class="cmd-copy-label">Copy</span></span>
         </button>
         <a class="cta-badge" href="#top" aria-label="Back to top">
-          <svg viewBox="0 0 120 120" aria-hidden="true"><defs><path id="badge-circ" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"/></defs><text><textPath href="#badge-circ">WRITE ONCE · CIRCULATE · WRITE ONCE · CIRCULATE · </textPath></text></svg>
+          <svg viewBox="0 0 120 120" aria-hidden="true"><defs><path id="badge-circ" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"/></defs><text><textPath href="#badge-circ">WRITE ONCE · RESTYLE LIVE · WRITE ONCE · RESTYLE LIVE · </textPath></text></svg>
           <span><svg><use href="#i-up"/></svg></span>
         </a>
       </div>
@@ -936,10 +936,10 @@
         <div class="foot-brand">
           <a class="brand" href="#top" aria-label="MyBlood — back to top"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
-          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 80 modules · 336 tests · 1079 public functions</span>
+          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 142 modules · 481 tests · 1929 public functions</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
-          <div><span class="micro">Explore</span><a href="#circulation">Manifesto</a><a href="#systems">Systems theatre</a><a href="#specimens">Specimens</a><a href="#anatomy">Anatomy</a><a href="#code">Code</a><a href="#vitals">Vitals</a></div>
+          <div><span class="micro">Explore</span><a href="#circulation">Overview</a><a href="#systems">Theme preview</a><a href="#specimens">Demos</a><a href="#anatomy">Features</a><a href="#code">Code</a><a href="#vitals">Tests</a></div>
           <div><span class="micro">Build</span><a href="demo/">Live Lab <svg><use href="#i-out"/></svg></a><a href="atlas/">Component Atlas <svg><use href="#i-out"/></svg></a><a href="api.json">API catalog <svg><use href="#i-out"/></svg></a><a href="llms.txt">Agent guide · llms.txt</a><a href="llms-full.txt">Full reference · llms-full.txt</a><a href="https://github.com/agnogad/myblood" target="_blank" rel="noreferrer">GitHub repository <svg><use href="#i-out"/></svg></a><a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood language <svg><use href="#i-out"/></svg></a></div>
           <div><span class="micro">Demos</span><a href="#specimen-studio">S.01 MyBlood Studio</a><a href="#specimen-pulsewave">S.02 PulseWave</a><a href="#specimen-gallery">S.03 M3 Gallery</a><a href="#specimen-pulse">S.04 Crimson Pulse</a></div>
         </nav>

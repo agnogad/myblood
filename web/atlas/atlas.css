@@ -1,6 +1,6 @@
 /* ==========================================================================
    MyBlood — Component Atlas
-   Loads after ../styles.css (editorial system) and ../theatre.css (--ds-* tokens
+   Loads after ../styles.css (editorial system) and ../preview.css (--ds-* tokens
    and shared token-driven primitives). Every .at-* rule is atlas chrome or a
    control rendered from the active --ds-* token set.
    ========================================================================== */

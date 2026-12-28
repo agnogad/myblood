@@ -1,7 +1,7 @@
 /* ==========================================================================
    MyBlood — 03 Specimens
    Four live, self-contained recreations of the native Blood examples.
-   Every colour here is driven by the shared token layer in theatre.css.
+   Every colour here is driven by the shared token layer in preview.css.
    ========================================================================== */
 
 .specimens { background: linear-gradient(180deg, #070203, #0b0406 50%, #070203); overflow: clip; }

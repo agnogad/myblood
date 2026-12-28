@@ -106,7 +106,7 @@ pub fn IdeWorkbench.new(style: DesignStyle, dark: bool) -> IdeWorkbench {
     }
 }
 
-/// Return the resolved `DesignTokens` for the workbench's current design style and polarity.
+/// Return the resolved `DesignTokens` for the workbench's current design style and light/dark mode.
 pub fn IdeWorkbench.tokens(wb: IdeWorkbench) -> DesignTokens {
     DesignTokens.for_style_mode(wb.style, wb.dark)
 }

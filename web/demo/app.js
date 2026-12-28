@@ -121,7 +121,7 @@
     buildRoles();
     try { history.replaceState(null, '', '#' + TH.id); } catch (err) { /* file:// */ }
     if (!running) drawStatic();
-    if (announce) toast(TH.name + ' scheme · ' + TH.mode + ' polarity');
+    if (announce) toast(TH.name + ' scheme · ' + TH.mode + ' mode');
   }
 
   /* ---------------------------------------------------------------- sheet */
