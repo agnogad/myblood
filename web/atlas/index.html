@@ -4,10 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Component Atlas — MyBlood</title>
-  <meta name="description" content="The MyBlood Component Atlas: every primitive across five design systems and two polarities, plus fifteen live workbenches spanning calendar, picker, editors, search, JSON, regex, schemas, SemVer and cron, a WCAG readout and the full API catalog." />
+  <meta name="description" content="The MyBlood Component Atlas: every primitive across five design systems and two polarities, plus sixteen live workbenches spanning calendar, picker, editors, search, JSON, regex, schemas, SemVer, cron, CSV, TOML and templates, a WCAG readout and the full API catalog." />
   <meta name="theme-color" content="#070203" />
   <meta property="og:title" content="Component Atlas — MyBlood" />
-  <meta property="og:description" content="Every primitive under glass: 5 design systems × 2 polarities, fifteen live workbenches, WCAG readouts and the full public API." />
+  <meta property="og:description" content="Every primitive under glass: 5 design systems × 2 polarities, sixteen live workbenches, WCAG readouts and the full public API." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://agnogad.github.io/myblood/atlas/" />
   <meta property="og:image" content="https://agnogad.github.io/myblood/assets/banner.jpg" />
@@ -74,7 +74,7 @@
   <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
     <nav class="mm-links" aria-label="Mobile">
       <a href="#gallery"><span>01</span>Gallery<em>Every primitive under glass</em></a>
-      <a href="#workbenches"><span>02</span>Workbenches<em>Fifteen live workbenches</em></a>
+      <a href="#workbenches"><span>02</span>Workbenches<em>Sixteen live workbenches</em></a>
       <a href="#matrix"><span>03</span>Matrix<em>Ten skins, one row</em></a>
       <a href="#a11y"><span>04</span>Accessibility<em>Measured WCAG contrast</em></a>
       <a href="#api"><span>05</span>API<em>Every public signature</em></a>
@@ -101,7 +101,7 @@
             <h1 class="at-hero-title" id="atlas-title">Every primitive,<br /><em>under glass.</em></h1>
           </div>
           <div class="at-hero-copy">
-            <p class="lede">One gallery for the whole MyBlood surface: <strong>18 specimens</strong> that re-skin live across five design languages and two polarities, <strong>fifteen live workbenches</strong> driven by the same logic as the Blood modules, a measured WCAG table, and the complete public API.</p>
+            <p class="lede">One gallery for the whole MyBlood surface: <strong>18 specimens</strong> that re-skin live across five design languages and two polarities, <strong>sixteen live workbenches</strong> driven by the same logic as the Blood modules, a measured WCAG table, and the complete public API.</p>
             <div class="at-hero-actions">
               <a class="btn btn-blood" href="#gallery">Browse gallery <svg><use href="#i-arrow"/></svg></a>
               <a class="btn btn-ghost" href="#workbenches">Try the workbenches <svg><use href="#i-out"/></svg></a>
@@ -109,9 +109,9 @@
           </div>
         </div>
         <dl class="at-stats" aria-label="Atlas totals">
-          <div><dt><span data-api-count="modules">139</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
-          <div><dt><span data-api-count="publicFunctions">1906</span></dt><dd>Public functions<br />documented live</dd></div>
-          <div><dt><span data-api-count="tests">461</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
+          <div><dt><span data-api-count="modules">142</span></dt><dd>Blood modules<br />in <code>pkg/myblood</code></dd></div>
+          <div><dt><span data-api-count="publicFunctions">1929</span></dt><dd>Public functions<br />documented live</dd></div>
+          <div><dt><span data-api-count="tests">481</span></dt><dd>VM tests passing<br />on Blood 0.0.20</dd></div>
           <div><dt>5<i>×</i>2</dt><dd>Design systems<br />and polarities</dd></div>
         </dl>
       </div>
@@ -737,7 +737,7 @@ myblood.ds_pagination(mut v, "pager", page, 5u64, dt, .PrevPage, .NextPage)</cod
         </header>
         <div class="at-sec-head">
           <h2 class="at-display" id="bench-heading">Fourteen engines, <em>running live.</em></h2>
-          <p class="lede">Each workbench mirrors a headless Blood module — same calendar grid, fuzzy ranking, colour conversion, numeric snapping, BM25 ranking, JSON interop and Pike VM regex. Every readout panel shows the exact state the module would return, and each bench follows the system and polarity chosen above.</p>
+          <p class="lede">Each workbench mirrors a headless Blood module — same calendar grid, fuzzy ranking, colour conversion, numeric snapping, BM25 ranking, JSON interop, Pike VM regex, JSON Schema, SemVer, cron planning, CSV tables, TOML configs and template rendering. Every readout panel shows the exact state the module would return, and each bench follows the system and polarity chosen above.</p>
         </div>
 
         <div class="at-benches">
@@ -1433,6 +1433,49 @@ let next = parse_cron("*/15 9-17 * * 1-5").next_n(date, time, 6u64)</code></pre>
             </div>
           </article>
 
+          <!-- B.16 CSV Table, TOML Config & Template Renderer -->
+          <article class="at-bench at-bench--wide ds-scope ds-stage" id="bench-data-text" data-ds="material3" data-mode="dark">
+            <span class="at-stage-tag" data-stage-tag>Material 3 · Dark</span>
+            <header class="at-bench-head">
+              <div>
+                <span class="at-bench-k">B.16 · CSV Table, TOML Config &amp; Template Renderer</span>
+                <h3>Parse tabular data, config files &amp; render templates</h3>
+                <p>Live mirror of <code>csv.blood</code>, <code>toml.blood</code>, and <code>template.blood</code>: decode RFC 4180 CSV into a table and JSON objects, parse TOML documents into typed JSON values, and render a Mustache-style template with escaping, sections and partials.</p>
+              </div>
+              <div class="at-fg-tools">
+                <button type="button" class="btn-ds btn-ghost at-sm" id="dtt-example">Next sample</button>
+              </div>
+            </header>
+            <div class="at-dtt-grid">
+              <div class="at-dtt-panel">
+                <span class="at-ide-label">CSV Input → Table + JSON</span>
+                <textarea class="at-jr-area at-dtt-area" id="dtt-csv" rows="7" spellcheck="false" aria-label="CSV input"></textarea>
+                <div class="at-dtt-status" id="dtt-csv-status" role="status"></div>
+                <pre class="at-dtt-out" id="dtt-csv-out" aria-live="polite"></pre>
+              </div>
+              <div class="at-dtt-panel">
+                <span class="at-ide-label">TOML Input → Typed JSON</span>
+                <textarea class="at-jr-area at-dtt-area" id="dtt-toml" rows="7" spellcheck="false" aria-label="TOML input"></textarea>
+                <div class="at-dtt-status" id="dtt-toml-status" role="status"></div>
+                <pre class="at-dtt-out" id="dtt-toml-out" aria-live="polite"></pre>
+              </div>
+              <div class="at-dtt-panel">
+                <span class="at-ide-label">Template + Context + Partials JSON → Render</span>
+                <textarea class="at-jr-area at-dtt-area at-dtt-area--tpl" id="dtt-tpl" rows="3" spellcheck="false" aria-label="Template source"></textarea>
+                <textarea class="at-jr-area at-dtt-area at-dtt-area--ctx" id="dtt-tpl-ctx" rows="3" spellcheck="false" aria-label="Template context JSON"></textarea>
+                <textarea class="at-jr-area at-dtt-area at-dtt-area--ctx" id="dtt-tpl-partials" rows="2" spellcheck="false" aria-label="Template partials JSON"></textarea>
+                <div class="at-dtt-status" id="dtt-tpl-status" role="status"></div>
+                <pre class="at-dtt-out" id="dtt-tpl-out" aria-live="polite"></pre>
+              </div>
+            </div>
+            <div class="at-code-wrap">
+              <pre class="at-code"><code id="snip-dtt">let table = parse_csv_table(csv) // RFC 4180 rows + JSON objects
+let config = parse_toml(toml) // tables, arrays of tables, dates
+let html = render_template(template, context) // escaped sections + partials</code></pre>
+              <button type="button" class="at-copy" data-copy-target="snip-dtt" aria-label="Copy CSV, TOML and template snippet"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+            </div>
+          </article>
+
         </div>
       </div>
     </section>
@@ -1647,7 +1690,7 @@ let next = parse_cron("*/15 9-17 * * 1-5").next_n(date, time, 6u64)</code></pre>
         <div class="foot-brand">
           <a class="brand" href="../" aria-label="MyBlood — back to manifesto"><svg class="brand-mark"><use href="#i-mark"/></svg><span class="brand-word">My<em>Blood</em></span></a>
           <p>A multi-design-system UI framework written in pure <a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a>. One widget tree, five design languages, dark and light.</p>
-          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 139 modules · 461 tests</span>
+          <span class="mono foot-ver">Release 2.3.0 · Blood 0.0.20 · 142 modules · 481 tests</span>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div><span class="micro">Atlas</span><a href="#gallery">Gallery</a><a href="#workbenches">Workbenches</a><a href="#matrix">Skin matrix</a><a href="#a11y">Accessibility</a><a href="#api">API index</a></div>

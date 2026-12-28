@@ -1,0 +1,331 @@
+namespace myblood
+
+priv fn toml_test_parse(text: str) -> JsonValue {
+    myblood.parse_toml(text) ?? myblood.JsonValue.null()
+}
+
+priv fn toml_test_str(value: JsonValue, key: str) -> str {
+    if value.object_get(key) is .Some(v) {
+        return v.as_string() ?? "<<not-string>>"
+    }
+    "<<missing>>"
+}
+
+priv fn toml_test_num(value: JsonValue, key: str) -> f64 {
+    if value.object_get(key) is .Some(v) {
+        return v.as_number() ?? -9999.0
+    }
+    -9999.0
+}
+
+priv fn toml_test_bool(value: JsonValue, key: str) -> bool {
+    if value.object_get(key) is .Some(v) {
+        return v.as_bool() ?? false
+    }
+    false
+}
+
+test "toml parses basic keys, comments, quoted keys and dotted paths" {
+    let src = "# MyBlood config\n"
+    src.push("title = \"MyBlood\" # trailing comment\n")
+    src.push("app.name = \"demo\"\n")
+    src.push("app.workers = 4\n")
+    src.push("\"quoted key\" = 'literal path\\name'\n")
+    src.push("[server]\n")
+    src.push("host = 'localhost'\n")
+    src.push("port = 8080\n")
+    src.push("enabled = true\n")
+    src.push("[ server . tls ]\n")
+    src.push("mode = \"strict\"\n")
+    let doc = myblood.parse_toml(src)?
+    assert myblood.toml_test_str(doc, "title") == "MyBlood"
+    assert myblood.toml_test_str(doc, "quoted key") == "literal path\\name"
+    let app = doc.object_get("app") ?? myblood.JsonValue.null()
+    assert app.kind() == "object"
+    assert myblood.toml_test_str(app, "name") == "demo"
+    assert myblood.toml_test_num(app, "workers") == 4.0
+    let server = doc.object_get("server") ?? myblood.JsonValue.null()
+    assert server.kind() == "object"
+    assert myblood.toml_test_str(server, "host") == "localhost"
+    assert myblood.toml_test_num(server, "port") == 8080.0
+    assert myblood.toml_test_bool(server, "enabled")
+    let tls = server.object_get("tls") ?? myblood.JsonValue.null()
+    assert tls.kind() == "object"
+    assert myblood.toml_test_str(tls, "mode") == "strict"
+}
+
+test "toml parses basic, literal and multiline strings with escapes" {
+    let src = "basic = \"line1\\n\\t\\\"quoted\\\" \\\\ \\u00E9 \\U0001F600\"\n"
+    src.push("literal = 'C:\\Users\\ada'\n")
+    src.push("multi = \"\"\"\n")
+    src.push("Hello\n")
+    src.push("  world \\\n")
+    src.push("  again\n")
+    src.push("\"\"\"\n")
+    src.push("raw = '''\n")
+    src.push("raw \\n stays\n")
+    src.push("two\n")
+    src.push("'''\n")
+    src.push("empty = \"\"\"\"\"\"\n")
+    let doc = myblood.parse_toml(src)?
+    let basic = myblood.toml_test_str(doc, "basic")
+    assert basic.contains("line1\n\t\"quoted\" \\")
+    assert basic.contains("é")
+    assert basic.contains("😀")
+    assert myblood.toml_test_str(doc, "literal") == "C:\\Users\\ada"
+    let multi = myblood.toml_test_str(doc, "multi")
+    assert multi == "Hello\n  world again\n"
+    let raw = myblood.toml_test_str(doc, "raw")
+    assert raw == "raw \\n stays\ntwo\n"
+    assert myblood.toml_test_str(doc, "empty") == ""
+}
+
+test "toml parses arrays, nested containers and inline tables" {
+    let src = "numbers = [1, 2, 3,]\n"
+    src.push("nested = [[\"a\", \"b\"], [\"c\"]]\n")
+    src.push("empty = []\n")
+    src.push("matrix = [\n")
+    src.push("  1, # one\n")
+    src.push("  2,\n")
+    src.push("]\n")
+    src.push("point = { x = 1, y = 2, meta = { tag = \"p\" } }\n")
+    src.push("servers = [{ host = \"a\", port = 1 }, { host = \"b\", port = 2 }]\n")
+    let doc = myblood.parse_toml(src)?
+    let numbers = doc.object_get("numbers") ?? myblood.JsonValue.null()
+    assert numbers.kind() == "array" && numbers.array_len() == 3u64
+    let third_num = (numbers.array_get(2u64) ?? myblood.JsonValue.null()).as_number() ?? 0.0
+    assert third_num == 3.0
+
+    let nested = doc.object_get("nested") ?? myblood.JsonValue.null()
+    assert nested.array_len() == 2u64
+    let inner = nested.array_get(1u64) ?? myblood.JsonValue.null()
+    let inner_text = (inner.array_get(0u64) ?? myblood.JsonValue.null()).as_string() ?? ""
+    assert inner_text == "c"
+
+    let empty = doc.object_get("empty") ?? myblood.JsonValue.null()
+    assert empty.kind() == "array" && empty.array_len() == 0u64
+    let matrix = doc.object_get("matrix") ?? myblood.JsonValue.null()
+    assert matrix.array_len() == 2u64
+
+    let point = doc.object_get("point") ?? myblood.JsonValue.null()
+    assert myblood.toml_test_num(point, "x") == 1.0
+    assert myblood.toml_test_num(point, "y") == 2.0
+    let meta = point.object_get("meta") ?? myblood.JsonValue.null()
+    assert myblood.toml_test_str(meta, "tag") == "p"
+
+    let servers = doc.object_get("servers") ?? myblood.JsonValue.null()
+    assert servers.array_len() == 2u64
+    let second = servers.array_get(1u64) ?? myblood.JsonValue.null()
+    assert myblood.toml_test_str(second, "host") == "b"
+    assert myblood.toml_test_num(second, "port") == 2.0
+}
+
+test "toml parses nested tables and arrays of tables" {
+    let src = "[owner]\n"
+    src.push("name = \"Ada\"\n")
+    src.push("[database]\n")
+    src.push("enabled = true\n")
+    src.push("ports = [8000, 8001]\n")
+    src.push("[servers.alpha]\n")
+    src.push("ip = \"10.0.0.1\"\n")
+    src.push("[servers.beta]\n")
+    src.push("ip = \"10.0.0.2\"\n")
+    src.push("\n")
+    src.push("[[products]]\n")
+    src.push("name = \"Hammer\"\n")
+    src.push("sku = 738594937\n")
+    src.push("\n")
+    src.push("[[products]]\n")
+    src.push("name = \"Nail\"\n")
+    src.push("sku = 284758393\n")
+    src.push("color = \"gray\"\n")
+    src.push("\n")
+    src.push("[[products]]\n")
+    src.push("name = \"Empty\"\n")
+    src.push("sku = 0\n")
+    src.push("[products.details]\n")
+    src.push("weight = 1.5\n")
+    let doc = myblood.parse_toml(src)?
+    let owner = doc.object_get("owner") ?? myblood.JsonValue.null()
+    assert myblood.toml_test_str(owner, "name") == "Ada"
+    let database = doc.object_get("database") ?? myblood.JsonValue.null()
+    assert myblood.toml_test_bool(database, "enabled")
+    let ports = database.object_get("ports") ?? myblood.JsonValue.null()
+    assert ports.array_len() == 2u64
+
+    let servers = doc.object_get("servers") ?? myblood.JsonValue.null()
+    let alpha = servers.object_get("alpha") ?? myblood.JsonValue.null()
+    let beta = servers.object_get("beta") ?? myblood.JsonValue.null()
+    assert myblood.toml_test_str(alpha, "ip") == "10.0.0.1"
+    assert myblood.toml_test_str(beta, "ip") == "10.0.0.2"
+
+    let products = doc.object_get("products") ?? myblood.JsonValue.null()
+    assert products.kind() == "array" && products.array_len() == 3u64
+    let first = products.array_get(0u64) ?? myblood.JsonValue.null()
+    let second = products.array_get(1u64) ?? myblood.JsonValue.null()
+    let third = products.array_get(2u64) ?? myblood.JsonValue.null()
+    assert myblood.toml_test_str(first, "name") == "Hammer"
+    assert myblood.toml_test_num(first, "sku") == 738594937.0
+    assert myblood.toml_test_str(second, "color") == "gray"
+    assert myblood.toml_test_str(third, "name") == "Empty"
+    let details = third.object_get("details") ?? myblood.JsonValue.null()
+    assert myblood.toml_test_num(details, "weight") == 1.5
+}
+
+test "toml parses integer bases, floats, special floats and dates" {
+    let src = "dec = 1_000_000\n"
+    src.push("neg = -42\n")
+    src.push("zero = 0\n")
+    src.push("pos = +99\n")
+    src.push("hex = 0xDEAD_beef\n")
+    src.push("oct = 0o755\n")
+    src.push("bin = 0b1010_0101\n")
+    src.push("flt = 3.141_5\n")
+    src.push("exp = 1e3\n")
+    src.push("en = -2.5E-2\n")
+    src.push("inf_val = inf\n")
+    src.push("nan_val = nan\n")
+    src.push("date = 1979-05-27\n")
+    src.push("time = 07:32:00\n")
+    src.push("dt = 1979-05-27T07:32:00Z\n")
+    let doc = myblood.parse_toml(src)?
+    assert myblood.toml_test_num(doc, "dec") == 1000000.0
+    assert myblood.toml_test_num(doc, "neg") == -42.0
+    assert myblood.toml_test_num(doc, "zero") == 0.0
+    assert myblood.toml_test_num(doc, "pos") == 99.0
+    assert myblood.toml_test_num(doc, "hex") == 3735928559.0
+    assert myblood.toml_test_num(doc, "oct") == 493.0
+    assert myblood.toml_test_num(doc, "bin") == 165.0
+    let flt = myblood.toml_test_num(doc, "flt")
+    assert flt > 3.1414 && flt < 3.1416
+    assert myblood.toml_test_num(doc, "exp") == 1000.0
+    let en = myblood.toml_test_num(doc, "en")
+    assert en > -0.0251 && en < -0.0249
+    assert myblood.toml_test_num(doc, "inf_val") > 1.0e300
+    let nan_val = myblood.toml_test_num(doc, "nan_val")
+    assert nan_val != nan_val
+    assert myblood.toml_test_str(doc, "date") == "1979-05-27"
+    assert myblood.toml_test_str(doc, "time") == "07:32:00"
+    assert myblood.toml_test_str(doc, "dt") == "1979-05-27T07:32:00Z"
+}
+
+test "toml rejects malformed input with located diagnostics" {
+    let bad_key = try { let _ = myblood.parse_toml("= 1")?; false } catch {
+        myblood.TomlError.InvalidKey { line, column } => line == 1u64 && column == 1u64
+        _ => false
+    }
+    assert bad_key
+
+    let no_eq = try { let _ = myblood.parse_toml("foo 1")?; false } catch {
+        myblood.TomlError.ExpectedEquals { line, .. } => line == 1u64
+        _ => false
+    }
+    assert no_eq
+
+    let trailing = try { let _ = myblood.parse_toml("foo = 1 bar")?; false } catch {
+        myblood.TomlError.ExpectedNewline { line, .. } => line == 1u64
+        _ => false
+    }
+    assert trailing
+
+    let unterminated = try { let _ = myblood.parse_toml("a = \"oops")?; false } catch {
+        myblood.TomlError.UnterminatedString { .. } => true
+        _ => false
+    }
+    assert unterminated
+
+    let escape = try { let _ = myblood.parse_toml("a = \"\\q\"")?; false } catch {
+        myblood.TomlError.InvalidEscape { .. } => true
+        _ => false
+    }
+    assert escape
+
+    let duplicate = try { let _ = myblood.parse_toml("a = 1\na = 2")?; false } catch {
+        myblood.TomlError.DuplicateKey { line, .. } => line == 2u64
+        _ => false
+    }
+    assert duplicate
+
+    let table_once = try { let _ = myblood.parse_toml("[a]\nx = 1\n[a]\ny = 2")?; false } catch {
+        myblood.TomlError.DuplicateTable { line, .. } => line == 3u64
+        _ => false
+    }
+    assert table_once
+
+    let table_conflict = try { let _ = myblood.parse_toml("[a]\nx = 1\n[[a]]\ny = 2")?; false } catch {
+        myblood.TomlError.DuplicateTable { .. } => true
+        _ => false
+    }
+    assert table_conflict
+
+    let bad_array = try { let _ = myblood.parse_toml("a = [1 2]")?; false } catch {
+        myblood.TomlError.InvalidArray { .. } => true
+        _ => false
+    }
+    assert bad_array
+
+    let leading_zero = try { let _ = myblood.parse_toml("a = 01")?; false } catch {
+        myblood.TomlError.InvalidNumber { .. } => true
+        _ => false
+    }
+    assert leading_zero
+
+    let bad_underscore = try { let _ = myblood.parse_toml("a = 1__2")?; false } catch {
+        myblood.TomlError.InvalidNumber { .. } => true
+        _ => false
+    }
+    assert bad_underscore
+
+    let bad_hex = try { let _ = myblood.parse_toml("a = 0xG")?; false } catch {
+        myblood.TomlError.InvalidNumber { .. } => true
+        _ => false
+    }
+    assert bad_hex
+
+    let not_table = try { let _ = myblood.parse_toml("a = 1\na.b = 2")?; false } catch {
+        myblood.TomlError.NotTable { .. } => true
+        _ => false
+    }
+    assert not_table
+
+    let trailing_comma = try { let _ = myblood.parse_toml("a = { x = 1, }")?; false } catch {
+        myblood.TomlError.InvalidValue { .. } => true
+        _ => false
+    }
+    assert trailing_comma
+
+    assert myblood.parse_toml_or_none("a = 1").is_some()
+    assert myblood.parse_toml_or_none("a = [1 2]").is_none()
+    let msg = myblood.toml_error_message(.DuplicateKey { line: 2u64, column: 1u64 })
+    assert msg == "duplicate TOML key at line 2, column 1"
+    assert myblood.toml_error_message(.ExpectedEquals { line: 1u64, column: 5u64 }) == "expected '=' after TOML key at line 1, column 5"
+    assert myblood.toml_error_message(.InvalidArray { line: 1u64, column: 1u64 }) == "malformed TOML array at line 1, column 1"
+}
+
+test "toml handles empty documents, quoted table names and complex dotted keys" {
+    let empty = myblood.parse_toml("")?
+    assert empty.kind() == "object" && empty.object_len() == 0u64
+    let comments = myblood.parse_toml("\n# just a comment\n   \t\n")?
+    assert comments.kind() == "object" && comments.object_len() == 0u64
+
+    let src = "\"a.b\" = 1\n"
+    src.push("a . b . c = 3\n")
+    src.push("nested = { \"dot.key\" = true, empty = {} }\n")
+    src.push("['x y']\n")
+    src.push("\"z\" = 2\n")
+    let doc = myblood.parse_toml(src)?
+    assert myblood.toml_test_num(doc, "a.b") == 1.0
+    let x = doc.object_get("x y") ?? myblood.JsonValue.null()
+    assert myblood.toml_test_num(x, "z") == 2.0
+    let a = doc.object_get("a") ?? myblood.JsonValue.null()
+    let b = a.object_get("b") ?? myblood.JsonValue.null()
+    assert myblood.toml_test_num(b, "c") == 3.0
+    let nested = doc.object_get("nested") ?? myblood.JsonValue.null()
+    assert myblood.toml_test_bool(nested, "dot.key")
+    let inner_empty = nested.object_get("empty") ?? myblood.JsonValue.null()
+    assert inner_empty.kind() == "object" && inner_empty.object_len() == 0u64
+
+    let tabbed = myblood.parse_toml("a\t=\t\"ok\"\r\nb = 2\r\n")?
+    assert myblood.toml_test_str(tabbed, "a") == "ok"
+    assert myblood.toml_test_num(tabbed, "b") == 2.0
+}

@@ -1,0 +1,311 @@
+namespace myblood
+
+/// Failure returned while parsing or writing CSV data.
+@derive(Copy, Eq)
+pub enum CsvError {
+    InvalidOptions
+    MissingHeader
+    UnterminatedQuote { record: u64, field: u64 }
+    MalformedQuote { record: u64, field: u64 }
+    DuplicateHeader { column: u64 }
+    EmptyHeader { column: u64 }
+    FieldCount { row: u64, expected: u64, actual: u64 }
+}
+
+/// Human-readable diagnostic for a `CsvError`.
+pub fn csv_error_message(err: CsvError) -> str {
+    match err {
+        .InvalidOptions => "CSV delimiter and quote characters must be distinct non-newline values"
+        .MissingHeader => "CSV table requires a header row"
+        .UnterminatedQuote { record, field } => "unterminated quoted field in record $record, field $field"
+        .MalformedQuote { record, field } => "malformed quote in record $record, field $field"
+        .DuplicateHeader { column } => "duplicate CSV header at column $column"
+        .EmptyHeader { column } => "empty CSV header at column $column"
+        .FieldCount { row, expected, actual } => "CSV row $row has $actual field(s), expected $expected"
+    }
+}
+
+/// Parser and writer options for RFC 4180 CSV. `quote` may be set to `0` to disable quoting.
+@derive(Copy, Eq)
+pub struct CsvOptions {
+    pub delimiter: u8 = 44u8
+    pub quote: u8 = 34u8
+    pub trim: bool = false
+    pub skip_empty_lines: bool = false
+    pub crlf: bool = false
+}
+
+/// Header-addressable CSV table with strict, rectangular rows.
+pub struct CsvTable {
+    pub headers: Vec<str>
+    pub rows: Vec<Vec<str>>
+}
+
+priv fn csv_slice(raw: Vec<u8>, start: u64, end: u64) -> str {
+    let lo = if start > raw.len() { raw.len() } else { start }
+    let hi = if end > raw.len() { raw.len() } else if end < lo { lo } else { end }
+    let out: Vec<u8> = Vec.with_capacity(hi - lo)
+    let i = lo
+    while i < hi {
+        out.push(raw[i])
+        i += 1u64
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn csv_valid_options(opts: CsvOptions) -> bool {
+    if opts.delimiter == 0u8 || opts.delimiter == 10u8 || opts.delimiter == 13u8 { return false }
+    if opts.quote != 0u8 {
+        if opts.quote == 10u8 || opts.quote == 13u8 { return false }
+        if opts.quote == opts.delimiter { return false }
+    }
+    true
+}
+
+priv fn csv_trimmed_end(raw: Vec<u8>, start: u64, end: u64) -> u64 {
+    let stop = if end > raw.len() { raw.len() } else { end }
+    let i = stop
+    while i > start && (raw[i - 1u64] == 32u8 || raw[i - 1u64] == 9u8) {
+        i -= 1u64
+    }
+    i
+}
+
+/// Parse RFC 4180 CSV text into records of fields, preserving quoted commas and newlines.
+pub fn parse_csv(text: str) -> Vec<Vec<str>> fails { CsvError } {
+    myblood.parse_csv_with(text, myblood.CsvOptions {})?
+}
+
+/// Parse CSV text with custom delimiter, quote, trimming, and blank-line handling.
+pub fn parse_csv_with(text: str, opts: CsvOptions) -> Vec<Vec<str>> fails { CsvError } {
+    if !myblood.csv_valid_options(opts) { fail .InvalidOptions }
+    let raw = std.bytes.of_str(text)
+    let n = raw.len()
+    let records: Vec<Vec<str>> = []
+    let pos = 0u64
+    // Strip an optional UTF-8 BOM once at the start of the stream.
+    if n >= 3u64 && raw[0] == 0xEFu8 && raw[1] == 0xBBu8 && raw[2] == 0xBFu8 { pos = 3u64 }
+    let record_no = 0u64
+
+    while pos < n {
+        record_no += 1u64
+        let fields: Vec<str> = []
+        let record_done = false
+        while !record_done {
+            let field_no = fields.len() + 1u64
+            if opts.trim {
+                while pos < n && (raw[pos] == 32u8 || raw[pos] == 9u8) { pos += 1u64 }
+            }
+            if opts.quote != 0u8 && pos < n && raw[pos] == opts.quote {
+                pos += 1u64
+                let out: Vec<u8> = []
+                let closed = false
+                while pos < n && !closed {
+                    let b = raw[pos]
+                    pos += 1u64
+                    if b == opts.quote {
+                        if pos < n && raw[pos] == opts.quote {
+                            out.push(opts.quote)
+                            pos += 1u64
+                        } else {
+                            closed = true
+                        }
+                    } else {
+                        out.push(b)
+                    }
+                }
+                if !closed {
+                    fail .UnterminatedQuote { record: record_no, field: field_no }
+                }
+                if opts.trim {
+                    while pos < n && (raw[pos] == 32u8 || raw[pos] == 9u8) { pos += 1u64 }
+                }
+                if pos < n && raw[pos] != opts.delimiter && raw[pos] != 10u8 && raw[pos] != 13u8 {
+                    fail .MalformedQuote { record: record_no, field: field_no }
+                }
+                fields.push(std.text.from_utf8_lossy(out))
+            } else {
+                let start = pos
+                while pos < n {
+                    let b = raw[pos]
+                    if b == opts.delimiter || b == 10u8 || b == 13u8 { break }
+                    if opts.quote != 0u8 && b == opts.quote {
+                        fail .MalformedQuote { record: record_no, field: field_no }
+                    }
+                    pos += 1u64
+                }
+                let end = if opts.trim { myblood.csv_trimmed_end(raw, start, pos) } else { pos }
+                fields.push(myblood.csv_slice(raw, start, end))
+            }
+
+            if pos < n && raw[pos] == opts.delimiter {
+                pos += 1u64
+                // A delimiter at EOF starts one final empty field on the next loop pass.
+                continue
+            }
+            if pos < n && raw[pos] == 13u8 {
+                pos += 1u64
+                if pos < n && raw[pos] == 10u8 { pos += 1u64 }
+            } else if pos < n && raw[pos] == 10u8 {
+                pos += 1u64
+            }
+            record_done = true
+        }
+
+        let is_blank = fields.len() == 1u64 && fields[0].len() == 0u64
+        if !(opts.skip_empty_lines && is_blank) {
+            records.push(fields)
+        }
+    }
+    records
+}
+
+/// Escape a single CSV field, quoting it when it contains the delimiter, quote, or line breaks.
+pub fn csv_escape_field(field: str, delimiter: u8, quote: u8) -> str {
+    let raw = std.bytes.of_str(field)
+    let needs_quote = field.contains("\n") || field.contains("\r") ||
+        (raw.len() > 0u64 && (raw[0] == delimiter || raw[0] == 32u8 || raw[0] == 9u8 ||
+            raw[raw.len() - 1u64] == 32u8 || raw[raw.len() - 1u64] == 9u8))
+    let found_delim = false
+    let found_quote = false
+    for b in raw {
+        if b == delimiter { found_delim = true }
+        if quote != 0u8 && b == quote { found_quote = true }
+    }
+    if quote == 0u8 {
+        return field.clone()
+    }
+    if !needs_quote && !found_delim && !found_quote {
+        return field.clone()
+    }
+    let out: Vec<u8> = Vec.with_capacity(raw.len() + 4u64)
+    out.push(quote)
+    for b in raw {
+        if b == quote {
+            out.push(quote)
+            out.push(quote)
+        } else {
+            out.push(b)
+        }
+    }
+    out.push(quote)
+    std.text.from_utf8_lossy(out)
+}
+
+/// Serialize records to CSV using `\n` line endings and RFC 4180 quoting.
+pub fn write_csv(records: Vec<Vec<str>>) -> str {
+    myblood.write_csv_with(records, myblood.CsvOptions {})
+}
+
+/// Serialize records to CSV with custom delimiter, quote, and line-ending options.
+pub fn write_csv_with(records: Vec<Vec<str>>, opts: CsvOptions) -> str {
+    let out: Vec<u8> = []
+    let line_end = if opts.crlf { "\r\n" } else { "\n" }
+    let r = 0u64
+    while r < records.len() {
+        let row = records[r].clone()
+        let c = 0u64
+        while c < row.len() {
+            if c > 0u64 { out.push(opts.delimiter) }
+            let escaped = myblood.csv_escape_field(row[c], opts.delimiter, opts.quote)
+            for b in std.bytes.of_str(escaped) { out.push(b) }
+            c += 1u64
+        }
+        if r + 1u64 < records.len() {
+            for b in std.bytes.of_str(line_end) { out.push(b) }
+        }
+        r += 1u64
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn csv_define_headers(records: Vec<Vec<str>>) -> Vec<str> {
+    let headers: Vec<str> = []
+    if records.len() == 0u64 { return headers }
+    for cell in records[0] { headers.push(cell.clone()) }
+    headers
+}
+
+/// Parse CSV text into a header-addressed table, validating unique non-empty headers and row widths.
+pub fn parse_csv_table(text: str) -> CsvTable fails { CsvError } {
+    myblood.parse_csv_table_with(text, myblood.CsvOptions {})?
+}
+
+/// Parse CSV text into a table using custom parser options.
+pub fn parse_csv_table_with(text: str, opts: CsvOptions) -> CsvTable fails { CsvError } {
+    let records = myblood.parse_csv_with(text, opts)?
+    if records.len() == 0u64 { fail .MissingHeader }
+    let headers = myblood.csv_define_headers(records.clone())
+    if headers.len() == 0u64 { fail .MissingHeader }
+    let h = 0u64
+    while h < headers.len() {
+        if headers[h].len() == 0u64 { fail .EmptyHeader { column: h + 1u64 } }
+        let prev = 0u64
+        while prev < h {
+            if headers[prev] == headers[h] { fail .DuplicateHeader { column: h + 1u64 } }
+            prev += 1u64
+        }
+        h += 1u64
+    }
+    let rows: Vec<Vec<str>> = []
+    let r = 1u64
+    while r < records.len() {
+        let row = records[r].clone()
+        if row.len() != headers.len() {
+            fail .FieldCount { row: r, expected: headers.len(), actual: row.len() }
+        }
+        rows.push(row)
+        r += 1u64
+    }
+    CsvTable { headers, rows }
+}
+
+/// Serialize a `CsvTable` back to CSV, emitting headers followed by rows.
+pub fn write_csv_table(table: CsvTable) -> str {
+    let records: Vec<Vec<str>> = []
+    records.push(table.headers.clone())
+    for row in table.rows { records.push(row.clone()) }
+    myblood.write_csv(records)
+}
+
+/// Serialize a `CsvTable` with custom CSV writer options.
+pub fn write_csv_table_with(table: CsvTable, opts: CsvOptions) -> str {
+    let records: Vec<Vec<str>> = []
+    records.push(table.headers.clone())
+    for row in table.rows { records.push(row.clone()) }
+    myblood.write_csv_with(records, opts)
+}
+
+/// Look up a column index by header name (case-sensitive).
+pub fn CsvTable.column_index(table: CsvTable, name: str) -> Option<u64> {
+    let i = 0u64
+    while i < table.headers.len() {
+        if table.headers[i] == name { return .Some(i) }
+        i += 1u64
+    }
+    .None
+}
+
+/// Convert an object-style CSV table into a JSON array of string-valued objects.
+pub fn csv_table_to_json(table: CsvTable) -> JsonValue {
+    let rows: Vec<JsonValue> = []
+    for row in table.rows {
+        let entries: Vec<JsonEntry> = []
+        let c = 0u64
+        while c < table.headers.len() && c < row.len() {
+            entries.push(JsonEntry {
+                key: table.headers[c].clone()
+                value: JsonValue.string(row[c])
+            })
+            c += 1u64
+        }
+        rows.push(.Object(entries))
+    }
+    .Array(rows)
+}
+
+/// Parse CSV text directly into a JSON array of header-keyed string objects.
+pub fn parse_csv_to_json(text: str) -> JsonValue fails { CsvError } {
+    let table = myblood.parse_csv_table(text)?
+    myblood.csv_table_to_json(table)
+}

@@ -1,0 +1,433 @@
+namespace myblood
+
+/// A parsed node in a Mustache-style template.
+pub enum TemplateNode {
+    Text(str)
+    Variable { path: str, raw: bool }
+    Section { path: str, inverted: bool, children: Vec<TemplateNode> }
+    Partial { name: str }
+}
+
+/// Failure returned while parsing or rendering a template.
+pub enum TemplateError {
+    UnclosedTag { offset: u64 }
+    EmptyTag { offset: u64 }
+    UnclosedSection { name: str, offset: u64 }
+    UnexpectedClose { name: str, offset: u64 }
+    UnknownPartial { name: str }
+    InvalidPartial { name: str }
+    DepthExceeded
+}
+
+/// Human-readable diagnostic for a `TemplateError`.
+pub fn template_error_message(err: TemplateError) -> str {
+    match err {
+        .UnclosedTag { offset } => "unclosed template tag at byte $offset"
+        .EmptyTag { offset } => "empty template tag at byte $offset"
+        .UnclosedSection { name, offset } => "unclosed template section \"$name\" at byte $offset"
+        .UnexpectedClose { name, offset } => "unexpected closing template section \"$name\" at byte $offset"
+        .UnknownPartial { name } => "unknown template partial \"$name\""
+        .InvalidPartial { name } => "template partial \"$name\" must be a string"
+        .DepthExceeded => "template nesting or partial recursion limit exceeded"
+    }
+}
+
+priv struct TplParser {
+    data: Vec<u8>
+    pos: u64
+}
+
+priv struct TplChunk {
+    nodes: Vec<TemplateNode>
+    closed: bool
+}
+
+priv fn tpl_slice(raw: Vec<u8>, start: u64, end: u64) -> str {
+    let lo = if start > raw.len() { raw.len() } else { start }
+    let hi = if end > raw.len() { raw.len() } else if end < lo { lo } else { end }
+    let out: Vec<u8> = Vec.with_capacity(hi - lo)
+    let i = lo
+    while i < hi {
+        out.push(raw[i])
+        i += 1u64
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn tpl_trim(raw: Vec<u8>, start: u64, end: u64) -> str {
+    let lo = if start > raw.len() { raw.len() } else { start }
+    let hi = if end > raw.len() { raw.len() } else if end < lo { lo } else { end }
+    while lo < hi && (raw[lo] == 32u8 || raw[lo] == 9u8 || raw[lo] == 10u8 || raw[lo] == 13u8) {
+        lo += 1u64
+    }
+    let right = hi
+    let r = right
+    while r > lo && (raw[r - 1u64] == 32u8 || raw[r - 1u64] == 9u8 || raw[r - 1u64] == 10u8 || raw[r - 1u64] == 13u8) {
+        r -= 1u64
+    }
+    myblood.tpl_slice(raw, lo, r)
+}
+
+priv fn tpl_find_open(raw: Vec<u8>, start: u64) -> u64 {
+    let i = start
+    while i + 1u64 < raw.len() {
+        if raw[i] == 123u8 && raw[i + 1u64] == 123u8 {
+            return i
+        }
+        i += 1u64
+    }
+    raw.len()
+}
+
+priv fn tpl_find_close(raw: Vec<u8>, start: u64, triple: bool) -> u64 {
+    let i = start
+    if triple {
+        while i + 2u64 < raw.len() {
+            if raw[i] == 125u8 && raw[i + 1u64] == 125u8 && raw[i + 2u64] == 125u8 {
+                return i
+            }
+            i += 1u64
+        }
+    } else {
+        while i + 1u64 < raw.len() {
+            if raw[i] == 125u8 && raw[i + 1u64] == 125u8 {
+                return i
+            }
+            i += 1u64
+        }
+    }
+    raw.len()
+}
+
+priv fn tpl_parse_nodes(
+    mut p: TplParser,
+    stop: Option<str>,
+    depth: u64,
+) -> TplChunk fails { TemplateError } {
+    if depth > 64u64 { fail .DepthExceeded }
+    let nodes: Vec<TemplateNode> = []
+    let running = true
+    while running {
+        let open = myblood.tpl_find_open(p.data.clone(), p.pos)
+        if open >= p.data.len() {
+            if open > p.pos {
+                nodes.push(.Text(myblood.tpl_slice(p.data.clone(), p.pos, open)))
+            }
+            p.pos = open
+            return TplChunk { nodes, closed: false }
+        }
+        if open > p.pos {
+            nodes.push(.Text(myblood.tpl_slice(p.data.clone(), p.pos, open)))
+        }
+        let offset = open
+        let triple = open + 2u64 < p.data.len() &&
+            p.data[open + 2u64] == 123u8
+        let close_len = if triple { 3u64 } else { 2u64 }
+        let close = myblood.tpl_find_close(p.data.clone(), open + close_len, triple)
+        if close >= p.data.len() {
+            fail .UnclosedTag { offset }
+        }
+        let trimmed = myblood.tpl_trim(p.data.clone(), open + close_len, close)
+        p.pos = close + close_len
+        if trimmed.len() == 0u64 {
+            fail .EmptyTag { offset }
+        }
+        if triple {
+            nodes.push(.Variable { path: trimmed, raw: true })
+            continue
+        }
+        let first = trimmed.byte(0u64)
+        if first == 33u8 {
+            // Comment: discard the whole tag.
+        } else if first == 35u8 || first == 94u8 {
+            let inverted = first == 94u8
+            let name = myblood.tpl_trim(std.bytes.of_str(trimmed), 1u64, trimmed.len())
+            if name.len() == 0u64 { fail .EmptyTag { offset } }
+            let child_parser = TplParser { data: p.data.clone(), pos: p.pos }
+            let chunk = myblood.tpl_parse_nodes(mut child_parser, .Some(name.clone()), depth + 1u64)?
+            p.pos = child_parser.pos
+            if !chunk.closed {
+                fail .UnclosedSection { name, offset }
+            }
+            nodes.push(.Section { path: name, inverted, children: chunk.nodes })
+        } else if first == 47u8 {
+            let name = myblood.tpl_trim(std.bytes.of_str(trimmed), 1u64, trimmed.len())
+            if name.len() == 0u64 { fail .EmptyTag { offset } }
+            if stop is .Some(expected) {
+                if name == expected {
+                    return TplChunk { nodes, closed: true }
+                }
+            }
+            fail .UnexpectedClose { name, offset }
+        } else if first == 38u8 {
+            let name = myblood.tpl_trim(std.bytes.of_str(trimmed), 1u64, trimmed.len())
+            if name.len() == 0u64 { fail .EmptyTag { offset } }
+            nodes.push(.Variable { path: name, raw: true })
+        } else if first == 62u8 {
+            let name = myblood.tpl_trim(std.bytes.of_str(trimmed), 1u64, trimmed.len())
+            if name.len() == 0u64 { fail .EmptyTag { offset } }
+            nodes.push(.Partial { name })
+        } else {
+            nodes.push(.Variable { path: trimmed, raw: false })
+        }
+    }
+    TplChunk { nodes, closed: false }
+}
+
+/// Parse a template into an inspectable AST, validating tag and section balance.
+pub fn parse_template(source: str) -> Vec<TemplateNode> fails { TemplateError } {
+    let raw = std.bytes.of_str(source)
+    let p = TplParser { data: raw, pos: 0u64 }
+    let chunk = myblood.tpl_parse_nodes(mut p, .None, 0u64)?
+    chunk.nodes
+}
+
+priv fn tpl_split_path(path: str) -> Vec<str> {
+    let raw = std.bytes.of_str(path)
+    let out: Vec<str> = []
+    let start = 0u64
+    let i = 0u64
+    while i <= raw.len() {
+        if i == raw.len() || raw[i] == 46u8 {
+            out.push(myblood.tpl_slice(raw, start, i))
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    out
+}
+
+priv fn tpl_parse_index(token: str) -> Option<u64> {
+    let raw = std.bytes.of_str(token)
+    if raw.len() == 0u64 { return .None }
+    let value: u64 = 0u64
+    for b in raw {
+        if b < 48u8 || b > 57u8 { return .None }
+        let d = (b - 48u8).to_u64()
+        if value > 1844674407370955161u64 { return .None }
+        if value == 1844674407370955161u64 && d > 5u64 { return .None }
+        value = value * 10u64 + d
+    }
+    .Some(value)
+}
+
+priv fn tpl_step_value(cur: JsonValue, token: str) -> Option<JsonValue> {
+    if token.len() == 0u64 { return .None }
+    match cur {
+        .Object(entries) => {
+            for e in entries {
+                if e.key == token { return .Some(e.value.clone()) }
+            }
+            .None
+        }
+        .Array(items) => {
+            if myblood.tpl_parse_index(token) is .Some(i) {
+                if i < items.len() { return .Some(items[i].clone()) }
+            }
+            .None
+        }
+        _ => .None
+    }
+}
+
+priv fn tpl_lookup(stack: Vec<JsonValue>, path: str) -> Option<JsonValue> {
+    if path.len() == 0u64 { return .None }
+    if path == "." {
+        if stack.len() == 0u64 { return .None }
+        return .Some(stack[stack.len() - 1u64].clone())
+    }
+    let parts = myblood.tpl_split_path(path)
+    if parts.len() == 0u64 || parts[0].len() == 0u64 { return .None }
+    let first = parts[0].clone()
+    let found = false
+    let found_value = myblood.JsonValue.null()
+    let i = stack.len()
+    while i > 0u64 && !found {
+        i -= 1u64
+        if myblood.tpl_step_value(stack[i].clone(), first.clone()) is .Some(v) {
+            found = true
+            found_value = v
+        }
+    }
+    if !found { return .None }
+    let cur = found_value
+    let p = 1u64
+    while p < parts.len() {
+        let token = parts[p].clone()
+        if token.len() == 0u64 { return .None }
+        if myblood.tpl_step_value(cur.clone(), token) is .Some(next) {
+            cur = next
+        } else {
+            return .None
+        }
+        p += 1u64
+    }
+    .Some(cur)
+}
+
+priv fn tpl_truthy(value: Option<JsonValue>) -> bool {
+    match value {
+        .None => false
+        .Some(v) => match v {
+            .Null => false
+            .Bool(b) => b
+            .String(s) => s.len() > 0u64
+            .Array(items) => items.len() > 0u64
+            .Object(_) => true
+            .Number(_) => true
+        }
+    }
+}
+
+priv fn tpl_stringify(value: JsonValue) -> str {
+    match value {
+        .Null => ""
+        .String(s) => s.clone()
+        .Bool(b) => if b { "true" } else { "false" }
+        other => other.to_json()
+    }
+}
+
+priv fn tpl_append_bytes(mut out: Vec<u8>, text: str) {
+    for b in std.bytes.of_str(text) { out.push(b) }
+}
+
+priv fn tpl_render_nodes(
+    mut out: Vec<u8>,
+    nodes: Vec<TemplateNode>,
+    stack: Vec<JsonValue>,
+    partials: JsonValue,
+    depth: u64,
+) -> () fails { TemplateError } {
+    if depth > 64u64 { fail .DepthExceeded }
+    for node in nodes.clone() {
+        match node.clone() {
+            .Text(text) => myblood.tpl_append_bytes(mut out, text),
+            .Variable { path, raw } => {
+                if myblood.tpl_lookup(stack.clone(), path) is .Some(value) {
+                    let text = myblood.tpl_stringify(value)
+                    if raw {
+                        myblood.tpl_append_bytes(mut out, text)
+                    } else {
+                        myblood.tpl_append_bytes(mut out, myblood.escape_html(text))
+                    }
+                }
+            }
+            .Section { path, inverted, children } => {
+                let resolved = myblood.tpl_lookup(stack.clone(), path.clone())
+                let truthy = myblood.tpl_truthy(resolved.clone())
+                if inverted {
+                    if !truthy {
+                        myblood.tpl_render_nodes(
+                            mut out,
+                            children.clone(),
+                            stack.clone(),
+                            partials.clone(),
+                            depth + 1u64,
+                        )?
+                    }
+                } else if truthy {
+                    let value = resolved ?? myblood.JsonValue.null()
+                    match value {
+                        .Array(items) => {
+                            for item in items {
+                                let child_stack = stack.clone()
+                                child_stack.push(item.clone())
+                                myblood.tpl_render_nodes(
+                                    mut out,
+                                    children.clone(),
+                                    child_stack,
+                                    partials.clone(),
+                                    depth + 1u64,
+                                )?
+                            }
+                        }
+                        .Object(_) => {
+                            let child_stack = stack.clone()
+                            child_stack.push(value.clone())
+                            myblood.tpl_render_nodes(
+                                mut out,
+                                children.clone(),
+                                child_stack,
+                                partials.clone(),
+                                depth + 1u64,
+                            )?
+                        }
+                        .Bool(_) => {
+                            myblood.tpl_render_nodes(
+                                mut out,
+                                children.clone(),
+                                stack.clone(),
+                                partials.clone(),
+                                depth + 1u64,
+                            )?
+                        }
+                        .String(s) => {
+                            if s.len() > 0u64 {
+                                let child_stack = stack.clone()
+                                child_stack.push(value.clone())
+                                myblood.tpl_render_nodes(
+                                    mut out,
+                                    children.clone(),
+                                    child_stack,
+                                    partials.clone(),
+                                    depth + 1u64,
+                                )?
+                            }
+                        }
+                        .Number(_) => {
+                            let child_stack = stack.clone()
+                            child_stack.push(value.clone())
+                            myblood.tpl_render_nodes(
+                                mut out,
+                                children.clone(),
+                                child_stack,
+                                partials.clone(),
+                                depth + 1u64,
+                            )?
+                        }
+                        .Null => {}
+                    }
+                }
+            }
+            .Partial { name } => {
+                if depth >= 48u64 { fail .DepthExceeded }
+                if partials.object_get(name.clone()) is .Some(part) {
+                    if part.as_string() is .Some(source) {
+                        let nodes = myblood.parse_template(source)?
+                        myblood.tpl_render_nodes(
+                            mut out,
+                            nodes,
+                            stack.clone(),
+                            partials.clone(),
+                            depth + 1u64,
+                        )?
+                    } else {
+                        fail .InvalidPartial { name }
+                    }
+                } else {
+                    fail .UnknownPartial { name }
+                }
+            }
+        }
+    }
+}
+
+/// Render a Mustache-style template against a JSON context with HTML escaping by default.
+pub fn render_template(source: str, context: JsonValue) -> str fails { TemplateError } {
+    myblood.render_template_with_partials(source, context, myblood.JsonValue.object())?
+}
+
+/// Render a template with named partials stored as string values in a JSON object.
+pub fn render_template_with_partials(
+    source: str,
+    context: JsonValue,
+    partials: JsonValue,
+) -> str fails { TemplateError } {
+    let nodes = myblood.parse_template(source)?
+    let out: Vec<u8> = []
+    let stack: Vec<JsonValue> = []
+    stack.push(context.clone())
+    myblood.tpl_render_nodes(mut out, nodes, stack, partials, 0u64)?
+    std.text.from_utf8_lossy(out)
+}

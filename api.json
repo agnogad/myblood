@@ -5,14 +5,14 @@
   "description": "Multi-design-system desktop & WebGPU UI framework in pure Blood: 5 design systems × dark/light, ds_*/m3_*/draw_* widgets, state machines, charts, and web tooling.",
   "generatedBy": "scripts/gen-docs.mjs",
   "counts": {
-    "modules": 139,
-    "sourceFiles": 219,
-    "testFiles": 80,
-    "publicFunctions": 1906,
-    "structs": 357,
-    "enums": 116,
+    "modules": 142,
+    "sourceFiles": 225,
+    "testFiles": 83,
+    "publicFunctions": 1929,
+    "structs": 359,
+    "enums": 120,
     "constants": 11,
-    "tests": 461
+    "tests": 481
   },
   "featured": [
     "date",
@@ -2183,6 +2183,94 @@
       "enums": [
         {
           "name": "CronError",
+          "line": 5
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "csv",
+      "path": "pkg/myblood/csv.blood",
+      "functions": [
+        {
+          "name": "csv_error_message",
+          "signature": "pub fn csv_error_message(err: CsvError) -> str",
+          "line": 16
+        },
+        {
+          "name": "parse_csv",
+          "signature": "pub fn parse_csv(text: str) -> Vec<Vec<str>> fails",
+          "line": 75
+        },
+        {
+          "name": "parse_csv_with",
+          "signature": "pub fn parse_csv_with(text: str, opts: CsvOptions) -> Vec<Vec<str>> fails",
+          "line": 80
+        },
+        {
+          "name": "csv_escape_field",
+          "signature": "pub fn csv_escape_field(field: str, delimiter: u8, quote: u8) -> str",
+          "line": 164
+        },
+        {
+          "name": "write_csv",
+          "signature": "pub fn write_csv(records: Vec<Vec<str>>) -> str",
+          "line": 196
+        },
+        {
+          "name": "write_csv_with",
+          "signature": "pub fn write_csv_with(records: Vec<Vec<str>>, opts: CsvOptions) -> str",
+          "line": 201
+        },
+        {
+          "name": "parse_csv_table",
+          "signature": "pub fn parse_csv_table(text: str) -> CsvTable fails",
+          "line": 230
+        },
+        {
+          "name": "parse_csv_table_with",
+          "signature": "pub fn parse_csv_table_with(text: str, opts: CsvOptions) -> CsvTable fails",
+          "line": 235
+        },
+        {
+          "name": "write_csv_table",
+          "signature": "pub fn write_csv_table(table: CsvTable) -> str",
+          "line": 264
+        },
+        {
+          "name": "write_csv_table_with",
+          "signature": "pub fn write_csv_table_with(table: CsvTable, opts: CsvOptions) -> str",
+          "line": 272
+        },
+        {
+          "name": "CsvTable.column_index",
+          "signature": "pub fn CsvTable.column_index(table: CsvTable, name: str) -> Option<u64>",
+          "line": 280
+        },
+        {
+          "name": "csv_table_to_json",
+          "signature": "pub fn csv_table_to_json(table: CsvTable) -> JsonValue",
+          "line": 290
+        },
+        {
+          "name": "parse_csv_to_json",
+          "signature": "pub fn parse_csv_to_json(text: str) -> JsonValue fails",
+          "line": 308
+        }
+      ],
+      "structs": [
+        {
+          "name": "CsvOptions",
+          "line": 30
+        },
+        {
+          "name": "CsvTable",
+          "line": 39
+        }
+      ],
+      "enums": [
+        {
+          "name": "CsvError",
           "line": 5
         }
       ],
@@ -8438,9 +8526,24 @@
           "line": 1401
         },
         {
+          "name": "bench_csv_table_roundtrip",
+          "signature": "pub fn bench_csv_table_roundtrip(iterations: u64) -> BenchWorkloadResult",
+          "line": 1445
+        },
+        {
+          "name": "bench_toml_config_parse",
+          "signature": "pub fn bench_toml_config_parse(iterations: u64) -> BenchWorkloadResult",
+          "line": 1480
+        },
+        {
+          "name": "bench_template_render_invoice",
+          "signature": "pub fn bench_template_render_invoice(iterations: u64) -> BenchWorkloadResult",
+          "line": 1533
+        },
+        {
           "name": "run_all_perf_workloads",
           "signature": "pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>",
-          "line": 1453
+          "line": 1576
         }
       ],
       "structs": [
@@ -11038,6 +11141,44 @@
       "constants": []
     },
     {
+      "name": "template",
+      "path": "pkg/myblood/template.blood",
+      "functions": [
+        {
+          "name": "template_error_message",
+          "signature": "pub fn template_error_message(err: TemplateError) -> str",
+          "line": 23
+        },
+        {
+          "name": "parse_template",
+          "signature": "pub fn parse_template(source: str) -> Vec<TemplateNode> fails",
+          "line": 178
+        },
+        {
+          "name": "render_template",
+          "signature": "pub fn render_template(source: str, context: JsonValue) -> str fails",
+          "line": 417
+        },
+        {
+          "name": "render_template_with_partials",
+          "signature": "pub fn render_template_with_partials( source: str, context: JsonValue, partials: JsonValue, ) -> str fails",
+          "line": 422
+        }
+      ],
+      "structs": [],
+      "enums": [
+        {
+          "name": "TemplateNode",
+          "line": 4
+        },
+        {
+          "name": "TemplateError",
+          "line": 12
+        }
+      ],
+      "constants": []
+    },
+    {
       "name": "terminal_buf",
       "path": "pkg/myblood/terminal_buf.blood",
       "functions": [
@@ -11847,6 +11988,35 @@
         {
           "name": "PlaybackState",
           "line": 23
+        }
+      ],
+      "constants": []
+    },
+    {
+      "name": "toml",
+      "path": "pkg/myblood/toml.blood",
+      "functions": [
+        {
+          "name": "toml_error_message",
+          "signature": "pub fn toml_error_message(err: TomlError) -> str",
+          "line": 23
+        },
+        {
+          "name": "parse_toml",
+          "signature": "pub fn parse_toml(text: str) -> JsonValue fails",
+          "line": 1045
+        },
+        {
+          "name": "parse_toml_or_none",
+          "signature": "pub fn parse_toml_or_none(text: str) -> Option<JsonValue>",
+          "line": 1064
+        }
+      ],
+      "structs": [],
+      "enums": [
+        {
+          "name": "TomlError",
+          "line": 5
         }
       ],
       "constants": []
@@ -12928,6 +13098,7 @@
     "command_bus_tests.blood": 2,
     "crdt_doc_tests.blood": 1,
     "cron_schedule_tests.blood": 6,
+    "csv_tests.blood": 6,
     "data_grid_tests.blood": 2,
     "date_tests.blood": 11,
     "diff_view_tests.blood": 2,
@@ -12984,10 +13155,12 @@
     "sync_queue_tests.blood": 1,
     "syntax_tests.blood": 3,
     "taffy_conformance_tests.blood": 9,
+    "template_tests.blood": 7,
     "terminal_buf_tests.blood": 2,
     "text_editor_tests.blood": 5,
     "text_system_tests.blood": 8,
     "timeline_tests.blood": 2,
+    "toml_tests.blood": 7,
     "url_router_tests.blood": 2,
     "vdom_reconciler_tests.blood": 1,
     "vector_canvas_tests.blood": 2,

@@ -1,7 +1,7 @@
 # MyBlood — full API reference
 
 Generated from pkg/myblood by scripts/gen-docs.mjs. Version 2.3.0, Blood 0.0.20.
-139 modules · 1906 public functions · 461 tests.
+142 modules · 1929 public functions · 481 tests.
 See llms.txt for quick start, design-system guidance and agent rules.
 
 ### `pkg/myblood/a11y.blood` (7 functions)
@@ -401,6 +401,23 @@ Enums: `CronError`
 - `pub fn CronSchedule.matches(schedule: CronSchedule, date: CivilDate, time: CivilTime) -> bool`
 - `pub fn CronSchedule.next_after( schedule: CronSchedule, date: CivilDate, time: CivilTime, ) -> Option<CronOccurrence>`
 - `pub fn CronSchedule.next_n( schedule: CronSchedule, date: CivilDate, time: CivilTime, count: u64, ) -> Vec<CronOccurrence>`
+
+### `pkg/myblood/csv.blood` (13 functions)
+Structs: `CsvOptions`, `CsvTable`
+Enums: `CsvError`
+- `pub fn csv_error_message(err: CsvError) -> str`
+- `pub fn parse_csv(text: str) -> Vec<Vec<str>> fails`
+- `pub fn parse_csv_with(text: str, opts: CsvOptions) -> Vec<Vec<str>> fails`
+- `pub fn csv_escape_field(field: str, delimiter: u8, quote: u8) -> str`
+- `pub fn write_csv(records: Vec<Vec<str>>) -> str`
+- `pub fn write_csv_with(records: Vec<Vec<str>>, opts: CsvOptions) -> str`
+- `pub fn parse_csv_table(text: str) -> CsvTable fails`
+- `pub fn parse_csv_table_with(text: str, opts: CsvOptions) -> CsvTable fails`
+- `pub fn write_csv_table(table: CsvTable) -> str`
+- `pub fn write_csv_table_with(table: CsvTable, opts: CsvOptions) -> str`
+- `pub fn CsvTable.column_index(table: CsvTable, name: str) -> Option<u64>`
+- `pub fn csv_table_to_json(table: CsvTable) -> JsonValue`
+- `pub fn parse_csv_to_json(text: str) -> JsonValue fails`
 
 ### `pkg/myblood/cui_kit.blood` (15 functions)
 - `pub fn password_strength_score(pwd: str) -> u64`
@@ -1496,7 +1513,7 @@ Structs: `TonalRamp`
 - `pub fn ensure_wcag_contrast(fg: ui.Color, bg: ui.Color, min_ratio: f32) -> ui.Color`
 - `pub fn generate_tokens_from_seed( style: DesignStyle, seed: ui.Color, is_dark: bool, ) -> DesignTokens`
 
-### `pkg/myblood/perf_bench.blood` (54 functions)
+### `pkg/myblood/perf_bench.blood` (57 functions)
 Structs: `BenchWorkloadResult`
 - `pub fn bench_hit_tree_workload(count: u64) -> BenchWorkloadResult`
 - `pub fn bench_view_cache_scroll(rows: u64, frames: u64) -> BenchWorkloadResult`
@@ -1551,6 +1568,9 @@ Structs: `BenchWorkloadResult`
 - `pub fn bench_json_schema_rules(iterations: u64) -> BenchWorkloadResult`
 - `pub fn bench_semver_resolution(iterations: u64) -> BenchWorkloadResult`
 - `pub fn bench_cron_schedule_planner(iterations: u64) -> BenchWorkloadResult`
+- `pub fn bench_csv_table_roundtrip(iterations: u64) -> BenchWorkloadResult`
+- `pub fn bench_toml_config_parse(iterations: u64) -> BenchWorkloadResult`
+- `pub fn bench_template_render_invoice(iterations: u64) -> BenchWorkloadResult`
 - `pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult>`
 
 ### `pkg/myblood/picker.blood` (37 functions)
@@ -2019,6 +2039,13 @@ Enums: `SortDir`
 - `pub fn TableState.clear_selection(mut ts: myblood.TableState)`
 - `pub fn TableState.reset(mut ts: myblood.TableState)`
 
+### `pkg/myblood/template.blood` (4 functions)
+Enums: `TemplateNode`, `TemplateError`
+- `pub fn template_error_message(err: TemplateError) -> str`
+- `pub fn parse_template(source: str) -> Vec<TemplateNode> fails`
+- `pub fn render_template(source: str, context: JsonValue) -> str fails`
+- `pub fn render_template_with_partials( source: str, context: JsonValue, partials: JsonValue, ) -> str fails`
+
 ### `pkg/myblood/terminal_buf.blood` (15 functions)
 Structs: `TermAttr`, `TermCell`, `TermSearchMatch`, `TerminalBuffer`
 Enums: `TermColor`
@@ -2167,6 +2194,12 @@ Enums: `TrackEasing`, `LoopMode`, `PlaybackState`
 - `pub fn TimelineState.add_stagger_tracks( mut tl: TimelineState, prefix: str, count: u64, stagger_s: f32, item_duration_s: f32, from: f32, to: f32, easing: TrackEasing, )`
 - `pub fn TimelineState.step(mut tl: TimelineState, dt_s: f32) -> PlaybackState`
 - `pub fn TimelineState.sample(tl: TimelineState, track_name: str) -> f32`
+
+### `pkg/myblood/toml.blood` (3 functions)
+Enums: `TomlError`
+- `pub fn toml_error_message(err: TomlError) -> str`
+- `pub fn parse_toml(text: str) -> JsonValue fails`
+- `pub fn parse_toml_or_none(text: str) -> Option<JsonValue>`
 
 ### `pkg/myblood/url_router.blood` (16 functions)
 Structs: `RouteParam`, `RouteDef`, `RouteMatch`, `RouteBreadcrumb`, `UrlRouter`

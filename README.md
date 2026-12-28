@@ -23,9 +23,9 @@
   <img src="https://img.shields.io/badge/version-2.3.0-c8102e?style=flat-square" alt="Version 2.3.0" />
   <img src="https://img.shields.io/badge/blood-0.0.20-160a0e?style=flat-square" alt="Blood 0.0.20" />
   <img src="https://img.shields.io/badge/design%20systems-5%20%C3%97%202%20modes-c8102e?style=flat-square" alt="5 Design Systems x 2 Modes" />
-  <img src="https://img.shields.io/badge/modules-139-160a0e?style=flat-square" alt="139 Modules" />
-  <img src="https://img.shields.io/badge/tests-461%2F461%20passing-c8102e?style=flat-square" alt="461/461 Tests Passing" />
-  <img src="https://img.shields.io/badge/public%20functions-1906-160a0e?style=flat-square" alt="1906 Public Functions" />
+  <img src="https://img.shields.io/badge/modules-142-160a0e?style=flat-square" alt="142 Modules" />
+  <img src="https://img.shields.io/badge/tests-481%2F481%20passing-c8102e?style=flat-square" alt="481/481 Tests Passing" />
+  <img src="https://img.shields.io/badge/public%20functions-1929-160a0e?style=flat-square" alt="1929 Public Functions" />
 </p>
 
 <p align="center">
@@ -80,9 +80,9 @@ The public face of MyBlood is a hand-built static site with no web framework and
 |---|---|
 | [`/`](https://agnogad.github.io/myblood/) | **Manifesto** — WebGL arterial-flow hero with a live ECG HUD, scroll-driven chapters, a five-skin token theatre, four interactive browser specimens, live code tabs, and a WCAG contrast matrix computed in the browser from the same tokens. |
 | [`/demo/`](https://agnogad.github.io/myblood/demo/) | **Live Lab** — a domain-warped fluid rendered with WGSL on WebGPU and an adaptive low-resolution Canvas 2D fallback. Four Material 3 tonal schemes (Crimson, Venous, Plasma, Rose), pointer stirring, pulse on click or `Space`, `P` to pause, `T` to cycle, `1`–`4` to pick a scheme, `I` for the token sheet. |
-| [`/atlas/`](https://agnogad.github.io/myblood/atlas/) | **Component Atlas** — interactive specimens of every `ds_*` primitive across five design systems and two polarities, plus 15 live workbenches (Calendar, Picker, Color Studio, Number Field, BM25/VDOM, JSON Pointer & Regex, and JSON Schema / SemVer / Cron) whose transitions mirror the Blood state machines, a measured 10-skin WCAG contrast matrix and AA/AAA table, and an API explorer reading `api.json`. |
+| [`/atlas/`](https://agnogad.github.io/myblood/atlas/) | **Component Atlas** — interactive specimens of every `ds_*` primitive across five design systems and two polarities, plus 16 live workbenches (Calendar, Picker, Color Studio, Number Field, BM25/VDOM, JSON Pointer & Regex, JSON Schema / SemVer / Cron, and CSV / TOML / Template Studio) whose transitions mirror the Blood state machines, a measured 10-skin WCAG contrast matrix and AA/AAA table, and an API explorer reading `api.json`. |
 | [`/launcher/`](https://agnogad.github.io/myblood/launcher/) | **Crimson Launcher Specimen** — interactive Minecraft launcher UI rebuilt in MyBlood's Arterial Crimson & Venous Glass aesthetic with live `BloodPool` droplet physics, collapsible instance groups, frosted inspector, and matching native Blood app (`examples/blood_launcher/`). |
-| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 139 modules, 1906 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
+| [`/api.json`](https://agnogad.github.io/myblood/api.json) | **Generated API catalog** — machine-readable index of all 142 modules, 1929 public signatures, structs, enums and test counts, generated from source by `scripts/gen-docs.mjs`. |
 | [`/llms.txt`](https://agnogad.github.io/myblood/llms.txt) · [`/llms-full.txt`](https://agnogad.github.io/myblood/llms-full.txt) | **Agent docs** — compact usage guide and full signature reference for coding agents, generated from the same source of truth. |
 
 All three pages self-host Instrument Serif, Instrument Sans and JetBrains Mono, honour `prefers-reduced-motion`, and work from any static file server.
@@ -122,7 +122,7 @@ Every row below is backed by zero-dependency, unit-tested Blood modules shipping
 | **IDE & Productivity Primitives** | `DockTree`, `SplitPaneState` (RK4 springs), `FileTreeState` + fuzzy finder, `TextEditorState` + `Syntax`, `DiffView` (unified & split), `TerminalBuffer` (ANSI/VT100), `IdeWorkbench` | Mostly external application-layer code |
 | **Data, Canvas & Collaboration** | 1M-row 2D `DataGridState`, `MasonryLayout`, infinite `GraphCanvasState` (DAG + Bézier), `CrdtTextDoc` (RGA collaborative text + presence), `ChatStreamState` (AI streaming + tool cards) | Built per application |
 | **Input, Layout & Accessibility** | Flexbox/Grid (`layout_engine`), z-ordered `HitTree` + `ViewCache`, floating flip/shift `overlay_layout`, `GestureRecognizer`, 2D spatial `A11yNavTree` + focus traps + live WCAG `UiInspector` | Partial focus/layout; rarely includes spatial nav, floating collision, or DevTools audit |
-| **Built-in Verification** | **477 automated tests** (461 core VM + 16 mobile) + **53 self-verifying native benchmark workloads** (`blood run demo_bench.main`) + live Component Atlas (15 live workbenches) | External test harnesses |
+| **Built-in Verification** | **497 automated tests** (481 core VM + 16 mobile) + **56 self-verifying native benchmark workloads** (`blood run demo_bench.main`) + live Component Atlas (16 live workbenches) | External test harnesses |
 
 ---
 
@@ -224,7 +224,7 @@ pub fn main() -> u8 {
 
 ```bash
 blood check
-blood test pkg/myblood --engine vm             # 461/461 passed
+blood test pkg/myblood --engine vm             # 481/481 passed
 blood test examples/showcase_suite --engine vm # 4-in-1 GPU UI Kit showcase state test
 blood test examples/blood_launcher --engine vm # Crimson Launcher state test
 blood test pkg/myblood-mobile --engine vm      # 9/9 passed (mobile tokens, seed themes & styles)
@@ -234,7 +234,7 @@ blood run demo_enterprise_suite.main           # native zero-C RBAC + DAG + OLAP
 blood run demo_pro_suite.main                  # native zero-C Router + i18n + Kanban + Calendar + Gantt + Chart + RichText pipeline
 blood run demo_agent_lab.main                  # native zero-C AI agent + CRDT + flamegraph + DAG lab
 blood run demo_ide.main                        # native zero-C composite IDE workbench demo
-blood run demo_bench.main                      # native zero-C 53-workload benchmark suite
+blood run demo_bench.main                      # native zero-C 56-workload benchmark suite
 ./scripts/test-mobile.sh                       # sync check + blood check + mobile suites
 node scripts/gen-docs.mjs                      # refresh api.json, llms.txt, llms-full.txt
 ```
@@ -349,7 +349,7 @@ nix-shell --run "./bin/demo-gui-app"
 | [`examples/gallery/`](examples/gallery/) | **M3 Gallery** | Interactive showcase of Material 3 widgets, `Router` back/forward, `History` undo/redo, `ToastQueue`, dialogs, canvas icons, and `Bridge` TypeScript client preview. |
 | [`examples/pulse/`](examples/pulse/) | **Crimson Pulse** | Original animated blood curtain, particle physics, and cardiac ECG monitor. |
 | [`examples/mobile/`](examples/mobile/) | **MyBlood Mobile** | Expo + Blood Native iOS/Android starter with `myblood.mobile` tokens, spring-animated pulse counter, native input/switch controls, and live 5-system × Dark/Light switching. |
-| [`examples/bench/`](examples/bench/) | **Engine Benchmark CLI** | Zero-C native runner (`blood run demo_bench.main`) executing all 53 self-verifying engine workloads. |
+| [`examples/bench/`](examples/bench/) | **Engine Benchmark CLI** | Zero-C native runner (`blood run demo_bench.main`) executing all 56 self-verifying engine workloads. |
 | [`examples/cli/`](examples/cli/) | **Terminal Demo** | Pure Blood zero-C native binary example. |
 | [`web/landing/`](web/landing/) | **Manifesto** | Circulation showcase: WebGL hero, token theatre, four interactive specimens, WCAG matrix, static and framework-free. |
 | [`web/demo/`](web/demo/) | **Live Lab** | WebGPU/WGSL fluid with adaptive Canvas 2D fallback, four tonal schemes, pulse, pause, keyboard shortcuts, and a Material 3 role sheet. |
@@ -358,7 +358,7 @@ nix-shell --run "./bin/demo-gui-app"
 
 ## Architecture & Modules (`pkg/myblood/`)
 
-MyBlood ships **139 framework modules** (219 `.blood` files including 80 test suites) organized into cohesive, independently testable units:
+MyBlood ships **142 framework modules** (225 `.blood` files including 83 test suites) organized into cohesive, independently testable units:
 
 ### App Shell, Config & IPC
 
@@ -436,13 +436,16 @@ MyBlood ships **139 framework modules** (219 `.blood` files including 80 test su
 | `vdom_reconciler.blood` | Zero-dependency keyed virtual tree diffing engine (`VNode`, `reconcile_trees`) emitting minimal `ReplaceNode`/`UpdateText`/`SetProp`/`RemoveProp`/`InsertChild`/`RemoveChild`/`MoveChild` patch streams |
 | `sync_queue.blood` | Zero-dependency offline-first optimistic `SyncQueue` with idempotency-key deduplication, exponential backoff retries, `ClientWins`/`ServerWins`/`LastWriteWins` conflict resolution, and ack compaction |
 | `onboarding_tour.blood` | Zero-dependency interactive product tour `TourState` with conditional step skipping, progress tracking, spotlight mask cutout, and viewport edge auto-flipping coachmark placement |
-| `perf_bench.blood` | Self-verifying 53-workload benchmark suite (`hit_tree_spatial`, `view_cache_scroll`, `data_grid_1m_scroll`, `spring_split_120hz`, `text_editor_syntax_burst`, `signal_graph_cascade`, `markdown_parse_toc`, `graph_canvas_cull`, `file_tree_fuzzy`, `timeline_stagger`, `a11y_spatial_nav`, `code_diff_engine`, `ide_workbench_e2e`, `terminal_ansi_scroll`, `ai_chat_stream`, `gesture_multitouch`, `crdt_convergence`, `floating_popover`, `virtual_masonry_2k`, `palette_wcag_gen`, `statechart_workflow`, `nle_clip_sequencer`, `query_filter_dsl`, `spreadsheet_dag_recalc`, `flamegraph_layout_1k`, `vector_canvas_align_svg`, `gantt_cpm_schedule`, `rich_text_doc_export`, `chart_multi_series_layout`, `kanban_wip_rebalance`, `calendar_collision_grid`, `i18n_cldr_plural`, `url_router_nav`, `pivot_olap_p95`, `print_pagination_report`, `workflow_dag_eval`, `notif_center_dnd_group`, `rbac_policy_eval`, `spatial_hash_cull`, `enterprise_pipeline_e2e`, `bm25_fulltext_search`, `vdom_keyed_reconcile`, `offline_sync_queue`, `spotlight_tour_layout`, `json_data_interop`, `encoding_crypto_hash`, `regex_pike_vm`, `json_schema_validation`, `semver_range_resolution`, `cron_schedule_planner`) |
+| `perf_bench.blood` | Self-verifying 56-workload benchmark suite (`hit_tree_spatial`, `view_cache_scroll`, `data_grid_1m_scroll`, `spring_split_120hz`, `text_editor_syntax_burst`, `signal_graph_cascade`, `markdown_parse_toc`, `graph_canvas_cull`, `file_tree_fuzzy`, `timeline_stagger`, `a11y_spatial_nav`, `code_diff_engine`, `ide_workbench_e2e`, `terminal_ansi_scroll`, `ai_chat_stream`, `gesture_multitouch`, `crdt_convergence`, `floating_popover`, `virtual_masonry_2k`, `palette_wcag_gen`, `statechart_workflow`, `nle_clip_sequencer`, `query_filter_dsl`, `spreadsheet_dag_recalc`, `flamegraph_layout_1k`, `vector_canvas_align_svg`, `gantt_cpm_schedule`, `rich_text_doc_export`, `chart_multi_series_layout`, `kanban_wip_rebalance`, `calendar_collision_grid`, `i18n_cldr_plural`, `url_router_nav`, `pivot_olap_p95`, `print_pagination_report`, `workflow_dag_eval`, `notif_center_dnd_group`, `rbac_policy_eval`, `spatial_hash_cull`, `enterprise_pipeline_e2e`, `bm25_fulltext_search`, `vdom_keyed_reconcile`, `offline_sync_queue`, `spotlight_tour_layout`, `json_data_interop`, `encoding_crypto_hash`, `regex_pike_vm`, `json_schema_validation`, `semver_range_resolution`, `cron_schedule_planner`, `csv_table_roundtrip`, `toml_config_parse`, `template_render_invoice`) |
 | `json_value.blood` | Zero-dependency RFC 8259 JSON DOM (`JsonValue`, ordered `JsonEntry`) with strict parser (depth cap, UTF-16 surrogates, error offsets), compact/pretty serializers, deep equality, JSON Pointer (RFC 6901), JSON Patch (RFC 6902 apply + diff), and Merge Patch (RFC 7396) |
 | `encoding.blood` | Zero-FFI encoding and hashing toolkit: hex, Base64/Base64URL, percent/form encoding, CRC32, Adler-32, FNV-1a 32/64, SHA-256, and HMAC-SHA256 |
 | `regex_engine.blood` | Zero-dependency Pike VM regex engine with classes/shorthands, anchors/word boundaries, alternation, captures, greedy/lazy quantifiers including `{m,n}`, `case_insensitive`/`multiline`/`dot_all` flags, step budget, and find/all/split/replace |
 | `json_schema.blood` | Zero-dependency JSON Schema validator (`type`, `enum`, `const`, numeric bounds/`multipleOf`, UTF-8 `minLength`/`maxLength`/`pattern` via the regex engine, array `prefixItems`/`items`/`uniqueItems`, object `required`/`properties`/`additionalProperties`, `allOf`/`anyOf`/`oneOf`/`not`/`if-then-else`, and local `#/$defs` refs) with path-aware issues |
 | `semver.blood` | SemVer 2.0.0 parser, precedence ordering, prerelease rules, build metadata, bump helpers, npm-style ranges (`^`, `~`, comparators, wildcards, x-ranges, hyphen, `||`), max-satisfying resolution, and sorting |
 | `cron_schedule.blood` | Zero-dependency 5-field cron parser and planner: lists, ranges, steps (including `5/20`), month/weekday names, `?`, macros (`@yearly`…`@hourly`), Vixie day-of-month/day-of-week OR matching, and next-occurrence search |
+| `csv.blood` | Zero-dependency RFC 4180 CSV parser/writer with configurable delimiter/quote/trim/CRLF options, strict rectangular `CsvTable` header validation, column lookup, and JSON record conversion |
+| `toml.blood` | Zero-dependency TOML parser producing ordered `JsonValue` documents: tables, arrays of tables, dotted/quoted keys, inline tables, arrays, basic/literal/multiline strings, escapes, integer bases, floats, inf/nan, dates/times, and located diagnostics |
+| `template.blood` | Zero-dependency Mustache-style template engine over `JsonValue`: escaped and raw variables, dotted/indexed lookup, array/object/inverted sections, comments, named partials with recursion cap, and an inspectable `TemplateNode` AST |
 | `input.blood` | Hitboxes, pointer/keyboard modifiers, keystroke parsing, mouse/scroll/key event models, and topmost `hit_test` |
 | `focus.blood` | Hierarchical focus tree, focus paths, key contexts, and capture/bubble `ActionDispatch` with stop-propagation |
 | `keymap.blood` | Contextual `Keymap` with predicate scoring, multi-stroke sequences, and pending/action matching |
@@ -562,7 +565,7 @@ MyBlood ships **139 framework modules** (219 `.blood` files including 80 test su
 
 ## Test Suite
 
-Run the full suite with `blood test pkg/myblood --engine vm` (**461 / 461 passing**, 0 refused):
+Run the full suite with `blood test pkg/myblood --engine vm` (**481 / 481 passing**, 0 refused):
 
 | Test File | Coverage |
 |---|---|
@@ -642,10 +645,13 @@ Run the full suite with `blood test pkg/myblood --engine vm` (**461 / 461 passin
 | `json_schema_tests.blood` | 6 tests — type/required/additionalProperties validation, enum/const/numeric bounds, UTF-8 string length and regex patterns, array constraints, boolean composition, and local `$ref` diagnostics |
 | `semver_tests.blood` | 6 tests — strict SemVer parsing/rejections, precedence and build metadata, caret/tilde/comparator/wildcard/OR/hyphen ranges, prerelease gating, max-satisfying resolution, and sorting |
 | `cron_schedule_tests.blood` | 6 tests — field parsing and macros, malformed-field diagnostics, month/weekday names and steps, Vixie DOM/DOW rules, next-occurrence rollover, leap-day search, and `next_n` expansion |
+| `csv_tests.blood` | 6 tests — RFC 4180 quoting/escapes/newlines/BOM, custom options/trimming, table validation and JSON conversion, writer round-trips, and malformed-input diagnostics |
+| `toml_tests.blood` | 7 tests — scalars/comments/dotted/quoted keys, strings and escapes, arrays and inline tables, nested tables and arrays of tables, number bases/floats/dates, located errors, and empty/quoted-key edge cases |
+| `template_tests.blood` | 7 tests — escaped/raw variables and dotted paths, array/object sections, inverted truthiness, partials and recursion errors, comments/current context/AST nodes, malformed-tag diagnostics, and a realistic HTML invoice |
 | `gpu_icons_tests.blood` | 1 test — verifies all 45 GPU vector icon variants and catalog enumeration |
 | `gpu_surfaces_tests.blood` | 1 test — validates all 5 curated GPU theme presets (`arterial_dark`, `rose_light`, `midnight_ide`, `pastel_glass`, `fluent_mist`) and media card descriptors |
 | `gpu_ide_widgets_tests.blood` | 1 test — verifies IDE tab/line/diff/blame & agent session descriptors composed with `SyntaxLang` tokenization |
-| `perf_bench_tests.blood` | 1 test — runs all 53 self-verifying competitive benchmark workloads end-to-end |
+| `perf_bench_tests.blood` | 1 test — runs all 56 self-verifying competitive benchmark workloads end-to-end |
 
 ---
 
@@ -671,7 +677,7 @@ myblood/
 │   ├── sync_search_lab/  # Zero-C native BM25 + Keyed VDOM + Offline Sync + Spotlight Tour lab (`blood run demo_sync_search_lab.main`)
 │   └── cli/              # Zero-C pure Blood terminal demo (demo_app)
 ├── pkg/
-│   ├── myblood/          # Core framework library & 461 unit tests (219 files, 139 modules + 80 test suites)
+│   ├── myblood/          # Core framework library & 481 unit tests (225 files, 142 modules + 83 test suites)
 │   └── myblood-mobile/   # Optional Blood Native mobile tokens, styles, ds_* widgets & tests
 ├── vendor/
 │   └── blood-native/     # Vendored MIT Blood Native `native` runtime for offline workspace checks

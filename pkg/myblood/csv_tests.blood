@@ -1,0 +1,246 @@
+namespace myblood
+
+priv fn csv_test_parse(text: str) -> Vec<Vec<str>> {
+    myblood.parse_csv(text) ?? []
+}
+
+priv fn csv_test_table(text: str) -> CsvTable {
+    myblood.parse_csv_table(text) ?? myblood.CsvTable { headers: [], rows: [] }
+}
+
+priv fn csv_test_row3(a: str, b: str, c: str) -> Vec<str> {
+    let row: Vec<str> = []
+    row.push(a.clone())
+    row.push(b.clone())
+    row.push(c.clone())
+    row
+}
+
+test "csv parses RFC 4180 records, quoting, BOM and line endings" {
+    let rows = myblood.parse_csv("id,name,note\r\n1,\"Ada, Lovelace\",\"well \"\"quoted\"\"\"\r\n2,Grace,\"line1\nline2\"\r\n")?
+    assert rows.len() == 3u64
+    assert rows[0u64].len() == 3u64
+    assert rows[0u64][0u64] == "id" && rows[0u64][1u64] == "name" && rows[0u64][2u64] == "note"
+    assert rows[1u64][1u64] == "Ada, Lovelace"
+    assert rows[1u64][2u64] == "well \"quoted\""
+    assert rows[2u64][1u64] == "Grace"
+    assert rows[2u64][2u64] == "line1\nline2"
+
+    let lf = myblood.csv_test_parse("a,b\n1,2")
+    assert lf.len() == 2u64 && lf[1u64][0u64] == "1" && lf[1u64][1u64] == "2"
+    let cr = myblood.csv_test_parse("a,b\r1,2\r")
+    assert cr.len() == 2u64 && cr[1u64][1u64] == "2"
+    let none = myblood.csv_test_parse("")
+    assert none.len() == 0u64
+    let trailing = myblood.csv_test_parse("a,b,")
+    assert trailing[0u64].len() == 3u64 && trailing[0u64][2u64] == ""
+    let quoted_empty = myblood.csv_test_parse("\"\",x")
+    assert quoted_empty[0u64].len() == 2u64 && quoted_empty[0u64][0u64] == ""
+}
+
+test "csv supports custom delimiters, quotes, trimming and blank-line skipping" {
+    let opts = myblood.CsvOptions {
+        delimiter: 59u8
+        quote: 39u8
+        trim: true
+        skip_empty_lines: true
+    }
+    let rows = myblood.parse_csv_with(" name ; 'role ; tag' ; score \n\n Ada ; 'dev ; core' ; 10 \n", opts)?
+    assert rows.len() == 2u64
+    assert rows[0u64][0u64] == "name" && rows[0u64][1u64] == "role ; tag" && rows[0u64][2u64] == "score"
+    assert rows[1u64][0u64] == "Ada" && rows[1u64][1u64] == "dev ; core" && rows[1u64][2u64] == "10"
+
+    let tsv_opts = myblood.CsvOptions { delimiter: 9u8 }
+    let tsv = myblood.parse_csv_with("a\tb\tc\n1\t\"x\ty\"\t3\n", tsv_opts)?
+    assert tsv.len() == 2u64 && tsv[0u64].len() == 3u64
+    assert tsv[1u64][1u64] == "x\ty"
+
+    let keep_blank = myblood.csv_test_parse("a,b\n\n1,2\n")
+    assert keep_blank.len() == 3u64 && keep_blank[1u64].len() == 1u64
+
+    let skipped = myblood.parse_csv_with("a,b\n\n1,2\n", myblood.CsvOptions { skip_empty_lines: true })?
+    assert skipped.len() == 2u64
+
+    let quote_disabled = myblood.parse_csv_with("\"a\",b", myblood.CsvOptions { quote: 0u8 })?
+    assert quote_disabled[0u64][0u64] == "\"a\""
+}
+
+test "csv reports malformed quotes, options and table errors" {
+    let unterminated = try {
+        let _ = myblood.parse_csv("id,\"open")?
+        false
+    } catch {
+        myblood.CsvError.UnterminatedQuote { record, field } => record == 1u64 && field == 2u64
+        _ => false
+    }
+    assert unterminated
+
+    let trailing = try {
+        let _ = myblood.parse_csv("a,\"b\"junk")?
+        false
+    } catch {
+        myblood.CsvError.MalformedQuote { record, field } => record == 1u64 && field == 2u64
+        _ => false
+    }
+    assert trailing
+
+    let stray = try {
+        let _ = myblood.parse_csv("a,b\"c")?
+        false
+    } catch {
+        myblood.CsvError.MalformedQuote { record, field } => record == 1u64 && field == 2u64
+        _ => false
+    }
+    assert stray
+
+    let invalid = try {
+        let _ = myblood.parse_csv_with("a,b", myblood.CsvOptions { delimiter: 34u8 })?
+        false
+    } catch {
+        myblood.CsvError.InvalidOptions => true
+        _ => false
+    }
+    assert invalid
+
+    let missing_header = try {
+        let _ = myblood.parse_csv_table("")?
+        false
+    } catch {
+        myblood.CsvError.MissingHeader => true
+        _ => false
+    }
+    assert missing_header
+
+    let empty_header = try {
+        let _ = myblood.parse_csv_table(",b\n1,2")?
+        false
+    } catch {
+        myblood.CsvError.EmptyHeader { column } => column == 1u64
+        _ => false
+    }
+    assert empty_header
+
+    let duplicate = try {
+        let _ = myblood.parse_csv_table("a,b,a\n1,2,3")?
+        false
+    } catch {
+        myblood.CsvError.DuplicateHeader { column } => column == 3u64
+        _ => false
+    }
+    assert duplicate
+
+    let ragged = try {
+        let _ = myblood.parse_csv_table("a,b\n1\n2,3,4")?
+        false
+    } catch {
+        myblood.CsvError.FieldCount { row, expected, actual } => row == 1u64 && expected == 2u64 && actual == 1u64
+        _ => false
+    }
+    assert ragged
+
+    assert myblood.csv_error_message(.InvalidOptions) == "CSV delimiter and quote characters must be distinct non-newline values"
+    assert myblood.csv_error_message(.MissingHeader) == "CSV table requires a header row"
+    assert myblood.csv_error_message(.UnterminatedQuote { record: 2u64, field: 3u64 }) == "unterminated quoted field in record 2, field 3"
+    assert myblood.csv_error_message(.MalformedQuote { record: 1u64, field: 1u64 }) == "malformed quote in record 1, field 1"
+    assert myblood.csv_error_message(.DuplicateHeader { column: 4u64 }) == "duplicate CSV header at column 4"
+    assert myblood.csv_error_message(.EmptyHeader { column: 2u64 }) == "empty CSV header at column 2"
+    assert myblood.csv_error_message(.FieldCount { row: 5u64, expected: 3u64, actual: 2u64 }) == "CSV row 5 has 2 field(s), expected 3"
+}
+
+test "csv writer escapes fields and round-trips multiline records" {
+    let records: Vec<Vec<str>> = []
+    records.push(myblood.csv_test_row3("id", "name", "note"))
+    records.push(myblood.csv_test_row3("1", "Ada, Lovelace", "said \"hi\""))
+    records.push(myblood.csv_test_row3("2", "Grace", "line1\nline2"))
+    records.push(myblood.csv_test_row3("3", "  padded  ", ""))
+    let csv = myblood.write_csv(records.clone())
+    assert csv.contains("\"Ada, Lovelace\"")
+    assert csv.contains("\"said \"\"hi\"\"\"")
+    assert csv.contains("\"line1\nline2\"")
+    assert csv.contains("\"  padded  \"")
+    let decoded = myblood.parse_csv(csv)?
+    assert decoded.len() == 4u64
+    assert decoded[1u64][1u64] == "Ada, Lovelace"
+    assert decoded[1u64][2u64] == "said \"hi\""
+    assert decoded[2u64][2u64] == "line1\nline2"
+    assert decoded[3u64][1u64] == "  padded  "
+
+    let crlf = myblood.write_csv_with(records.clone(), myblood.CsvOptions { crlf: true })
+    assert crlf.contains("\r\n")
+    let crlf_back = myblood.parse_csv(crlf)?
+    assert crlf_back.len() == 4u64 && crlf_back[2u64][2u64] == "line1\nline2"
+
+    let tsv_rows: Vec<Vec<str>> = []
+    tsv_rows.push(myblood.csv_test_row3("a", "b\tc", "d\"e"))
+    let tsv = myblood.write_csv_with(
+        tsv_rows,
+        myblood.CsvOptions { delimiter: 9u8 },
+    )
+    assert tsv == "a\t\"b\tc\"\t\"d\"\"e\""
+    let parsed_tsv = myblood.parse_csv_with(tsv, myblood.CsvOptions { delimiter: 9u8 })?
+    assert parsed_tsv[0u64][1u64] == "b\tc" && parsed_tsv[0u64][2u64] == "d\"e"
+
+    assert myblood.csv_escape_field("plain", 44u8, 34u8) == "plain"
+    assert myblood.csv_escape_field("a,b", 44u8, 34u8) == "\"a,b\""
+    assert myblood.csv_escape_field("", 44u8, 34u8) == ""
+    assert myblood.csv_escape_field("a\"b", 44u8, 34u8) == "\"a\"\"b\""
+}
+
+test "csv tables expose headers, columns, JSON objects and round-trip output" {
+    let table = myblood.csv_test_table("id,name,role\n1,Ada,admin\n2,Grace,user\n")
+    assert table.headers.len() == 3u64
+    assert table.rows.len() == 2u64
+    assert table.headers[0u64] == "id" && table.headers[1u64] == "name" && table.headers[2u64] == "role"
+    assert table.rows[1u64][2u64] == "user"
+    let col = table.column_index("name") ?? 99u64
+    assert col == 1u64
+    assert table.column_index("missing").is_none()
+
+    let json = myblood.csv_table_to_json(table.clone())
+    assert json.kind() == "array"
+    assert json.array_len() == 2u64
+    let first = json.array_get(0u64) ?? myblood.JsonValue.null()
+    let first_name = first.object_get("name") ?? myblood.JsonValue.null()
+    let first_text = first_name.as_string() ?? ""
+    assert first_text == "Ada"
+    let second = json.array_get(1u64) ?? myblood.JsonValue.null()
+    let second_role = second.object_get("role") ?? myblood.JsonValue.null()
+    let second_text = second_role.as_string() ?? ""
+    assert second_text == "user"
+
+    let direct = myblood.parse_csv_to_json("id,score\n7,99\n")?
+    let row = direct.array_get(0u64) ?? myblood.JsonValue.null()
+    let cell = row.object_get("score") ?? myblood.JsonValue.null()
+    let cell_text = cell.as_string() ?? ""
+    assert cell_text == "99"
+
+    let written = myblood.write_csv_table(table.clone())
+    assert written == "id,name,role\n1,Ada,admin\n2,Grace,user"
+    let reparsed = myblood.parse_csv_table(written)?
+    assert reparsed.rows.len() == 2u64 && reparsed.rows[0u64][1u64] == "Ada"
+    let with_opts = myblood.write_csv_table_with(reparsed.clone(), myblood.CsvOptions { delimiter: 58u8 })
+    assert with_opts.starts_with("id:name:role")
+    let parsed_colon = myblood.parse_csv_table_with(with_opts, myblood.CsvOptions { delimiter: 58u8 })?
+    assert parsed_colon.rows[1u64][0u64] == "2"
+}
+
+test "csv preserves unicode, embedded CRLF and trailing delimiters" {
+    let rows = myblood.parse_csv("name,quote\n\"Doe, \"\"John\"\"\",\"a\r\nb\"\n\"Élodie 漢字\",\"tab\there\"\n")?
+    assert rows.len() == 3u64
+    assert rows[1u64][0u64] == "Doe, \"John\""
+    assert rows[1u64][1u64] == "a\r\nb"
+    assert rows[2u64][0u64] == "Élodie 漢字"
+    assert rows[2u64][1u64] == "tab\there"
+
+    let trailing = myblood.parse_csv("a,b,\n1,2,\n")?
+    assert trailing.len() == 2u64
+    assert trailing[0u64].len() == 3u64 && trailing[0u64][2u64] == ""
+    assert trailing[1u64].len() == 3u64 && trailing[1u64][2u64] == ""
+
+    let quoted_at_eof = myblood.parse_csv("a,\"b\"")?
+    assert quoted_at_eof[0u64][1u64] == "b"
+    let spaces = myblood.parse_csv(" a , b \n")?
+    assert spaces[0u64][0u64] == " a " && spaces[0u64][1u64] == " b "
+    let trimmed = myblood.parse_csv_with(" a , b \n", myblood.CsvOptions { trim: true })?
+    assert trimmed[0u64][0u64] == "a" && trimmed[0u64][1u64] == "b"
+}

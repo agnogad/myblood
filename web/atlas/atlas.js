@@ -4175,4 +4175,826 @@
     sscRenderAll();
   }
 
+
+  /* ======================================================================
+     B.16 — CSV TABLE, TOML CONFIG & TEMPLATE RENDERER
+     Mirrors pkg/myblood/csv.blood, toml.blood and template.blood.
+     ====================================================================== */
+  const dttCsvEl = $('#dtt-csv');
+  if (dttCsvEl) {
+    const dttTomlEl = $('#dtt-toml');
+    const dttTplEl = $('#dtt-tpl');
+    const dttCtxEl = $('#dtt-tpl-ctx');
+    const dttPartialsEl = $('#dtt-tpl-partials');
+    const dttCsvStatusEl = $('#dtt-csv-status');
+    const dttCsvOutEl = $('#dtt-csv-out');
+    const dttTomlStatusEl = $('#dtt-toml-status');
+    const dttTomlOutEl = $('#dtt-toml-out');
+    const dttTplStatusEl = $('#dtt-tpl-status');
+    const dttTplOutEl = $('#dtt-tpl-out');
+    const dttSnipEl = $('#snip-dtt');
+    const dttHasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+    const dttSetOwn = (obj, key, value) => {
+      Object.defineProperty(obj, key, { value, writable: true, enumerable: true, configurable: true });
+    };
+
+    /* ---------- RFC 4180 CSV parser + table conversion ---------- */
+    const dttParseCsv = (text) => {
+      let src = String(text);
+      let pos = 0;
+      if (src.charCodeAt(0) === 0xFEFF) pos = 1;
+      const records = [];
+      const fail = (message, extra) => {
+        const error = new Error(message);
+        error.csv = true;
+        if (extra) Object.assign(error, extra);
+        throw error;
+      };
+      while (pos < src.length) {
+        const recordNo = records.length + 1;
+        const fields = [];
+        let recordDone = false;
+        while (!recordDone) {
+          const fieldNo = fields.length + 1;
+          if (src[pos] === '"') {
+            pos += 1;
+            let field = '';
+            let closed = false;
+            while (pos < src.length && !closed) {
+              const ch = src[pos];
+              pos += 1;
+              if (ch === '"') {
+                if (src[pos] === '"') { field += '"'; pos += 1; }
+                else closed = true;
+              } else {
+                field += ch;
+              }
+            }
+            if (!closed) fail(`unterminated CSV quote in record ${recordNo}, field ${fieldNo}`, { record: recordNo, field: fieldNo });
+            if (pos < src.length && src[pos] !== ',' && src[pos] !== '\n' && src[pos] !== '\r') {
+              fail(`malformed CSV quote in record ${recordNo}, field ${fieldNo}`, { record: recordNo, field: fieldNo });
+            }
+            fields.push(field);
+          } else {
+            const start = pos;
+            while (pos < src.length) {
+              const ch = src[pos];
+              if (ch === ',' || ch === '\n' || ch === '\r') break;
+              if (ch === '"') fail(`malformed CSV quote in record ${recordNo}, field ${fieldNo}`, { record: recordNo, field: fieldNo });
+              pos += 1;
+            }
+            fields.push(src.slice(start, pos));
+          }
+          if (src[pos] === ',') { pos += 1; continue; }
+          if (src[pos] === '\r') {
+            pos += 1;
+            if (src[pos] === '\n') pos += 1;
+          } else if (src[pos] === '\n') {
+            pos += 1;
+          }
+          recordDone = true;
+        }
+        records.push(fields);
+      }
+      return records;
+    };
+
+    const dttCsvTable = (text) => {
+      const records = dttParseCsv(text);
+      if (records.length === 0) {
+        const e = new Error('CSV table requires a header row'); e.csv = true; throw e;
+      }
+      const headers = records[0];
+      if (headers.length === 0) {
+        const e = new Error('CSV table requires a header row'); e.csv = true; throw e;
+      }
+      headers.forEach((header, i) => {
+        if (header.length === 0) {
+          const e = new Error(`empty CSV header at column ${i + 1}`); e.csv = true; throw e;
+        }
+        for (let prev = 0; prev < i; prev++) {
+          if (headers[prev] === header) {
+            const e = new Error(`duplicate CSV header at column ${i + 1}`); e.csv = true; throw e;
+          }
+        }
+      });
+      const rows = records.slice(1);
+      rows.forEach((row, idx) => {
+        if (row.length !== headers.length) {
+          const e = new Error(`CSV row ${idx + 1} has ${row.length} field(s), expected ${headers.length}`); e.csv = true; throw e;
+        }
+      });
+      return { headers, rows };
+    };
+
+    const dttRenderCsv = () => {
+      try {
+        const table = dttCsvTable(dttCsvEl.value);
+        const objects = table.rows.map((row) => {
+          const item = {};
+          table.headers.forEach((header, i) => dttSetOwn(item, header, row[i]));
+          return item;
+        });
+        dttCsvStatusEl.innerHTML = `<span class="at-jr-ok">ok</span> · ${table.headers.length} column(s) × ${table.rows.length} row(s) · ${objects.length} JSON object(s)`;
+        const preview = JSON.stringify(objects, null, 2);
+        dttCsvOutEl.textContent = preview.length > 6000 ? `${preview.slice(0, 6000)}\n…` : preview;
+      } catch (err) {
+        dttCsvStatusEl.innerHTML = `<span class="at-jr-bad">CSV error</span> · ${esc(err.message)}`;
+        dttCsvOutEl.textContent = '';
+      }
+      dttUpdateSnip();
+    };
+
+    /* ---------- TOML 1.0 subset parser ---------- */
+    const dttTomlError = (p, message, idx = p.i) => {
+      const before = p.s.slice(0, Math.max(0, idx));
+      const nl = before.lastIndexOf('\n');
+      const line = before.split('\n').length;
+      const column = idx - nl;
+      const error = new Error(`line ${line}, column ${column}: ${message}`);
+      error.toml = true;
+      error.line = line;
+      error.column = column;
+      throw error;
+    };
+    const dttTomlConsume = (p, count = 1) => { p.i = Math.min(p.s.length, p.i + count); };
+    const dttTomlSkipSpaces = (p) => {
+      while (p.i < p.s.length && (p.s[p.i] === ' ' || p.s[p.i] === '\t')) p.i += 1;
+    };
+    const dttTomlSkipComment = (p) => {
+      if (p.s[p.i] === '#') {
+        while (p.i < p.s.length && p.s[p.i] !== '\n' && p.s[p.i] !== '\r') p.i += 1;
+      }
+    };
+    const dttTomlSkipAll = (p) => {
+      while (p.i < p.s.length) {
+        const ch = p.s[p.i];
+        if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') { p.i += 1; continue; }
+        if (ch === '#') { dttTomlSkipComment(p); continue; }
+        break;
+      }
+    };
+    const dttTomlHex = (digits) => {
+      if (/[^0-9a-fA-F]/.test(digits) || digits.length === 0) return null;
+      return parseInt(digits, 16);
+    };
+    const dttTomlEscape = (p) => {
+      if (p.i >= p.s.length) dttTomlError(p, 'unterminated escape sequence in TOML string');
+      const ch = p.s[p.i];
+      dttTomlConsume(p);
+      if (ch === 'b') return '\b';
+      if (ch === 't') return '\t';
+      if (ch === 'n') return '\n';
+      if (ch === 'f') return '\f';
+      if (ch === 'r') return '\r';
+      if (ch === '"') return '"';
+      if (ch === '\\') return '\\';
+      if (ch === 'u' || ch === 'U') {
+        const n = ch === 'u' ? 4 : 8;
+        const digits = p.s.slice(p.i, p.i + n);
+        const code = dttTomlHex(digits);
+        if (digits.length !== n || code === null || code > 0x10FFFF) {
+          dttTomlError(p, 'invalid unicode escape in TOML string', p.i - 2);
+        }
+        try {
+          const out = String.fromCodePoint(code);
+          dttTomlConsume(p, n);
+          return out;
+        } catch (_) {
+          dttTomlError(p, 'invalid unicode escape in TOML string', p.i - 2);
+        }
+      }
+      dttTomlError(p, `invalid escape sequence '\\${ch}' in TOML string`, p.i - 2);
+      return '';
+    };
+    const dttTomlBasicString = (p, multiline) => {
+      if (multiline) {
+        if (!p.s.startsWith('"""', p.i)) dttTomlError(p, 'expected multiline TOML string');
+        dttTomlConsume(p, 3);
+        if (p.s[p.i] === '\r') { p.i += 1; if (p.s[p.i] === '\n') p.i += 1; }
+        else if (p.s[p.i] === '\n') p.i += 1;
+      } else {
+        dttTomlConsume(p);
+      }
+      let out = '';
+      while (p.i < p.s.length) {
+        const ch = p.s[p.i];
+        if (ch === '"') {
+          if (!multiline) { dttTomlConsume(p); return out; }
+          let run = 0;
+          while (p.s[p.i + run] === '"' && run < 5) run += 1;
+          if (run >= 3) {
+            out += '"'.repeat(run - 3);
+            dttTomlConsume(p, run);
+            return out;
+          }
+          out += '"'.repeat(run);
+          dttTomlConsume(p, run);
+          continue;
+        }
+        if (ch === '\\') {
+          if (multiline) {
+            let j = p.i + 1;
+            while (p.s[j] === ' ' || p.s[j] === '\t') j += 1;
+            if (p.s[j] === '\n' || p.s[j] === '\r') {
+              p.i = j;
+              if (p.s[p.i] === '\r') { p.i += 1; if (p.s[p.i] === '\n') p.i += 1; }
+              else if (p.s[p.i] === '\n') p.i += 1;
+              while (p.i < p.s.length && /[ \t\r\n]/.test(p.s[p.i])) p.i += 1;
+              continue;
+            }
+          }
+          dttTomlConsume(p);
+          out += dttTomlEscape(p);
+          continue;
+        }
+        if (!multiline && (ch === '\n' || ch === '\r')) {
+          dttTomlError(p, 'unterminated TOML string');
+        }
+        out += ch;
+        p.i += 1;
+      }
+      dttTomlError(p, 'unterminated TOML string', p.s.length);
+      return '';
+    };
+    const dttTomlLiteralString = (p, multiline) => {
+      if (multiline) {
+        if (!p.s.startsWith("'''", p.i)) dttTomlError(p, 'expected multiline literal TOML string');
+        dttTomlConsume(p, 3);
+        if (p.s[p.i] === '\r') { p.i += 1; if (p.s[p.i] === '\n') p.i += 1; }
+        else if (p.s[p.i] === '\n') p.i += 1;
+      } else {
+        dttTomlConsume(p);
+      }
+      let out = '';
+      while (p.i < p.s.length) {
+        const ch = p.s[p.i];
+        if (ch === "'") {
+          if (!multiline) { dttTomlConsume(p); return out; }
+          let run = 0;
+          while (p.s[p.i + run] === "'" && run < 5) run += 1;
+          if (run >= 3) {
+            out += "'".repeat(run - 3);
+            dttTomlConsume(p, run);
+            return out;
+          }
+          out += "'".repeat(run);
+          dttTomlConsume(p, run);
+          continue;
+        }
+        if (!multiline && (ch === '\n' || ch === '\r')) {
+          dttTomlError(p, 'unterminated literal TOML string');
+        }
+        out += ch;
+        p.i += 1;
+      }
+      dttTomlError(p, 'unterminated literal TOML string', p.s.length);
+      return '';
+    };
+    const dttTomlKey = (p) => {
+      const keys = [];
+      while (true) {
+        dttTomlSkipSpaces(p);
+        if (p.i >= p.s.length) dttTomlError(p, 'expected TOML key');
+        const ch = p.s[p.i];
+        if (ch === '"') keys.push(dttTomlBasicString(p, false));
+        else if (ch === "'") keys.push(dttTomlLiteralString(p, false));
+        else {
+          const start = p.i;
+          while (p.i < p.s.length && /[A-Za-z0-9_-]/.test(p.s[p.i])) p.i += 1;
+          if (p.i === start) dttTomlError(p, 'invalid TOML key');
+          keys.push(p.s.slice(start, p.i));
+        }
+        dttTomlSkipSpaces(p);
+        if (p.s[p.i] === '.') { p.i += 1; continue; }
+        break;
+      }
+      return keys;
+    };
+    const dttTomlValue = (p) => {
+      dttTomlSkipSpaces(p);
+      if (p.i >= p.s.length) dttTomlError(p, 'expected TOML value');
+      const ch = p.s[p.i];
+      if (ch === '"') return dttTomlBasicString(p, p.s.startsWith('"""', p.i));
+      if (ch === "'") return dttTomlLiteralString(p, p.s.startsWith("'''", p.i));
+      if (ch === '[') {
+        dttTomlConsume(p);
+        const items = [];
+        while (true) {
+          dttTomlSkipAll(p);
+          if (p.i >= p.s.length) dttTomlError(p, 'unterminated TOML array');
+          if (p.s[p.i] === ']') { dttTomlConsume(p); return items; }
+          items.push(dttTomlValue(p));
+          dttTomlSkipAll(p);
+          if (p.s[p.i] === ',') { dttTomlConsume(p); continue; }
+          if (p.s[p.i] === ']') { dttTomlConsume(p); return items; }
+          dttTomlError(p, "malformed TOML array: expected ',' or ']'");
+        }
+      }
+      if (ch === '{') {
+        dttTomlConsume(p);
+        const table = {};
+        dttTomlSkipSpaces(p);
+        if (p.s[p.i] === '}') { dttTomlConsume(p); return table; }
+        while (true) {
+          dttTomlSkipSpaces(p);
+          if (p.i >= p.s.length || p.s[p.i] === '\n' || p.s[p.i] === '\r') {
+            dttTomlError(p, 'expected inline TOML table key');
+          }
+          const keys = dttTomlKey(p);
+          dttTomlSkipSpaces(p);
+          if (p.s[p.i] !== '=') dttTomlError(p, "expected '=' in inline TOML table");
+          dttTomlConsume(p);
+          dttTomlSkipSpaces(p);
+          const value = dttTomlValue(p);
+          let target = table;
+          for (let k = 0; k < keys.length - 1; k++) {
+            const part = keys[k];
+            if (!dttHasOwn(target, part)) dttSetOwn(target, part, {});
+            else if (typeof target[part] !== 'object' || target[part] === null || Array.isArray(target[part])) {
+              dttTomlError(p, `cannot redefine TOML key '${part}' as a table`);
+            }
+            target = target[part];
+          }
+          const leaf = keys[keys.length - 1];
+          if (dttHasOwn(target, leaf)) dttTomlError(p, `duplicate TOML key '${leaf}'`);
+          dttSetOwn(target, leaf, value);
+          dttTomlSkipSpaces(p);
+          if (p.s[p.i] === ',') {
+            dttTomlConsume(p);
+            dttTomlSkipSpaces(p);
+            if (p.s[p.i] === '}') dttTomlError(p, 'trailing comma is not allowed in a TOML inline table');
+            continue;
+          }
+          if (p.s[p.i] === '}') { dttTomlConsume(p); return table; }
+          dttTomlError(p, "expected ',' or '}' in TOML inline table");
+        }
+      }
+      const start = p.i;
+      while (p.i < p.s.length && !/[ \t\r\n,\]#}]/.test(p.s[p.i])) p.i += 1;
+      if (p.i === start) dttTomlError(p, 'expected TOML value');
+      const token = p.s.slice(start, p.i);
+      if (token === 'true') return true;
+      if (token === 'false') return false;
+      if (/^[+-]?inf$/.test(token)) return token.startsWith('-') ? -Infinity : Infinity;
+      if (/^[+-]?nan$/.test(token)) return NaN;
+      if (/^\d{4}-\d{2}-\d{2}(?:[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})?)?$/.test(token) ||
+          /^\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(token)) {
+        return token;
+      }
+      if (/^0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*$/.test(token)) return Number(token.replace(/_/g, ''));
+      if (/^0o[0-7](?:_?[0-7])*$/.test(token)) return Number(token.replace(/_/g, ''));
+      if (/^0b[01](?:_?[01])*$/.test(token)) return Number(token.replace(/_/g, ''));
+      const cleanNum = token.replace(/_/g, '');
+      if (/^[+-]?(?:0|[1-9](?:_?[0-9])*)$/.test(token) ||
+          /^[+-]?(?:0|[1-9](?:_?[0-9])*)\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?$/.test(token) ||
+          /^[+-]?(?:0|[1-9](?:_?[0-9])*)[eE][+-]?[0-9](?:_?[0-9])*$/.test(token)) {
+        return Number(cleanNum);
+      }
+      dttTomlError(p, `invalid TOML value '${token}'`, start);
+      return null;
+    };
+    const dttTomlFinishLine = (p) => {
+      dttTomlSkipSpaces(p);
+      dttTomlSkipComment(p);
+      if (p.i >= p.s.length) return;
+      if (p.s[p.i] === '\r') { p.i += 1; if (p.s[p.i] === '\n') p.i += 1; return; }
+      if (p.s[p.i] === '\n') { p.i += 1; return; }
+      dttTomlError(p, 'expected newline after TOML value');
+    };
+    const dttTomlAssign = (p, target, keys, value) => {
+      let current = target;
+      for (let k = 0; k < keys.length - 1; k++) {
+        const part = keys[k];
+        if (!dttHasOwn(current, part)) dttSetOwn(current, part, {});
+        else if (Array.isArray(current[part])) {
+          const arr = current[part];
+          if (arr.length === 0 || typeof arr[arr.length - 1] !== 'object' || arr[arr.length - 1] === null) {
+            dttTomlError(p, `cannot redefine TOML key '${part}'`);
+          }
+          current = arr[arr.length - 1];
+          continue;
+        } else if (typeof current[part] !== 'object' || current[part] === null) {
+          dttTomlError(p, `not a table: '${part}'`);
+        }
+        current = current[part];
+      }
+      const leaf = keys[keys.length - 1];
+      if (dttHasOwn(current, leaf)) dttTomlError(p, `duplicate TOML key '${leaf}'`);
+      dttSetOwn(current, leaf, value);
+    };
+    const dttParseToml = (text) => {
+      const p = { s: String(text), i: 0 };
+      const root = {};
+      let current = root;
+      const explicitTables = new WeakSet();
+      explicitTables.add(root);
+      while (true) {
+        dttTomlSkipAll(p);
+        if (p.i >= p.s.length) break;
+        if (p.s[p.i] === '[') {
+          const headerStart = p.i;
+          dttTomlConsume(p);
+          const isArray = p.s[p.i] === '[';
+          if (isArray) dttTomlConsume(p);
+          const keys = dttTomlKey(p);
+          dttTomlSkipSpaces(p);
+          if (p.s[p.i] !== ']') dttTomlError(p, "expected ']' closing TOML table header");
+          dttTomlConsume(p);
+          if (isArray) {
+            if (p.s[p.i] !== ']') dttTomlError(p, "expected ']]' closing TOML array-of-tables header");
+            dttTomlConsume(p);
+          }
+          dttTomlFinishLine(p);
+          let obj = root;
+          for (let k = 0; k < keys.length; k++) {
+            const part = keys[k];
+            const last = k === keys.length - 1;
+            if (last) {
+              if (isArray) {
+                if (!dttHasOwn(obj, part)) dttSetOwn(obj, part, []);
+                if (!Array.isArray(obj[part])) dttTomlError(p, `cannot redefine TOML table '${part}' as an array of tables`, headerStart);
+                const elem = {};
+                explicitTables.add(elem);
+                obj[part].push(elem);
+                obj = elem;
+              } else {
+                if (!dttHasOwn(obj, part)) {
+                  const next = {};
+                  explicitTables.add(next);
+                  dttSetOwn(obj, part, next);
+                  obj = next;
+                } else if (Array.isArray(obj[part])) {
+                  dttTomlError(p, `cannot define TOML table '${part}' over an array of tables`, headerStart);
+                } else if (typeof obj[part] !== 'object' || obj[part] === null) {
+                  dttTomlError(p, `cannot redefine TOML key '${part}' as a table`, headerStart);
+                } else {
+                  if (explicitTables.has(obj[part])) {
+                    dttTomlError(p, `duplicate TOML table '${part}'`, headerStart);
+                  }
+                  explicitTables.add(obj[part]);
+                  obj = obj[part];
+                }
+              }
+            } else {
+              if (!dttHasOwn(obj, part)) dttSetOwn(obj, part, {});
+              if (Array.isArray(obj[part])) {
+                if (obj[part].length === 0) dttTomlError(p, `empty array of tables '${part}'`, headerStart);
+                const elem = obj[part][obj[part].length - 1];
+                if (typeof elem !== 'object' || elem === null) dttTomlError(p, `invalid array of tables '${part}'`, headerStart);
+                obj = elem;
+              } else if (typeof obj[part] === 'object' && obj[part] !== null) {
+                obj = obj[part];
+              } else {
+                dttTomlError(p, `not a table: '${part}'`, headerStart);
+              }
+            }
+          }
+          current = obj;
+        } else {
+          const keys = dttTomlKey(p);
+          dttTomlSkipSpaces(p);
+          if (p.s[p.i] !== '=') dttTomlError(p, "expected '=' after TOML key");
+          dttTomlConsume(p);
+          const value = dttTomlValue(p);
+          dttTomlAssign(p, current, keys, value);
+          dttTomlFinishLine(p);
+        }
+      }
+      return root;
+    };
+    const dttRenderToml = () => {
+      try {
+        const doc = dttParseToml(dttTomlEl.value);
+        const keys = Object.keys(doc).length;
+        dttTomlStatusEl.innerHTML = `<span class="at-jr-ok">ok</span> · parsed ${keys} root key(s) to JsonValue`;
+        const preview = JSON.stringify(doc, null, 2);
+        dttTomlOutEl.textContent = preview.length > 6000 ? `${preview.slice(0, 6000)}\n…` : preview;
+      } catch (err) {
+        dttTomlStatusEl.innerHTML = `<span class="at-jr-bad">TOML error</span> · ${esc(err.message)}`;
+        dttTomlOutEl.textContent = '';
+      }
+      dttUpdateSnip();
+    };
+
+    /* ---------- Mustache-style template parser + renderer ---------- */
+    const dttTplFail = (message) => {
+      const error = new Error(message);
+      error.template = true;
+      throw error;
+    };
+    const dttParseTemplate = (source) => {
+      const src = String(source);
+      let pos = 0;
+      const parseNodes = (stopName) => {
+        const nodes = [];
+        while (true) {
+          const open = src.indexOf('{{', pos);
+          if (open < 0) {
+            if (pos < src.length) nodes.push({ type: 'text', text: src.slice(pos) });
+            pos = src.length;
+            return { nodes, closed: false };
+          }
+          if (open > pos) nodes.push({ type: 'text', text: src.slice(pos, open) });
+          const triple = src.startsWith('{{{', open);
+          const closeLen = triple ? 3 : 2;
+          const close = triple ? src.indexOf('}}}', open + 3) : src.indexOf('}}', open + 2);
+          if (close < 0) dttTplFail(`unclosed template tag at byte ${open}`);
+          const rawTag = src.slice(open + closeLen, close);
+          const tag = rawTag.trim();
+          pos = close + closeLen;
+          if (tag.length === 0) dttTplFail(`empty template tag at byte ${open}`);
+          if (triple) { nodes.push({ type: 'var', path: tag, raw: true }); continue; }
+          const first = tag[0];
+          if (first === '!') continue;
+          if (first === '#' || first === '^') {
+            const name = tag.slice(1).trim();
+            if (name.length === 0) dttTplFail(`empty template tag at byte ${open}`);
+            const child = parseNodes(name);
+            if (!child.closed) dttTplFail(`unclosed template section "${name}" at byte ${open}`);
+            nodes.push({ type: 'section', path: name, inverted: first === '^', children: child.nodes });
+            continue;
+          }
+          if (first === '/') {
+            const name = tag.slice(1).trim();
+            if (name.length === 0) dttTplFail(`empty template tag at byte ${open}`);
+            if (stopName !== null && name === stopName) return { nodes, closed: true };
+            dttTplFail(`unexpected closing template section "${name}" at byte ${open}`);
+          }
+          if (first === '&') {
+            const name = tag.slice(1).trim();
+            if (name.length === 0) dttTplFail(`empty template tag at byte ${open}`);
+            nodes.push({ type: 'var', path: name, raw: true });
+            continue;
+          }
+          if (first === '>') {
+            const name = tag.slice(1).trim();
+            if (name.length === 0) dttTplFail(`empty template tag at byte ${open}`);
+            nodes.push({ type: 'partial', name });
+            continue;
+          }
+          nodes.push({ type: 'var', path: tag, raw: false });
+        }
+      };
+      return parseNodes(null).nodes;
+    };
+    const dttStepValue = (current, token) => {
+      if (token.length === 0) return undefined;
+      if (Array.isArray(current)) {
+        if (!/^\d+$/.test(token)) return undefined;
+        const index = Number(token);
+        if (!Number.isSafeInteger(index) || index < 0 || index >= current.length) return undefined;
+        return current[index];
+      }
+      if (typeof current === 'object' && current !== null && dttHasOwn(current, token)) {
+        return current[token];
+      }
+      return undefined;
+    };
+    const dttLookup = (stack, path) => {
+      if (path.length === 0) return undefined;
+      if (path === '.') return stack[stack.length - 1];
+      const parts = path.split('.');
+      if (parts.length === 0 || parts[0].length === 0) return undefined;
+      let found = false;
+      let value;
+      for (let i = stack.length - 1; i >= 0; i--) {
+        const candidate = dttStepValue(stack[i], parts[0]);
+        if (candidate !== undefined) { found = true; value = candidate; break; }
+      }
+      if (!found) return undefined;
+      for (let i = 1; i < parts.length; i++) {
+        if (parts[i].length === 0) return undefined;
+        const next = dttStepValue(value, parts[i]);
+        if (next === undefined) return undefined;
+        value = next;
+      }
+      return value;
+    };
+    const dttTruthy = (value) => {
+      if (value === undefined || value === null) return false;
+      if (typeof value === 'boolean') return value;
+      if (typeof value === 'string') return value.length > 0;
+      if (Array.isArray(value)) return value.length > 0;
+      return true;
+    };
+    const dttStringify = (value) => {
+      if (value === null || value === undefined) return '';
+      if (typeof value === 'string') return value;
+      if (typeof value === 'boolean') return value ? 'true' : 'false';
+      if (typeof value === 'number') return Number.isNaN(value) ? 'nan' : String(value);
+      if (typeof value === 'object') return JSON.stringify(value);
+      return String(value);
+    };
+    const dttEscapeHtml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[ch]));
+    const dttRenderNodes = (nodes, stack, partials, depth) => {
+      if (depth > 64) dttTplFail('template nesting or partial recursion limit exceeded');
+      let out = '';
+      for (const node of nodes) {
+        if (node.type === 'text') {
+          out += node.text;
+        } else if (node.type === 'var') {
+          const value = dttLookup(stack, node.path);
+          if (value !== undefined) {
+            const text = dttStringify(value);
+            out += node.raw ? text : dttEscapeHtml(text);
+          }
+        } else if (node.type === 'section') {
+          const value = dttLookup(stack, node.path);
+          const truthy = dttTruthy(value);
+          if (node.inverted) {
+            if (!truthy) out += dttRenderNodes(node.children, stack, partials, depth + 1);
+          } else if (truthy) {
+            if (Array.isArray(value)) {
+              for (const item of value) {
+                out += dttRenderNodes(node.children, stack.concat([item]), partials, depth + 1);
+              }
+            } else if (Array.isArray(node.children) && typeof value === 'object' && value !== null) {
+              out += dttRenderNodes(node.children, stack.concat([value]), partials, depth + 1);
+            } else if (typeof value === 'boolean') {
+              out += dttRenderNodes(node.children, stack, partials, depth + 1);
+            } else if (typeof value === 'string') {
+              if (value.length > 0) out += dttRenderNodes(node.children, stack.concat([value]), partials, depth + 1);
+            } else {
+              out += dttRenderNodes(node.children, stack.concat([value]), partials, depth + 1);
+            }
+          }
+        } else if (node.type === 'partial') {
+          if (depth >= 48) dttTplFail('template nesting or partial recursion limit exceeded');
+          if (!dttHasOwn(partials, node.name)) {
+            dttTplFail(`unknown template partial "${node.name}"`);
+          }
+          const source = partials[node.name];
+          if (typeof source !== 'string') {
+            dttTplFail(`template partial "${node.name}" must be a string`);
+          }
+          const subNodes = dttParseTemplate(source);
+          out += dttRenderNodes(subNodes, stack, partials, depth + 1);
+        }
+      }
+      return out;
+    };
+    const dttRenderTemplate = (source, context, partials) => {
+      const nodes = dttParseTemplate(source);
+      const out = dttRenderNodes(nodes, [context], partials, 0);
+      return { out, nodes: nodes.length };
+    };
+    const dttRenderTpl = () => {
+      try {
+        const context = dttCtxEl.value.trim().length === 0 ? {} : JSON.parse(dttCtxEl.value);
+        const partials = dttPartialsEl.value.trim().length === 0 ? {} : JSON.parse(dttPartialsEl.value);
+        if (typeof partials !== 'object' || partials === null || Array.isArray(partials)) {
+          const e = new Error('partials JSON must be an object'); e.template = true; throw e;
+        }
+        const rendered = dttRenderTemplate(dttTplEl.value, context, partials);
+        dttTplStatusEl.innerHTML = `<span class="at-jr-ok">ok</span> · ${rendered.out.length} byte(s) · ${rendered.nodes} top-level node(s) · HTML escaped`;
+        dttTplOutEl.textContent = rendered.out;
+      } catch (err) {
+        const label = err && err.template ? 'template error' : err instanceof SyntaxError ? 'JSON error' : 'render error';
+        dttTplStatusEl.innerHTML = `<span class="at-jr-bad">${label}</span> · ${esc(err.message)}`;
+        dttTplOutEl.textContent = '';
+      }
+      dttUpdateSnip();
+    };
+
+    const dttUpdateSnip = () => {
+      if (!dttSnipEl) return;
+      const csvMsg = dttCsvEl.value.length > 0 ? `${dttCsvEl.value.split(/\r\n|\r|\n/).length} line(s)` : 'sample';
+      const tomlMsg = dttTomlEl.value.length > 0 ? `${dttTomlEl.value.split(/\r\n|\r|\n/).length} line(s)` : 'sample';
+      dttSnipEl.textContent = `let table = parse_csv_table(csv) // ${csvMsg}\nlet config = parse_toml(toml) // ${tomlMsg}\nlet html = render_template(template, context) // escaped + sections + partials`;
+    };
+
+    const dttSamples = [
+      {
+        csv: `id,name,role,note
+1,Ada,admin,"R&D, ""lead"""
+2,Grace,editor,"line1
+line2"
+3,Linus,kernel,plain
+4,Élodie,design,"unicode 漢字"
+5,Ken,ops,"quoted, comma"
+`,
+        toml: `title = "MyBlood service" # trailing comment
+port = 8443
+enabled = true
+ratio = 0.75
+tags = ["ui", "core", "gpu",]
+
+[server]
+host = "0.0.0.0"
+limits = { max_conn = 1024, timeout = 30.5 }
+
+[[routes]]
+path = "/api"
+method = "GET"
+
+[[routes]]
+path = "/health"
+method = "GET"
+
+[server.tls]
+mode = "strict"
+`,
+        tpl: `<h1>{{title}}</h1>{{#user}}{{#admin}}<em>{{name}}</em>{{/admin}}{{/user}}<ul>{{#items}}<li>{{name}} x{{qty}} @ {{price}}</li>{{/items}}</ul>{{^notes}}<p>No notes</p>{{/notes}}<p>Total: {{total}}</p>`,
+        ctx: `{"title":"MyBlood <UI>","user":{"name":"Ada","admin":true},"items":[{"name":"Button","qty":2,"price":4.5},{"name":"Dock","qty":1,"price":12}],"total":21,"notes":null}`,
+        partials: `{}`,
+      },
+      {
+        csv: `sku,title,price,in_stock
+A-100,"Widget, large",19.99,true
+B-200,"Gadget ""Pro""",49.5,false
+C-300,Plain,4.25,true
+`,
+        toml: `name = 'literal\\path'
+"quoted key" = "C:\\\\Users\\\\ada"
+dotted.key = "value"
+floats = [1e3, -2.5E-2, 3.141_5]
+inline = { x = 1, y = 2, meta = { tag = "p" } }
+release = 1979-05-27T07:32:00Z
+day = 1979-05-27
+clock = 07:32:00
+
+[owner]
+name = "Ada"
+
+[database]
+ports = [8000, 8001]
+
+[[products]]
+name = "Hammer"
+sku = 738594937
+
+[[products]]
+name = "Nail"
+sku = 284758393
+color = "gray"
+`,
+        tpl: `<p>{{name}} — {{bio}}</p>{{#tags}}<span>{{.}}</span>{{/tags}}<div>{{{rawHtml}}}</div>{{! hidden comment }}`,
+        ctx: `{"name":"Ada & Grace","bio":"<script>alert('x')</script>","tags":["ui","core","compiler"],"rawHtml":"<b>trusted</b>"}`,
+        partials: `{}`,
+      },
+      {
+        csv: `id,"display name",meta
+1,Ada,lead
+2,"Grace Hopper","compiler, navy"
+3,"Linus
+Torvalds",kernel
+`,
+        toml: `banner = """
+Hello
+  world"""
+raw = '''
+raw \\n stays
+two'''
+hex = 0xDEAD_beef
+oct = 0o755
+bin = 0b1010_0101
+neg = -42
+inf_val = inf
+
+[a]
+x = 1
+
+[a.b]
+y = 2
+
+[[items]]
+id = 1
+
+[[items]]
+id = 2
+`,
+        tpl: `<ul>{{#items}}{{> row}}{{/items}}</ul>{{^items}}<p>Empty</p>{{/items}}`,
+        ctx: `{"items":[{"sku":"A1","tags":["ui","core"]},{"sku":"B2","tags":[]}]}`,
+        partials: `{"row":"<li>{{sku}}{{#tags}}({{.}}){{/tags}}</li>"}`,
+      },
+    ];
+    let dttSampleIdx = 0;
+    const dttLoadSample = (idx) => {
+      const sample = dttSamples[idx % dttSamples.length];
+      dttCsvEl.value = sample.csv;
+      dttTomlEl.value = sample.toml;
+      dttTplEl.value = sample.tpl;
+      dttCtxEl.value = sample.ctx;
+      dttPartialsEl.value = sample.partials;
+    };
+    const dttRenderAll = () => {
+      dttRenderCsv();
+      dttRenderToml();
+      dttRenderTpl();
+    };
+    $('#dtt-example')?.addEventListener('click', () => {
+      dttLoadSample(dttSampleIdx);
+      dttSampleIdx = (dttSampleIdx + 1) % dttSamples.length;
+      dttRenderAll();
+    });
+    dttCsvEl.addEventListener('input', dttRenderCsv);
+    dttTomlEl.addEventListener('input', dttRenderToml);
+    [dttTplEl, dttCtxEl, dttPartialsEl].forEach((el) => el.addEventListener('input', dttRenderTpl));
+    dttLoadSample(0);
+    dttSampleIdx = 1;
+    dttRenderAll();
+  }
 })();

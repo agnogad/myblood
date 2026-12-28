@@ -2,7 +2,7 @@
 
 > MyBlood is a multi-design-system desktop & WebGPU UI framework written in pure Blood (0.0.20). Write a view once, then switch the whole app live across Material 3, Liquid Glass, Fluent, Monochrome and Brutalist in dark and light mode — with headless state machines, canvas charts, typed IPC bridges and a browser showcase.
 
-Version 2.3.0 · 139 modules · 1906 public functions · 461 tests · 357 structs · 116 enums
+Version 2.3.0 · 142 modules · 1929 public functions · 481 tests · 359 structs · 120 enums
 
 ## Links
 
@@ -273,6 +273,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `config` — 5 fns, 1 struct — `pkg/myblood/config.blood`
 - `crdt_doc` — 11 fns, 3 structs — `pkg/myblood/crdt_doc.blood`
 - `cron_schedule` — 7 fns, 2 structs — `pkg/myblood/cron_schedule.blood`
+- `csv` — 13 fns, 2 structs — `pkg/myblood/csv.blood`
 - `cui_kit` — 15 fns — `pkg/myblood/cui_kit.blood`
 - `data_grid` — 22 fns, 7 structs — `pkg/myblood/data_grid.blood`
 - `date` — 77 fns, 6 structs — `pkg/myblood/date.blood`
@@ -342,7 +343,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `overlay_layout` — 8 fns, 2 structs — `pkg/myblood/overlay_layout.blood`
 - `package` — 0 fns — `pkg/myblood/package.blood`
 - `palette_gen` — 3 fns, 1 struct — `pkg/myblood/palette_gen.blood`
-- `perf_bench` — 54 fns, 1 struct — `pkg/myblood/perf_bench.blood`
+- `perf_bench` — 57 fns, 1 struct — `pkg/myblood/perf_bench.blood`
 - `picker` — 37 fns, 2 structs — `pkg/myblood/picker.blood`
 - `pivot_table` — 7 fns, 5 structs — `pkg/myblood/pivot_table.blood`
 - `presets` — 5 fns — `pkg/myblood/presets.blood`
@@ -372,6 +373,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `sync_queue` — 8 fns, 2 structs — `pkg/myblood/sync_queue.blood`
 - `syntax` — 5 fns, 3 structs — `pkg/myblood/syntax.blood`
 - `table` — 14 fns, 1 struct — `pkg/myblood/table.blood`
+- `template` — 4 fns — `pkg/myblood/template.blood`
 - `terminal_buf` — 15 fns, 4 structs — `pkg/myblood/terminal_buf.blood`
 - `text_editor` — 56 fns, 3 structs — `pkg/myblood/text_editor.blood`
 - `text_system` — 18 fns, 10 structs — `pkg/myblood/text_system.blood`
@@ -379,6 +381,7 @@ Constants: `SPACE_XS`, `SPACE_SM`, `SPACE_MD`, `SPACE_LG`, `SPACE_XL`, `SPACE_2X
 - `theme` — 9 fns, 1 struct — `pkg/myblood/theme.blood`
 - `theme_json` — 4 fns, 1 struct — `pkg/myblood/theme_json.blood`
 - `timeline` — 16 fns, 3 structs — `pkg/myblood/timeline.blood`
+- `toml` — 3 fns — `pkg/myblood/toml.blood`
 - `url_router` — 16 fns, 5 structs — `pkg/myblood/url_router.blood`
 - `vdom_reconciler` — 3 fns, 4 structs — `pkg/myblood/vdom_reconciler.blood`
 - `vector_canvas` — 23 fns, 3 structs — `pkg/myblood/vector_canvas.blood`

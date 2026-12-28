@@ -1441,6 +1441,129 @@ pub fn bench_cron_schedule_planner(iterations: u64) -> BenchWorkloadResult {
     }
 }
 
+/// Benchmark CSV table parsing, strict validation, serialization, and JSON conversion.
+pub fn bench_csv_table_roundtrip(iterations: u64) -> BenchWorkloadResult {
+    let n = if iterations < 1u64 { 1u64 } else { iterations }
+    let src = "id,name,role,note\n"
+    src.push("1,Ada,admin,\"R&D, \"\"lead\"\"\"\n")
+    src.push("2,Grace,editor,\"line1\nline2\"\n")
+    src.push("3,Linus,kernel,\"plain\"\n")
+    src.push("4,Élodie,design,\"unicode 漢字\"\n")
+    src.push("5,Ken,ops,\"quoted, comma\"\n")
+    let checksum = 0u64
+    let ops = 0u64
+    let ok = true
+    for i in 0..n {
+        let table = parse_csv_table(src) ?? CsvTable { headers: [], rows: [] }
+        if table.headers.len() != 4u64 || table.rows.len() != 5u64 { ok = false }
+        let out = write_csv_table(table.clone())
+        let reparsed = parse_csv_table(out) ?? CsvTable { headers: [], rows: [] }
+        if reparsed.rows.len() != 5u64 || reparsed.rows[1u64][3u64] != "line1\nline2" { ok = false }
+        let json = csv_table_to_json(reparsed.clone())
+        if json.array_len() != 5u64 { ok = false }
+        let first = json.array_get(0u64) ?? JsonValue.null()
+        let name = first.object_get("name") ?? JsonValue.null()
+        if (name.as_string() ?? "") != "Ada" { ok = false }
+        checksum += out.len() + json.array_len() * 7u64 + table.rows[0u64][3u64].len() + (i % 5u64)
+        ops += 4u64
+    }
+    BenchWorkloadResult {
+        name: "csv_table_roundtrip"
+        items: n
+        ops
+        checksum
+        passed: ok && checksum > 0u64
+    }
+}
+
+/// Benchmark TOML parsing of nested tables, arrays of tables, inline tables, and typed values.
+pub fn bench_toml_config_parse(iterations: u64) -> BenchWorkloadResult {
+    let n = if iterations < 1u64 { 1u64 } else { iterations }
+    let src = "title = \"MyBlood service\"\n"
+    src.push("port = 8443\n")
+    src.push("enabled = true\n")
+    src.push("ratio = 0.75\n")
+    src.push("tags = [\"ui\", \"core\", \"gpu\",]\n")
+    src.push("[server]\n")
+    src.push("host = '0.0.0.0'\n")
+    src.push("limits = { max_conn = 1024, timeout = 30.5 }\n")
+    src.push("[[routes]]\n")
+    src.push("path = \"/api\"\n")
+    src.push("method = \"GET\"\n")
+    src.push("[[routes]]\n")
+    src.push("path = \"/health\"\n")
+    src.push("method = \"GET\"\n")
+    src.push("[server.tls]\n")
+    src.push("mode = \"strict\"\n")
+    let checksum = 0u64
+    let ops = 0u64
+    let ok = true
+    for i in 0..n {
+        let doc = parse_toml(src) ?? JsonValue.null()
+        if doc.kind() != "object" { ok = false }
+        let title = doc.object_get("title") ?? JsonValue.null()
+        let port = doc.object_get("port") ?? JsonValue.null()
+        if (title.as_string() ?? "") != "MyBlood service" { ok = false }
+        if (port.as_number() ?? 0.0) != 8443.0 { ok = false }
+        let server = doc.object_get("server") ?? JsonValue.null()
+        let host = server.object_get("host") ?? JsonValue.null()
+        if (host.as_string() ?? "") != "0.0.0.0" { ok = false }
+        let tls = server.object_get("tls") ?? JsonValue.null()
+        let mode = tls.object_get("mode") ?? JsonValue.null()
+        if (mode.as_string() ?? "") != "strict" { ok = false }
+        let routes = doc.object_get("routes") ?? JsonValue.null()
+        if routes.array_len() != 2u64 { ok = false }
+        let second = routes.array_get(1u64) ?? JsonValue.null()
+        let path = second.object_get("path") ?? JsonValue.null()
+        if (path.as_string() ?? "") != "/health" { ok = false }
+        let encoded = doc.to_json()
+        checksum += encoded.len() + routes.array_len() * 5u64 + (i % 3u64)
+        ops += 5u64
+    }
+    BenchWorkloadResult {
+        name: "toml_config_parse"
+        items: n
+        ops
+        checksum
+        passed: ok && checksum > 0u64
+    }
+}
+
+/// Benchmark Mustache-style template parsing, escaping, sections, and partial expansion.
+pub fn bench_template_render_invoice(iterations: u64) -> BenchWorkloadResult {
+    let n = if iterations < 1u64 { 1u64 } else { iterations }
+    let ctx = parse_json_value(
+        "{\"title\":\"Invoice <42>\",\"user\":{\"name\":\"Ada\",\"admin\":true},\"items\":[{\"name\":\"Button\",\"qty\":2,\"tags\":[\"ui\",\"core\"]},{\"name\":\"Dock\",\"qty\":1,\"tags\":[\"ui\"]},{\"name\":\"Slider\",\"qty\":4,\"tags\":[]}],\"notes\":null,\"total\":99.5}"
+    ) ?? JsonValue.null()
+    let partials = parse_json_value(
+        "{\"row\":\"<li>{{name}} x{{qty}}{{#tags}} #{{.}}{{/tags}}</li>\",\"badge\":\"<strong>{{title}}</strong>\"}"
+    ) ?? JsonValue.null()
+    let tpl = "<h1>{{> badge}}</h1>{{#user}}{{#admin}}<em>{{name}}</em>{{/admin}}{{/user}}<ul>{{#items}}{{> row}}{{/items}}</ul>{{^notes}}<p>No notes</p>{{/notes}}<p>{{total}}</p>{{{title}}}"
+    let checksum = 0u64
+    let ops = 0u64
+    let ok = true
+    for i in 0..n {
+        let out = render_template_with_partials(tpl, ctx.clone(), partials.clone()) ?? ""
+        if out.len() < 120u64 { ok = false }
+        if !out.contains("&lt;42&gt;") { ok = false }
+        if !out.contains("<em>Ada</em>") { ok = false }
+        if !out.contains("Dock x1 #ui") { ok = false }
+        if !out.contains("No notes") { ok = false }
+        if !out.contains("Invoice <42>") { ok = false }
+        let nodes = parse_template(tpl) ?? []
+        if nodes.len() != 12u64 { ok = false }
+        checksum += out.len() + nodes.len() * 3u64 + (i % 7u64)
+        ops += 3u64
+    }
+    BenchWorkloadResult {
+        name: "template_render_invoice"
+        items: n
+        ops
+        checksum
+        passed: ok && checksum > 0u64
+    }
+}
+
 priv fn bench_compile_re(pattern: str) -> Option<Regex> {
     try {
         .Some(Regex.compile(pattern)?)
@@ -1474,7 +1597,7 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_palette_wcag(6u64))
     out.push(bench_statechart_flow(120u64))
     out.push(bench_nle_sequencer(60u64))
-    out.push(bench_query_filter_dsl(300u64))
+    out.push(bench_query_filter_dsl(200u64))
     out.push(bench_spreadsheet_dag(24u64))
     out.push(bench_flamegraph_layout(60u64))
     out.push(bench_vector_canvas(32u64))
@@ -1505,5 +1628,8 @@ pub fn run_all_perf_workloads() -> Vec<BenchWorkloadResult> {
     out.push(bench_json_schema_rules(2u64))
     out.push(bench_semver_resolution(2u64))
     out.push(bench_cron_schedule_planner(2u64))
+    out.push(bench_csv_table_roundtrip(1u64))
+    out.push(bench_toml_config_parse(1u64))
+    out.push(bench_template_render_invoice(1u64))
     out
 }

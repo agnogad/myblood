@@ -1,0 +1,1070 @@
+namespace myblood
+
+/// Failure returned while parsing TOML documents into `JsonValue`.
+@derive(Copy, Eq)
+pub enum TomlError {
+    UnexpectedChar { line: u64, column: u64 }
+    UnexpectedEnd { line: u64, column: u64 }
+    UnterminatedString { line: u64, column: u64 }
+    InvalidEscape { line: u64, column: u64 }
+    InvalidKey { line: u64, column: u64 }
+    InvalidValue { line: u64, column: u64 }
+    InvalidNumber { line: u64, column: u64 }
+    ExpectedEquals { line: u64, column: u64 }
+    ExpectedNewline { line: u64, column: u64 }
+    DuplicateKey { line: u64, column: u64 }
+    DuplicateTable { line: u64, column: u64 }
+    InvalidArray { line: u64, column: u64 }
+    NotTable { line: u64, column: u64 }
+    RecursionLimit { line: u64, column: u64 }
+}
+
+/// Human-readable diagnostic for a `TomlError`.
+pub fn toml_error_message(err: TomlError) -> str {
+    match err {
+        .UnexpectedChar { line, column } => "unexpected TOML character at line $line, column $column"
+        .UnexpectedEnd { line, column } => "unexpected end of TOML input at line $line, column $column"
+        .UnterminatedString { line, column } => "unterminated TOML string at line $line, column $column"
+        .InvalidEscape { line, column } => "invalid escape sequence in TOML string at line $line, column $column"
+        .InvalidKey { line, column } => "invalid TOML key at line $line, column $column"
+        .InvalidValue { line, column } => "invalid TOML value at line $line, column $column"
+        .InvalidNumber { line, column } => "invalid TOML number at line $line, column $column"
+        .ExpectedEquals { line, column } => "expected '=' after TOML key at line $line, column $column"
+        .ExpectedNewline { line, column } => "expected newline after TOML statement at line $line, column $column"
+        .DuplicateKey { line, column } => "duplicate TOML key at line $line, column $column"
+        .DuplicateTable { line, column } => "duplicate or conflicting TOML table at line $line, column $column"
+        .InvalidArray { line, column } => "malformed TOML array at line $line, column $column"
+        .NotTable { line, column } => "cannot assign a TOML key under a non-table value at line $line, column $column"
+        .RecursionLimit { line, column } => "TOML nesting limit exceeded at line $line, column $column"
+    }
+}
+
+priv struct TomlParser {
+    data: Vec<u8>
+    pos: u64
+    line: u64
+    col: u64
+    root: JsonValue
+    current: Vec<str>
+    declared: Vec<str>
+    array_tables: Vec<str>
+}
+
+priv fn t_slice(raw: Vec<u8>, start: u64, end: u64) -> str {
+    let lo = if start > raw.len() { raw.len() } else { start }
+    let hi = if end > raw.len() { raw.len() } else if end < lo { lo } else { end }
+    let out: Vec<u8> = Vec.with_capacity(hi - lo)
+    let i = lo
+    while i < hi {
+        out.push(raw[i])
+        i += 1u64
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn t_eof(p: TomlParser) -> bool {
+    p.pos >= p.data.len()
+}
+
+priv fn t_peek(p: TomlParser) -> u8 {
+    if p.pos >= p.data.len() { 0u8 } else { p.data[p.pos] }
+}
+
+priv fn t_step(mut p: TomlParser) -> u8 {
+    let b = p.data[p.pos]
+    p.pos += 1u64
+    if b == 10u8 {
+        p.line += 1u64
+        p.col = 1u64
+    } else {
+        p.col += 1u64
+    }
+    b
+}
+
+priv fn t_skip_inline(mut p: TomlParser) {
+    while !myblood.t_eof(p) {
+        let b = myblood.t_peek(p)
+        if b == 32u8 || b == 9u8 {
+            myblood.t_step(mut p)
+        } else {
+            break
+        }
+    }
+}
+
+priv fn t_skip_comment(mut p: TomlParser) {
+    while !myblood.t_eof(p) {
+        let b = myblood.t_peek(p)
+        if b == 10u8 || b == 13u8 { break }
+        myblood.t_step(mut p)
+    }
+}
+
+priv fn t_skip_document_ws(mut p: TomlParser) {
+    let running = true
+    while running && !myblood.t_eof(p) {
+        let b = myblood.t_peek(p)
+        if b == 32u8 || b == 9u8 || b == 10u8 || b == 13u8 {
+            myblood.t_step(mut p)
+        } else if b == 35u8 {
+            myblood.t_skip_comment(mut p)
+        } else {
+            break
+        }
+    }
+}
+
+priv fn t_skip_container_ws(mut p: TomlParser) {
+    let running = true
+    while running && !myblood.t_eof(p) {
+        let b = myblood.t_peek(p)
+        if b == 32u8 || b == 9u8 || b == 10u8 || b == 13u8 {
+            myblood.t_step(mut p)
+        } else if b == 35u8 {
+            myblood.t_skip_comment(mut p)
+        } else {
+            break
+        }
+    }
+}
+
+priv fn t_expect_line_end(mut p: TomlParser) -> () fails { TomlError } {
+    myblood.t_skip_inline(mut p)
+    if !myblood.t_eof(p) && myblood.t_peek(p) == 35u8 {
+        myblood.t_skip_comment(mut p)
+    }
+    if myblood.t_eof(p) { return }
+    let b = myblood.t_peek(p)
+    if b == 10u8 {
+        let _ = myblood.t_step(mut p)
+    } else if b == 13u8 {
+        let _ = myblood.t_step(mut p)
+        if !myblood.t_eof(p) && myblood.t_peek(p) == 10u8 {
+            let _ = myblood.t_step(mut p)
+        }
+    } else {
+        fail .ExpectedNewline { line: p.line, column: p.col }
+    }
+}
+
+priv fn t_push_utf8(mut out: Vec<u8>, cp: u32) {
+    if cp < 0x80u32 {
+        out.push(cp.to_u8())
+    } else if cp < 0x800u32 {
+        out.push((0xC0u32 | (cp >> 6u32)).to_u8())
+        out.push((0x80u32 | (cp & 0x3Fu32)).to_u8())
+    } else if cp < 0x10000u32 {
+        out.push((0xE0u32 | (cp >> 12u32)).to_u8())
+        out.push((0x80u32 | ((cp >> 6u32) & 0x3Fu32)).to_u8())
+        out.push((0x80u32 | (cp & 0x3Fu32)).to_u8())
+    } else {
+        out.push((0xF0u32 | (cp >> 18u32)).to_u8())
+        out.push((0x80u32 | ((cp >> 12u32) & 0x3Fu32)).to_u8())
+        out.push((0x80u32 | ((cp >> 6u32) & 0x3Fu32)).to_u8())
+        out.push((0x80u32 | (cp & 0x3Fu32)).to_u8())
+    }
+}
+
+priv fn t_hex_digit(b: u8) -> Option<u32> {
+    if b >= 48u8 && b <= 57u8 { return .Some((b - 48u8).to_u32()) }
+    if b >= 65u8 && b <= 70u8 { return .Some((b - 55u8).to_u32()) }
+    if b >= 97u8 && b <= 102u8 { return .Some((b - 87u8).to_u32()) }
+    .None
+}
+
+priv fn t_read_unicode_escape(mut p: TomlParser, digits: u64) -> u32 fails { TomlError } {
+    let value: u32 = 0u32
+    let i = 0u64
+    while i < digits {
+        if myblood.t_eof(p) {
+            fail .InvalidEscape { line: p.line, column: p.col }
+        }
+        let b = myblood.t_step(mut p)
+        if myblood.t_hex_digit(b) is .Some(d) {
+            value = (value << 4u32) | d
+        } else {
+            fail .InvalidEscape { line: p.line, column: p.col }
+        }
+        i += 1u64
+    }
+    if value > 0x10FFFFu32 || (value >= 0xD800u32 && value <= 0xDFFFu32) {
+        fail .InvalidEscape { line: p.line, column: p.col }
+    }
+    value
+}
+
+priv fn t_escape_into(mut p: TomlParser, mut out: Vec<u8>) -> () fails { TomlError } {
+    if myblood.t_eof(p) {
+        fail .InvalidEscape { line: p.line, column: p.col }
+    }
+    let e = myblood.t_step(mut p)
+    if e == 98u8 { out.push(8u8) }
+    else if e == 116u8 { out.push(9u8) }
+    else if e == 110u8 { out.push(10u8) }
+    else if e == 102u8 { out.push(12u8) }
+    else if e == 114u8 { out.push(13u8) }
+    else if e == 34u8 { out.push(34u8) }
+    else if e == 92u8 { out.push(92u8) }
+    else if e == 117u8 {
+        let cp = myblood.t_read_unicode_escape(mut p, 4u64)?
+        myblood.t_push_utf8(mut out, cp)
+    } else if e == 85u8 {
+        let cp = myblood.t_read_unicode_escape(mut p, 8u64)?
+        myblood.t_push_utf8(mut out, cp)
+    } else {
+        fail .InvalidEscape { line: p.line, column: p.col }
+    }
+}
+
+priv fn t_quote_run(p: TomlParser, quote: u8) -> u64 {
+    let i = p.pos
+    while i < p.data.len() && p.data[i] == quote {
+        i += 1u64
+    }
+    i - p.pos
+}
+
+priv fn t_parse_basic_string(mut p: TomlParser, allow_multiline: bool) -> str fails { TomlError } {
+    let triple = myblood.t_quote_run(p, 34u8) >= 3u64
+    if triple {
+        if !allow_multiline {
+            fail .InvalidKey { line: p.line, column: p.col }
+        }
+        myblood.t_step(mut p)
+        myblood.t_step(mut p)
+        myblood.t_step(mut p)
+        if !myblood.t_eof(p) && myblood.t_peek(p) == 10u8 {
+            myblood.t_step(mut p)
+        } else if !myblood.t_eof(p) && myblood.t_peek(p) == 13u8 {
+            myblood.t_step(mut p)
+            if !myblood.t_eof(p) && myblood.t_peek(p) == 10u8 {
+                myblood.t_step(mut p)
+            }
+        }
+        let out: Vec<u8> = []
+        while !myblood.t_eof(p) {
+            if myblood.t_quote_run(p, 34u8) >= 3u64 {
+                let run = myblood.t_quote_run(p, 34u8)
+                if run > 5u64 {
+                    fail .InvalidValue { line: p.line, column: p.col }
+                }
+                let literal_quotes = run - 3u64
+                let q = 0u64
+                while q < literal_quotes {
+                    out.push(34u8)
+                    q += 1u64
+                }
+                let c = 0u64
+                while c < run {
+                    myblood.t_step(mut p)
+                    c += 1u64
+                }
+                return std.text.from_utf8_lossy(out)
+            }
+            let b = myblood.t_step(mut p)
+            if b == 92u8 {
+                let j = p.pos
+                while j < p.data.len() && (p.data[j] == 32u8 || p.data[j] == 9u8) {
+                    j += 1u64
+                }
+                if j < p.data.len() && (p.data[j] == 10u8 || p.data[j] == 13u8) {
+                    while !myblood.t_eof(p) {
+                        let c = myblood.t_peek(p)
+                        if c == 32u8 || c == 9u8 || c == 10u8 || c == 13u8 {
+                            myblood.t_step(mut p)
+                        } else {
+                            break
+                        }
+                    }
+                } else {
+                    myblood.t_escape_into(mut p, mut out)?
+                }
+            } else if b == 13u8 {
+                if !myblood.t_eof(p) && myblood.t_peek(p) == 10u8 {
+                    myblood.t_step(mut p)
+                }
+                out.push(10u8)
+            } else {
+                out.push(b)
+            }
+        }
+        fail .UnterminatedString { line: p.line, column: p.col }
+    }
+
+    myblood.t_step(mut p)
+    let out: Vec<u8> = []
+    while !myblood.t_eof(p) {
+        let b = myblood.t_step(mut p)
+        if b == 34u8 {
+            return std.text.from_utf8_lossy(out)
+        }
+        if b == 10u8 || b == 13u8 {
+            fail .UnterminatedString { line: p.line, column: p.col }
+        }
+        if b == 92u8 {
+            myblood.t_escape_into(mut p, mut out)?
+        } else if b < 32u8 {
+            fail .UnexpectedChar { line: p.line, column: p.col }
+        } else {
+            out.push(b)
+        }
+    }
+    fail .UnterminatedString { line: p.line, column: p.col }
+}
+
+priv fn t_parse_literal_string(mut p: TomlParser, allow_multiline: bool) -> str fails { TomlError } {
+    let triple = myblood.t_quote_run(p, 39u8) >= 3u64
+    if triple {
+        if !allow_multiline {
+            fail .InvalidKey { line: p.line, column: p.col }
+        }
+        myblood.t_step(mut p)
+        myblood.t_step(mut p)
+        myblood.t_step(mut p)
+        if !myblood.t_eof(p) && myblood.t_peek(p) == 10u8 {
+            myblood.t_step(mut p)
+        } else if !myblood.t_eof(p) && myblood.t_peek(p) == 13u8 {
+            myblood.t_step(mut p)
+            if !myblood.t_eof(p) && myblood.t_peek(p) == 10u8 {
+                myblood.t_step(mut p)
+            }
+        }
+        let out: Vec<u8> = []
+        while !myblood.t_eof(p) {
+            if myblood.t_quote_run(p, 39u8) >= 3u64 {
+                let run = myblood.t_quote_run(p, 39u8)
+                if run > 5u64 {
+                    fail .InvalidValue { line: p.line, column: p.col }
+                }
+                let literal_quotes = run - 3u64
+                let q = 0u64
+                while q < literal_quotes {
+                    out.push(39u8)
+                    q += 1u64
+                }
+                let c = 0u64
+                while c < run {
+                    myblood.t_step(mut p)
+                    c += 1u64
+                }
+                return std.text.from_utf8_lossy(out)
+            }
+            let b = myblood.t_step(mut p)
+            if b == 13u8 {
+                if !myblood.t_eof(p) && myblood.t_peek(p) == 10u8 {
+                    myblood.t_step(mut p)
+                }
+                out.push(10u8)
+            } else {
+                out.push(b)
+            }
+        }
+        fail .UnterminatedString { line: p.line, column: p.col }
+    }
+
+    myblood.t_step(mut p)
+    let out: Vec<u8> = []
+    while !myblood.t_eof(p) {
+        let b = myblood.t_step(mut p)
+        if b == 39u8 {
+            return std.text.from_utf8_lossy(out)
+        }
+        if b == 10u8 || b == 13u8 {
+            fail .UnterminatedString { line: p.line, column: p.col }
+        }
+        out.push(b)
+    }
+    fail .UnterminatedString { line: p.line, column: p.col }
+}
+
+priv fn t_is_bare_key_char(b: u8) -> bool {
+    (b >= 65u8 && b <= 90u8) || (b >= 97u8 && b <= 122u8) ||
+        (b >= 48u8 && b <= 57u8) || b == 95u8 || b == 45u8
+}
+
+priv fn t_parse_key_part(mut p: TomlParser) -> str fails { TomlError } {
+    if myblood.t_eof(p) {
+        fail .InvalidKey { line: p.line, column: p.col }
+    }
+    let b = myblood.t_peek(p)
+    if b == 34u8 {
+        let key = myblood.t_parse_basic_string(mut p, false)?
+        if !myblood.t_eof(p) && myblood.t_is_bare_key_char(myblood.t_peek(p)) {
+            fail .InvalidKey { line: p.line, column: p.col }
+        }
+        return key
+    }
+    if b == 39u8 {
+        let key = myblood.t_parse_literal_string(mut p, false)?
+        if !myblood.t_eof(p) && myblood.t_is_bare_key_char(myblood.t_peek(p)) {
+            fail .InvalidKey { line: p.line, column: p.col }
+        }
+        return key
+    }
+    let start = p.pos
+    while !myblood.t_eof(p) && myblood.t_is_bare_key_char(myblood.t_peek(p)) {
+        myblood.t_step(mut p)
+    }
+    if p.pos == start {
+        fail .InvalidKey { line: p.line, column: p.col }
+    }
+    myblood.t_slice(p.data, start, p.pos)
+}
+
+priv fn t_parse_key_path(mut p: TomlParser) -> Vec<str> fails { TomlError } {
+    let path: Vec<str> = []
+    let running = true
+    while running {
+        myblood.t_skip_inline(mut p)
+        let part = myblood.t_parse_key_part(mut p)?
+        path.push(part)
+        myblood.t_skip_inline(mut p)
+        if !myblood.t_eof(p) && myblood.t_peek(p) == 46u8 {
+            myblood.t_step(mut p)
+        } else {
+            break
+        }
+    }
+    path
+}
+
+priv fn t_digits_clean(text: str) -> Option<str> {
+    let raw = std.bytes.of_str(text)
+    if raw.len() == 0u64 { return .None }
+    let out: Vec<u8> = Vec.with_capacity(raw.len())
+    let i = 0u64
+    while i < raw.len() {
+        let b = raw[i]
+        if b >= 48u8 && b <= 57u8 {
+            out.push(b)
+        } else if b == 95u8 {
+            if i == 0u64 || i + 1u64 >= raw.len() { return .None }
+            let prev = raw[i - 1u64]
+            let next = raw[i + 1u64]
+            if prev < 48u8 || prev > 57u8 || next < 48u8 || next > 57u8 { return .None }
+        } else {
+            return .None
+        }
+        i += 1u64
+    }
+    .Some(std.text.from_utf8_lossy(out))
+}
+
+priv fn t_radix_clean(text: str, radix: u32) -> Option<str> {
+    let raw = std.bytes.of_str(text)
+    if raw.len() == 0u64 { return .None }
+    let out: Vec<u8> = Vec.with_capacity(raw.len())
+    let i = 0u64
+    while i < raw.len() {
+        let b = raw[i]
+        if myblood.t_hex_digit(b) is .Some(d) {
+            if d >= radix { return .None }
+            out.push(b)
+        } else if b == 95u8 {
+            if i == 0u64 || i + 1u64 >= raw.len() { return .None }
+            let prev_ok = match myblood.t_hex_digit(raw[i - 1u64]) { .Some(d) => d < radix, .None => false }
+            let next_ok = match myblood.t_hex_digit(raw[i + 1u64]) { .Some(d) => d < radix, .None => false }
+            if !prev_ok || !next_ok { return .None }
+        } else {
+            return .None
+        }
+        i += 1u64
+    }
+    .Some(std.text.from_utf8_lossy(out))
+}
+
+priv fn t_parse_u64_base(text: str, radix: u64) -> Option<u64> {
+    let raw = std.bytes.of_str(text)
+    if raw.len() == 0u64 { return .None }
+    let max_prefix = (18446744073709551615u64 / radix)
+    let value: u64 = 0u64
+    for b in raw {
+        let d = match myblood.t_hex_digit(b) {
+            .Some(v) => v.to_u64()
+            .None => return .None
+        }
+        if d >= radix { return .None }
+        if value > max_prefix { return .None }
+        if value == max_prefix && d > (18446744073709551615u64 % radix) { return .None }
+        value = value * radix + d
+    }
+    .Some(value)
+}
+
+priv fn t_parse_i64_opt(text: str) -> Option<i64> {
+    try {
+        .Some(std.num.parse_i64(text)?)
+    } catch {
+        _ => .None
+    }
+}
+
+priv fn t_parse_u64_opt(text: str) -> Option<u64> {
+    try {
+        .Some(std.num.parse_u64(text)?)
+    } catch {
+        _ => .None
+    }
+}
+
+priv fn t_parse_f64_opt(text: str) -> Option<f64> {
+    try {
+        .Some(std.num.parse_f64(text)?)
+    } catch {
+        _ => .None
+    }
+}
+
+priv fn t_is_date_or_time(token: str) -> bool {
+    let raw = std.bytes.of_str(token)
+    if raw.len() >= 10u64 {
+        if raw[4] == 45u8 && raw[7] == 45u8 &&
+            raw[0] >= 48u8 && raw[0] <= 57u8 && raw[1] >= 48u8 && raw[1] <= 57u8 &&
+            raw[2] >= 48u8 && raw[2] <= 57u8 && raw[3] >= 48u8 && raw[3] <= 57u8 &&
+            raw[5] >= 48u8 && raw[5] <= 57u8 && raw[6] >= 48u8 && raw[6] <= 57u8 &&
+            raw[8] >= 48u8 && raw[8] <= 57u8 && raw[9] >= 48u8 && raw[9] <= 57u8 {
+            return true
+        }
+    }
+    if raw.len() >= 5u64 {
+        if raw[2] == 58u8 && raw[0] >= 48u8 && raw[0] <= 57u8 && raw[1] >= 48u8 && raw[1] <= 57u8 &&
+            raw[3] >= 48u8 && raw[3] <= 57u8 && raw[4] >= 48u8 && raw[4] <= 57u8 {
+            return true
+        }
+    }
+    false
+}
+
+priv fn t_parse_number_or_bool(token: str, line: u64, column: u64) -> JsonValue fails { TomlError } {
+    if token == "true" { return .Bool(true) }
+    if token == "false" { return .Bool(false) }
+    if token == "inf" || token == "+inf" { return .Number(1.0 / 0.0) }
+    if token == "-inf" { return .Number(-1.0 / 0.0) }
+    if token == "nan" || token == "+nan" || token == "-nan" { return .Number(0.0 / 0.0) }
+    if myblood.t_is_date_or_time(token) { return .String(token.clone()) }
+
+    // Prefixed integers (no sign allowed in TOML).
+    if token.len() > 2u64 && token.byte(0u64) == 48u8 {
+        let b1 = token.byte(1u64)
+        if b1 == 120u8 || b1 == 111u8 || b1 == 98u8 {
+            let radix = if b1 == 120u8 { 16u64 } else if b1 == 111u8 { 8u64 } else { 2u64 }
+            let body = token[2u64..token.len()]
+            if myblood.t_radix_clean(body, radix.to_u32()) is .Some(clean) {
+                if myblood.t_parse_u64_base(clean, radix) is .Some(v) {
+                    return .Number(v.to_f64())
+                }
+            }
+            fail .InvalidNumber { line, column }
+        }
+    }
+
+    let raw = std.bytes.of_str(token)
+    if raw.len() == 0u64 { fail .InvalidValue { line, column } }
+    let start = if raw[0] == 43u8 || raw[0] == 45u8 { 1u64 } else { 0u64 }
+    if start >= raw.len() { fail .InvalidNumber { line, column } }
+    let body = myblood.t_slice(raw, start, raw.len())
+
+    // Locate fraction and exponent markers.
+    let has_dot = false
+    let dot_at = body.len()
+    let exp_at = body.len()
+    let rb = std.bytes.of_str(body)
+    let j = 0u64
+    while j < rb.len() {
+        let c = rb[j]
+        if c == 46u8 && dot_at == body.len() && exp_at == body.len() {
+            dot_at = j
+        } else if (c == 101u8 || c == 69u8) && exp_at == body.len() {
+            exp_at = j
+        }
+        j += 1u64
+    }
+    if dot_at < body.len() { has_dot = true }
+    let has_exp = exp_at < body.len()
+
+    if has_dot || has_exp {
+        let int_end = if has_dot { dot_at } else if has_exp { exp_at } else { body.len() }
+        let int_part = myblood.t_slice(rb, 0u64, int_end)
+        let int_clean = match myblood.t_digits_clean(int_part) { .Some(v) => v, .None => fail .InvalidNumber { line, column } }
+        if int_clean.len() > 1u64 && int_clean.byte(0u64) == 48u8 {
+            fail .InvalidNumber { line, column }
+        }
+        let clean = ""
+        if start == 1u64 && raw[0] == 45u8 { clean.push("-") }
+        clean.push(int_clean.clone())
+        if has_dot {
+            let frac_end = if has_exp { exp_at } else { body.len() }
+            let frac_part = myblood.t_slice(rb, dot_at + 1u64, frac_end)
+            if frac_part.len() == 0u64 { fail .InvalidNumber { line, column } }
+            let frac_clean = match myblood.t_digits_clean(frac_part) { .Some(v) => v, .None => fail .InvalidNumber { line, column } }
+            clean.push(".")
+            clean.push(frac_clean)
+        }
+        if has_exp {
+            if exp_at + 1u64 >= body.len() { fail .InvalidNumber { line, column } }
+            let exp_part = myblood.t_slice(rb, exp_at + 1u64, body.len())
+            let eb = std.bytes.of_str(exp_part)
+            let exp_sign_neg = eb.len() > 0u64 && eb[0] == 45u8
+            let exp_has_sign = eb.len() > 0u64 && (eb[0] == 43u8 || eb[0] == 45u8)
+            let exp_body_start = if exp_has_sign { 1u64 } else { 0u64 }
+            let exp_body = myblood.t_slice(eb, exp_body_start, eb.len())
+            if exp_body.len() == 0u64 { fail .InvalidNumber { line, column } }
+            let exp_clean = match myblood.t_digits_clean(exp_body) { .Some(v) => v, .None => fail .InvalidNumber { line, column } }
+            clean.push("e")
+            if exp_sign_neg { clean.push("-") }
+            clean.push(exp_clean)
+        }
+        if myblood.t_parse_f64_opt(clean) is .Some(v) {
+            return .Number(v)
+        }
+        fail .InvalidNumber { line, column }
+    }
+
+    // Decimal integer.
+    let clean = match myblood.t_digits_clean(body) { .Some(v) => v, .None => fail .InvalidNumber { line, column } }
+    if clean.len() > 1u64 && clean.byte(0u64) == 48u8 {
+        fail .InvalidNumber { line, column }
+    }
+    let signed = ""
+    if start == 1u64 && raw[0] == 45u8 { signed.push("-") }
+    signed.push(clean.clone())
+    if myblood.t_parse_i64_opt(signed) is .Some(v) {
+        return .Number(v.to_f64())
+    }
+    if start == 0u64 {
+        if myblood.t_parse_u64_opt(clean) is .Some(v) {
+            return .Number(v.to_f64())
+        }
+    }
+    fail .InvalidNumber { line, column }
+}
+
+priv fn t_parse_scalar(mut p: TomlParser, token: str, line: u64, column: u64) -> JsonValue fails { TomlError } {
+    myblood.t_parse_number_or_bool(token, line, column)?
+}
+
+priv fn t_parse_array(mut p: TomlParser, depth: u64) -> Vec<JsonValue> fails { TomlError } {
+    // Caller guarantees the opening `[`.
+    myblood.t_step(mut p)
+    let items: Vec<JsonValue> = []
+    myblood.t_skip_container_ws(mut p)
+    if !myblood.t_eof(p) && myblood.t_peek(p) == 93u8 {
+        myblood.t_step(mut p)
+        return items
+    }
+    let running = true
+    while running {
+        myblood.t_skip_container_ws(mut p)
+        if myblood.t_eof(p) {
+            fail .InvalidArray { line: p.line, column: p.col }
+        }
+        let v = myblood.t_parse_value(mut p, depth + 1u64)?
+        items.push(v)
+        myblood.t_skip_container_ws(mut p)
+        if myblood.t_eof(p) {
+            fail .InvalidArray { line: p.line, column: p.col }
+        }
+        let b = myblood.t_peek(p)
+        if b == 44u8 {
+            myblood.t_step(mut p)
+            myblood.t_skip_container_ws(mut p)
+            if !myblood.t_eof(p) && myblood.t_peek(p) == 93u8 {
+                myblood.t_step(mut p)
+                return items
+            }
+        } else if b == 93u8 {
+            myblood.t_step(mut p)
+            return items
+        } else {
+            fail .InvalidArray { line: p.line, column: p.col }
+        }
+    }
+    items
+}
+
+priv fn t_parse_inline_table(mut p: TomlParser, depth: u64) -> JsonValue fails { TomlError } {
+    // Caller guarantees the opening `{`.
+    let line = p.line
+    let col = p.col
+    myblood.t_step(mut p)
+    let obj = myblood.JsonValue.object()
+    myblood.t_skip_inline(mut p)
+    if !myblood.t_eof(p) && myblood.t_peek(p) == 125u8 {
+        myblood.t_step(mut p)
+        return obj
+    }
+    let result = obj
+    let running = true
+    while running {
+        myblood.t_skip_inline(mut p)
+        let keys = myblood.t_parse_key_path(mut p)?
+        myblood.t_skip_inline(mut p)
+        if myblood.t_eof(p) || myblood.t_peek(p) != 61u8 {
+            fail .ExpectedEquals { line: p.line, column: p.col }
+        }
+        myblood.t_step(mut p)
+        myblood.t_skip_inline(mut p)
+        let value = myblood.t_parse_value(mut p, depth + 1u64)?
+        result = myblood.t_set_rec(result, keys, 0u64, value, line, col)?
+        myblood.t_skip_inline(mut p)
+        if myblood.t_eof(p) {
+            fail .UnexpectedEnd { line: p.line, column: p.col }
+        }
+        let b = myblood.t_peek(p)
+        if b == 44u8 {
+            myblood.t_step(mut p)
+            myblood.t_skip_inline(mut p)
+            if !myblood.t_eof(p) && myblood.t_peek(p) == 125u8 {
+                fail .InvalidValue { line: p.line, column: p.col }
+            }
+        } else if b == 125u8 {
+            myblood.t_step(mut p)
+            return result
+        } else {
+            fail .InvalidValue { line: p.line, column: p.col }
+        }
+    }
+    result
+}
+
+priv fn t_parse_value(mut p: TomlParser, depth: u64) -> JsonValue fails { TomlError } {
+    if depth > 64u64 {
+        fail .RecursionLimit { line: p.line, column: p.col }
+    }
+    myblood.t_skip_inline(mut p)
+    if myblood.t_eof(p) {
+        fail .UnexpectedEnd { line: p.line, column: p.col }
+    }
+    let b = myblood.t_peek(p)
+    if b == 34u8 {
+        let s = myblood.t_parse_basic_string(mut p, true)?
+        return .String(s)
+    }
+    if b == 39u8 {
+        let s = myblood.t_parse_literal_string(mut p, true)?
+        return .String(s)
+    }
+    if b == 91u8 {
+        let items = myblood.t_parse_array(mut p, depth)?
+        return .Array(items)
+    }
+    if b == 123u8 {
+        return myblood.t_parse_inline_table(mut p, depth)?
+    }
+    let line = p.line
+    let col = p.col
+    let start = p.pos
+    while !myblood.t_eof(p) {
+        let c = myblood.t_peek(p)
+        if c == 32u8 || c == 9u8 || c == 10u8 || c == 13u8 || c == 44u8 ||
+            c == 93u8 || c == 125u8 || c == 35u8 {
+            break
+        }
+        myblood.t_step(mut p)
+    }
+    if p.pos == start {
+        fail .InvalidValue { line, column: col }
+    }
+    let token = myblood.t_slice(p.data, start, p.pos)
+    myblood.t_parse_scalar(mut p, token, line, col)?
+}
+
+priv fn t_path_key(path: Vec<str>) -> str {
+    let out: Vec<u8> = []
+    for part in path {
+        for b in std.bytes.of_str(part) { out.push(b) }
+        out.push(31u8)
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn t_vec_has(items: Vec<str>, needle: str) -> bool {
+    for item in items {
+        if item == needle { return true }
+    }
+    false
+}
+
+priv fn t_get_rec(cur: JsonValue, path: Vec<str>, idx: u64) -> Option<JsonValue> {
+    if idx >= path.len() { return .Some(cur.clone()) }
+    match cur {
+        .Object(entries) => {
+            for e in entries {
+                if e.key == path[idx] {
+                    return myblood.t_get_rec(e.value.clone(), path, idx + 1u64)
+                }
+            }
+            .None
+        }
+        .Array(items) => {
+            if items.len() == 0u64 { return .None }
+            myblood.t_get_rec(items[items.len() - 1u64].clone(), path, idx)
+        }
+        _ => .None
+    }
+}
+
+priv fn t_get(root: JsonValue, path: Vec<str>) -> Option<JsonValue> {
+    myblood.t_get_rec(root, path, 0u64)
+}
+
+priv fn t_set_rec(
+    cur: JsonValue,
+    path: Vec<str>,
+    idx: u64,
+    value: JsonValue,
+    line: u64,
+    col: u64,
+) -> JsonValue fails { TomlError } {
+    if idx >= path.len() {
+        fail .DuplicateKey { line, column: col }
+    }
+    match cur {
+        .Object(entries) => {
+            let key = path[idx].clone()
+            let out: Vec<JsonEntry> = []
+            let found = false
+            for e in entries {
+                if e.key == key && !found {
+                    found = true
+                    if idx + 1u64 >= path.len() {
+                        fail .DuplicateKey { line, column: col }
+                    }
+                    let updated = myblood.t_set_rec(
+                        e.value.clone(),
+                        path.clone(),
+                        idx + 1u64,
+                        value.clone(),
+                        line,
+                        col,
+                    )?
+                    out.push(JsonEntry { key: e.key.clone(), value: updated })
+                } else {
+                    out.push(JsonEntry { key: e.key.clone(), value: e.value.clone() })
+                }
+            }
+            if !found {
+                if idx + 1u64 >= path.len() {
+                    out.push(JsonEntry { key: key.clone(), value: value.clone() })
+                } else {
+                    let empty = myblood.JsonValue.object()
+                    let updated = myblood.t_set_rec(empty, path.clone(), idx + 1u64, value.clone(), line, col)?
+                    out.push(JsonEntry { key: key.clone(), value: updated })
+                }
+            }
+            .Object(out)
+        }
+        .Array(items) => {
+            if items.len() == 0u64 {
+                fail .NotTable { line, column: col }
+            }
+            let out: Vec<JsonValue> = []
+            let last = items.len() - 1u64
+            for i in 0..items.len() {
+                if i == last {
+                    let updated = myblood.t_set_rec(
+                        items[i].clone(),
+                        path.clone(),
+                        idx,
+                        value.clone(),
+                        line,
+                        col,
+                    )?
+                    out.push(updated)
+                } else {
+                    out.push(items[i].clone())
+                }
+            }
+            .Array(out)
+        }
+        _ => fail .NotTable { line, column: col }
+    }
+}
+
+priv fn t_open_rec(
+    cur: JsonValue,
+    path: Vec<str>,
+    idx: u64,
+    mode: u8,
+    line: u64,
+    col: u64,
+) -> JsonValue fails { TomlError } {
+    if idx >= path.len() {
+        fail .DuplicateTable { line, column: col }
+    }
+    match cur {
+        .Object(entries) => {
+            let key = path[idx].clone()
+            let is_last = idx + 1u64 >= path.len()
+            let out: Vec<JsonEntry> = []
+            let found = false
+            for e in entries {
+                if e.key == key && !found {
+                    found = true
+                    if is_last {
+                        if mode == 2u8 {
+                            match e.value.clone() {
+                                .Array(items) => {
+                                    let next: Vec<JsonValue> = []
+                                    for item in items { next.push(item.clone()) }
+                                    next.push(myblood.JsonValue.object())
+                                    out.push(JsonEntry { key: e.key.clone(), value: .Array(next) })
+                                }
+                                _ => fail .DuplicateTable { line, column: col }
+                            }
+                        } else {
+                            match e.value.clone() {
+                                .Object(_) => {
+                                    out.push(JsonEntry { key: e.key.clone(), value: e.value.clone() })
+                                }
+                                _ => fail .DuplicateTable { line, column: col }
+                            }
+                        }
+                    } else {
+                        let updated = myblood.t_open_rec(e.value.clone(), path.clone(), idx + 1u64, mode, line, col)?
+                        out.push(JsonEntry { key: e.key.clone(), value: updated })
+                    }
+                } else {
+                    out.push(JsonEntry { key: e.key.clone(), value: e.value.clone() })
+                }
+            }
+            if !found {
+                if is_last {
+                    if mode == 2u8 {
+                        let items: Vec<JsonValue> = []
+                        items.push(myblood.JsonValue.object())
+                        out.push(JsonEntry { key: key.clone(), value: .Array(items) })
+                    } else {
+                        out.push(JsonEntry { key: key.clone(), value: myblood.JsonValue.object() })
+                    }
+                } else {
+                    let empty = myblood.JsonValue.object()
+                    let updated = myblood.t_open_rec(empty, path.clone(), idx + 1u64, mode, line, col)?
+                    out.push(JsonEntry { key: key.clone(), value: updated })
+                }
+            }
+            .Object(out)
+        }
+        .Array(items) => {
+            if items.len() == 0u64 {
+                fail .NotTable { line, column: col }
+            }
+            let out: Vec<JsonValue> = []
+            let last = items.len() - 1u64
+            for i in 0..items.len() {
+                if i == last {
+                    let updated = myblood.t_open_rec(items[i].clone(), path.clone(), idx, mode, line, col)?
+                    out.push(updated)
+                } else {
+                    out.push(items[i].clone())
+                }
+            }
+            .Array(out)
+        }
+        _ => fail .NotTable { line, column: col }
+    }
+}
+
+priv fn t_open_header(
+    mut p: TomlParser,
+    path: Vec<str>,
+    array_mode: bool,
+    line: u64,
+    col: u64,
+) -> () fails { TomlError } {
+    let key = myblood.t_path_key(path.clone())
+    if array_mode {
+        let exists = myblood.t_get(p.root.clone(), path.clone()).is_some()
+        let known = myblood.t_vec_has(p.array_tables.clone(), key.clone())
+        if exists && !known {
+            fail .DuplicateTable { line, column: col }
+        }
+        p.root = myblood.t_open_rec(p.root.clone(), path.clone(), 0u64, 2u8, line, col)?
+        if !known {
+            p.array_tables.push(key)
+        }
+    } else {
+        if myblood.t_vec_has(p.declared.clone(), key.clone()) {
+            fail .DuplicateTable { line, column: col }
+        }
+        p.root = myblood.t_open_rec(p.root.clone(), path.clone(), 0u64, 1u8, line, col)?
+        p.declared.push(key)
+    }
+    p.current = path.clone()
+}
+
+priv fn t_parse_document(mut p: TomlParser) -> () fails { TomlError } {
+    let running = true
+    while running {
+        myblood.t_skip_document_ws(mut p)
+        if myblood.t_eof(p) { break }
+        if myblood.t_peek(p) == 91u8 {
+            let line = p.line
+            let col = p.col
+            myblood.t_step(mut p)
+            let array_mode = !myblood.t_eof(p) && myblood.t_peek(p) == 91u8
+            if array_mode { myblood.t_step(mut p) }
+            let path = myblood.t_parse_key_path(mut p)?
+            myblood.t_skip_inline(mut p)
+            if myblood.t_eof(p) || myblood.t_peek(p) != 93u8 {
+                fail .InvalidKey { line: p.line, column: p.col }
+            }
+            myblood.t_step(mut p)
+            if array_mode {
+                if myblood.t_eof(p) || myblood.t_peek(p) != 93u8 {
+                    fail .InvalidKey { line: p.line, column: p.col }
+                }
+                myblood.t_step(mut p)
+            }
+            myblood.t_expect_line_end(mut p)?
+            myblood.t_open_header(mut p, path, array_mode, line, col)?
+        } else {
+            let line = p.line
+            let col = p.col
+            let path = myblood.t_parse_key_path(mut p)?
+            myblood.t_skip_inline(mut p)
+            if myblood.t_eof(p) || myblood.t_peek(p) != 61u8 {
+                fail .ExpectedEquals { line: p.line, column: p.col }
+            }
+            myblood.t_step(mut p)
+            myblood.t_skip_inline(mut p)
+            let value = myblood.t_parse_value(mut p, 0u64)?
+            myblood.t_expect_line_end(mut p)?
+            let full: Vec<str> = p.current.clone()
+            for part in path { full.push(part.clone()) }
+            p.root = myblood.t_set_rec(p.root.clone(), full, 0u64, value, line, col)?
+        }
+    }
+}
+
+/// Parse a TOML 1.0-style document into an ordered `JsonValue` object.
+/// Supports bare/quoted/dotted keys, tables, arrays of tables, inline tables,
+/// basic/literal/multiline strings, arrays, numbers, booleans, and date/time
+/// literals preserved as strings.
+pub fn parse_toml(text: str) -> JsonValue fails { TomlError } {
+    let p = myblood.TomlParser {
+        data: std.bytes.of_str(text)
+        pos: 0u64
+        line: 1u64
+        col: 1u64
+        root: myblood.JsonValue.object()
+        current: []
+        declared: []
+        array_tables: []
+    }
+    if p.data.len() >= 3u64 && p.data[0] == 0xEFu8 && p.data[1] == 0xBBu8 && p.data[2] == 0xBFu8 {
+        p.pos = 3u64
+    }
+    myblood.t_parse_document(mut p)?
+    p.root.clone()
+}
+
+/// Parse TOML and return `.None` on malformed input.
+pub fn parse_toml_or_none(text: str) -> Option<JsonValue> {
+    try {
+        .Some(myblood.parse_toml(text)?)
+    } catch {
+        _ => .None
+    }
+}

@@ -1,0 +1,184 @@
+namespace myblood
+
+priv fn tpl_test_parse(text: str) -> JsonValue {
+    myblood.parse_json_value(text) ?? myblood.JsonValue.null()
+}
+
+test "template renders escaped and raw variables with dotted lookup" {
+    let ctx = myblood.tpl_test_parse("{\"name\":\"<Ada & \\\"Grace\\\">\",\"user\":{\"city\":\"Istanbul\",\"tags\":[\"ui\",\"core\"]},\"count\":3,\"active\":true,\"ratio\":0.5}")
+    let out = myblood.render_template(
+        "Hello {{name}} from {{user.city}} #{{count}} {{missing}} {{ user.missing }}",
+        ctx.clone(),
+    )?
+    assert out == "Hello &lt;Ada &amp; &quot;Grace&quot;&gt; from Istanbul #3  "
+
+    let raw = myblood.render_template(
+        "<b>{{{name}}}</b>|{{& name}}|{{ user.tags.1 }}|{{active}}|{{ratio}}",
+        ctx.clone(),
+    )?
+    assert raw == "<b><Ada & \"Grace\"></b>|<Ada & \"Grace\">|core|true|0.5"
+
+    let spaced = myblood.render_template("{{   active   }}|{{#active}}Y{{/active}}", ctx)?
+    assert spaced == "true|Y"
+}
+
+test "template sections iterate arrays and switch object context" {
+    let ctx = myblood.tpl_test_parse("{\"title\":\"Cart\",\"items\":[{\"sku\":\"A1\",\"qty\":2,\"tags\":[\"new\",\"sale\"]},{\"sku\":\"B2\",\"qty\":1,\"tags\":[]}],\"user\":{\"name\":\"Ada\"},\"flag\":true,\"count\":2,\"labels\":[\"a\",\"b\"]}")
+    let out = myblood.render_template(
+        "{{#items}}[{{sku}}x{{qty}}@{{title}}{{#tags}}({{.}}){{/tags}}]{{/items}}|{{#user}}{{name}}{{/user}}|{{#flag}}ON{{/flag}}|{{#count}}N{{/count}}|{{#labels}}<{{.}}>{{/labels}}",
+        ctx,
+    )?
+    assert out == "[A1x2@Cart(new)(sale)][B2x1@Cart]|Ada|ON|N|<a><b>"
+}
+
+test "template inverted sections treat null, false, empty arrays and strings as falsy" {
+    let ctx = myblood.tpl_test_parse("{\"empty\":[],\"none\":null,\"off\":false,\"zero\":0,\"text\":\"\",\"list\":[1]}")
+    let out = myblood.render_template(
+        "{{^empty}}E{{/empty}}{{^missing}}M{{/missing}}{{^none}}N{{/none}}{{^off}}F{{/off}}{{^text}}T{{/text}}{{^zero}}Z{{/zero}}{{^list}}H{{/list}}{{#zero}}0{{/zero}}{{#text}}X{{/text}}",
+        ctx,
+    )?
+    assert out == "EMNFT0"
+}
+
+test "template supports named partials and reports partial failures" {
+    let ctx = myblood.tpl_test_parse("{\"name\":\"Ada\",\"items\":[{\"sku\":\"X\"},{\"sku\":\"Y\"}]}")
+    let partials = myblood.tpl_test_parse("{\"header\":\"Hi {{name}}!\",\"row\":\"<li>{{sku}}</li>\",\"wrap\":\"{{> header}}<ul>{{#items}}{{> row}}{{/items}}</ul>\"}")
+    let out = myblood.render_template_with_partials("{{> wrap}}", ctx.clone(), partials.clone())?
+    assert out == "Hi Ada!<ul><li>X</li><li>Y</li></ul>"
+
+    let missing = try {
+        let _ = myblood.render_template_with_partials("{{> nope}}", ctx.clone(), partials.clone())?
+        false
+    } catch {
+        myblood.TemplateError.UnknownPartial { name } => name == "nope"
+        _ => false
+    }
+    assert missing
+
+    let invalid_partials = myblood.tpl_test_parse("{\"bad\":123}")
+    let invalid = try {
+        let _ = myblood.render_template_with_partials("{{> bad}}", ctx.clone(), invalid_partials)?
+        false
+    } catch {
+        myblood.TemplateError.InvalidPartial { name } => name == "bad"
+        _ => false
+    }
+    assert invalid
+
+    let loop_partials = myblood.tpl_test_parse("{\"loop\":\"{{> loop}}\"}")
+    let recursive = try {
+        let _ = myblood.render_template_with_partials("{{> loop}}", ctx, loop_partials)?
+        false
+    } catch {
+        myblood.TemplateError.DepthExceeded => true
+        _ => false
+    }
+    assert recursive
+}
+
+test "template comments, current context and parsed AST nodes work" {
+    let ctx = myblood.tpl_test_parse("{\"tags\":[\"a\",\"b\"],\"user\":{\"name\":\"Ada\"}}")
+    let out = myblood.render_template(
+        "{{! ignore me }}A{{#tags}}[{{ . }}]{{/tags}}{{#user}}<{{ name }}>{{/user}}",
+        ctx,
+    )?
+    assert out == "A[a][b]<Ada>"
+
+    let scalar = myblood.render_template("{{.}}", myblood.JsonValue.string("hello"))?
+    assert scalar == "hello"
+    let raw_scalar = myblood.render_template("{{{.}}}", myblood.JsonValue.string("<x>"))?
+    assert raw_scalar == "<x>"
+
+    let nodes = myblood.parse_template("Hi {{name}}{{#items}}x{{/items}}{{> p}}")?
+    assert nodes.len() == 4u64
+    let comment_nodes = myblood.parse_template("A{{! hidden}}B")?
+    assert comment_nodes.len() == 2u64
+    let value = myblood.render_template("{{#user}}{{.}}{{/user}}", myblood.tpl_test_parse("{\"user\":\"Ada\"}"))?
+    assert value == "Ada"
+}
+
+test "template reports malformed tags and mismatched sections" {
+    let unclosed = try {
+        let _ = myblood.render_template("Hello {{name", myblood.JsonValue.object())?
+        false
+    } catch {
+        myblood.TemplateError.UnclosedTag { offset } => offset == 6u64
+        _ => false
+    }
+    assert unclosed
+
+    let empty = try {
+        let _ = myblood.render_template("{{}}", myblood.JsonValue.object())?
+        false
+    } catch {
+        myblood.TemplateError.EmptyTag { offset } => offset == 0u64
+        _ => false
+    }
+    assert empty
+
+    let unclosed_section = try {
+        let _ = myblood.render_template("{{#items}}x", myblood.JsonValue.object())?
+        false
+    } catch {
+        myblood.TemplateError.UnclosedSection { name, offset } => name == "items" && offset == 0u64
+        _ => false
+    }
+    assert unclosed_section
+
+    let stray_close = try {
+        let _ = myblood.render_template("x{{/items}}", myblood.JsonValue.object())?
+        false
+    } catch {
+        myblood.TemplateError.UnexpectedClose { name, offset } => name == "items" && offset == 1u64
+        _ => false
+    }
+    assert stray_close
+
+    let mismatched = try {
+        let _ = myblood.render_template("{{#a}}{{/b}}", myblood.JsonValue.object())?
+        false
+    } catch {
+        myblood.TemplateError.UnexpectedClose { name, offset } => name == "b" && offset == 6u64
+        _ => false
+    }
+    assert mismatched
+
+    let empty_section_name = try {
+        let _ = myblood.render_template("{{# }}x{{/}}", myblood.JsonValue.object())?
+        false
+    } catch {
+        myblood.TemplateError.EmptyTag { offset } => offset == 0u64
+        _ => false
+    }
+    assert empty_section_name
+
+    let empty_partial = try {
+        let _ = myblood.render_template("{{> }}", myblood.JsonValue.object())?
+        false
+    } catch {
+        myblood.TemplateError.EmptyTag { offset } => offset == 0u64
+        _ => false
+    }
+    assert empty_partial
+
+    assert myblood.template_error_message(.UnclosedTag { offset: 4u64 }) == "unclosed template tag at byte 4"
+    assert myblood.template_error_message(.EmptyTag { offset: 1u64 }) == "empty template tag at byte 1"
+    assert myblood.template_error_message(.UnclosedSection { name: "items", offset: 2u64 }) == "unclosed template section \"items\" at byte 2"
+    assert myblood.template_error_message(.UnexpectedClose { name: "x", offset: 9u64 }) == "unexpected closing template section \"x\" at byte 9"
+    assert myblood.template_error_message(.UnknownPartial { name: "row" }) == "unknown template partial \"row\""
+    assert myblood.template_error_message(.InvalidPartial { name: "row" }) == "template partial \"row\" must be a string"
+    assert myblood.template_error_message(.DepthExceeded) == "template nesting or partial recursion limit exceeded"
+}
+
+test "template renders a realistic HTML invoice with nested sections and escaping" {
+    let ctx = myblood.tpl_test_parse("{\"title\":\"MyBlood <UI>\",\"raw\":\"<b>safe</b>\",\"user\":{\"name\":\"Ada\",\"admin\":true},\"items\":[{\"name\":\"Button\",\"qty\":2,\"price\":4.5},{\"name\":\"Dock\",\"qty\":1,\"price\":12}],\"total\":21,\"notes\":null}")
+    let template = "<h1>{{title}}</h1>{{#user}}{{#admin}}<em>{{name}}</em>{{/admin}}{{/user}}<ul>{{#items}}<li>{{name}} x{{qty}} @ {{price}}</li>{{/items}}</ul>{{^notes}}<p>No notes</p>{{/notes}}<p>Total: {{total}}</p>{{{raw}}}"
+    let out = myblood.render_template(template, ctx)?
+    assert out == "<h1>MyBlood &lt;UI&gt;</h1><em>Ada</em><ul><li>Button x2 @ 4.5</li><li>Dock x1 @ 12</li></ul><p>No notes</p><p>Total: 21</p><b>safe</b>"
+
+    let json_ctx = myblood.tpl_test_parse("{\"user\":{\"name\":\"Ada\",\"admin\":true}}")
+    let raw_json = myblood.render_template("{{{user}}}", json_ctx)?
+    assert raw_json == "{\"name\":\"Ada\",\"admin\":true}"
+    let escaped_json = myblood.render_template("{{user}}", myblood.tpl_test_parse("{\"user\":{\"name\":\"Ada\"}}"))?
+    assert escaped_json == "{&quot;name&quot;:&quot;Ada&quot;}"
+}
