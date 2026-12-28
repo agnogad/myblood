@@ -155,6 +155,11 @@ priv fn Scroll.follow_feed(mut s: Scroll, ahead: bool) {
 }
 
 fn Scroll.follow(mut s: Scroll) {
+    if s.count == 0 { s.fresh = true }
+    if s.row > 0.0 && s.first < s.last && !s.runs_out() {
+        s.last = std.num.min(s.last, s.count)
+        return
+    }
     let y = s.within(s.y)
     let (first, last) = if s.row > 0.0 { s.window() } else { s.reach(y, y) }
     s.first = first
@@ -163,13 +168,13 @@ fn Scroll.follow(mut s: Scroll) {
 
 priv fn Scroll.runs_out(s: Scroll) -> bool {
     let y = s.within(s.y)
-    let spare = s.height / 4.0
+    let spare = if s.opens() { 0.0 } else { s.height / 4.0 }
     !s.holds((s.first, s.last), y - spare, y + s.height + spare)
 }
 
 fn Scroll.moved(mut s: Scroll) -> bool {
     if s.count == 0 { return false }
-    if !s.jump.on { return if s.row > 0.0 { s.stale() } else { s.runs_out() || (s.heights.anchored && (s.heights.slid != 0.0 || s.heights.anchor != (s.y > 0.0))) } }
+    if !s.jump.on { return s.runs_out() || (s.heights.anchored && (s.heights.slid != 0.0 || s.heights.anchor != (s.y > 0.0))) }
     s.jump.on = s.jumps()
     !s.jump.on
 }

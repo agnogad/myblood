@@ -317,36 +317,63 @@ fn Test.slot<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, pa
 pub fn Test.has<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, path: str) -> bool { t.slot(path) != NONE }
 
 // Walk the visible screens, not sheets retained under another screen or closed tab.
-priv fn Tree.active_sheet(t: Tree) -> u32 {
+priv fn Test.active_sheet<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>) -> u32 {
     let found = NONE
     let i: u64 = 0
-    while i < t.nodes.len() {
-        let end = t.nodes[i].end.to_u64()
-        if t.nodes[i].flags & F_CLOSED != 0 {
-            i = end
+    while i < t.app.view.tree.nodes.len() {
+        let hidden = t.app.view.tree.nodes[i].flags & F_CLOSED != 0
+        if hidden || t.is_screen(i) && t.is_covered(i) {
+            i = t.app.view.tree.nodes[i].end.to_u64()
             continue
         }
-        if t.nodes[i].flags & F_SCREEN != 0 {
-            if end < t.nodes.len() && t.nodes[end].parent == t.nodes[i].parent && t.nodes[end].flags & F_SCREEN != 0 {
-                i = end
-                continue
-            }
-            let presentation = t.attr(i.to_u32(), K_STACK_PRESENTATION)
-            if presentation != NONE && t.attrs[presentation.to_u64()].bits == S_FORM_SHEET { found = i.to_u32() }
-        }
+        if t.is_sheet(i) && !t.is_nonmodal(i) { found = i.to_u32() }
         i += 1
     }
     found
 }
 
+priv fn Test.is_screen<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, node: u64) -> bool { t.app.view.tree.nodes[node].flags & F_SCREEN != 0 }
+
+priv fn Test.is_sheet<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, node: u64) -> bool {
+    let presentation = t.app.view.tree.attr(node.to_u32(), K_STACK_PRESENTATION)
+    t.is_screen(node) && presentation != NONE && t.app.view.tree.attrs[presentation.to_u64()].bits == S_FORM_SHEET
+}
+
+priv fn Test.is_nonmodal<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, node: u64) -> bool {
+    let undimmed = t.app.view.tree.attr(node.to_u32(), K_SHEET_LARGEST_UNDIMMED_DETENT)
+    if undimmed == NONE { return false }
+    for s in t.app.sheets {
+        if s.id == t.app.view.tree.nodes[node].id && s.detent > 0 { return false }
+    }
+    std.f32.from_bits(t.app.view.tree.attrs[undimmed.to_u64()].bits) >= 0.0
+}
+
+priv fn Test.is_covered<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, node: u64) -> bool {
+    let parent = t.app.view.tree.nodes[node].parent
+    let next = t.app.view.tree.nodes[node].end.to_u64()
+    while next < t.app.view.tree.nodes.len() && t.app.view.tree.nodes[next].parent == parent {
+        if t.is_screen(next) && !t.is_nonmodal(next) { return true }
+        next = t.app.view.tree.nodes[next].end.to_u64()
+    }
+    false
+}
+
+priv fn Test.blocks<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, sheet: u32, node: u32) -> bool {
+    if sheet == NONE || t.app.view.tree.inside(node, t.app.view.tree.nodes[sheet.to_u64()].id) { return false }
+    let at = node
+    while at != NONE {
+        if at > sheet && t.is_sheet(at.to_u64()) && t.is_nonmodal(at.to_u64()) { return false }
+        at = t.app.view.tree.nodes[at.to_u64()].parent
+    }
+    true
+}
+
 // A timer or reply can draw a sheet while a finger is still down.
 priv fn Test.cancel_covered_press<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>) {
     if !t.app.press.live && !t.app.grab.live { return }
-    let sheet = t.app.view.tree.active_sheet()
-    if sheet == NONE { return }
-    let id = t.app.view.tree.nodes[sheet.to_u64()].id
-    let covered_press = t.app.press.live && !t.app.view.tree.inside(t.app.view.tree.find(t.app.press.id), id)
-    let covered_drag = t.app.grab.live && !t.app.view.tree.inside(t.app.view.tree.find(t.app.grab.id), id)
+    let sheet = t.active_sheet()
+    let covered_press = t.app.press.live && t.blocks(sheet, t.app.view.tree.find(t.app.press.id))
+    let covered_drag = t.app.grab.live && t.blocks(sheet, t.app.view.tree.find(t.app.grab.id))
     if !covered_press && !covered_drag { return }
     if covered_press && !covered_drag && t.app.grab.live {
         // The previous step already reached the mirror. Apply only the
@@ -378,8 +405,8 @@ pub fn Test.press_with<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Te
     assert slot != NONE
     t.blocked_fingers.retain { f => f != finger }
     t.press_problem = ""
-    let sheet = t.app.view.tree.active_sheet()
-    if sheet != NONE && !t.app.view.tree.inside(at, t.app.view.tree.nodes[sheet.to_u64()].id) {
+    let sheet = t.active_sheet()
+    if t.blocks(sheet, at) {
         t.press_problem = "Cannot press '$path': blocked by sheet ${t.about(sheet.to_u64())}"
         let _ = dbg(t.press_problem.clone())
         t.blocked_fingers.push(finger)
@@ -486,6 +513,25 @@ pub fn Test.view_event<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Te
     assert t.app.view.tree.attr(t.app.view.tree.find_slot(slot), key) != NONE
     let w = Wire { words: [EV_FOREIGN, key, slot] }
     w.str(body)
+    t.feed(w)
+}
+
+pub fn Test.act<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str, key: str) {
+    assert t.prop(path, "accessibilityActions").contains("{\"name\":${quoted(key)},")
+    t.send_action(t.slot(path), key)
+}
+
+fn Test.send_action<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, slot: u32, key: str) {
+    let at = t.app.view.tree.find_slot(slot)
+    let w = if at != NONE && t.app.view.tree.nodes[at.to_u64()].flags & F_FOREIGN != 0 {
+        let foreign = Wire { words: [EV_FOREIGN, K_ON_ACCESSIBILITY_ACTION, slot] }
+        foreign.str("{\"actionName\":${quoted(key)}}")
+        foreign
+    } else {
+        let own = Wire { words: [EV_NATIVE, E_ACCESSIBILITY_ACTION, slot, 1, 2] }
+        own.str(key)
+        own
+    }
     t.feed(w)
 }
 

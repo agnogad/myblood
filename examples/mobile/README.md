@@ -4,6 +4,12 @@ An Expo + [Blood Native](https://github.com/erkamyaman/blood-native) starter app
 `myblood.mobile`, bringing MyBlood's 5 design systems (`Material 3`, `Liquid Glass`, `Fluent`,
 `Monochrome`, `Brutalist`) in dark and light polarity to native iOS and Android views.
 
+Synchronized with **Blood Native 0.2.2** (`vendor/blood-native` snapshot `d59710d`): the adapter
+uses `selected` / `disabled` accessibility states, custom accessibility actions (`v.action` and
+`t.act`), nonmodal and half-height sheets (`native.Screen.nonmodal`), and key-reusing virtualized
+lists (`v.list`) through `ds_sheet`, `ds_list`, `ds_button_enabled`, `ds_tabs`, `ds_chip` and
+`ds_stepper`.
+
 <p align="center">
   <img src="../../assets/specimen-mobile.jpg" alt="MyBlood Mobile in Material 3 Dark, Liquid Glass Dark, and Brutalist Light" width="900" />
 </p>
@@ -32,8 +38,9 @@ From the repository root (Blood 0.0.20+, no Node/Expo install required):
 ```bash
 ./scripts/sync-mobile-example.sh --check
 blood check
-blood test pkg/myblood-mobile --engine vm
-blood test examples/mobile/src --engine native
+blood test pkg/myblood-mobile --engine vm       # 10 VM tests
+blood test examples/mobile/src --engine native  # 9 native widget/accessibility/sheet tests
+./scripts/test-mobile.sh
 ```
 
 ## Running on iOS, Android, or Web (Blood Native + Expo)

@@ -182,6 +182,36 @@ test "a screen reader hears if a checkbox is checked" {
     }
 }
 
+priv fn draw_states(s: Form, mut v: View<FormMsg>) {
+    v.row("tab", Style {}) { v =>
+        v.on_press(.Wifi(!s.wifi))
+        v.role(.Tab)
+        if s.open == 0 { v.selected(s.wifi) }
+        v.disabled(false)
+    }
+    v.row("send", Style {}) { v =>
+        if s.wifi { v.on_press(.Open(1)) }
+        v.role(.Button)
+        v.label("Send")
+        v.disabled(!s.wifi)
+    }
+}
+
+test "a screen reader hears if a tab is chosen and if a button is off" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_states, on_form)
+        assert t.prop("tab", "accessibilityState") == "{\"selected\":false,\"disabled\":false}"
+        assert t.prop("send", "accessibilityState") == "{\"disabled\":true}"
+        assert t.prop("send", "accessibilityRole") == "button"
+        assert t.prop("send", "accessible") == "true"
+        t.tap("tab")
+        assert t.prop("tab", "accessibilityState") == "{\"selected\":true,\"disabled\":false}"
+        assert t.prop("send", "accessibilityState") == "{\"disabled\":false}"
+        t.tap("send")
+        assert t.prop("tab", "accessibilityState") == "{\"disabled\":false}"
+    }
+}
+
 priv fn draw_values(s: Form, mut v: View<FormMsg>) {
     let now = s.open.to_i64()
     v.row("volume", Style {}) { v =>
@@ -262,6 +292,85 @@ test "a screen reader hears tabs, radio buttons and progress bars" {
             assert t.prop("radio", "accessibilityRole") == if on { "button" } else { "radio" }
             assert t.prop("progress", "accessibilityRole") == if on { "" } else { "progressbar" }
         }
+    }
+}
+
+priv fn draw_actions(s: Form, mut v: View<FormMsg>) {
+    v.row("story", Style {}) { v =>
+        v.on_press(.Open(1))
+        if s.open == 0 {
+            v.action("save", "Save \"it\"", .Save)
+            v.action("wifi", if s.wifi { "Wifi off" } else { "Wifi on" }, .Wifi(!s.wifi))
+        }
+        v.text("title", "Story", Style {})
+    }
+    v.row("quiet", Style {}) { v =>
+        if s.open == 0 { v.action("open", "Open", .Open(2)) }
+        v.text("title", "Quiet", Style {})
+    }
+    v.row("outer", Style {}) { v =>
+        v.action("open", "Open", .Open(3))
+        v.button("inner", "Inner", .Close, Style {})
+    }
+    v.col("card", Style {}) { v =>
+        v.label("Card")
+        v.row("inner", Style {}) { v =>
+            v.action("open", "Open", .Open(5))
+            v.text("title", "Inner", Style {})
+        }
+    }
+    v.native("map", "RNMapsMapView", "{}", Style {}) { v => v.action("open", "Open", .Open(4)) }
+    v.list("rows", 3, 50.0, Style {}) { v, i =>
+        v.action("open", "Open", .Open(i + 10))
+        v.text("label", "Row $i", Style {})
+    }
+}
+
+test "a screen reader offers the actions of a view and sends the chosen one" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form { name: "Ada" }, Env { platform }, draw_actions, on_form)
+        assert t.prop("story", "accessibilityActions") == "[{\"name\":\"save\",\"label\":\"Save \\\"it\\\"\"},{\"name\":\"wifi\",\"label\":\"Wifi on\"}]"
+        assert t.prop("story", "onAccessibilityAction") == "true"
+        t.act("story", "wifi")
+        assert t.app.state.wifi && t.app.state.saved == "" && t.app.state.open == 0
+        assert t.prop("story", "accessibilityActions").contains("Wifi off")
+        t.act("story", "wifi")
+        assert !t.app.state.wifi
+        t.act("story", "save")
+        assert t.app.state.saved == "Ada"
+        t.act("rows/2", "open")
+        assert t.app.state.open == 12
+        t.act("map", "open")
+        assert t.app.state.open == 4
+    }
+}
+
+test "an action that is gone is taken off the phone and does nothing" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form { name: "Ada" }, Env { platform }, draw_actions, on_form)
+        t.tap("story")
+        assert t.prop("story", "accessibilityActions") == "[]"
+        assert t.prop("story", "onAccessibilityAction") == ""
+        t.send_action(t.slot("story"), "save")
+        t.send_action(t.slot("rows/0"), "missing")
+        t.send_action(9999, "save")
+        assert t.app.state.saved == "" && t.app.state.open == 1
+        t.tap("outer/inner")
+        t.act("story", "save")
+        assert t.app.state.saved == "Ada"
+    }
+}
+
+test "a view with an action can be reached, unless that hides a button or an action inside" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_actions, on_form)
+        assert t.prop("quiet", "accessible") == "true"
+        assert t.prop("rows/0", "accessible") == "true"
+        assert t.prop("outer", "accessible") == ""
+        assert t.prop("card", "accessible") == ""
+        assert t.prop("card/inner", "accessible") == "true"
+        t.tap("story")
+        assert t.prop("quiet", "accessible") == ""
     }
 }
 
@@ -461,10 +570,10 @@ priv fn rows_drawn(t: Test<Form, FormMsg>) -> u64 {
 
 test "a scroll keeps the size of the phone" {
     let t = Test.open_in<Form, FormMsg>(Form {}, Env { width: 320.0, height: 480.0 }, draw_long, on_form)
-    assert rows_drawn(t) == 17
+    assert rows_drawn(t) == 11
     t.scroll_to("rows", 10_000.0)
     assert t.has("rows/200")
-    assert rows_drawn(t) == 23
+    assert rows_drawn(t) == 18
 }
 
 @derive(Eq)

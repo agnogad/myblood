@@ -2,6 +2,37 @@
 
 namespace app.mobile
 
+priv fn ds_pressable<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    label: str,
+    move msg: Msg,
+    s: native.Style,
+    role: native.Role,
+    selected: bool,
+    disabled: bool,
+) {
+    let _ = v.begin(key, native.V_VIEW, native.Style { align: .Center, justify: .Center, ..s })
+    defer v.close()
+    if !v.skips() {
+        if !disabled { v.on_press(move msg) }
+        v.role(role)
+        v.label(label)
+        v.selected(selected)
+        v.disabled(disabled)
+        v.text("label", label, native.Style {
+            color: s.color
+            font_size: s.font_size
+            line_height: s.line_height
+            letter_spacing: s.letter_spacing
+            weight: s.weight
+            font: s.font
+            tabular: s.tabular
+            text_align: .Center
+        })
+    }
+}
+
 /// Render a token-themed root page column.
 pub fn ds_page<Msg>(
     mut v: native.View<Msg>,
@@ -71,7 +102,22 @@ pub fn ds_button<Msg>(
     dt: MobileTokens,
     move msg: Msg,
 ) {
-    v.button(key, label, move msg, button_style(dt, primary))
+    ds_pressable(mut v, key, label, move msg, button_style(dt, primary), .Button, false, false)
+}
+
+/// Render a button with screen-reader enabled/disabled state; disabled buttons ignore presses.
+pub fn ds_button_enabled<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    label: str,
+    primary: bool,
+    enabled: bool,
+    dt: MobileTokens,
+    move msg: Msg,
+) {
+    let base = button_style(dt, primary)
+    let s = if enabled { base } else { native.Style { opacity: 0.45, ..base } }
+    ds_pressable(mut v, key, label, move msg, s, .Button, false, !enabled)
 }
 
 /// Render a labeled toggle switch row (child keys: `"label"` and `"toggle"`).
@@ -167,7 +213,7 @@ pub fn ds_chip<Msg>(
     dt: MobileTokens,
     move msg: Msg,
 ) {
-    v.button(key, label, move msg, chip_style(dt, selected))
+    ds_pressable(mut v, key, label, move msg, chip_style(dt, selected), .Button, selected, false)
 }
 
 /// Render a linear progress bar for normalized `fraction` in `[0.0, 1.0]`.
@@ -238,7 +284,7 @@ pub fn ds_tabs<Msg>(
         for i in 0..labels.len() {
             let active = i == active_index
             let msg = on_select(i)
-            v.button("tab_${i}", labels[i], move msg, tab_item_style(dt, active))
+            ds_pressable(mut v, "tab_${i}", labels[i], move msg, tab_item_style(dt, active), .Tab, active, false)
         }
     }
 }
@@ -325,9 +371,9 @@ pub fn ds_stepper<Msg>(
     if !v.skips() {
         let dec_msg = on_step(dec_val)
         let inc_msg = on_step(inc_val)
-        v.button("dec", "-", move dec_msg, stepper_button_style(dt, can_dec))
+        ds_pressable(mut v, "dec", "-", move dec_msg, stepper_button_style(dt, can_dec), .Button, false, !can_dec)
         v.text("val", "${value}", native.Style { font_size: 15.0, weight: .Bold, tabular: true, color: dt.text, padding_x: 8.0 })
-        v.button("inc", "+", move inc_msg, stepper_button_style(dt, can_inc))
+        ds_pressable(mut v, "inc", "+", move inc_msg, stepper_button_style(dt, can_inc), .Button, false, !can_inc)
     }
 }
 
@@ -388,7 +434,7 @@ pub fn ds_fab<Msg>(
     dt: MobileTokens,
     move msg: Msg,
 ) {
-    v.button(key, label, move msg, fab_style(dt))
+    ds_pressable(mut v, key, label, move msg, fab_style(dt), .Button, false, false)
 }
 
 /// Render a 3-way mobile segmented control invoking `on_pick(0u8 | 1u8 | 2u8)`.
@@ -408,9 +454,9 @@ pub fn ds_segmented_control<Msg>(
         let m0 = on_pick(0u8)
         let m1 = on_pick(1u8)
         let m2 = on_pick(2u8)
-        v.button("s0", opt0, move m0, segmented_item_style(dt, active_idx == 0u8))
-        v.button("s1", opt1, move m1, segmented_item_style(dt, active_idx == 1u8))
-        v.button("s2", opt2, move m2, segmented_item_style(dt, active_idx == 2u8))
+        ds_pressable(mut v, "s0", opt0, move m0, segmented_item_style(dt, active_idx == 0u8), .Tab, active_idx == 0u8, false)
+        ds_pressable(mut v, "s1", opt1, move m1, segmented_item_style(dt, active_idx == 1u8), .Tab, active_idx == 1u8, false)
+        ds_pressable(mut v, "s2", opt2, move m2, segmented_item_style(dt, active_idx == 2u8), .Tab, active_idx == 2u8, false)
     }
 }
 
@@ -489,5 +535,52 @@ pub fn ds_spotlight_card<Msg>(
         v.text("title", title, heading_style(dt))
         v.text("body", body, muted_style(dt))
         v.button("cta", cta_label, move on_next, button_style(dt, true))
+    }
+}
+
+/// Build a token-themed Blood Native screen descriptor for a bottom sheet.
+/// Set `nonmodal` to keep the page behind the sheet bright and pressable;
+/// set `half` for a half-height detent that becomes modal when pulled up.
+pub fn sheet_screen(title: str, nonmodal: bool, half: bool, dt: MobileTokens) -> native.Screen {
+    native.Screen {
+        title: title.clone()
+        presentation: .Sheet
+        half
+        nonmodal
+        background: dt.bg
+        title_color: dt.text
+        tint: dt.accent
+    }
+}
+
+/// Render a token-themed sheet screen (modal by default, or nonmodal/half-height).
+pub fn ds_sheet<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    title: str,
+    nonmodal: bool,
+    half: bool,
+    dt: MobileTokens,
+    body: |mut native.View<Msg>| -> (),
+) {
+    v.screen(key, sheet_screen(title, nonmodal, half, dt)) { v =>
+        v.scroll("sheet_body", sheet_body_style(dt, v.env)) { v =>
+            body(mut v)
+        }
+    }
+}
+
+/// Render a token-themed virtualized native list with fixed-height rows.
+/// Blood Native keeps surviving row views across insertions and reorders.
+pub fn ds_list<Msg>(
+    mut v: native.View<Msg>,
+    key: str,
+    count: u64,
+    row_height: f32,
+    dt: MobileTokens,
+    body: |mut native.View<Msg>, u64| -> (),
+) {
+    v.list(key, count, row_height, list_style(dt)) { v, i =>
+        body(mut v, i)
     }
 }

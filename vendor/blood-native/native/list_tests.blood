@@ -103,3 +103,377 @@ test "a measured feed releases old heights when it becomes a fixed list" {
         }
     }
 }
+
+struct Guests {
+    names: Vec<str> = []
+    round: u64 = 0
+}
+
+@derive(Eq)
+enum GuestMsg { Remove(u64), Add(u64, str), Swap(u64, u64), Rename(u64, str), Reverse, Again, Go(u64) }
+
+priv fn guests(count: u64) -> Guests {
+    let s = Guests {}
+    for i in 0..count { s.names.push("Guest $i") }
+    s
+}
+
+priv fn on_guests(mut s: Guests, move msg: GuestMsg, mut cmds: Cmds<GuestMsg>) {
+    match move msg {
+        .Remove(i) => { let _ = s.names.remove(i) catch { _ => "" } }
+        .Add(i, name) => { s.names.insert(i, move name) catch { _ => () } }
+        .Swap(a, b) => {
+            let first = s.names[a].clone()
+            s.names[a] = s.names[b].clone()
+            s.names[b] = move first
+        }
+        .Rename(i, name) => { s.names[i] = move name }
+        .Reverse => s.names.reverse()
+        .Again => { s.round += 1 }
+        .Go(row) => cmds.scroll_to_row("rows", row)
+    }
+}
+
+priv fn draw_guests(s: Guests, mut v: View<GuestMsg>) {
+    v.list("rows", s.names.len(), 50.0, Style {}) { v, i =>
+        v.row("guest", Style { gap: 8.0, background: if i % 2 == 0 { WHITE } else { BLACK } }) { v =>
+            if s.names[i].len() < 8 {
+                v.image("photo", "https://example.com/${s.names[i]}.png", .Cover, Style { width: 32.0, height: 32.0 })
+            } else {
+                v.space("photo", Style { width: 32.0, height: 32.0 })
+            }
+            v.text("name-${s.round}", s.names[i], Style {})
+            v.button("remove", "x", .Remove(i), Style {})
+        }
+    }
+}
+
+priv fn Test.places<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, path: str, count: u64) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for i in 0..count { out.push(t.slot("rows/$i/$path")) }
+    out
+}
+
+priv fn Test.tell<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, move msg: Msg) {
+    t.app.dispatch(move msg, t.on)
+    t.feed(Wire { words: [EV_REDRAW] })
+}
+
+test "a list opens with the rows on the screen and gets more a moment later" {
+    for platform in [Platform.Ios, .Android] {
+        let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { platform, height: 420.0 }, draw_guests, on_guests)
+        assert t.has("rows/9") && !t.has("rows/10")
+        t.tell(.Rename(0, "Ada"))
+        assert !t.has("rows/10") && t.screen.alarms.len() == 1
+        let commits = t.screen.commits
+        t.scroll_to("rows", -116.0)
+        t.numbers(t.slot("rows"), E_LAYOUT, [0.0, 0.0, 393.0, 420.0])
+        assert t.screen.commits == commits
+        t.wait(60.0)
+        assert t.has("rows/10") && !t.has("rows/11") && t.screen.commits == commits + 1
+        t.wait(1000.0)
+        assert t.screen.commits == commits + 1
+        t.scroll_to("rows", 90.0)
+        assert t.has("rows/14") && !t.has("rows/15")
+        t.scroll_to("rows", 0.0)
+        assert t.has("rows/14") && t.screen.commits == commits + 2
+    }
+}
+
+test "a list that was empty opens again" {
+    let t = Test.open_in<Guests, GuestMsg>(Guests {}, Env { height: 420.0 }, draw_guests, on_guests)
+    assert t.screen.alarms.is_empty()
+    t.wait(1000.0)
+    for _ in 0..2 {
+        t.app.state = guests(100)
+        t.feed(Wire { words: [EV_REDRAW] })
+        assert t.has("rows/9") && !t.has("rows/10")
+        t.wait(60.0)
+        assert t.has("rows/10") && !t.has("rows/11")
+        t.app.state = guests(0)
+        t.feed(Wire { words: [EV_REDRAW] })
+        assert !t.has("rows/0")
+    }
+    t.app.state = guests(5)
+    t.feed(Wire { words: [EV_REDRAW] })
+    assert t.has("rows/4") && t.screen.alarms.is_empty()
+}
+
+test "rows are there before they are needed, both ways" {
+    let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { height: 400.0 }, draw_guests, on_guests)
+    let y: f32 = 0.0
+    let by: f32 = 35.0
+    let commits = t.screen.commits
+    for _ in 0..240 {
+        y += by
+        if y > 4600.0 || y < 0.0 {
+            by = 0.0 - by
+            y += by
+        }
+        t.scroll_to("rows", y)
+        let first = std.f32.max(y - 100.0, 0.0) / 50.0
+        let last = std.f32.min(y + 499.0, 4999.0) / 50.0
+        assert t.has("rows/${first.to_u64()}") && t.has("rows/${last.to_u64()}")
+    }
+    assert t.screen.commits - commits < 90
+}
+
+test "a list holds more rows on the side it moves to" {
+    let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { height: 400.0 }, draw_guests, on_guests)
+    t.scroll_to("rows", 2000.0)
+    assert t.has("rows/38") && t.has("rows/52") && !t.has("rows/37") && !t.has("rows/53")
+    t.scroll_to("rows", 1960.0)
+    assert t.has("rows/35") && t.has("rows/49") && !t.has("rows/34") && !t.has("rows/50")
+    t.scroll_to("rows", 2000.0)
+    assert t.has("rows/35") && t.has("rows/49") && !t.has("rows/50")
+    t.scroll_to("rows", 2060.0)
+    assert t.has("rows/39") && t.has("rows/53") && !t.has("rows/38") && !t.has("rows/54")
+}
+
+test "a message leaves the rows of a scrolled list alone" {
+    let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { height: 400.0 }, draw_guests, on_guests)
+    t.scroll_to("rows", 1000.0)
+    t.scroll_to("rows", 1070.0)
+    assert t.has("rows/18") && t.has("rows/32") && !t.has("rows/17") && !t.has("rows/33")
+    let ops = t.screen.ops
+    t.tell(.Rename(22, "Guest 99"))
+    assert t.has("rows/18") && t.has("rows/32") && !t.has("rows/33")
+    assert t.screen.ops - ops < 10
+}
+
+test "a list that gets taller fills the new room" {
+    let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { height: 400.0 }, draw_guests, on_guests)
+    assert t.prop("rows", "onLayout") == "true"
+    t.numbers(t.slot("rows"), E_LAYOUT, [0.0, 0.0, 393.0, 700.0])
+    assert t.has("rows/15") && !t.has("rows/16")
+    t.scroll_to("rows", 1000.0)
+    t.numbers(t.slot("rows"), E_LAYOUT, [0.0, 0.0, 393.0, 852.0])
+    assert t.has("rows/36")
+}
+
+test "the rows below a removed one keep their views" {
+    for platform in [Platform.Ios, .Android] {
+        let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { platform, height: 400.0 }, draw_guests, on_guests)
+        let was = t.places("guest/photo", 10)
+        let ops = t.screen.ops
+        t.tell(.Remove(3))
+        for i in 0..3 { assert t.slot("rows/$i/guest/photo") == was[i] }
+        for i in 3..9 {
+            assert t.slot("rows/$i/guest/photo") == was[i + 1]
+            assert t.text("rows/$i/guest/name-0") == "Guest ${i + 1}"
+            assert t.prop("rows/$i", "top") == "${i * 50}.0"
+        }
+        assert t.text("rows/9/guest/name-0") == "Guest 10"
+        assert !was.contains(t.slot("rows/9/guest/photo"))
+        assert t.screen.ops - ops < 40
+        t.tap("rows/3/guest/remove")
+        assert t.text("rows/3/guest/name-0") == "Guest 5"
+        t.scroll_to("rows", 1000.0)
+        let above = t.slot("rows/18/guest/photo")
+        let below = t.slot("rows/25/guest/photo")
+        t.tell(.Remove(21))
+        assert t.slot("rows/18/guest/photo") == above && t.slot("rows/24/guest/photo") == below
+    }
+}
+
+priv fn draw_picks(s: Guests, mut v: View<GuestMsg>) {
+    v.list("rows", s.names.len(), 50.0, Style {}) { v, i =>
+        v.row("guest", Style {}) { v =>
+            v.on_press(.Remove(i))
+            v.selected(s.names[i] == "Guest 5")
+            v.text("name", s.names[i], Style {})
+        }
+    }
+}
+
+test "a chosen row stays chosen when it moves up" {
+    let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { height: 400.0 }, draw_picks, on_guests)
+    let was = t.places("guest", 10)
+    t.tap("rows/3/guest")
+    for i in 3..9 {
+        let state = if i == 4 { "{\"selected\":true}" } else { "{\"selected\":false}" }
+        assert t.slot("rows/$i/guest") == was[i + 1]
+        assert t.prop("rows/$i/guest", "accessibilityState") == state
+    }
+}
+
+test "a row can go away while the list jumps" {
+    for platform in [Platform.Ios, .Android] {
+        let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { platform, height: 400.0 }, draw_guests, on_guests)
+        t.tell(.Go(80))
+        assert t.has("rows/0") && t.has("rows/80") && !t.has("rows/40")
+        let near = t.slot("rows/5/guest/photo")
+        let far = t.slot("rows/80/guest/photo")
+        t.tell(.Remove(2))
+        assert t.slot("rows/4/guest/photo") == near && t.slot("rows/79/guest/photo") == far
+        t.scroll_to("rows", 4000.0)
+        assert t.text("rows/80/guest/name-0") == "Guest 81" && t.slot("rows/79/guest/photo") == far
+        assert !t.has("rows/0")
+    }
+}
+
+test "a list that is emptied and filled again draws what the phone shows" {
+    let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { height: 400.0 }, draw_guests, on_guests)
+    t.scroll_to("rows", 1000.0)
+    t.app.state.names.clear()
+    t.feed(Wire { words: [EV_REDRAW] })
+    assert t.has("rows") && !t.has("rows/0") && !t.has("rows/16")
+    t.app.state = guests(100)
+    t.feed(Wire { words: [EV_REDRAW] })
+    assert t.has("rows/18") && t.has("rows/32")
+    t.app.state = guests(3)
+    t.feed(Wire { words: [EV_REDRAW] })
+    assert t.has("rows/0") && t.has("rows/2") && !t.has("rows/3")
+}
+
+test "rows move down for a new one, and two rows change places" {
+    let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { height: 400.0 }, draw_guests, on_guests)
+    let was = t.places("guest/photo", 10)
+    t.tell(.Add(0, "Ada"))
+    assert t.text("rows/0/guest/name-0") == "Ada" && !was.contains(t.slot("rows/0/guest/photo"))
+    for i in 1..10 { assert t.slot("rows/$i/guest/photo") == was[i - 1] }
+    t.tell(.Swap(2, 9))
+    assert t.slot("rows/2/guest/photo") == was[8] && t.slot("rows/9/guest/photo") == was[1]
+    assert t.text("rows/2/guest/name-0") == "Guest 8" && t.prop("rows/2", "top") == "100.0"
+    t.tell(.Remove(0))
+    t.tell(.Reverse)
+    t.tell(.Reverse)
+    assert t.text("rows/0/guest/name-0") == "Guest 0"
+}
+
+test "a row that says something new keeps its place" {
+    let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { height: 400.0 }, draw_guests, on_guests)
+    let was = t.places("guest/remove", 10)
+    t.tell(.Rename(4, "Ada"))
+    assert t.places("guest/remove", 10) == was
+    assert t.text("rows/4/guest/name-0") == "Ada"
+    t.tell(.Rename(5, "Ada"))
+    assert t.places("guest/remove", 10) == was
+    t.tell(.Remove(4))
+    assert t.text("rows/4/guest/name-0") == "Ada" && t.text("rows/5/guest/name-0") == "Guest 6"
+}
+
+test "a new key makes a new view, also when the row says the same" {
+    let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { height: 400.0 }, draw_guests, on_guests)
+    let names = t.places("guest/name-0", 10)
+    let photos = t.places("guest/photo", 10)
+    t.tell(.Again)
+    for slot in t.places("guest/name-1", 10) { assert !names.contains(slot) }
+    assert t.places("guest/photo", 10) == photos
+}
+
+test "rows that scroll in are new" {
+    let s = Guests {}
+    for _ in 0..100 { s.names.push("Ada") }
+    let t = Test.open_in<Guests, GuestMsg>(move s, Env { height: 400.0 }, draw_guests, on_guests)
+    let was = t.places("guest/photo", 10)
+    t.scroll_to("rows", 1000.0)
+    assert t.has("rows/18") && t.has("rows/32") && !t.has("rows/17") && !t.has("rows/33")
+    for i in 18..33 { assert !was.contains(t.slot("rows/$i/guest/photo")) }
+}
+
+@derive(Eq)
+enum LineMsg { Remove(u64), Write(u64, str) }
+
+priv fn on_lines(mut s: Vec<str>, move msg: LineMsg, mut _: Cmds<LineMsg>) {
+    match move msg {
+        .Remove(i) => { let _ = s.remove(i) catch { _ => "" } }
+        .Write(i, text) => { s[i] = move text }
+    }
+}
+
+priv fn draw_lines(s: Vec<str>, mut v: View<LineMsg>) {
+    v.list("rows", s.len(), 50.0, Style {}) { v, i =>
+        v.field("note", s[i], Field {}, Style {}) { move text => .Write(i, move text) }
+        if v.focused("note") { v.text("here", "Writing", Style {}) }
+    }
+}
+
+test "a row with a field stays where it is, so the field and the state agree" {
+    for platform in [Platform.Ios, .Android] {
+        let t = Test.open_in<Vec<str>, LineMsg>(["Ada", "Grace", "Alan", "Edsger"], Env { platform, height: 400.0 }, draw_lines, on_lines)
+        let was = t.places("note", 4)
+        t.focus("rows/2/note")
+        t.type_text("rows/2/note", "Alan T")
+        t.tell(.Remove(0))
+        assert t.places("note", 3) == [was[0], was[1], was[2]]
+        assert t.has("rows/2/here")
+        assert t.screen.commands.contains("${was[2]} setTextAndSelection [1,\"Edsger\",-1,-1]")
+        t.type_text("rows/1/note", "Alan Turing")
+        assert t.app.state == ["Grace", "Alan Turing", "Edsger"]
+    }
+}
+
+priv fn Mirror.shows(a: Mirror, one: u64, b: Mirror, two: u64) -> bool {
+    if a.shots[one].view != b.shots[two].view || a.shots[one].props.len() != b.shots[two].props.len() || a.shots[one].kids.len() != b.shots[two].kids.len() { return false }
+    for p in a.shots[one].props { if !b.shots[two].props.contains(p) { return false } }
+    for i in 0..a.shots[one].kids.len() { if !a.shows(a.shots[one].kids[i], b, b.shots[two].kids[i]) { return false } }
+    true
+}
+
+priv fn draw_mixed(s: Guests, mut v: View<GuestMsg>) {
+    v.list("rows", s.names.len(), 50.0, Style {}) { v, i =>
+        v.row("guest", Style {}) { v =>
+            v.text("name", s.names[i], Style {})
+            if i % 2 == 0 { v.switch("mark", true, WHITE) { on => .Again } } else { v.space("mark", Style { width: 20.0 }) }
+            v.col("a", Style { padding: 4.0 }) { v =>
+                if i % 3 == 0 { v.col("b", Style { padding: 4.0 }) { v => v.on_press(.Again) } }
+            }
+            if i % 3 != 0 { v.col("b", Style { padding: 4.0 }) { v => v.on_press(.Again) } }
+        }
+    }
+}
+
+test "a row with the same words and other views does not move its views" {
+    for platform in [Platform.Ios, .Android] {
+        let t = Test.open_in<Guests, GuestMsg>(guests(100), Env { platform, height: 400.0 }, draw_mixed, on_guests)
+        let marks = t.places("guest/mark", 10)
+        t.tell(.Remove(0))
+        for i in 0..9 {
+            assert t.text("rows/$i/guest/name") == "Guest ${i + 1}"
+            assert t.slot("rows/$i/guest/mark") == marks[i]
+        }
+        let inside = t.slot("rows/0/guest/a/b")
+        let beside = t.slot("rows/2/guest/b")
+        t.tell(.Swap(0, 2))
+        assert t.text("rows/0/guest/name") == "Guest 3" && t.text("rows/2/guest/name") == "Guest 1"
+        assert t.slot("rows/0/guest/a/b") == inside && t.slot("rows/2/guest/b") == beside
+    }
+}
+
+priv fn change_at_random(draw: fn(Guests, mut View<GuestMsg>) -> ()) {
+    for platform in [Platform.Ios, .Android] {
+        let env = Env { platform, height: 400.0 }
+        let t = Test.open_in<Guests, GuestMsg>(guests(40), env, draw, on_guests)
+        let at: u64 = 7
+        let y: f32 = 0.0
+        for step in 0..300 {
+            at = (at * 1_103_515_245 + 12_345) & 0x7FFF_FFFF
+            let roll = at >> 9
+            let count = t.app.state.names.len()
+            let i = roll / 8 % count
+            let kind = roll % 8
+            if kind < 2 && count > 12 { t.tell(.Remove(i)) }
+            else if kind < 4 { t.tell(.Add(i, "Guest ${roll % 9}")) }
+            else if kind == 4 { t.tell(.Swap(i, roll / 512 % count)) }
+            else if kind == 5 { t.tell(.Rename(i, "Guest ${roll % 5}")) }
+            else if kind == 6 && step % 5 == 0 { t.tell(.Reverse) }
+            else {
+                y = (roll % (count * 50)).to_f32()
+                t.scroll_to("rows", y)
+            }
+            let fresh = Test.open_in<Guests, GuestMsg>(Guests { names: t.app.state.names.clone() }, env, draw, on_guests)
+            fresh.scroll_to("rows", y)
+            t.scroll_to("rows", y)
+            for row in 0..count {
+                if !fresh.has("rows/$row") || !t.has("rows/$row") { continue }
+                assert t.screen.shows(t.screen.table[t.slot("rows/$row").to_u64()], fresh.screen, fresh.screen.table[fresh.slot("rows/$row").to_u64()])
+            }
+        }
+    }
+}
+
+test "random changes to a list end in the same views as a fresh start" {
+    change_at_random(draw_guests)
+    change_at_random(draw_mixed)
+}

@@ -83,6 +83,11 @@ pub fn Wire.reserve_count(mut w: Wire) -> u64 {
 
 pub fn Wire.prop_null(mut w: Wire, key: u32) { w.words.push(key | (T_NULL << 16)) }
 
+pub fn Wire.prop_empty_list(mut w: Wire, key: u32) {
+    w.words.push(key | (T_JSON << 16))
+    w.str("[]")
+}
+
 pub fn Wire.prop_num(mut w: Wire, key: u32, v: f32) {
     if v == native.AUTO {
         w.words.push(key | (T_AUTO << 16))

@@ -332,6 +332,8 @@ struct SheetPressState {
     timed: bool = false
     stacked: bool = false
     second: bool = false
+    nonmodal: bool = false
+    top_nonmodal: bool = false
     outside: u64 = 0
     inside: u64 = 0
 }
@@ -343,14 +345,14 @@ priv fn draw_sheet_press(s: SheetPressState, mut v: View<SheetPressMsg>) {
             if s.timed && !s.shown { v.after("show", 100.0, .Show) }
         }
         if s.shown {
-            v.screen("sheet", Screen { title: "Sheet", presentation: .Sheet }) { v =>
+            v.screen("sheet", Screen { title: "Sheet", presentation: .Sheet, half: s.nonmodal, nonmodal: s.nonmodal }) { v =>
                 v.on_back(.Done)
                 v.button("inside", "Inside", .Inside, Style {})
                 v.col("disabled", Style {}) { v => v.text("label", "Disabled", Style {}) }
             }
         }
         if s.stacked {
-            v.screen("top", Screen { presentation: .Sheet }) { v =>
+            v.screen("top", Screen { presentation: .Sheet, half: s.top_nonmodal, nonmodal: s.top_nonmodal }) { v =>
                 v.on_back(.Done)
                 v.button("inside", "Top", .Inside, Style {})
             }
@@ -416,6 +418,76 @@ test "only the top sheet accepts presses and blocked fingers do not end another 
         t.swipe_back("nav/sheet")
         t.tap("nav/home/outside")
         assert t.app.state.outside == 1
+    }
+}
+
+test "a nonmodal sheet leaves the page behind it bright and in reach" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { nonmodal: true }, Env { platform }, draw_sheet_press, on_sheet_press)
+        assert t.prop("nav/sheet", "sheetLargestUndimmedDetent") == "0.0"
+        t.tap("nav/home/outside")
+        t.hold("nav/home/hold")
+        assert t.app.state.outside == 2
+        t.tap("nav/sheet/inside")
+        assert t.app.state.inside == 1
+        assert t.press_problem == ""
+        t.app.state.nonmodal = false
+        t.step(Wire { words: [EV_REDRAW] })
+        assert t.prop("nav/sheet", "sheetLargestUndimmedDetent") == "-1.0"
+        t.tap("nav/home/outside")
+        assert t.app.state.outside == 2
+        assert t.press_problem.contains("blocked by sheet")
+    }
+}
+
+test "a nonmodal sheet blocks the page while it is pulled up" {
+    let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { nonmodal: true }, Env { platform: .Android }, draw_sheet_press, on_sheet_press)
+    t.sheet_detent("nav/sheet", 1, true)
+    t.tap("nav/home/outside")
+    assert t.app.state.outside == 0
+    assert t.press_problem.contains("blocked by sheet")
+    t.sheet_detent("nav/sheet", 0, true)
+    t.tap("nav/home/outside")
+    assert t.app.state.outside == 1
+    t.swipe_back("nav/sheet")
+    assert !t.has("nav/sheet")
+}
+
+test "a nonmodal sheet does not end a press or a drag behind it" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { shown: false, timed: true, nonmodal: true }, Env { platform }, draw_sheet_press, on_sheet_press)
+        t.press("nav/home/outside")
+        t.wait(100.0)
+        assert t.app.state.shown
+        t.release("nav/home/outside")
+        assert t.app.state.outside == 1
+        assert t.press_problem == ""
+    }
+}
+
+test "a modal sheet blocks what is behind it, also with a nonmodal sheet around" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let above = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { stacked: true, top_nonmodal: true }, Env { platform }, draw_sheet_press, on_sheet_press)
+        above.tap("nav/top/inside")
+        above.tap("nav/sheet/inside")
+        assert above.app.state.inside == 2
+        above.tap("nav/home/outside")
+        assert above.app.state.outside == 0
+        assert above.press_problem.contains("Inside")
+        let below = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { stacked: true, nonmodal: true }, Env { platform }, draw_sheet_press, on_sheet_press)
+        below.tap("nav/top/inside")
+        assert below.app.state.inside == 1
+        below.tap("nav/sheet/inside")
+        below.tap("nav/home/outside")
+        assert below.app.state.inside == 1
+        assert below.app.state.outside == 0
+        assert below.press_problem.contains("Top")
+        let both = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { stacked: true, nonmodal: true, top_nonmodal: true }, Env { platform }, draw_sheet_press, on_sheet_press)
+        both.tap("nav/top/inside")
+        both.tap("nav/sheet/inside")
+        both.tap("nav/home/outside")
+        assert both.app.state.inside == 2
+        assert both.app.state.outside == 1
     }
 }
 

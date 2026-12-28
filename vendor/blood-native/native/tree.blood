@@ -13,6 +13,13 @@ pub const F_CLOSED: u32 = 128
 pub const F_FOREIGN: u32 = 256
 pub const F_DRAG: u32 = 512
 pub const F_HALF_SHEET: u32 = 1024
+pub const F_CHECKED: u32 = 2048
+pub const F_UNCHECKED: u32 = 4096
+pub const F_SELECTED: u32 = 8192
+pub const F_UNSELECTED: u32 = 16384
+pub const F_DISABLED: u32 = 32768
+pub const F_ENABLED: u32 = 65536
+pub const F_ACTION: u32 = 131072
 
 pub const F_TOUCHED: u32 = F_PRESS | F_SCROLL | F_FIELD | F_SWITCH | F_FOREIGN
 
@@ -28,6 +35,7 @@ pub struct Attr {
 pub struct Node {
     id: Id
     scope: Id
+    key: Id = Id {}
     view: u32
     parent: u32
     end: u32 = 0
@@ -166,7 +174,7 @@ priv fn diff_attrs(mut w: Wire, old: Tree, from: u32, new: Tree, to: u32) -> u32
         let key = old.attrs[gone.to_u64()].key
         if new.attr(to, key) == NONE {
             n += 1
-            w.prop_null(key)
+            if key == K_ACCESSIBILITY_ACTIONS { w.prop_empty_list(key) } else { w.prop_null(key) }
         }
         gone = old.attrs[gone.to_u64()].next
     }
@@ -220,7 +228,90 @@ priv fn seek(old: Tree, taken: Vec<bool>, new: Tree, c: u64, from: u64, to: u64)
     to
 }
 
+priv fn Tree.holds_rows(t: Tree, node: u64) -> bool {
+    let parent = t.nodes[node].parent
+    parent != NONE && t.nodes[parent.to_u64()].flags & F_LIST != 0
+}
+
+priv fn Tree.stays(t: Tree, row: u64) -> bool {
+    for i in row..t.nodes[row].end.to_u64() {
+        if t.nodes[i].flags & (F_FIELD | F_SCROLL | F_SCREEN) != 0 { return true }
+    }
+    false
+}
+
+priv fn same_words(old: Tree, from: u64, new: Tree, to: u64) -> bool {
+    let at = new.nodes[to].attrs
+    while at != NONE {
+        if new.attrs[at.to_u64()].len > 0 {
+            let was = old.attr(from.to_u32(), new.attrs[at.to_u64()].key)
+            if was == NONE || !same_attr(old, was, new, at) { return false }
+        }
+        at = new.attrs[at.to_u64()].next
+    }
+    true
+}
+
+priv fn same_row(old: Tree, from: u64, new: Tree, to: u64) -> bool {
+    let size = new.nodes[to].end.to_u64() - to
+    if old.nodes[from].end.to_u64() - from != size || !same_words(old, from, new, to) { return false }
+    for i in 1..size {
+        let a = from + i
+        let b = to + i
+        if old.nodes[a].key != new.nodes[b].key || old.nodes[a].view != new.nodes[b].view || old.nodes[a].end.to_u64() - from != new.nodes[b].end.to_u64() - to { return false }
+        if !can_reuse(old, a, new, b) || !same_words(old, a, new, b) { return false }
+    }
+    true
+}
+
+priv fn seek_row(old: Tree, taken: Vec<bool>, new: Tree, c: u64, from: u64, to: u64) -> u64 {
+    let at = from
+    while at < to {
+        if !taken[at] && same_row(old, at, new, c) { return at }
+        at = old.nodes[at].end.to_u64()
+    }
+    to
+}
+
+priv fn keep_row(old: Tree, mut new: Tree, mut s: Scratch, from: u64, to: u64) {
+    for i in 0..new.nodes[to].end.to_u64() - to {
+        s.matched[to + i] = (from + i).to_u32()
+        s.taken[from + i] = true
+        new.nodes[to + i].slot = old.nodes[from + i].slot
+    }
+}
+
+priv fn match_rows(old: Tree, mut new: Tree, mut s: Scratch, p: u64) {
+    let was = s.matched[p].to_u64()
+    let first = was + 1
+    let last = old.nodes[was].end.to_u64()
+    let hint = first
+    let changed = false
+    let c = p + 1
+    let end = new.nodes[p].end.to_u64()
+    while c < end {
+        let found = seek(old, s.taken, new, c, hint, last)
+        if found < last && !same_row(old, found, new, c) {
+            changed = true
+            found = last
+        }
+        if found == last && changed && !new.stays(c) {
+            found = seek_row(old, s.taken, new, c, hint, last)
+            if found == last {
+                found = seek_row(old, s.taken, new, c, first, hint)
+                if found == hint { found = last }
+            }
+        }
+        if found < last {
+            keep_row(old, mut new, mut s, found, c)
+            hint = old.nodes[found].end.to_u64()
+        }
+        c = new.nodes[c].end.to_u64()
+    }
+}
+
 priv fn match_children(old: Tree, mut new: Tree, mut s: Scratch, p: u64) {
+    if new.holds_rows(p) { match_rows(old, mut new, mut s, p) }
     let was = s.matched[p].to_u64()
     let first = was + 1
     let last = old.nodes[was].end.to_u64()
@@ -229,7 +320,7 @@ priv fn match_children(old: Tree, mut new: Tree, mut s: Scratch, p: u64) {
     let c = p + 1
     let end = new.nodes[p].end.to_u64()
     while c < end {
-        let found = seek(old, s.taken, new, c, hint, last)
+        let found = if s.matched[c] != NONE { s.matched[c].to_u64() } else { seek(old, s.taken, new, c, hint, last) }
         if found != hint { moved = true }
         if found == last {
             found = seek(old, s.taken, new, c, first, hint)

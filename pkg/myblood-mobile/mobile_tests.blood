@@ -237,3 +237,30 @@ test "Mobile timeline dot and spotlight card styles adapt per design system" {
     assert sp_m3.border_color == m3.accent && sp_m3.shadow_blur == 20.0
     assert sp_br.border_width == 2.5 && sp_br.shadow_blur == 0.0
 }
+
+test "Mobile list and sheet helpers expose Blood Native 0.2.2 layout and nonmodal flags" {
+    let m3 = MobileTokens.for_style(.Material3)
+
+    let ls = list_style(m3)
+    assert ls.flex == 1.0
+    assert ls.background == m3.bg
+    assert ls.color == m3.text
+
+    let env = native.Env { top: 44.0, bottom: 20.0, left: 2.0, right: 4.0 }
+    let sb = sheet_body_style(m3, env)
+    assert sb.flex == 1.0
+    assert sb.padding_left == 22.0 && sb.padding_right == 24.0
+    assert sb.padding_top == 16.0 && sb.padding_bottom == 44.0
+    assert sb.gap == 12.0
+
+    let nm = sheet_screen("Details", true, true, m3)
+    assert nm.presentation == .Sheet
+    assert nm.nonmodal && nm.half
+    assert nm.background == m3.bg
+    assert nm.title_color == m3.text
+    assert nm.tint == m3.accent
+    assert nm.title == "Details"
+
+    let modal = sheet_screen("Details", false, false, m3)
+    assert !modal.nonmodal && !modal.half
+}

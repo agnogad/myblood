@@ -122,7 +122,7 @@ Every row below is backed by zero-dependency, unit-tested Blood modules shipping
 | **IDE & Productivity Primitives** | `DockTree`, `SplitPaneState` (RK4 springs), `FileTreeState` + fuzzy finder, `TextEditorState` + `Syntax`, `DiffView` (unified & split), `TerminalBuffer` (ANSI/VT100), `IdeWorkbench` | Mostly external application-layer code |
 | **Data, Canvas & Collaboration** | 1M-row 2D `DataGridState`, `MasonryLayout`, infinite `GraphCanvasState` (DAG + Bézier), `CrdtTextDoc` (RGA collaborative text + presence), `ChatStreamState` (AI streaming + tool cards) | Built per application |
 | **Input, Layout & Accessibility** | Flexbox/Grid (`layout_engine`), z-ordered `HitTree` + `ViewCache`, floating flip/shift `overlay_layout`, `GestureRecognizer`, 2D spatial `A11yNavTree` + focus traps + live WCAG `UiInspector` | Partial focus/layout; rarely includes spatial nav, floating collision, or DevTools audit |
-| **Built-in Verification** | **497 automated tests** (481 core VM + 16 mobile) + **56 self-verifying native benchmark workloads** (`blood run demo_bench.main`) + live Component Atlas (16 live workbenches) | External test harnesses |
+| **Built-in Verification** | **500 automated tests** (481 core VM + 19 mobile) + **56 self-verifying native benchmark workloads** (`blood run demo_bench.main`) + live Component Atlas (16 live workbenches) | External test harnesses |
 
 ---
 
@@ -227,8 +227,8 @@ blood check
 blood test pkg/myblood --engine vm             # 481/481 passed
 blood test examples/showcase_suite --engine vm # 4-in-1 GPU UI Kit showcase state test
 blood test examples/blood_launcher --engine vm # Crimson Launcher state test
-blood test pkg/myblood-mobile --engine vm      # 9/9 passed (mobile tokens, seed themes & styles)
-blood test examples/mobile/src --engine native # 7/7 passed (Blood Native widget tests)
+blood test pkg/myblood-mobile --engine vm      # 10/10 passed (mobile tokens, seed themes, list/sheet helpers & styles)
+blood test examples/mobile/src --engine native # 9/9 passed (Blood Native widget, action & sheet tests)
 blood run demo_sync_search_lab.main            # native zero-C BM25 + Keyed VDOM + Offline Sync + Spotlight Tour lab
 blood run demo_enterprise_suite.main           # native zero-C RBAC + DAG + OLAP Pivot + Notif + Spatial + Print pipeline
 blood run demo_pro_suite.main                  # native zero-C Router + i18n + Kanban + Calendar + Gantt + Chart + RichText pipeline
@@ -241,7 +241,7 @@ node scripts/gen-docs.mjs                      # refresh api.json, llms.txt, llm
 
 ### Mobile Target (Blood Native — iOS & Android)
 
-MyBlood includes an optional mobile adapter (`pkg/myblood-mobile`) and an Expo + [Blood Native](https://github.com/erkamyaman/blood-native) starter (`examples/mobile/`) bringing all 5 design systems (`Material3`, `Glass`, `Fluent`, `Monochrome`, `Brutalist` × Dark/Light, plus dynamic `MobileTokens.from_seed_rgb`) and `ds_*` widgets (`ds_page`, `ds_card`, `ds_button`, `ds_badge`, `ds_chip`, `ds_progress`, `ds_stat_card`, `ds_alert`, `ds_avatar`, `ds_tabs`, `ds_toast`, `ds_skeleton`, `ds_empty_state`, `ds_search_bar`, `ds_stepper`, `ds_bottom_sheet`, `ds_accordion`, `ds_fab`, `ds_segmented_control`, `ds_banner_notice`, `ds_metric_strip`, `ds_timeline_row`, `ds_spotlight_card`, `ds_switch`, `ds_field`, `ds_list_row`, `ds_divider`) to native iOS and Android views without touching the desktop `pkg/myblood` core:
+MyBlood includes an optional mobile adapter (`pkg/myblood-mobile`) and an Expo + [Blood Native](https://github.com/erkamyaman/blood-native) starter (`examples/mobile/`, vendored runtime synced to Blood Native **0.2.2**) bringing all 5 design systems (`Material3`, `Glass`, `Fluent`, `Monochrome`, `Brutalist` × Dark/Light, plus dynamic `MobileTokens.from_seed_rgb`) and `ds_*` widgets (`ds_page`, `ds_card`, `ds_button`, `ds_button_enabled`, `ds_badge`, `ds_chip`, `ds_progress`, `ds_stat_card`, `ds_alert`, `ds_avatar`, `ds_tabs`, `ds_toast`, `ds_skeleton`, `ds_empty_state`, `ds_search_bar`, `ds_stepper`, `ds_bottom_sheet`, `ds_sheet`, `ds_list`, `ds_accordion`, `ds_fab`, `ds_segmented_control`, `ds_banner_notice`, `ds_metric_strip`, `ds_timeline_row`, `ds_spotlight_card`, `ds_switch`, `ds_field`, `ds_list_row`, `ds_divider`) to native iOS and Android views without touching the desktop `pkg/myblood` core. The adapter uses Blood Native 0.2.2 accessibility states (`selected`, `disabled`), custom screen-reader actions (`v.action` / `t.act`), nonmodal/half sheets (`native.Screen.nonmodal`), and key-reusing virtualized `v.list`:
 
 <p align="center">
   <img src="assets/specimen-mobile.jpg" alt="MyBlood Mobile running across Material 3 Dark, Liquid Glass Dark, and Brutalist Light" width="920" />
@@ -348,7 +348,7 @@ nix-shell --run "./bin/demo-gui-app"
 | [`examples/music/`](examples/music/) | **PulseWave** | Material 3 desktop music player with navigation rail, live search, genre chips, vinyl hero artwork, progress waveform, peak-hold equalizer, reorderable queue, shortcuts, and 4 themes. |
 | [`examples/gallery/`](examples/gallery/) | **M3 Gallery** | Interactive showcase of Material 3 widgets, `Router` back/forward, `History` undo/redo, `ToastQueue`, dialogs, canvas icons, and `Bridge` TypeScript client preview. |
 | [`examples/pulse/`](examples/pulse/) | **Crimson Pulse** | Original animated blood curtain, particle physics, and cardiac ECG monitor. |
-| [`examples/mobile/`](examples/mobile/) | **MyBlood Mobile** | Expo + Blood Native iOS/Android starter with `myblood.mobile` tokens, spring-animated pulse counter, native input/switch controls, and live 5-system × Dark/Light switching. |
+| [`examples/mobile/`](examples/mobile/) | **MyBlood Mobile** | Expo + Blood Native 0.2.2 iOS/Android starter with `myblood.mobile` tokens, spring-animated pulse counter, native input/switch controls, accessibility states/actions, nonmodal sheets and live 5-system × Dark/Light switching. |
 | [`examples/bench/`](examples/bench/) | **Engine Benchmark CLI** | Zero-C native runner (`blood run demo_bench.main`) executing all 56 self-verifying engine workloads. |
 | [`examples/cli/`](examples/cli/) | **Terminal Demo** | Pure Blood zero-C native binary example. |
 | [`web/landing/`](web/landing/) | **Manifesto** | Circulation showcase: WebGL hero, token theatre, four interactive specimens, WCAG matrix, static and framework-free. |

@@ -542,3 +542,26 @@ pub fn spotlight_card_style(dt: MobileTokens) -> native.Style {
         ..s
     }
 }
+
+/// Full-height token-themed style for `native.View.list` virtualized rows.
+pub fn list_style(dt: MobileTokens) -> native.Style {
+    native.Style {
+        flex: 1.0
+        background: dt.bg
+        color: dt.text
+    }
+}
+
+/// Token-themed content padding for a `ds_sheet` body, honoring safe areas.
+pub fn sheet_body_style(dt: MobileTokens, env: native.Env) -> native.Style {
+    native.Style {
+        flex: 1.0
+        background: dt.bg
+        color: dt.text
+        padding_left: env.left + 20.0
+        padding_right: env.right + 20.0
+        padding_top: 16.0
+        padding_bottom: env.bottom + 24.0
+        gap: 12.0
+    }
+}

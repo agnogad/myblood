@@ -16,6 +16,7 @@ priv const HOLD_MIN: f32 = 90.0
 priv const LONG_PRESS: f32 = 500.0
 priv const SLOP: f32 = 24.0
 priv const SETTLE: f32 = 60.0
+priv const OPENING: f32 = 50.0
 
 pub struct Press {
     id: Id = Id {}
@@ -70,6 +71,7 @@ pub struct Runtime<S, Msg> {
     heights: Vec<BarHeight> = []
     left: Id = Id {}
     settle: u32 = 0
+    opening: u32 = 0
     now: i64 = 0
     offset: i64 = 0
     named: u64 = 0
@@ -238,6 +240,7 @@ priv fn Runtime.listen_new<S: std.Storable, Msg: std.Clone + std.Storable>(mut r
         r.listen(E_LOAD, "")
         r.listen(E_ERROR, "")
     }
+    if fresh & N_ACTION != 0 { r.listen(E_ACCESSIBILITY_ACTION, "actionName") }
     if fresh & N_TABS != 0 { r.listen(E_TAB_SELECTED, "provenance actionOrigin selectedScreenKey") }
     if fresh & N_SCREEN != 0 {
         r.listen(E_DISMISSED, "dismissCount")
@@ -308,6 +311,11 @@ priv fn Runtime.timer<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Run
     if token == r.settle {
         r.settle = 0
         r.settle_page()
+        return
+    }
+    if token == r.opening {
+        r.opening = 0
+        r.fill_lists()
         return
     }
     if token == r.press.long {
@@ -390,6 +398,8 @@ priv fn Runtime.native<S: std.Storable, Msg: std.Clone + std.Storable>(
     } else if e.name == E_LAYOUT {
         r.tab_room(e)
         r.resized(e)
+    } else if e.name == E_ACCESSIBILITY_ACTION {
+        r.act(e.slot, e.text, draw, on)
     } else if e.name == E_REFRESH {
         r.pulls.push(e.slot)
         r.signal(e, on)
@@ -888,6 +898,22 @@ priv fn Runtime.report<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Ru
     r.pending.push(.Call { module: "console", method: "log", args: "[${quoted(r.spare.problem)}]" })
 }
 
+@derive(std.Json)
+struct Chosen { actionName: str }
+
+priv fn Runtime.act<S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut r: Runtime<S, Msg>,
+    slot: u32,
+    key: str,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) {
+    let at = r.view.tree.find_slot(slot)
+    if at == NONE { return }
+    let id = r.view.tree.nodes[at.to_u64()].id
+    r.ask_view(Probe { id, kind: P_ACTION, trail: r.trail(at), text: key.clone() }, draw, on)
+}
+
 priv fn Runtime.foreign_event<S: std.Storable, Msg: std.Clone + std.Storable>(
     mut r: Runtime<S, Msg>,
     name: u32,
@@ -898,6 +924,11 @@ priv fn Runtime.foreign_event<S: std.Storable, Msg: std.Clone + std.Storable>(
 ) {
     let at = r.view.tree.find_slot(slot)
     if at == NONE { return }
+    if name == K_ON_ACCESSIBILITY_ACTION {
+        let chosen = std.json.decode<Chosen>(body) catch { _ => return }
+        r.act(slot, chosen.actionName, draw, on)
+        return
+    }
     let id = r.view.tree.nodes[at.to_u64()].id
     r.ask_view(Probe { id, kind: P_EVENT, trail: r.trail(at), status: name, text: body.clone() }, draw, on)
 }
@@ -1026,6 +1057,7 @@ priv fn Runtime.render<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Ru
     if r.listening & N_SCREEN != 0 && r.env.platform is .Android { r.sync_sheets() }
     let asked = r.measure_rows()
     r.after_commit(asked)
+    if r.opening == 0 && r.view.opens_list() { r.opening = r.set_timer(OPENING) }
     r.sync_bar()
     let back = r.view.back_node() != NONE
     if back != r.back {

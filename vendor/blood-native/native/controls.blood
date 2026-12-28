@@ -405,6 +405,8 @@ pub fn View.list<Msg>(mut v: View<Msg>, key: str, count: u64, row: f32, s: Style
     let s = v.between_bars(s)
     let i = v.open_scroll(key, s, ScrollOptions {}, false)
     v.tree.nodes[i.to_u64()].flags |= F_LIST
+    v.needs |= N_LAYOUT
+    v.set_bool(i, K_ON_LAYOUT, true)
     defer v.close()
     let top = s.above()
     let bottom = s.below()

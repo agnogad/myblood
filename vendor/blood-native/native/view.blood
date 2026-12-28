@@ -8,6 +8,7 @@ pub const N_SCREEN: u32 = 16
 pub const N_LAYOUT: u32 = 32
 pub const N_TABS: u32 = 64
 pub const N_PICTURE: u32 = 128
+pub const N_ACTION: u32 = 256
 
 pub const P_NONE: u32 = 0
 pub const P_TEXT: u32 = 1
@@ -17,6 +18,7 @@ pub const P_NUM: u32 = 4
 pub const P_POINT: u32 = 5
 pub const P_DRAG: u32 = 6
 pub const P_EVENT: u32 = 7
+pub const P_ACTION: u32 = 8
 
 pub struct Probe {
     id: Id = Id {}
@@ -41,6 +43,7 @@ pub struct Scroll {
     count: u64 = 0
     first: u64 = 0
     last: u64 = 0
+    fresh: bool = true
     turn: u32 = 0
     long: f32 = 0.0
     head: f32 = UNSET
@@ -209,13 +212,13 @@ priv fn View.push<Msg>(mut v: View<Msg>, key: str, view: u32, s: Style) -> u32 {
         let path = v.capture_path(id, key, false)
         v.capture_keys.push(move path)
     }
-    v.push_as(id, id, view, s)
+    v.push_as(key, id, id, view, s)
 }
 
-priv fn View.push_as<Msg>(mut v: View<Msg>, id: Id, scope: Id, view: u32, s: Style) -> u32 {
+priv fn View.push_as<Msg>(mut v: View<Msg>, key: str, id: Id, scope: Id, view: u32, s: Style) -> u32 {
     let parent = v.parent()
     let i = v.tree.nodes.len().to_u32()
-    v.tree.nodes.push(Node { id, scope, view, parent, style: s })
+    v.tree.nodes.push(Node { id, scope, key: Id {}.child(key), view, parent, style: s })
     i
 }
 
@@ -225,7 +228,7 @@ pub fn View.wrap<Msg>(mut v: View<Msg>, key: str, view: u32, s: Style) -> u32 {
         let path = v.capture_path(scope.child(key), key, true)
         v.capture_keys.push(move path)
     }
-    let i = v.push_as(scope.child(key), scope, view, s)
+    let i = v.push_as(key, scope.child(key), scope, view, s)
     v.open.push(i)
     i
 }
@@ -240,7 +243,7 @@ pub fn View.close<Msg>(mut v: View<Msg>) {
     let i = (v.open.pop() catch { _ => 0 }).to_u64()
     v.tree.nodes[i].end = v.tree.nodes.len().to_u32()
     if v.tree.nodes[i].flags & F_PRESS != 0 { v.press_style(i) }
-    if v.tree.nodes[i].flags & (F_LABEL | F_PRESS) == F_LABEL && v.tree.nodes[i].view == V_VIEW && !v.fills_scroll(i) && !v.holds_controls(i) { v.set_bool(i.to_u32(), K_ACCESSIBLE, true) }
+    if v.tree.nodes[i].flags & (F_LABEL | F_ACTION) != 0 && v.tree.nodes[i].flags & F_PRESS == 0 && v.tree.nodes[i].view == V_VIEW && !v.fills_scroll(i) && !v.holds_controls(i) { v.set_bool(i.to_u32(), K_ACCESSIBLE, true) }
 }
 
 priv fn View.fills_scroll<Msg>(v: View<Msg>, i: u64) -> bool {
@@ -250,7 +253,7 @@ priv fn View.fills_scroll<Msg>(v: View<Msg>, i: u64) -> bool {
 
 priv fn View.holds_controls<Msg>(v: View<Msg>, i: u64) -> bool {
     for at in i + 1..v.tree.nodes.len() {
-        if v.tree.nodes[at].flags & F_TOUCHED != 0 { return true }
+        if v.tree.nodes[at].flags & (F_TOUCHED | F_ACTION) != 0 { return true }
     }
     false
 }
@@ -483,7 +486,32 @@ pub fn View.role<Msg>(mut v: View<Msg>, role: Role) {
 }
 
 pub fn View.checked<Msg>(mut v: View<Msg>, on: bool) {
-    v.set_json(v.parent(), K_ACCESSIBILITY_STATE, if on { "{\"checked\":true}" } else { "{\"checked\":false}" })
+    v.say_state(F_CHECKED, F_UNCHECKED, on)
+}
+
+pub fn View.selected<Msg>(mut v: View<Msg>, on: bool) {
+    v.say_state(F_SELECTED, F_UNSELECTED, on)
+}
+
+pub fn View.disabled<Msg>(mut v: View<Msg>, on: bool) {
+    v.say_state(F_DISABLED, F_ENABLED, on)
+}
+
+priv fn View.say_state<Msg>(mut v: View<Msg>, yes: u32, no: u32, on: bool) {
+    let i = v.parent()
+    let at = i.to_u64()
+    let flags = (v.tree.nodes[at].flags & ~(yes | no)) | if on { yes } else { no }
+    v.tree.nodes[at].flags = flags
+    let checked = state_part("checked", flags & F_CHECKED != 0, flags & F_UNCHECKED != 0)
+    let selected = state_part("selected", flags & F_SELECTED != 0, flags & F_UNSELECTED != 0)
+    let disabled = state_part("disabled", flags & F_DISABLED != 0, flags & F_ENABLED != 0)
+    let parts = "$checked$selected$disabled"
+    let inside = parts[1..parts.len()]
+    v.set_json(i, K_ACCESSIBILITY_STATE, "{$inside}")
+}
+
+priv fn state_part(name: str, yes: bool, no: bool) -> str {
+    if yes { ",\"$name\":true" } else if no { ",\"$name\":false" } else { "" }
 }
 
 pub struct Value {
@@ -514,6 +542,18 @@ pub fn View.value<Msg>(mut v: View<Msg>, value: Value) {
     } else {
         v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":$low,\"max\":$max,\"now\":$now$text}")
     }
+}
+
+pub fn View.action<Msg>(mut v: View<Msg>, key: str, label: str, move msg: Msg) {
+    let i = v.parent()
+    let said = v.tree.attr_str(i, K_ACCESSIBILITY_ACTIONS)
+    let item = "{\"name\":${quoted(key)},\"label\":${quoted(label)}}"
+    let list = if said == "" { "[$item]" } else { "${said[0..said.len() - 1]},$item]" }
+    v.set_json(i, K_ACCESSIBILITY_ACTIONS, list)
+    v.set_bool(i, K_ON_ACCESSIBILITY_ACTION, true)
+    v.tree.nodes[i.to_u64()].flags |= F_ACTION
+    v.needs |= N_ACTION
+    if v.probing(v.parent_id(), P_ACTION) && v.probe.text == key { v.reply = .Some(move msg) }
 }
 
 pub fn View.record_interactions<Msg>(mut v: View<Msg>) {

@@ -12,14 +12,17 @@ test "initial render shows MyBlood Mobile title, badge, and zero counter" {
 
 test "pulse and reset buttons update counter and haptics" {
     let t = native.Test.open<State, Msg>(State {}, draw, on)
+    assert t.prop("page/content/counter_card/counter_actions/reset", "accessibilityState") == "{\"selected\":false,\"disabled\":true}"
     t.tap("page/content/counter_card/counter_actions/tap")
     t.tap("page/content/counter_card/counter_actions/tap")
     assert t.text("page/content/counter_card/count") == "2"
     assert t.called("haptics", "play") == "[\"light\"]"
+    assert t.prop("page/content/counter_card/counter_actions/reset", "accessibilityState") == "{\"selected\":false,\"disabled\":false}"
 
     t.tap("page/content/counter_card/counter_actions/reset")
     assert t.text("page/content/counter_card/count") == "0"
     assert t.called("haptics", "play") == "[\"select\"]"
+    assert t.prop("page/content/counter_card/counter_actions/reset", "accessibilityState") == "{\"selected\":false,\"disabled\":true}"
 }
 
 test "switch disables haptics and text field updates greeting" {
@@ -107,4 +110,105 @@ test "seed banner toggles dynamic MobileTokens.from_seed_rgb palette" {
     t.tap("page/content/studio_card/seed_banner/action")
     assert t.app.state.brand_seed
     assert t.prop("page/content", "backgroundColor") != preset_bg
+}
+
+@derive(Eq, std.Json)
+struct ListDemo {
+    picked: u64 = 0u64
+}
+
+@derive(Eq)
+enum ListDemoMsg {
+    Pick(u64)
+}
+
+fn on_list_demo(mut s: ListDemo, move msg: ListDemoMsg, mut cmds: native.Cmds<ListDemoMsg>) {
+    match move msg {
+        .Pick(i) => {
+            s.picked = i
+            cmds.haptic(.Select)
+        }
+    }
+}
+
+fn draw_list_demo(s: ListDemo, mut v: native.View<ListDemoMsg>) {
+    let dt = app.mobile.MobileTokens.for_style(.Material3)
+    v.col("root", app.mobile.page_style(dt)) { v =>
+        app.mobile.ds_list(mut v, "rows", 20u64, 44.0, dt) { v, i =>
+            let active = s.picked == i
+            v.action("pick", "Pick row ${i}", .Pick(i))
+            v.selected(active)
+            v.text("label", "Row ${i}", native.Style { padding_x: 12.0, font_size: 15.0, color: if active { dt.accent } else { dt.text } })
+        }
+        app.mobile.ds_mono(mut v, "picked", "${s.picked}", dt)
+    }
+}
+
+test "native list rows expose selection and accessibility actions" {
+    let t = native.Test.open<ListDemo, ListDemoMsg>(ListDemo {}, draw_list_demo, on_list_demo)
+    assert t.text("root/rows/2/label") == "Row 2"
+    assert t.prop("root/rows/2", "accessibilityState") == "{\"selected\":false}"
+    t.act("root/rows/2", "pick")
+    assert t.app.state.picked == 2u64
+    assert t.prop("root/rows/2", "accessibilityState") == "{\"selected\":true}"
+    assert t.prop("root/rows/0", "accessibilityState") == "{\"selected\":false}"
+    assert t.text("root/picked") == "2"
+    assert t.called("haptics", "play") == "[\"select\"]"
+}
+
+@derive(Eq, std.Json)
+struct SheetDemo {
+    open: bool = true
+    nonmodal: bool = true
+    taps: u64 = 0u64
+    inside: u64 = 0u64
+}
+
+@derive(Eq)
+enum SheetDemoMsg {
+    Tap
+    Inside
+    Close
+}
+
+fn on_sheet_demo(mut s: SheetDemo, move msg: SheetDemoMsg, mut cmds: native.Cmds<SheetDemoMsg>) {
+    match move msg {
+        .Tap => { s.taps += 1u64 }
+        .Inside => { s.inside += 1u64 }
+        .Close => { s.open = false }
+    }
+}
+
+fn draw_sheet_demo(s: SheetDemo, mut v: native.View<SheetDemoMsg>) {
+    let dt = app.mobile.MobileTokens.for_style(.Material3)
+    v.stack("nav") { v =>
+        v.screen("home", native.Screen { title: "Home" }) { v =>
+            v.button("behind", "Behind", .Tap, app.mobile.button_style(dt, true))
+        }
+        if s.open {
+            app.mobile.ds_sheet(mut v, "details", "Details", s.nonmodal, true, dt) { v =>
+                v.on_back(.Close)
+                v.button("inside", "Inside", .Inside, app.mobile.button_style(dt, false))
+            }
+        }
+    }
+}
+
+test "ds_sheet supports nonmodal and modal bottom sheets" {
+    let nm = native.Test.open<SheetDemo, SheetDemoMsg>(SheetDemo {}, draw_sheet_demo, on_sheet_demo)
+    assert nm.prop("nav/details", "sheetLargestUndimmedDetent") == "0.0"
+    nm.tap("nav/home/behind")
+    assert nm.app.state.taps == 1u64
+    nm.tap("nav/details/sheet_body/inside")
+    assert nm.app.state.inside == 1u64
+    nm.swipe_back("nav/details")
+    assert !nm.has("nav/details")
+
+    let modal = native.Test.open<SheetDemo, SheetDemoMsg>(SheetDemo { nonmodal: false }, draw_sheet_demo, on_sheet_demo)
+    assert modal.prop("nav/details", "sheetLargestUndimmedDetent") == "-1.0"
+    modal.tap("nav/home/behind")
+    assert modal.app.state.taps == 0u64
+    assert modal.press_problem.contains("blocked by sheet")
+    modal.tap("nav/details/sheet_body/inside")
+    assert modal.app.state.inside == 1u64
 }

@@ -1,7 +1,5 @@
 namespace native
 
-priv const SPARE_ROWS: u64 = 6
-
 fn Scroll.size_rows(mut s: Scroll, row: f32) {
     if (s.row > 0.0) != (row > 0.0) {
         s.jump = Jump {}
@@ -11,19 +9,27 @@ fn Scroll.size_rows(mut s: Scroll, row: f32) {
     s.row = row
 }
 
-pub fn Scroll.window(s: Scroll) -> (u64, u64) {
-    if s.count == 0 || s.row <= 0.0 { return (0, 0) }
-    let top = s.row_at(s.within(s.y))
-    let rows = (s.height / s.row).to_u64() + 2
-    let first = if top > SPARE_ROWS { top - SPARE_ROWS } else { 0 }
-    let last = top + rows + SPARE_ROWS
-    (if first > s.count { s.count } else { first }, if last > s.count { s.count } else { last })
+fn Scroll.opens(s: Scroll) -> bool { s.fresh && s.row > 0.0 && s.count > 0 && s.y <= 0.0 }
+
+fn Scroll.window(s: Scroll) -> (u64, u64) {
+    if s.count == 0 { return (0, 0) }
+    if s.opens() { return (0, s.row_at(s.height + s.row) + 1) }
+    let y = s.within(s.y)
+    let spare = s.height / 4.0
+    let above = if s.holds((s.first, s.count), y - spare, y) { spare } else { spare * 2.0 }
+    let below = if y <= 0.0 || s.holds((0, s.last), y, y + s.height + spare) { spare } else { spare * 2.0 }
+    (s.row_at(y - above), s.row_at(y + s.height + below) + 1)
 }
 
-pub fn Scroll.stale(s: Scroll) -> bool {
-    if s.count == 0 || s.row <= 0.0 { return false }
-    let top = s.row_at(s.within(s.y))
-    let rows = (s.height / s.row).to_u64() + 2
-    let end = if top + rows > s.count { s.count } else { top + rows }
-    top < s.first || end > s.last || s.first + SPARE_ROWS * 3 < top
+fn View.opens_list<Msg>(v: View<Msg>) -> bool {
+    for s in v.scrolls { if s.opens() && s.last < s.count { return true } }
+    false
+}
+
+fn Runtime.fill_lists<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    for i in 0..r.view.scrolls.len() {
+        if !r.view.scrolls[i].opens() { continue }
+        r.view.scrolls[i].fresh = false
+        if r.view.scrolls[i].moved() { r.dirty = true }
+    }
 }

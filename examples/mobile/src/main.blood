@@ -137,7 +137,7 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
                 app.mobile.ds_progress(mut v, "goal_progress", goal, dt)
                 v.row("counter_actions", native.Style { gap: 10.0 }) { v =>
                     app.mobile.ds_button(mut v, "tap", "Pulse +1", true, dt, .Tap)
-                    app.mobile.ds_button(mut v, "reset", "Reset", false, dt, .Reset)
+                    app.mobile.ds_button_enabled(mut v, "reset", "Reset", false, s.taps > 0u64, dt, .Reset)
                 }
             }
 
